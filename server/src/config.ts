@@ -21,6 +21,7 @@ const schema = z.object({
   OIDC_CLIENT_SECRET: secret(),
   TOKEN_SIGNING_KEY: secret(32),
   DATA_DIR: z.string().default("/data"),
+  WEB_DIR: z.string().default("/app/web"), // static web client and administration
   MAX_ATTACHMENT_BYTES: z.coerce.number().default(26214400),
   // push (D-021), optional until stage 5
   APNS_KEY_ID: z.string().optional(),

@@ -28,19 +28,19 @@ export function meRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier; 
     const { deviceId } = deviceParams.parse(req.params);
     return and(eq(devices.id, deviceId), eq(devices.userId, req.auth.userId), isNull(devices.revokedAt));
   };
-  const me = async (userId: string) => {
+  const me = async (userId: string, deviceId?: string) => {
     const [u] = await db.select().from(users).where(eq(users.id, userId));
-    return { id: u!.id, display_name: u!.displayName, role: u!.role, prefs: { ...defaults, ...(u!.prefs as object) } };
+    return { id: u!.id, display_name: u!.displayName, role: u!.role, device_id: deviceId, prefs: { ...defaults, ...(u!.prefs as object) } };
   };
 
-  app.get("/me", pre, (req) => me(req.auth.userId));
+  app.get("/me", pre, (req) => me(req.auth.userId, req.auth.deviceId));
 
   app.patch("/me", pre, async (req) => {
     const patch = prefsPatch.parse(req.body);
     await db.update(users)
       .set({ prefs: sql`${users.prefs} || ${JSON.stringify(patch)}::jsonb` })
       .where(eq(users.id, req.auth.userId));
-    return me(req.auth.userId);
+    return me(req.auth.userId, req.auth.deviceId);
   });
 
   app.get("/me/devices", pre, async (req) => {

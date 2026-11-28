@@ -10,6 +10,7 @@ servers:
   - url: https://remio.example.cz/api/v1
 security:
   - bearer: []
+  - cookie: []
 tags:
   - { name: auth }
   - { name: me }
@@ -47,10 +48,32 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { description: Uživatel je zablokován, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
 
+  /auth/web/login:
+    get:
+      tags: [auth]
+      summary: Přihlášení webu, přesměruje na PocketID (PKCE, stav v podepsaném cookie)
+      security: []
+      parameters:
+        - { name: return, in: query, description: Relativní cesta, kam se vrátit (jinak /), schema: { type: string } }
+      responses:
+        "302": { description: Přesměrování na PocketID }
+
+  /auth/web/callback:
+    get:
+      tags: [auth]
+      summary: Návrat z PocketID, nastaví cookie remio_at a remio_rt (HttpOnly, SameSite=Strict) a přesměruje zpět
+      security: []
+      parameters:
+        - { name: code, in: query, required: true, schema: { type: string } }
+        - { name: state, in: query, required: true, schema: { type: string } }
+      responses:
+        "302": { description: Přihlášeno }
+        "401": { $ref: "#/components/responses/Error" }
+
   /auth/refresh:
     post:
       tags: [auth]
-      summary: Obnovení access tokenu (refresh token se otáčí)
+      summary: Obnovení access tokenu (refresh token se otáčí). Bez těla použije cookie remio_rt (web, vyžaduje hlavičku X-Remio-Csrf) a vrátí jen expires_in.
       security: []
       requestBody:
         required: true
@@ -253,6 +276,7 @@ paths:
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, bearerFormat: access token (15 min) }
+    cookie: { type: apiKey, in: cookie, name: remio_at, description: "Web: HttpOnly cookie, nebezpečné metody vyžadují hlavičku X-Remio-Csrf: 1" }
   parameters:
     DeviceId: { name: deviceId, in: path, required: true, schema: { type: string, format: uuid } }
     ListId: { name: listId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -307,6 +331,7 @@ components:
         id: { type: string, format: uuid }
         display_name: { type: string }
         role: { enum: [admin, user] }
+        device_id: { type: string, format: uuid, description: Zařízení, kterému patří použitý token }
         prefs: { $ref: "#/components/schemas/Prefs" }
     UserRef:
       type: object
@@ -321,6 +346,7 @@ components:
         app_version: { type: string }
         push_provider: { enum: [apns, fcm, none] }
         last_sync_at: { type: string, format: date-time }
+        user_display_name: { type: string, description: "Jen v /admin/devices" }
     PushToken:
       type: object
       required: [provider, token]
@@ -402,12 +428,17 @@ components:
       type: object
       properties:
         users: { type: integer }
+        users_active: { type: integer }
+        users_blocked: { type: integer }
         tasks: { type: integer }
         done_tasks: { type: integer }
         attachments_bytes: { type: integer, format: int64 }
-        disk_total_bytes: { type: integer, format: int64 }
-        services: { type: object, additionalProperties: { enum: [ok, warn, down] } }
-        pending_purge: { type: integer }
-        last_backup_at: { type: string, format: date-time }
-        tls_valid_until: { type: string, format: date }
+        disk_total_bytes: { type: [integer, "null"], format: int64 }
+        disk_free_bytes: { type: [integer, "null"], format: int64 }
+        services: { type: object, additionalProperties: { enum: [ok, warn, down] }, description: "api, database, idp, apns, fcm (push jen když je nastavený)" }
+        pending_purge: { type: integer, description: Smazané položky starší než 30 dní }
+        next_purge_at: { type: [string, "null"], format: date-time }
+        last_sync: { type: [object, "null"], properties: { at: { type: string, format: date-time }, device: { type: string }, user: { type: string } } }
+        last_backup_at: { type: string, format: date-time, description: "Etapa 7" }
+        tls_valid_until: { type: string, format: date, description: "Etapa 7" }
         version: { type: string }

@@ -1,4 +1,6 @@
 import rateLimit from "@fastify/rate-limit";
+import fastifyStatic from "@fastify/static";
+import { existsSync } from "node:fs";
 import Fastify from "fastify";
 import type { Pool } from "pg";
 import { ZodError } from "zod";
@@ -12,6 +14,7 @@ import { eventRoutes } from "./modules/sync/events.js";
 import { Notifier } from "./modules/sync/notifier.js";
 import { authenticate } from "./plugins/auth.js";
 import { authRoutes } from "./modules/auth/routes.js";
+import { adminRoutes } from "./modules/admin/routes.js";
 import { attachmentRoutes } from "./modules/attachments/routes.js";
 import { listRoutes } from "./modules/lists/routes.js";
 import { meRoutes } from "./modules/me/routes.js";
@@ -41,6 +44,14 @@ export async function buildApp({ pool, config, oidc, pusher, quiet, jobs }: Deps
 
   await app.register(rateLimit, { global: false });
 
+  // CSP for pages (not the API): our own scripts and styles only, no inline code, no framing
+  const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+  app.addHook("onSend", (req, reply, _payload, done) => {
+    reply.header("x-content-type-options", "nosniff").header("referrer-policy", "no-referrer");
+    if (!req.url.startsWith("/api") && req.url !== "/health") reply.header("content-security-policy", CSP).header("x-frame-options", "DENY");
+    done();
+  });
+
   const health = async (_req: unknown, reply: any) => {
     try {
       await pool.query("select 1");
@@ -66,8 +77,13 @@ export async function buildApp({ pool, config, oidc, pusher, quiet, jobs }: Deps
     syncRoutes(v1, { db, config, notifier, authenticate: auth });
     eventRoutes(v1, { notifier, authenticate: auth });
     listRoutes(v1, { db, notifier, authenticate: auth });
+    adminRoutes(v1, { db, config, oidc, pusher, notifier, authenticate: auth });
     attachmentRoutes(v1, { db, config, notifier, authenticate: auth });
   }, { prefix: "/api/v1" });
+
+  if (existsSync(config.WEB_DIR)) {
+    await app.register(fastifyStatic, { root: config.WEB_DIR, redirect: true, cacheControl: true, maxAge: "5m" });
+  } else app.log.warn({ dir: config.WEB_DIR }, "web directory not found, static files are not served");
 
   return app;
 }

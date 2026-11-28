@@ -7,15 +7,25 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 export const url = process.env.TEST_DATABASE_URL;
 const config: any = {
   OIDC_ISSUER: "https://id.example", OIDC_CLIENT_ID: "remio", TOKEN_SIGNING_KEY: "k".repeat(32),
+  WEB_DIR: fileURLToPath(new URL("../../web/public", import.meta.url)), PUBLIC_URL: "http://localhost:3000",
   DATA_DIR: mkdtempSync(path.join(tmpdir(), "remio-test-")), MAX_ATTACHMENT_BYTES: 1000,
   TRUST_PROXY: false, PUSH_MIN_GAP_MS: 0, AUTH_RATE_LIMIT_MAX: 100000, SYNC_RATE_LIMIT_MAX: 100000,
 };
 // fake IdP: the code is the subject
-const oidc: Oidc = { exchange: async ({ code }) => ({ sub: code, name: code }) };
+export const oidc: Oidc = {
+  exchange: async ({ code }) => {
+    if (code === "bad") throw new Error("invalid");
+    return { sub: code, name: code };
+  },
+  authUrl: async ({ state, challenge, redirectUri }) =>
+    `https://idp.example/authorize?state=${state}&code_challenge=${challenge}&redirect_uri=${encodeURIComponent(redirectUri)}`,
+  ping: async () => true,
+};
 
 export function fakePusher() {
   const calls: { provider: string; token: string; kind: any }[] = [];
@@ -52,7 +62,7 @@ export async function setup(opts: { pusher?: Pusher; config?: object } = {}) {
   const reset = () => pool.query("truncate users, devices, lists, sync_state cascade");
   const listen = async () => { await app.listen({ port: 0, host: "127.0.0.1" }); return `http://127.0.0.1:${(app.server.address() as any).port}/api/v1`; };
   const close = async () => { await app.close(); await pool.end(); };
-  return { pool, call, raw, listen, login, reset, close };
+  return { app, pool, call, raw, listen, login, reset, close };
 }
 
 export type Session = { access_token: string; device_id: string };

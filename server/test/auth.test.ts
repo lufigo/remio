@@ -2,20 +2,13 @@ import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
 import { runMigrations } from "../src/db/migrate.js";
-import type { Oidc } from "../src/lib/oidc.js";
+import { oidc } from "./helpers.js";
 
 // Needs a real Postgres: set TEST_DATABASE_URL (see AGENTS.md); skipped otherwise.
 const url = process.env.TEST_DATABASE_URL;
 const config: any = {
   OIDC_ISSUER: "https://id.example", OIDC_CLIENT_ID: "remio", TOKEN_SIGNING_KEY: "k".repeat(32),
-  DATA_DIR: "/tmp", MAX_ATTACHMENT_BYTES: 1000, TRUST_PROXY: false, AUTH_RATE_LIMIT_MAX: 1000,
-};
-// fake IdP: code "alice" -> sub alice, anything else fails
-const oidc: Oidc = {
-  async exchange({ code }) {
-    if (code === "bad") throw new Error("invalid");
-    return { sub: code, name: code };
-  },
+  DATA_DIR: "/tmp", MAX_ATTACHMENT_BYTES: 1000, PUBLIC_URL: "http://localhost:3000", WEB_DIR: "/nonexistent", TRUST_PROXY: false, AUTH_RATE_LIMIT_MAX: 1000,
 };
 const device = { name: "Test", platform: "ios", app_version: "1.0" };
 
@@ -37,7 +30,9 @@ describe.skipIf(!url)("auth and me", () => {
   it("first user is admin, later ones are not", async () => {
     const a = await login("alice");
     const b = await login("bob");
-    expect((await call("GET", "/me", undefined, a.access_token)).json().role).toBe("admin");
+    const me = (await call("GET", "/me", undefined, a.access_token)).json();
+    expect(me.role).toBe("admin");
+    expect(me.device_id).toBe(a.device_id);
     expect((await call("GET", "/me", undefined, b.access_token)).json().role).toBe("user");
   });
 

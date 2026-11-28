@@ -19,8 +19,9 @@ docs/      – projektová dokumentace
 Vše běží v dockeru, lokální Node ani pnpm není potřeba.
 - `cp .env.example .env` (jednou), pak `docker compose up -d --build` – server na `127.0.0.1:3000`, migrace se spustí při startu
 - `curl localhost:3000/health`
-- Testy a typecheck: `docker run --rm -v "$PWD":/app -w /app node:22-alpine sh -c 'corepack enable && pnpm install --frozen-lockfile && pnpm --filter @remio/server test && pnpm --filter @remio/server typecheck'`
+- Testy a kontroly (server i web): `docker run --rm -v "$PWD":/app -w /app node:22-alpine sh -c 'corepack enable && pnpm install --frozen-lockfile && pnpm -r typecheck && pnpm --filter @remio/web check && pnpm -r test'`
 - Integrační testy auth potřebují Postgres: `docker compose up -d postgres`, jednou `docker compose exec postgres psql -U remio -c 'create database remio_test'`, pak do příkazu výše přidej `--network remio_default -e TEST_DATABASE_URL=postgres://remio:<heslo>@postgres:5432/remio_test` (bez proměnné se přeskočí)
+- Web (`web/`, Svelte 5 + Vite, D-041) se staví v Docker image (`pnpm --filter @remio/web build`) a servíruje ho server z `WEB_DIR`; statická administrace je v `web/public/admin`. Dev: `pnpm --filter @remio/web exec vite` s proxy na server na :3000
 - Nová migrace po změně `server/src/db/schema.ts`: stejný kontejner s `pnpm --filter @remio/server db:generate`
 
 ## Konvence

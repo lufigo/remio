@@ -323,3 +323,11 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Rozhodnutí:** Apple UI se navrhuje tablet-first (víceúrovňový layout se sidebarem a detailem, jako web), iPhone je odvozená kompaktní varianta. Pořadí klientů zůstává podle D-019: web, Android, Mac, iPad.
 - **Alternativy:** iPad jako první dodaný klient (D-036).
 - **Důsledky:** Design iPad layoutu patří mezi vstupy před implementací Apple klienta. Web a Mac sdílejí rozložení. Ověření syncu a připomínek na iPadu přijde později, riziko řešit prototypem připomínek (iOS) dřív.
+
+## D-041 – Web: Svelte 5 + Vite + TypeScript
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Web je plný klient online s cache a administrace (D-016), framework byl otevřená otázka.
+- **Rozhodnutí:** Svelte 5 (runes) a Vite, TypeScript, statický build servírovaný serverem z `WEB_DIR`. Hash routing, bez SSR. Klient mluví stejným sync API jako ostatní (pull, push s HLC po polích, SSE), ale bez trvalé fronty změn (D-016). Stávající administrace v prostém JS zůstává jako statická stránka, dokud se nepřepíše.
+- **Alternativy:** React + Vite.
+- **Důsledky:** Web potřebuje vlastní HLC, UUIDv7 a fractional index (knihovna `fractional-indexing`, zatím jen na webu, volba pro Swift a Kotlin zůstává otevřená). Dynamické styly jen přes CSSOM, kvůli CSP bez inline stylů.

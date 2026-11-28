@@ -2,6 +2,8 @@ import * as client from "openid-client";
 import type { Config } from "../config.js";
 
 export type Oidc = {
+  authUrl(a: { redirectUri: string; state: string; challenge: string }): Promise<string>;
+  ping(): Promise<boolean>;
   exchange(a: { code: string; verifier: string; redirectUri: string }): Promise<{ sub: string; name: string }>;
 };
 
@@ -13,6 +15,18 @@ export function createOidc(c: Config): Oidc {
       .catch((e) => { conf = undefined; throw e; }));
 
   return {
+    async authUrl({ redirectUri, state, challenge }) {
+      return client.buildAuthorizationUrl(await discover(), {
+        redirect_uri: redirectUri, scope: "openid profile", state,
+        code_challenge: challenge, code_challenge_method: "S256",
+      }).href;
+    },
+    async ping() {
+      try {
+        const r = await fetch(new URL(".well-known/openid-configuration", c.OIDC_ISSUER.replace(/\/?$/, "/")), { signal: AbortSignal.timeout(3000) });
+        return r.ok;
+      } catch { return false; }
+    },
     async exchange({ code, verifier, redirectUri }) {
       const cfg = await discover();
       const cb = new URL(redirectUri);

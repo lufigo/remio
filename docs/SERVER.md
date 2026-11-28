@@ -24,7 +24,7 @@ server/
     lib/                    – hlc.ts, uuid.ts, fractional index, push/(apns, fcm)
     jobs/                   – cleanup.ts (úklid po 30 dnech), plánovač
   test/                     – vitest, simulátor klientů syncu
-web/                        – webový klient a administrace
+web/                        – webový klient a administrace (zatím jen administrace, prostý JS bez buildu, servíruje ho server z WEB_DIR)
 ```
 
 ## Přihlášení a tokeny (návrh k potvrzení)
@@ -32,7 +32,7 @@ web/                        – webový klient a administrace
 2. Po návratu pošle `code` + `code_verifier` na `POST /auth/token`. Server kód ověří u PocketID (OIDC discovery), najde nebo založí uživatele podle `sub` a první uživatel dostane roli admin.
 3. Server založí zařízení a vydá **access token** (krátký, 15 min, podepsaný) a **refresh token** (náhodný, ukládá se jen jeho hash, otáčí se při každém použití, vázaný na zařízení).
 4. Odhlášení nebo blokace nastaví `revoked_at`, další refresh selže.
-5. Web používá stejný tok s cookie `HttpOnly; Secure; SameSite=Strict` místo tokenů v JS.
+5. Web používá cookie místo tokenů v JS (implementováno): `GET /auth/web/login` přesměruje na PocketID (PKCE, `state` a `code_verifier` v krátkém podepsaném cookie `remio_login`, SameSite=Lax kvůli návratu z IdP), `GET /auth/web/callback` vymění kód, založí zařízení `web` a nastaví `remio_at` (Path=/api) a `remio_rt` (Path=/api/v1/auth), obě `HttpOnly; SameSite=Strict` a `Secure` při https. Nebezpečné metody s cookie vyžadují hlavičku `X-Remio-Csrf: 1`. Obnovení: `POST /auth/refresh` bez těla. Návratová adresa je jen relativní cesta. V PocketID musí být povolený redirect `PUBLIC_URL/api/v1/auth/web/callback`.
 
 ## Konfigurace (env)
 | Proměnná | Účel |
@@ -45,6 +45,7 @@ web/                        – webový klient a administrace
 | `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_KEY_FILE`, `APNS_BUNDLE_ID` | push Apple (D-021) |
 | `FCM_SERVICE_ACCOUNT_FILE` | push Google |
 | `MAX_ATTACHMENT_BYTES` | výchozí 26214400 (25 MB, D-008) |
+| `WEB_DIR` | statické soubory webu a administrace, v imagi `/app/web` |
 
 Tajemství se nikdy nedávají do repa (AGENTS.md).
 
@@ -65,6 +66,9 @@ Tajemství se nikdy nedávají do repa (AGENTS.md).
 - Vitest pro jednotky (HLC, fractional index, opakování).
 - Integrační testy proti reálnému Postgresu (Testcontainers) pro auth, sync a oprávnění.
 - **Simulátor syncu**: několik virtuálních klientů s řízenými hodinami a pořadím doručení, ověřuje konvergenci, idempotenci, tombstony a `cursor_expired` (AGENTS.md vyžaduje test u každé změny syncu).
+
+## Administrace (etapa 6)
+`/admin/*` smí jen role `admin` (kontrola z databáze při každém požadavku, změna role platí hned). `GET /admin/stats` (počty, přílohy, disk, stav služeb api/database/idp/apns/fcm, úklid k provedení, poslední sync), `GET`/`PATCH /admin/users` (role, blokace; nikdy nelze odebrat posledního aktivního admina, `409 last_admin`; blokace zavře otevřené SSE), `GET /admin/devices`, `DELETE /admin/devices/{id}`. Export a úklid (`/admin/export`, `/admin/cleanup`) patří do etapy 7. Stránky administrace jsou na `/admin/`, CSP bez inline kódu, texty cs/en.
 
 ## Etapy
 1. **Základ:** monorepo, Fastify, config, Drizzle schéma a migrace, `/health`, CI, Docker.

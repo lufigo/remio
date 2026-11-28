@@ -14,6 +14,7 @@
 - [ ] Uživatel prochází zapsané specifikace (SYNC.md, DATA-MODEL.md schválen, SERVER.md, api/openapi.yaml). Nic z nich není implementované.
 
 ### Další kroky
+0. Webový klient dopsat podle `design/artifact/`: značky, sdílení a členové, přílohy, podúkoly, opakování, hledání, koš, nastavení, tmavý režim; přepsat administraci do Svelte.
 1. Uživatel projde `docs/SYNC.md`, `docs/SERVER.md` a `api/openapi.yaml` a potvrdí návrhy (tokeny, přidání člena bez potvrzení, web cookie).
 2. Doladit detaily: pravidla předběžné připomínky u opakování, úrovně priority, `repeat_rule` formát (viz DATA-MODEL.md).
 3. Založit server (etapa 1: monorepo, Fastify, config, Drizzle schéma, `/health`, Docker).
@@ -23,6 +24,7 @@
 7. Design doplnit podle design skillu od uživatele, až ho pošle (tmavé varianty Android obrazovek, iPad layout jako primární).
 
 ### Poslední milníky
+- 2026-11-28 – Etapa 6: `/admin/*`, cookie přihlášení webu, stránky administrace a první řez webového klienta (Svelte 5 + Vite, D-041): přihlášení, seznamy, chytré seznamy, úkoly, detail, živé aktualizace přes SSE. Zbývá značky, členové, přílohy, opakování, podúkoly, hledání, koš, nastavení
 - 2026-11-28 – Etapa 5 serveru (okamžitost) napsaná: SSE `/sync/events`, tichý push APNs/FCM s throttlingem, upozornění na přiřazení, plánovač; push proti skutečným službám neověřen
 - 2026-11-28 – Etapa 4 serveru (sdílení a přílohy) napsaná: členové seznamů, hledání uživatelů, přílohy na disk s kontrolou SHA-256, 41 testů
 - 2026-11-28 – Etapa 3 serveru (sync jádro) napsaná: push/pull, HLC po polích, tombstony, idempotence, simulátor klientů s orákulem (31 testů)
@@ -59,6 +61,7 @@
 - D-031 – Datový model Postgres
 - D-032 až D-034 – Fastify, Drizzle, Node.js + pnpm
 - D-035 – Jediné datum úkolu, bez termínu
+- D-041 – Web: Svelte 5 + Vite + TypeScript
 - D-040 – iPad primární pro vzhled a rozložení, pořadí klientů dle D-019
 - D-037 – Plný resync nevzkřísí smazané záznamy
 - D-038 – NLP, widgety, share extension a přílohy do v1.1

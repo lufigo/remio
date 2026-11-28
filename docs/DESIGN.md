@@ -23,7 +23,7 @@ flowchart LR
 | Komponenta | Odpovědnost | Technologie |
 |---|---|---|
 | server | API, sync, auth, push, úklid | TypeScript, Node.js LTS, Fastify, Zod, Drizzle, OpenAPI (viz [SERVER.md](SERVER.md)) |
-| web | Plný klient a administrace | TypeScript _(framework doplnit)_ |
+| web | Plný klient a administrace | Svelte 5 + Vite + TypeScript (D-041); administrace je zatím prostý JS (`web/public/admin`) |
 | apple | iPad, iPhone, Mac, widgety, share extension | SwiftUI, lokální DB _(doplnit)_ |
 | android | Android klient | Kotlin, Compose, Room? |
 | api | OpenAPI spec a generované klienty | OpenAPI |
@@ -74,7 +74,7 @@ Podrobný návrh tabulek je v [DATA-MODEL.md](DATA-MODEL.md), protokol syncu v [
 - Klíče APNs/FCM a OIDC secret jen v konfiguraci instance, ne v repu.
 
 ## Otevřené otázky návrhu
-- Web framework a lokální DB klientů (SwiftData/GRDB, Room).
+- Lokální DB klientů (SwiftData/GRDB, Room).
 - Pravidla předběžné připomínky u opakování.
 - Politika přijímání nových uživatelů z PocketID (schvalování, skupina) a ochrana prvního přihlášení.
 - Výchozí seznam a chování značek při rychlém zadání.
