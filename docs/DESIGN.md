@@ -1,0 +1,82 @@
+# remio – návrh řešení
+
+## Přehled architektury
+Server drží zdroj pravdy v Postgresu a vystavuje REST API + SSE. Každý klient má lokální databázi (offline-first) a synchronizuje změny na pozadí. Všechno jede přes HTTPS.
+
+```mermaid
+flowchart LR
+  A[Apple / Android / Windows klient<br/>lokální DB] <-->|HTTPS pull/push, SSE| B[Server TypeScript]
+  W[Web klient + admin<br/>online s cache] <-->|HTTPS| B
+  B --> C[(Postgres)]
+  B --> F[(Disk: přílohy)]
+  B -->|silent push| P[APNs / FCM]
+  A -->|OIDC PKCE| I[PocketID]
+  B -->|ověření| I
+```
+
+## Vzhled (návrh)
+- Interaktivní návrh je v artefaktu [remio – návrh](https://claude.ai/artifact/G7u6CY93djfNkSDHm5bFKc): stránka Android (Material 3, tmavý režim, dynamické barvy, sdílení, notifikace, alarm, nastavení) a stránka Web (aplikace a administrace, vychází z původního HTML). Původní prototyp je v `design/index.html`.
+- Pohyb podle pravidel Emil Kowalski: křivky `ease-out`, doby pod 300 ms, `:active scale(.97)`, bez animace u klávesových zkratek, hover jen na myši, respekt k reduced-motion. Tabulka je v `design/index.html`.
+- Web a Apple klienty sdílejí vizuální řeč (dlaždice smart seznamů, barvy seznamů, světlý Apple styl), Android používá Material 3 s dynamickými barvami (D-027).
+
+## Komponenty
+| Komponenta | Odpovědnost | Technologie |
+|---|---|---|
+| server | API, sync, auth, push, úklid | TypeScript, Node.js LTS, Fastify, Zod, Drizzle, OpenAPI (viz [SERVER.md](SERVER.md)) |
+| web | Plný klient a administrace | TypeScript _(framework doplnit)_ |
+| apple | iPad, iPhone, Mac, widgety, share extension | SwiftUI, lokální DB _(doplnit)_ |
+| android | Android klient | Kotlin, Compose, Room? |
+| api | OpenAPI spec a generované klienty | OpenAPI |
+
+## Datový model (první náčrt)
+Podrobný návrh tabulek je v [DATA-MODEL.md](DATA-MODEL.md), protokol syncu v [SYNC.md](SYNC.md).
+
+- **User** – identita z PocketID, role admin/uživatel.
+- **Device** – zařízení uživatele, push token, refresh token.
+- **List** – název, barva, ikona, vlastník; členové (List↔User).
+- **Tag** – patří seznamu, název, barva.
+- **Task** – název, poznámky, datum a čas připomínky (floating), celodenní, naléhavé, vlajka, priorita, opakování + konec, předběžná připomínka, seznam, řešitel, nadřazený úkol (podúkol, jedna úroveň), pozice, stav splnění.
+- **TaskTag**, **Attachment** (metadata, soubor na disku), **CompletionHistory** (záznamy splnění opakovaných úkolů).
+- Každá entita má `updated_at` po polích, verzi/kurzor a `deleted_at` (tombstone).
+
+## Sync
+- Push: klient pošle frontu změn. Pull: klient stáhne změny od posledního kurzoru.
+- Konflikty: last-write-wins po polích (D-005).
+- Okamžitost: SSE na klientech v popředí, tichý push (APNs/FCM) na pozadí, ruční sync (pull-to-refresh, tlačítko).
+- Klient synchronizuje vyřízené jen za posledních 90 dní, starší na vyžádání (D-024).
+
+## Připomínky
+- Klient plánuje lokální notifikace z lokální DB (okno nejbližších kvůli limitu 64 na iOS).
+- Server push je záloha a probuzení syncu.
+- Naléhavé: iOS time-sensitive/critical, Android high-priority kanál s opakováním do potvrzení.
+- Celodenní: výchozí čas 9:00 (nastavitelné). Notifikace přiřazených úkolů dostane jen řešitel, jinak tvůrce.
+
+## Integrace
+| Systém | Směr | Způsob | Poznámka |
+|---|---|---|---|
+| PocketID | in | OIDC (PKCE) | server vymění za vlastní tokeny, první přihlášený je admin |
+| APNs | out | HTTP/2 | tichý push, klíč v konfiguraci |
+| FCM | out | HTTP v1 | tichý push, klíč v konfiguraci |
+
+## Tech stack
+- Server: TypeScript, Node.js LTS, pnpm, Fastify, Postgres, Drizzle, Zod, OpenAPI.
+- Klienti: nativně Swift (SwiftUI) a Kotlin (Compose), Windows později.
+
+## Nasazení a provoz
+- Self-hosted Docker, reverse proxy (např. Caddy) s Let's Encrypt, HTTP→HTTPS a HSTS.
+- Přílohy na disku serveru, limit ~25 MB/soubor, čtení jen přes autorizované API.
+- Zálohy: dokumentovaný `pg_dump` + přílohy na hostiteli; export z administrace.
+- Soft delete, fyzické smazání po 30 dnech včetně příloh.
+
+## Bezpečnost
+- Pouze TLS, bez pinningu a bez E2E (D-022). iOS ATS, Android cleartext vypnut.
+- Tokeny v Keychainu / Android Keystore. Autorizace podle členství v seznamu.
+- Klíče APNs/FCM a OIDC secret jen v konfiguraci instance, ne v repu.
+
+## Otevřené otázky návrhu
+- Web framework a lokální DB klientů (SwiftData/GRDB, Room).
+- Pravidla předběžné připomínky u opakování.
+- Politika přijímání nových uživatelů z PocketID (schvalování, skupina) a ochrana prvního přihlášení.
+- Výchozí seznam a chování značek při rychlém zadání.
+- Server push pro floating time (pásmo zařízení) a plánovač připomínek.
+- Import z Apple Reminders (aspoň jednorázový EventKit/CSV).

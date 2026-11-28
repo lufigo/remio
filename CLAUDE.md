@@ -1,0 +1,69 @@
+# remio
+
+@AGENTS.md
+
+> Účel a rozsah: [docs/PROJECT.md](docs/PROJECT.md) · Architektura: [docs/DESIGN.md](docs/DESIGN.md) · Sync: [docs/SYNC.md](docs/SYNC.md) · Datový model: [docs/DATA-MODEL.md](docs/DATA-MODEL.md) · Server: [docs/SERVER.md](docs/SERVER.md) · API: [api/openapi.yaml](api/openapi.yaml) · Rozhodnutí: [docs/decisions.md](docs/decisions.md) · Historie: [docs/history.md](docs/history.md)
+
+## Stav projektu
+
+**Aktualizováno:** 2026-11-28
+**Fáze:** Návrh funkcí, designu a techniky (před kódem)
+**Cíl fáze:** Uzavřít design a technické specifikace, pak založit server (etapa 1 v SERVER.md).
+
+### Rozpracováno
+- [ ] Uživatel prochází zapsané specifikace (SYNC.md, DATA-MODEL.md schválen, SERVER.md, api/openapi.yaml). Nic z nich není implementované.
+
+### Další kroky
+1. Uživatel projde `docs/SYNC.md`, `docs/SERVER.md` a `api/openapi.yaml` a potvrdí návrhy (tokeny, přidání člena bez potvrzení, web cookie).
+2. Doladit detaily: pravidla předběžné připomínky u opakování, úrovně priority, `repeat_rule` formát (viz DATA-MODEL.md).
+3. Založit server (etapa 1: monorepo, Fastify, config, Drizzle schéma, `/health`, Docker).
+4. Pak web a administrace, potom Android, Mac a iPad (D-019). Apple UI tablet-first (D-040).
+5. Rozhodnout otevřené: lokální DB klientů, politika přijímání nových uživatelů, výchozí seznam při rychlém zadání, server push pro floating time.
+6. Doplnit chybějící obrazovky návrhu: vyhledávání, archiv, tvorba seznamu, první spuštění se zadáním serveru, diagnostika připomínek, chybové stavy sync.
+7. Design doplnit podle design skillu od uživatele, až ho pošle (tmavé varianty Android obrazovek, iPad layout jako primární).
+
+### Poslední milníky
+- 2026-11-28 – Revize projektu (rizika, UX), zapsány D-035, D-037 až D-040
+- 2026-11-28 – Zapsána specifikace syncu, datový model schválen (D-028 až D-031), OpenAPI a server navrženy (D-032 až D-034)
+- 2026-11-28 – Hotový návrh designu: web, administrace a Android v artefaktu, původní HTML v `design/index.html`
+- 2026-11-28 – Dohodnut funkční a technický rámec (D-001 až D-027)
+
+### Důležité věci
+- Rozsah v1 je velký (sdílení, přiřazování, přirozený jazyk, widgety, share extension). Při plánování rozdělit na etapy.
+- iOS má limit 64 lokálních notifikací, klient plánuje jen okno nejbližších (server push jako záloha).
+- Repo je git (větev main), zatím bez commitu. Design je exportovaný do `design/artifact/`.
+- Rizika: spolehlivost připomínek (iOS 64 slotů, tichý push, Android baterie), sync ve třech jazycích (sdílené testovací vektory), auto-založení účtů z PocketID a první přihlášený jako admin.
+- Import z Apple Reminders zatím mimo plán (rozhodnout později).
+- Design je v artefaktu [remio – návrh](https://claude.ai/artifact/G7u6CY93djfNkSDHm5bFKc) (stránky Android a Web, soubory v scratchpadu session, nejsou v repu). Soubor `design/index.html` je jen původní prototyp webu.
+- Nepotvrzené návrhy v SERVER.md: access token 15 min a otáčený refresh token, členové do seznamu bez potvrzení, web přes cookie.
+- Místní účty a registrace přijdou později, tlačítko v administraci je zatím vypnuté se štítkem Brzy.
+
+### Klíčová platná rozhodnutí
+- D-001 – Offline-first klienty
+- D-002 – Nativní klienty (Swift, Kotlin)
+- D-003 – Backend TypeScript + Postgres
+- D-005 – Konflikty last-write-wins po polích
+- D-006 – Připomínky: lokální plánování + server push
+- D-009 – Floating time
+- D-014 – Sync pull/push podle kurzoru + SSE
+- D-017 – Auth OIDC PKCE přes PocketID, vlastní tokeny
+- D-022 – Pouze TLS
+- D-027 – Android dynamické barvy
+- D-028 až D-030 – Sync: HLC, UUIDv7, globální `seq`
+- D-031 – Datový model Postgres
+- D-032 až D-034 – Fastify, Drizzle, Node.js + pnpm
+- D-035 – Jediné datum úkolu, bez termínu
+- D-040 – iPad primární pro vzhled a rozložení, pořadí klientů dle D-019
+- D-037 – Plný resync nevzkřísí smazané záznamy
+- D-038 – NLP, widgety, share extension a přílohy do v1.1
+- D-039 – Požádat o Critical Alerts včas
+
+## Údržba dokumentace
+
+Tento projekt používá skill `project-docs`. Během práce:
+
+- Když s uživatelem **rozhodneme** něco, co ovlivní budoucí práci (technologie, architektura, datový model, rozsah, konvence), zapiš to hned do `docs/decisions.md` jako nové D-xxx a přidej odkaz do „Klíčová platná rozhodnutí“. Návrh, který uživatel nepotvrdil, není rozhodnutí.
+- Když **dokončíme milník**, zapiš ho do „Poslední milníky“.
+- Když narazíš na **riziko, bloker nebo dočasné řešení**, přidej ho do „Důležité věci“.
+- Nový příkaz nebo konvenci zapiš do `AGENTS.md`, změnu architektury do `docs/DESIGN.md`.
+- Na konci většího bloku práce (nebo když se uživatel loučí) nabídni `/project-docs sync`.

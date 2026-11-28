@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>remio – Dynamické barvy</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./m3.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width:1864px;height:1140px;box-sizing:border-box;padding:48px;background:#eceef3;font-family:Roboto,system-ui,sans-serif;color:#191c20;display:flex;flex-direction:column;gap:24px">
+  <div>
+    <h1 style="margin:0;font-size:32px;line-height:40px;font-weight:500">Dynamické barvy (Material You)</h1>
+    <p style="margin:8px 0 0;font-size:16px;line-height:24px;color:#43474f;max-width:900px">Na Androidu 12 a novějším si aplikace vezme paletu z tapety. Všechny barvy v návrhu jsou tokeny (primární, kontejnery, povrchy, obrysy), takže se mění jen paleta, ne rozložení. Na starších zařízeních a při vypnutém dynamickém režimu zůstává výchozí modrá. Barvy významu (Naplánované, Naléhavé, barvy seznamů) zůstávají pevné, aby se úkoly rozpoznaly napříč paletami.</p>
+  </div>
+  <div style="display:flex;gap:40px;align-items:flex-start">
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;align-items:center;gap:10px;font-size:14px;font-weight:500"><i style="width:20px;height:20px;border-radius:50%;background:#0a5dc2;display:block"></i>Tapeta: modrá (výchozí)</div>
+      <dc-import name="Main" theme="modrá" hint-size="412px,892px"></dc-import>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;align-items:center;gap:10px;font-size:14px;font-weight:500"><i style="width:20px;height:20px;border-radius:50%;background:#386a20;display:block"></i>Tapeta: zelená</div>
+      <dc-import name="Main" theme="zelená" hint-size="412px,892px"></dc-import>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;align-items:center;gap:10px;font-size:14px;font-weight:500"><i style="width:20px;height:20px;border-radius:50%;background:#6750a4;display:block"></i>Tapeta: fialová</div>
+      <dc-import name="Main" theme="fialová" hint-size="412px,892px"></dc-import>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;align-items:center;gap:10px;font-size:14px;font-weight:500"><i style="width:20px;height:20px;border-radius:50%;background:#9c4400;display:block"></i>Tapeta: oranžová</div>
+      <dc-import name="Main" theme="oranžová" hint-size="412px,892px"></dc-import>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1864,"height":1140}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

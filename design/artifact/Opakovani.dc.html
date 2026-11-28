@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>remio – Opakování</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./m3.css">
+<style>
+.rad{width:20px;height:20px;border-radius:50%;border:2px solid var(--on-sv);flex:none;display:grid;place-items:center}
+.rad.on{border-color:var(--p)}.rad.on::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--p)}
+</style>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="scr">
+  <div class="inset"></div>
+  <div class="bar" style="opacity:.6"><span class="ib"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></span><span class="ttl">Podrobnosti</span></div>
+  <div class="body" style="opacity:.6">
+    <div style="padding:8px 24px;font-size:28px;line-height:36px">Dobít O2</div>
+    <div class="grp"><div class="fr"><span class="tx">Opakování</span><span class="v">Každý rok</span></div></div>
+  </div>
+  <div class="scrim"></div>
+  <div class="sheet" style="padding-bottom:40px">
+    <div class="grab"></div>
+    <div style="padding:0 24px 4px;font-size:22px;line-height:28px">Opakování</div>
+    <div class="li" style="min-height:48px"><span class="rad"></span><span class="tx">Nikdy</span></div>
+    <div class="li" style="min-height:48px"><span class="rad"></span><span class="tx">Každý den</span></div>
+    <div class="li" style="min-height:48px"><span class="rad"></span><span class="tx">Každý týden</span></div>
+    <div class="li" style="min-height:48px"><span class="rad"></span><span class="tx">Každé 2 týdny</span></div>
+    <div class="li" style="min-height:48px"><span class="rad"></span><span class="tx">Každý měsíc</span></div>
+    <div class="li" style="min-height:48px;background:var(--sc)"><span class="rad on"></span><span class="tx">Každý rok</span></div>
+    <div class="li" style="min-height:48px"><svg class="ic" viewBox="0 0 24 24" style="color:var(--on-sv)"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span class="tx">Vlastní…</span></div>
+    <div class="sl" style="height:40px">Další výskyt</div>
+    <div style="padding:0 16px"><div class="seg"><span class="on"><span style="display:flex;gap:8px;align-items:center"><svg class="ic s" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Podle rozvrhu</span></span><span>Od splnění</span></div></div>
+    <p class="note" style="padding:8px 16px 0">Podle rozvrhu se termín nemění tím, kdy úkol splníš. Od splnění se počítá od dne, kdy jsi úkol odškrtl.</p>
+    <div class="sl" style="height:40px">Konec</div>
+    <div style="padding:0 16px"><div class="seg"><span class="on"><span style="display:flex;gap:8px;align-items:center"><svg class="ic s" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Nikdy</span></span><span>Ke dni</span><span>Po počtu</span></div></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;padding:16px 16px 0"><span class="btn text">Zrušit</span><span class="btn fill">Hotovo</span></div>
+  </div>
+  <div class="gesture" style="position:absolute;left:0;right:0;bottom:0"><i></i></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

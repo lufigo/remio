@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>remio – Sdílený seznam, členové</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./m3.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="scr">
+  <div class="inset"></div>
+  <div class="bar">
+    <span class="ib"><svg class="ic" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></span>
+    <span class="ttl">Sdílení seznamu</span>
+  </div>
+  <div class="body">
+    <div style="display:flex;align-items:center;gap:16px;padding:8px 24px 16px">
+      <span class="cir40" style="background:#1b8a3d;width:56px;height:56px"><svg class="ic" viewBox="0 0 24 24" style="width:28px;height:28px"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></span>
+      <div><div style="font-size:24px;line-height:32px">Práce</div><div style="font-size:14px;line-height:20px;color:var(--on-sv)">Sdíleno s 1 dalším uživatelem</div></div>
+    </div>
+    <div class="sl" style="height:36px;padding-bottom:4px">Členové</div>
+    <div class="grp">
+      <div class="li"><span class="avatar" style="width:40px;height:40px;font-size:16px;margin:0">F</span><span class="tx"><span class="h">Filip (ty)</span><span class="s">Vlastník</span></span></div>
+      <div class="li" style="border-top:1px solid rgba(195,198,207,.55)"><span class="avatar" style="width:40px;height:40px;font-size:16px;margin:0;background:#ffd9e2;color:#3e001d">J</span><span class="tx"><span class="h">Jana</span><span class="s">Člen · může upravovat</span></span><span class="ib" aria-label="Více"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5h.01M12 12h.01M12 19h.01" stroke-width="3"/></svg></span></div>
+    </div>
+    <div class="sl" style="height:36px;padding-bottom:4px">Pozvat</div>
+    <div class="tf" style="margin-top:8px;background:var(--surf)"><label style="background:var(--surf)">Hledat uživatele</label><span style="color:var(--on-s)">pe</span></div>
+    <div class="grp" style="margin-top:12px">
+      <div class="li"><span class="avatar" style="width:40px;height:40px;font-size:16px;margin:0;background:#dff0e0;color:#10381a">P</span><span class="tx"><span class="h">Petr</span><span class="s">Účet z PocketID</span></span><span class="btn tonal" style="height:32px;padding:0 16px">Pozvat</span></div>
+      <div class="li" style="border-top:1px solid rgba(195,198,207,.55)"><span class="avatar" style="width:40px;height:40px;font-size:16px;margin:0;background:#fff0d0;color:#3d2a00">P</span><span class="tx"><span class="h">Pavla</span><span class="s">Účet z PocketID</span></span><span class="btn tonal" style="height:32px;padding:0 16px">Pozvat</span></div>
+    </div>
+    <p class="note">Pozvat jde jen uživatele, kteří mají účet na tomto serveru. Všichni členové mohou přidávat, upravovat a plnit úkoly a přiřazovat je.</p>
+    <div class="sl" style="height:36px;padding-bottom:4px">Značky seznamu</div>
+    <div class="chips">
+      <span class="chip tag" style="--tb:#f1dcff;--tf:#6a1b9a">#software</span>
+      <span class="chip tag" style="--tb:#d8e6ff;--tf:#00419e">#klient</span>
+      <span class="chip" style="border-style:dashed"><svg class="ic s" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nová</span>
+    </div>
+    <div style="padding:24px 16px 0"><span class="btn" style="width:100%;border:1px solid var(--outline-v);color:var(--err)">Přestat sdílet</span></div>
+  </div>
+  <div class="gesture"><i></i></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

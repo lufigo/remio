@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>remio – Seznamy, tmavý režim</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./m3.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="scr dark">
+  <div class="inset"></div>
+  <div class="body">
+    <div class="search">
+      <span class="ib"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span>
+      <span>Hledat úkoly</span>
+      <span class="avatar">F</span>
+    </div>
+    <div class="grid">
+      <a class="tile" href="DnesDark.dc.html" style="--tbg:#14305c;--tfg:#d6e3ff;--tc:#3d82e0"><div class="t1"><span class="cir"><svg class="ic m" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><span class="n">3</span></div><span class="l">Dnes</span></a>
+      <a class="tile" href="DnesDark.dc.html" style="--tbg:#4d1f1b;--tfg:#ffdad6;--tc:#d9453c"><div class="t1"><span class="cir"><svg class="ic m" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><span class="n">5</span></div><span class="l">Naplánované</span></a>
+      <a class="tile" href="DnesDark.dc.html" style="--tbg:#2a2d34;--tfg:#e2e2e9;--tc:#6b6f78"><div class="t1"><span class="cir"><svg class="ic m" viewBox="0 0 24 24"><path d="M3.5 13l2.5-7.5h12l2.5 7.5v5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM3.5 13h5l1 2.5h5l1-2.5h5"/></svg></span><span class="n">6</span></div><span class="l">Vše</span></a>
+      <a class="tile" href="DnesDark.dc.html" style="--tbg:#4d1832;--tfg:#ffd9e2;--tc:#d9386f"><div class="t1"><span class="cir"><svg class="ic m" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 1.5M4 6l3-2.5M20 6l-3-2.5"/></svg></span><span class="n">1</span></div><span class="l">Naléhavé</span></a>
+      <a class="tile w" href="DnesDark.dc.html" style="--tbg:#26282e;--tfg:#e2e2e9;--tc:#6b6f78"><span class="cir"><svg class="ic m" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="l">Vyřízené</span><span class="n">418</span></a>
+    </div>
+    <div class="sl">Moje seznamy</div>
+    <a class="li" href="DnesDark.dc.html"><span class="cir40" style="background:#3d82e0"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg></span><span class="tx"><span class="h">Filip</span></span><span class="tr">3</span></a>
+    <a class="li" href="DnesDark.dc.html"><span class="cir40" style="background:#2e9e51"><svg class="ic" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></span><span class="tx"><span class="h">Práce</span><span class="s">Sdíleno s Janou</span></span><span class="tr"><svg class="ic m" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 19a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14a5 5 0 0 1 4 5"/></svg>1</span></a>
+    <a class="li" href="DnesDark.dc.html"><span class="cir40" style="background:#c46f00"><svg class="ic" viewBox="0 0 24 24"><path d="M3.5 13l2.5-7.5h12l2.5 7.5v5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM3.5 13h5l1 2.5h5l1-2.5h5"/></svg></span><span class="tx"><span class="h">Nákup</span></span><span class="tr">1</span></a>
+    <a class="li" href="DnesDark.dc.html"><span class="cir40" style="background:#9a4fd1"><svg class="ic" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></span><span class="tx"><span class="h">Filmy</span></span><span class="tr">1</span></a>
+    <div class="sl">Značky</div>
+    <div class="chips">
+      <span class="chip tag" style="--tb:#14305c;--tf:#a8c8ff">#live</span>
+      <span class="chip tag" style="--tb:#3d1f57;--tf:#e0b8ff">#software</span>
+      <span class="chip tag" style="--tb:#511a24;--tf:#ffb3bd">#vánoce</span>
+    </div>
+    <div class="sync" style="margin-top:16px"><i class="led"></i>Synchronizováno před chvílí<b>Synchronizovat</b></div>
+    <a class="fab" href="Rychle.dc.html"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nový úkol</a>
+  </div>
+  <div class="nav">
+    <a class="on" href="MainDark.dc.html"><span class="pill"><svg class="ic" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></span>Seznamy</a>
+    <a href="DnesDark.dc.html"><span class="pill"><svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>Dnes</a>
+    <a href="DnesDark.dc.html"><span class="pill"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg></span>Hledat</a>
+    <a href="Nastaveni.dc.html"><span class="pill"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span>Nastavení</a>
+  </div>
+  <div class="gesture"><i></i></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

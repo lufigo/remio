@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>remio – Přiřazení úkolu</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./m3.css">
+<style>
+.rad{width:20px;height:20px;border-radius:50%;border:2px solid var(--on-sv);flex:none;display:grid;place-items:center}
+.rad.on{border-color:var(--p)}.rad.on::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--p)}
+</style>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="scr">
+  <div class="inset"></div>
+  <div class="bar" style="opacity:.6"><span class="ib"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></span><span class="ttl">Podrobnosti</span></div>
+  <div class="body" style="opacity:.6">
+    <div style="padding:8px 24px;font-size:28px;line-height:36px">Odevzdat fakturu klientovi</div>
+    <div class="grp"><div class="fr"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg><span class="tx">Řešitel</span><span class="v">Jana</span></div></div>
+  </div>
+  <div class="scrim"></div>
+  <div class="sheet" style="padding-bottom:40px">
+    <div class="grab"></div>
+    <div style="padding:0 24px 8px;font-size:22px;line-height:28px">Přiřadit úkol</div>
+    <div class="li"><span class="rad"></span><span class="cir40" style="background:var(--sc3);color:var(--on-sv)"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg></span><span class="tx">Nikomu</span></div>
+    <div class="li"><span class="rad"></span><span class="avatar" style="width:40px;height:40px;font-size:16px;margin:0">F</span><span class="tx"><span class="h">Filip</span><span class="s">Ty</span></span></div>
+    <div class="li" style="background:var(--sc)"><span class="rad on"></span><span class="avatar" style="width:40px;height:40px;font-size:16px;margin:0;background:#ffd9e2;color:#3e001d">J</span><span class="tx"><span class="h">Jana</span><span class="s">Člen seznamu Práce</span></span></div>
+    <p class="note" style="padding:12px 24px 0">Připomínku dostane jen řešitel. Jana dostane jednorázové oznámení o přiřazení. Bez přiřazení zazní připomínka tomu, kdo úkol vytvořil.</p>
+    <div style="display:flex;justify-content:flex-end;gap:8px;padding:16px 16px 0"><span class="btn text">Zrušit</span><span class="btn fill">Přiřadit</span></div>
+  </div>
+  <div class="gesture" style="position:absolute;left:0;right:0;bottom:0"><i></i></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

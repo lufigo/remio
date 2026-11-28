@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>remio – Nastavení</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./m3.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="scr">
+  <div class="inset"></div>
+  <div class="body">
+    <div class="lg" style="padding-top:8px"><h1>Nastavení</h1></div>
+    <div class="grp" style="margin-top:8px">
+      <div class="fr" style="min-height:72px"><span class="avatar" style="width:40px;height:40px;font-size:16px;margin:0">F</span><span class="tx">Filip<br><span class="s" style="color:var(--on-sv)">PocketID · remio.moje-domena.cz</span></span><span class="btn text">Odhlásit</span></div>
+    </div>
+    <div class="sl" style="height:36px;padding-bottom:4px">Synchronizace</div>
+    <div class="grp">
+      <div class="fr"><svg class="ic" viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 0-14-5.3L4 9M4 4v5h5M4 12a8 8 0 0 0 14 5.3L20 15M20 20v-5h-5"/></svg><span class="tx">Synchronizovat automaticky<br><span class="s" style="color:var(--on-sv)">Na pozadí a při změně na jiném zařízení</span></span><span class="sw on"></span></div>
+      <div class="fr"><svg class="ic" viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 0-14-5.3L4 9M4 4v5h5M4 12a8 8 0 0 0 14 5.3L20 15M20 20v-5h-5"/></svg><span class="tx">Synchronizovat teď<br><span class="s" style="color:var(--on-sv)">Naposledy před 2 minutami · žádné čekající změny</span></span></div>
+    </div>
+    <div class="sl" style="height:36px;padding-bottom:4px">Připomínky</div>
+    <div class="grp">
+      <div class="fr"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span class="tx">Čas celodenních připomínek</span><span class="v">9:00</span></div>
+      <div class="fr"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 1.5M4 6l3-2.5M20 6l-3-2.5"/></svg><span class="tx">Naléhavé alarmy<br><span class="s">Povoleno · přerušují tichý režim</span></span><svg class="ic m" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
+      <div class="fr"><svg class="ic" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg><span class="tx">Oznámení přiřazených úkolů</span><span class="sw on"></span></div>
+    </div>
+    <div class="sl" style="height:36px;padding-bottom:4px">Vzhled a jazyk</div>
+    <div class="grp">
+      <div class="fr"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.5s6 6.2 6 10.5a6 6 0 0 1-12 0C6 9.7 12 3.5 12 3.5z"/></svg><span class="tx">Dynamické barvy<br><span class="s" style="color:var(--on-sv)">Barvy podle tapety · Android 12+</span></span><span class="sw on"></span></div>
+      <div class="fr"><span class="tx">Motiv</span><span class="v">Podle systému</span></div>
+      <div class="fr"><span class="tx">Jazyk</span><span class="v">Čeština</span></div>
+    </div>
+  </div>
+  <div class="nav">
+    <a href="Main.dc.html"><span class="pill"><svg class="ic" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></span>Seznamy</a>
+    <a href="Dnes.dc.html"><span class="pill"><svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>Dnes</a>
+    <a href="Dnes.dc.html"><span class="pill"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg></span>Hledat</a>
+    <a class="on" href="Nastaveni.dc.html"><span class="pill"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span>Nastavení</a>
+  </div>
+  <div class="gesture"><i></i></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>remio – Notifikace</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./m3.css">
+<style>
+.ncard{background:rgba(250,251,255,.94);color:#191c20;border-radius:24px;padding:14px 16px 8px;margin:0 12px 6px}
+.ncard .src{display:flex;align-items:center;gap:8px;font-size:12px;line-height:16px;color:#43474f}
+.ncard .src i{width:18px;height:18px;border-radius:6px;background:#0a5dc2;display:grid;place-items:center;color:#fff}
+.ncard .t{font-size:16px;line-height:22px;font-weight:500;margin-top:6px}
+.ncard .x{font-size:14px;line-height:20px;color:#43474f}
+.ncard .acts{display:flex;gap:4px;margin:8px -8px 0}
+.ncard .acts span{padding:8px 12px;font-size:14px;font-weight:500;color:#0a5dc2}
+</style>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="scr" style="background:linear-gradient(170deg,#243b63 0%,#4b4f86 55%,#7a5a86 100%)">
+  <div class="inset"></div>
+  <div class="body">
+    <div style="text-align:center;color:#fff;padding-top:36px">
+      <div style="font-size:72px;line-height:80px;font-weight:400;letter-spacing:-.02em">8:45</div>
+      <div style="font-size:16px;line-height:24px;opacity:.9">sobota 28. listopadu</div>
+    </div>
+    <div style="margin-top:48px">
+      <div class="ncard" style="border:2px solid #ff9ab5">
+        <div class="src"><i><svg class="ic s" viewBox="0 0 24 24" style="width:12px;height:12px;stroke-width:2.6"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>remio · Naléhavé · teď</div>
+        <div class="t">Zavolat zubaři</div>
+        <div class="x">Dnes 9:00 · Filip</div>
+        <div class="acts"><span>Splnit</span><span>Odložit</span><span>Otevřít</span></div>
+      </div>
+      <div class="ncard">
+        <div class="src"><i><svg class="ic s" viewBox="0 0 24 24" style="width:12px;height:12px;stroke-width:2.6"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>remio · Předběžná připomínka · 8:44</div>
+        <div class="t">Odevzdat fakturu klientovi</div>
+        <div class="x">Za 1 hodinu · Práce · přiřadila Jana</div>
+        <div class="acts"><span>Splnit</span><span>Odložit</span></div>
+      </div>
+      <div class="ncard">
+        <div class="src"><i><svg class="ic s" viewBox="0 0 24 24" style="width:12px;height:12px;stroke-width:2.6"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>remio · Sdílený seznam · 8:10</div>
+        <div class="t">Jana ti přiřadila úkol</div>
+        <div class="x">Odevzdat fakturu klientovi</div>
+        <div style="height:8px"></div>
+      </div>
+    </div>
+    <div style="position:absolute;left:0;right:0;bottom:12px;text-align:center;color:rgba(255,255,255,.8);font-size:14px">Tichý režim zapnutý · naléhavé připomínky ho přerušují</div>
+  </div>
+  <div class="gesture"><i style="background:#fff"></i></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

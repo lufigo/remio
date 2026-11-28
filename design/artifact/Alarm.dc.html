@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>remio – Naléhavý alarm</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./m3.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="scr" style="background:#2a0a14;color:#ffe9ee">
+  <div class="inset"></div>
+  <div class="body" style="display:flex;flex-direction:column;align-items:center;padding:96px 32px 0;text-align:center">
+    <div style="width:96px;height:96px;border-radius:50%;background:#a8003f;display:grid;place-items:center;color:#fff"><svg class="ic" viewBox="0 0 24 24" style="width:48px;height:48px;stroke-width:1.8"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 1.5M4 6l3-2.5M20 6l-3-2.5"/></svg></div>
+    <div style="font-size:72px;line-height:80px;margin-top:32px;font-weight:400">9:00</div>
+    <div style="font-size:14px;line-height:20px;letter-spacing:.08em;text-transform:uppercase;color:#ffb3c6;margin-top:8px">Naléhavé</div>
+    <div style="font-size:32px;line-height:40px;margin-top:24px">Zavolat zubaři</div>
+    <div style="font-size:16px;line-height:24px;color:#e8c4cd;margin-top:8px">Filip · Ordinace zubaře, tel. v poznámce</div>
+  </div>
+  <div style="padding:0 24px 40px;display:flex;flex-direction:column;gap:12px">
+    <span class="btn" style="height:64px;border-radius:32px;background:#ffd9e2;color:#3e001d;font-size:18px">Splnit</span>
+    <span class="btn" style="height:56px;border-radius:28px;background:rgba(255,255,255,.12);color:#ffe9ee;font-size:16px">Odložit o 10 minut</span>
+    <div style="text-align:center;font-size:12px;line-height:16px;color:#c79aa6;margin-top:4px">Alarm se opakuje každé 2 minuty, dokud ho nepotvrdíš.</div>
+  </div>
+  <div class="gesture"><i style="background:#fff"></i></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

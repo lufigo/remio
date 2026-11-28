@@ -1,0 +1,325 @@
+# Rozhodnutí
+
+Lehké ADR, append-only. Nic se nemaže – staré rozhodnutí se označí „Nahrazeno D-xxx“. Číslování je sekvenční a nemění se.
+
+Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve stavu Platné.
+
+## D-001 – Offline-first klienty
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Připomínky musí fungovat bez sítě.
+- **Rozhodnutí:** Každý nativní klient má lokální DB a synchronizuje na pozadí.
+- **Alternativy:** Online-only s cache (zamítnuto, nefunguje bez sítě).
+- **Důsledky:** Sync s tombstony, verzemi a konflikty je jádro systému.
+
+## D-002 – Nativní klienty
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Pocit jako Apple Reminders, notifikace, widgety.
+- **Rozhodnutí:** SwiftUI pro iPad/iPhone/Mac (společný kód), Kotlin/Compose pro Android, Windows později zvlášť.
+- **Alternativy:** Flutter/Tauri/React Native, PWA.
+- **Důsledky:** Dvě až tři kódové základny, generované API klienty (D-020).
+
+## D-003 – Backend TypeScript + Postgres
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Server a webová administrace.
+- **Rozhodnutí:** TypeScript (Hono nebo Fastify) s Postgresem.
+- **Alternativy:** Go, jiné frameworky.
+- **Důsledky:** Hono vs Fastify dořešit při startu serveru.
+
+## D-004 – Sdílení seznamů od v1
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Screenshot ukazuje sdílené seznamy.
+- **Rozhodnutí:** Seznam má vlastníka a členy; všichni členové upravují; úkol lze přiřadit členovi. Bez jemnějších rolí.
+- **Alternativy:** Jen soukromá data; role vlastník/editor/čtenář.
+- **Důsledky:** Oprávnění podle členství, větší rozsah v1.
+
+## D-005 – Konflikty: last-write-wins po polích
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Stejný úkol se může offline změnit na dvou zařízeních.
+- **Rozhodnutí:** Každé pole má vlastní časovou značku, vyhraje pozdější.
+- **Alternativy:** CRDT.
+- **Důsledky:** Poznámky se při souběžné editaci neslučují, vyhraje poslední.
+
+## D-006 – Připomínky: lokální plánování + server push
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Spolehlivost připomínek.
+- **Rozhodnutí:** Primárně lokální notifikace z lokální DB, server push (APNs/FCM) jako záloha a probuzení syncu.
+- **Alternativy:** Jen lokální, jen server push.
+- **Důsledky:** iOS limit 64 notifikací, klient plánuje okno nejbližších.
+
+## D-007 – Self-hosted pro malý okruh
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Určení a provoz.
+- **Rozhodnutí:** Jedna instance v Dockeru pro autora a jeho okruh, uživatelé z PocketID. Registrace a lokální účty později.
+- **Alternativy:** Veřejná multi-tenant služba.
+- **Důsledky:** Bez limitů, plateb a škálování.
+
+## D-008 – Přílohy na disku serveru
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Úložiště příloh.
+- **Rozhodnutí:** Soubory na disku/volume, metadata v Postgresu, limit ~25 MB, čtení přes autorizované API.
+- **Alternativy:** S3/MinIO.
+- **Důsledky:** Zálohy musí zahrnout přílohy.
+
+## D-009 – Floating time a celodenní připomínky
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Připomínka je primární, termín volitelný.
+- **Rozhodnutí:** Čas je místní bez pásma. Celodenní připomínka zazní ve výchozí hodinu 9:00 (nastavitelné) a po termínu jde jako prošlá. Ruční pořadí úkolů v seznamu.
+- **Alternativy:** Absolutní UTC + ruční pásmo; automatické řazení.
+- **Důsledky:** Ruční pásmo se nedělá; pozice úkolů se synchronizují.
+
+## D-010 – Opakování se volí u každého úkolu
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Sémantika dalšího výskytu.
+- **Rozhodnutí:** U úkolu přepínač „podle rozvrhu / od splnění“. Opakování neklonuje úkol, posune termín a zapíše splnění do historie (D-024).
+- **Alternativy:** Jen pevný rozvrh.
+- **Důsledky:** Více logiky a UI, nutné testy.
+
+## D-011 – Naléhavé je hlasitý alarm
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Odpovídá budíku v Apple Reminders.
+- **Rozhodnutí:** iOS time-sensitive/critical, Android high-priority kanál s opakováním do potvrzení.
+- **Alternativy:** Jen vizuální značka.
+- **Důsledky:** iOS vyžaduje zvláštní oprávnění.
+
+## D-012 – Pole úkolu a smart seznamy ve v1
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Rozsah modelu.
+- **Rozhodnutí:** Podúkoly (jedna úroveň), předběžná připomínka, vlajka, priorita, poznámky s URL, přílohy. Smart seznamy Dnes, Naplánované, Vše, Naléhavé, Vyřízené.
+- **Alternativy:** Užší rozsah.
+- **Důsledky:** Model v DESIGN.md.
+
+## D-013 – Značky patří seznamu a mají barvy
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Značky versus sdílení.
+- **Rozhodnutí:** Spravované značky s barvou patří seznamu; boční panel slučuje značky stejného názvu napříč seznamy.
+- **Alternativy:** Značky uživatele; volné hashtagy.
+- **Důsledky:** Při přesunu úkolu mezi seznamy se značky mapují podle názvu.
+
+## D-014 – Sync: pull/push podle kurzoru + SSE a push
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Automatický i ruční sync.
+- **Rozhodnutí:** REST push/pull s kurzorem, SSE a tichý push pro okamžité změny, ruční vynucení (pull-to-refresh, tlačítko).
+- **Alternativy:** WebSocket.
+- **Důsledky:** Jednotný protokol pro všechny klienty.
+
+## D-015 – Soft delete a úklid po 30 dnech
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Mazání a obnova.
+- **Rozhodnutí:** Tombstone s obnovením, po 30 dnech fyzické smazání včetně příloh.
+- **Alternativy:** Tombstone bez koše.
+- **Důsledky:** Úklidová úloha na serveru.
+
+## D-016 – Administrace a webový klient
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Rozsah webu.
+- **Rozhodnutí:** Web je plný klient online s cache plus administrace: uživatelé, stav systému a zálohy, správa zařízení.
+- **Alternativy:** Plně offline PWA.
+- **Důsledky:** Jedna implementace syncu méně.
+
+## D-017 – Auth: OIDC PKCE přes PocketID, vlastní tokeny
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Přihlášení nativních klientů a budoucí lokální účty.
+- **Rozhodnutí:** Systémový prohlížeč, PKCE, server vydá vlastní access a refresh token po zařízení. První přihlášený je admin.
+- **Alternativy:** Přímé tokeny PocketID.
+- **Důsledky:** Lokální účty a registrace se přidají bez změny klientů.
+
+## D-018 – Rozšíření ve v1
+- **Datum:** 2026-11-28
+- **Stav:** Částečně nahrazeno D-038
+- **Kontext:** Pohodlí zadávání.
+- **Rozhodnutí:** Rychlé zadání přirozeným jazykem (česky), widgety, share extension. Import z Apple Reminders zatím ne.
+- **Alternativy:** Užší v1.
+- **Důsledky:** Velký rozsah, plánovat po etapách.
+
+## D-019 – Pořadí klientů
+- **Datum:** 2026-11-28
+- **Stav:** Platné (D-036 zrušeno, viz D-040)
+- **Kontext:** Plán dodávky.
+- **Rozhodnutí:** Server a web, potom Android, Mac a iPad (podle zadání uživatele), Windows později.
+- **Alternativy:** Apple dříve (iPad je primární zařízení).
+- **Důsledky:** iPad až poslední, přesto primární; při plánování to připomenout.
+
+## D-020 – OpenAPI jako kontrakt, monorepo
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Typová shoda mezi třemi platformami.
+- **Rozhodnutí:** OpenAPI ze Zod schémat, generované Swift a Kotlin klienty, jedno monorepo.
+- **Alternativy:** Ručně psané klienty.
+- **Důsledky:** Generátor v build procesu.
+
+## D-021 – Push přes APNs a FCM
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Záloha připomínek a probuzení syncu.
+- **Rozhodnutí:** Uživatel má nebo pořídí Apple Developer účet a Firebase projekt; klíče v konfiguraci instance.
+- **Alternativy:** Jen lokální notifikace.
+- **Důsledky:** Klíče nikdy do repa.
+
+## D-022 – Pouze TLS
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Spojení klient–server musí být šifrované.
+- **Rozhodnutí:** Jen HTTPS (TLS 1.2+, lépe 1.3) za reverse proxy, HSTS, iOS ATS a Android bez cleartextu. Bez pinningu, bez šifrování dat v klidu a bez E2E.
+- **Alternativy:** Pinning, šifrování disku/DB, E2E.
+- **Důsledky:** E2E by zlomilo web, sdílení a serverové hledání.
+
+## D-023 – Notifikace přiřazených úkolů
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Sdílené seznamy.
+- **Rozhodnutí:** Připomínku dostane jen řešitel, bez přiřazení tvůrce. Změna přiřazení pošle jednorázovou notifikaci novému řešiteli; notifikace přiřazených jdou vypnout v nastavení.
+- **Alternativy:** Všichni členové.
+- **Důsledky:** Pravidlo je i v plánování lokálních notifikací.
+
+## D-024 – Vyřízené úkoly
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** 418 vyřízených úkolů a opakování.
+- **Rozhodnutí:** Archiv bez limitu s vyhledáváním; klienti synchronizují posledních 90 dní, starší na vyžádání. Opakování zapisuje historii splnění.
+- **Alternativy:** Automatické mazání po X dnech.
+- **Důsledky:** Pull API musí umět filtr podle stáří.
+
+## D-025 – Zálohy
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Obnova dat.
+- **Rozhodnutí:** Dokumentovaný `pg_dump` + přílohy na hostiteli; export z administrace (celý pro admina, vlastní data pro uživatele).
+- **Alternativy:** Plánované zálohy v aplikaci.
+- **Důsledky:** Návod v dokumentaci provozu.
+
+## D-026 – Název a lokalizace
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Pracovní název a jazyky.
+- **Rozhodnutí:** Název remio (pracovní), UI česky a anglicky s i18n od začátku.
+- **Alternativy:** Jen čeština.
+- **Důsledky:** České skloňování a plurály v překladech.
+
+## D-027 – Android: dynamické barvy (Material You)
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Uživatel chce, aby si Android klient bral barvy ze systému.
+- **Rozhodnutí:** Na Androidu 12+ paleta z tapety (`dynamicLightColorScheme` / `dynamicDarkColorScheme`), výchozí modrá na starších zařízeních nebo při vypnutí. Všechny barvy jsou tokeny, barvy významu (Naplánované, Naléhavé, barvy seznamů) zůstávají pevné.
+- **Alternativy:** Pevná značková paleta.
+- **Důsledky:** Přepínač „Dynamické barvy“ v Nastavení (výchozí zapnuto); návrh v artefaktu Android (artboard Dynamické barvy).
+
+## D-028 – Časová značka změn: HLC
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Konflikty po polích (D-005) potřebují řazení odolné proti nepřesným hodinám zařízení.
+- **Rozhodnutí:** Hybridní logické hodiny (HLC) u každého pole a tombstonu. Server odmítne značky víc než 5 minut v budoucnosti.
+- **Alternativy:** Čas serveru při přijetí (offline změna by prohrála jen kvůli pozdějšímu syncu), čas klienta.
+- **Důsledky:** Implementace HLC na všech třech platformách, testy řazení.
+
+## D-029 – ID záznamů: UUIDv7 z klienta
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Záznamy vznikají offline.
+- **Rozhodnutí:** Klient generuje UUIDv7, push je idempotentní (`change_id`).
+- **Alternativy:** Číselná ID ze serveru s mapováním.
+- **Důsledky:** Žádné mapování ID, bezpečné opakování odeslání.
+
+## D-030 – Kurzor syncu: globální čítač změn
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Stahování změn u sdílených seznamů.
+- **Rozhodnutí:** Server drží rostoucí `seq`, klient si pamatuje poslední. Pull vrací jen záznamy z dostupných seznamů. Při přidání do seznamu se navýší `seq` jeho záznamům.
+- **Alternativy:** Kurzor zvlášť pro každý seznam.
+- **Důsledky:** Kurzor starší než 30 dní vyžaduje plný resync (`410 cursor_expired`). Specifikace v `docs/SYNC.md`.
+
+## D-031 – Datový model Postgres
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Návrh tabulek pro server a sync.
+- **Rozhodnutí:** Schváleno podle `docs/DATA-MODEL.md`: společná sync pole (`id`, `seq`, `hlc jsonb`, tombstone), čas připomínky jako `remind_date` + `remind_time` bez pásma, opakování jako vlastní JSON (`repeat_rule`), značky úkolu jako záznamy `task_tag`, oprávnění přes `list_members`, e-mail se neukládá.
+- **Alternativy:** RRULE místo vlastního JSON, `hlc` ve zvláštních sloupcích.
+- **Důsledky:** Otevřené zůstávají osobní pořadí seznamů a nástroj pro migrace (rozhodnout při startu serveru).
+
+## D-032 – HTTP framework: Fastify
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** D-003 nechal výběr mezi Hono a Fastify.
+- **Rozhodnutí:** Fastify se Zod schématy (OpenAPI přes fastify-zod-openapi).
+- **Alternativy:** Hono.
+- **Důsledky:** Specifikace serveru v `docs/SERVER.md`, kontrakt v `api/openapi.yaml`.
+
+## D-033 – DB vrstva: Drizzle ORM
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Přístup k Postgresu a migrace.
+- **Rozhodnutí:** Drizzle ORM a drizzle-kit migrace (typované schéma, SQL migrace, surový SQL pro sync dotazy).
+- **Alternativy:** Kysely, surový SQL.
+- **Důsledky:** Schéma v `server/src/db/schema.ts` podle DATA-MODEL.md.
+
+## D-034 – Runtime: Node.js LTS + pnpm
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Provoz self-hosted v Dockeru a monorepo.
+- **Rozhodnutí:** Node.js LTS a pnpm workspaces.
+- **Alternativy:** Bun.
+- **Důsledky:** Build do `dist`, vývoj přes `tsx`.
+
+## D-035 – Jediné datum úkolu, bez termínu
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Model měl datum připomínky i volitelný termín, ale návrh UI termín nikde nenabízí a uživatel by je nerozlišil.
+- **Rozhodnutí:** Úkol má jen datum a čas připomínky (`remind_date` + `remind_time`). `due_date` se z v1 vyřazuje. „Po termínu“ znamená prošlá připomínka.
+- **Alternativy:** Ponechat termín jako druhé datum.
+- **Důsledky:** Odstraněno z DATA-MODEL.md a PROJECT.md. Případný termín později jako nové pole.
+
+## D-036 – Pořadí klientů (nahrazuje D-019)
+- **Datum:** 2026-11-28
+- **Stav:** Zrušeno D-040 (vzniklo nedorozuměním, „iPad primární“ se týká vzhledu, ne pořadí dodávky)
+- **Kontext:** iPad je primární zařízení, ale byl poslední. Sync a připomínky je potřeba ověřit na něm včas a produkt používat denně.
+- **Rozhodnutí:** Server a web, hned potom tenký iPad klient (seznamy, úkoly, sync, lokální připomínky), pak Android, potom Mac.
+- **Alternativy:** Pořadí z D-019.
+- **Důsledky:** Sync a připomínky se testují na primárním zařízení dříve. Před iPadem je nutné rozhodnout lokální DB klienta.
+
+## D-037 – Plný resync nevzkřísí smazané záznamy
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Po `410 cursor_expired` by klient nahráním všech neznámých lokálních záznamů vrátil záznamy, které jiné zařízení smazalo a server už odstranil.
+- **Rozhodnutí:** Klient po plném resyncu nahraje jen záznamy s nepotvrzenou změnou ve frontě. Ostatní, které server nezná, lokálně smaže.
+- **Alternativy:** Nahrát vše.
+- **Důsledky:** Klient musí odlišit frontu nepotvrzených změn od synchronizovaných dat. Test v simulátoru syncu.
+
+## D-038 – Odložení částí rozsahu do v1.1
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Rozsah v1 je velký pro jednoho vývojáře a přirozený jazyk vyžaduje tři implementace parseru.
+- **Rozhodnutí:** Do v1.1 se odkládá rychlé zadání přirozeným jazykem, widgety, share extension a přílohy. V1 je jádro: seznamy, úkoly, připomínky, sync, sdílení.
+- **Alternativy:** Vše ve v1 (D-018).
+- **Důsledky:** Etapa 4 v SERVER.md se zúží na sdílení, přílohy se přesunou za ni. Datový model příloh zůstává.
+
+## D-039 – Critical Alerts požádat včas
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Alarm přerušující tichý režim na iOS vyžaduje entitlement Critical Alerts, který Apple schvaluje ručně a bez záruky.
+- **Rozhodnutí:** Požádat o entitlement před začátkem iPad klienta. Bez schválení použít time-sensitive a v UI to říct.
+- **Alternativy:** Spoléhat jen na time-sensitive.
+- **Důsledky:** D-011 platí s tímto omezením. Opakování alarmu na iOS jde jen předplánovanými notifikacemi.
+
+## D-040 – iPad je primární pro vzhled a rozložení, pořadí klientů zůstává
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** „iPad primární“ znamenalo, že rozložení a vzhled se navrhují hlavně pro tablet, ne pro iPhone. Neznamenalo to přednost v pořadí dodávky.
+- **Rozhodnutí:** Apple UI se navrhuje tablet-first (víceúrovňový layout se sidebarem a detailem, jako web), iPhone je odvozená kompaktní varianta. Pořadí klientů zůstává podle D-019: web, Android, Mac, iPad.
+- **Alternativy:** iPad jako první dodaný klient (D-036).
+- **Důsledky:** Design iPad layoutu patří mezi vstupy před implementací Apple klienta. Web a Mac sdílejí rozložení. Ověření syncu a připomínek na iPadu přijde později, riziko řešit prototypem připomínek (iOS) dřív.

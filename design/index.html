@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>remio – návrh designu (web + Android)</title>
+<style>
+:root{
+  --bg:#f2f2f7; --surface:#fff; --ink:#1c1c1e; --muted:#6e6e73; --line:#e5e5ea; --fill:#f2f2f7;
+  --accent:#0071e3; --red:#d93a30; --orange:#ff9f0a; --green:#30d158; --purple:#bf5af2; --pink:#d92b50; --gray:#6b7785;
+  --ease-out:cubic-bezier(.23,1,.32,1);
+  --ease-in-out:cubic-bezier(.77,0,.175,1);
+  --ease-drawer:cubic-bezier(.32,.72,0,1);
+  --r-lg:18px; --r-md:12px; --r-sm:8px;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;
+  color:var(--ink);
+}
+*{box-sizing:border-box;margin:0}
+body{background:#e9e9ee;padding:32px 24px 80px;-webkit-font-smoothing:antialiased}
+h1{font-size:22px;letter-spacing:-.02em}
+.lead{color:var(--muted);font-size:14px;max-width:760px;margin:6px 0 28px;line-height:1.5}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:36px 0 12px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* ---------- pressable ---------- */
+.press{transition:transform 140ms var(--ease-out),background-color 140ms ease}
+.press:active{transform:scale(.97)}
+@media (hover:hover) and (pointer:fine){
+  .row:hover{background:#f7f7fa}
+  .side-item:hover{background:rgba(0,0,0,.05)}
+}
+
+/* ---------- switch ---------- */
+.sw{width:46px;height:28px;border-radius:99px;background:#e0e0e6;position:relative;flex:none;transition:background-color 200ms ease}
+.sw::after{content:"";position:absolute;left:2px;top:2px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform 220ms var(--ease-out)}
+.sw[aria-checked=true]{background:var(--accent)}
+.sw[aria-checked=true]::after{transform:translateX(18px)}
+
+/* ---------- web frame ---------- */
+.browser{background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.14),0 0 0 1px rgba(0,0,0,.06);overflow:hidden;max-width:1280px}
+.bar{height:38px;background:#f6f6f8;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:0 14px}
+.dot{width:11px;height:11px;border-radius:50%}
+.url{margin:0 auto;background:#fff;border:1px solid var(--line);border-radius:7px;font-size:12px;color:var(--muted);padding:3px 48px}
+.app{display:grid;grid-template-columns:280px minmax(0,1fr) 380px;height:720px}
+
+/* sidebar */
+.side{background:#f6f6f9;border-right:1px solid var(--line);padding:16px 14px;overflow:auto}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px;letter-spacing:-.02em;margin:2px 4px 14px}
+.logo{width:24px;height:24px;border-radius:7px;background:linear-gradient(145deg,#4da3ff,#0a6cff);display:grid;place-items:center;color:#fff}
+.logo svg{width:14px;height:14px;stroke-width:2.6}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{border-radius:var(--r-md);padding:10px 12px;color:#fff;text-align:left;display:flex;flex-direction:column;gap:14px;min-height:74px}
+.tile .top{display:flex;justify-content:space-between;align-items:center}
+.tile .n{font-size:24px;font-weight:700;letter-spacing:-.02em}
+.tile .t{font-size:13px;font-weight:600}
+.tile.span{grid-column:span 2;min-height:0;flex-direction:row;align-items:center;gap:10px;justify-content:space-between;padding:10px 12px}
+.tile[aria-current=true]{box-shadow:0 0 0 2px #fff,0 0 0 4px currentColor}
+.sec{font-size:12px;font-weight:600;color:var(--muted);margin:20px 6px 6px}
+.side-item{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:9px;width:100%;text-align:left;font-size:14px;font-weight:500}
+.side-item[aria-current=true]{background:rgba(0,0,0,.07)}
+.side-item .c{margin-left:auto;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.badge{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none}
+.badge svg{width:14px;height:14px;stroke-width:2.2}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 4px}
+.chip{background:var(--tc-bg,#e5e5ea);color:var(--tc,#3a3a3c);font-size:13px;font-weight:600;padding:5px 11px;border-radius:99px}
+.chip[aria-current=true]{box-shadow:0 0 0 2px var(--tc)}
+.sync{display:flex;align-items:center;gap:8px;margin:18px 6px 0;font-size:12px;color:var(--muted)}
+.sync .led{width:7px;height:7px;border-radius:50%;background:var(--green)}
+.sync button{margin-left:auto;color:var(--accent);font-weight:600;font-size:12px;padding:3px 6px;border-radius:6px}
+.sync.busy .led{animation:pulse 900ms ease-in-out infinite alternate;background:var(--orange)}
+@keyframes pulse{to{opacity:.35}}
+
+/* main */
+.main{padding:26px 28px;overflow:auto;position:relative}
+.head{display:flex;align-items:baseline;justify-content:space-between}
+.title{font-size:34px;font-weight:800;letter-spacing:-.03em}
+.count{font-size:34px;font-weight:800;letter-spacing:-.03em}
+.sub{color:var(--muted);font-size:13px;margin:2px 0 16px}
+.group{font-size:13px;font-weight:700;color:var(--muted);margin:18px 0 4px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.group.late{color:var(--red)}
+.row{display:flex;gap:12px;padding:10px 8px;border-bottom:1px solid var(--line);border-radius:10px;cursor:pointer;
+  transition:opacity 220ms ease,transform 260ms var(--ease-out),background-color 140ms ease}
+.row[aria-selected=true]{background:#eaf3ff}
+.row.leaving{opacity:0;transform:translateX(12px)}
+.chk{width:24px;height:24px;border-radius:50%;border:1.8px solid #c7c7cc;flex:none;margin-top:1px;position:relative;transition:border-color 160ms ease,background-color 160ms ease,transform 140ms var(--ease-out)}
+.chk:active{transform:scale(.9)}
+.chk svg{position:absolute;inset:3px;width:14px;height:14px;stroke:#fff;stroke-width:3;opacity:0;transform:scale(.7);transition:opacity 120ms ease,transform 200ms var(--ease-out)}
+.chk.on{background:var(--c,var(--accent));border-color:var(--c,var(--accent))}
+.chk.on svg{opacity:1;transform:scale(1)}
+.rb{min-width:0;flex:1}
+.rt{font-size:16px;line-height:1.3;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.rt .p{color:var(--accent);font-weight:700}
+.rt.done{color:var(--muted);text-decoration:line-through}
+.rm{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;color:var(--muted);font-size:13px;margin-top:3px}
+.rm span{display:inline-flex;align-items:center;gap:4px}
+.rm svg.i{width:14px;height:14px}
+.rm .late{color:var(--red)}
+.rm .urg{color:var(--pink);font-weight:600}
+.tag{color:var(--tc);font-weight:600}
+.av{width:20px;height:20px;border-radius:50%;background:#d1d1d6;color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center}
+.quick{position:sticky;bottom:0;margin-top:16px;background:#fff;padding-top:8px}
+.quick-in{display:flex;align-items:center;gap:10px;background:var(--fill);border-radius:12px;padding:11px 14px;color:var(--muted);font-size:14px}
+.quick-in kbd{margin-left:auto;font:inherit;font-size:11px;background:#fff;border-radius:5px;padding:1px 6px;border:1px solid var(--line)}
+.hint{font-size:12px;color:var(--muted);margin:8px 4px 0}
+.hint b{color:var(--ink);font-weight:600}
+
+/* detail */
+.detail{border-left:1px solid var(--line);background:#f6f6f9;overflow:auto;padding:16px 16px 28px}
+.detail.enter .card-stack{animation:slidein 240ms var(--ease-out)}
+@keyframes slidein{from{opacity:0;transform:translateX(14px)}}
+.d-title{background:#fff;border-radius:var(--r-lg);padding:14px 16px}
+.d-title input,.d-title textarea{width:100%;border:0;outline:0;font:inherit;background:none;resize:none}
+.d-title input{font-size:21px;font-weight:700;letter-spacing:-.02em;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.d-title textarea{font-size:14px;margin-top:10px;color:#3a3a3c;min-height:38px}
+.gl{font-size:12px;font-weight:600;color:var(--muted);margin:16px 8px 6px}
+.grp{background:#fff;border-radius:var(--r-lg);overflow:hidden}
+.fld{display:flex;align-items:center;gap:12px;padding:11px 16px;min-height:50px;font-size:15px;width:100%;text-align:left}
+.fld+.fld{border-top:1px solid var(--line)}
+.fld .ic{color:var(--muted)}
+.fld .v{margin-left:auto;color:var(--muted);display:flex;align-items:center;gap:6px;font-size:14px}
+.fld .sub2{display:block;font-size:12px;color:var(--accent);margin-top:1px}
+.fld .l{display:flex;flex-direction:column}
+.note{font-size:12px;color:var(--muted);margin:6px 10px 0;line-height:1.4}
+.sub-row{display:flex;gap:10px;align-items:center;padding:9px 16px;font-size:14px}
+.sub-row+.sub-row{border-top:1px solid var(--line)}
+.sub-row .chk{width:20px;height:20px;margin:0}
+.sub-row .chk svg{inset:2px;width:12px;height:12px}
+.att{display:flex;gap:8px;padding:12px 16px}
+.att i{width:62px;height:62px;border-radius:10px;background:linear-gradient(135deg,#d8e6ff,#f0e0ff);display:grid;place-items:center;color:var(--muted);font-style:normal;font-size:11px}
+.revealable{display:grid;grid-template-rows:1fr;transition:grid-template-rows 220ms var(--ease-out),opacity 200ms ease}
+.revealable>div{overflow:hidden}
+.revealable.off{grid-template-rows:0fr;opacity:0}
+
+/* ---------- android ---------- */
+.phones{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+.phone{width:340px;height:720px;border-radius:38px;background:#111;padding:9px;box-shadow:0 20px 60px rgba(0,0,0,.2)}
+.screen{width:100%;height:100%;border-radius:30px;background:#f6f6f9;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{height:30px;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font-size:12px;font-weight:600;flex:none}
+.gest{height:20px;flex:none;display:grid;place-items:center}
+.gest i{width:110px;height:4px;border-radius:9px;background:#1c1c1e;opacity:.85}
+.scr-body{flex:1;overflow:auto;padding:4px 16px 90px;position:relative}
+.a-title{font-size:30px;font-weight:800;letter-spacing:-.03em;margin:10px 0 12px}
+.search{display:flex;gap:10px;align-items:center;background:#e9e9ef;border-radius:99px;padding:11px 16px;color:var(--muted);font-size:14px;margin-bottom:14px}
+.a-list{background:#fff;border-radius:var(--r-lg);overflow:hidden;margin-top:6px}
+.a-list .side-item{padding:12px 14px;border-radius:0}
+.a-list .side-item+.side-item{border-top:1px solid var(--line)}
+.fab{position:absolute;right:16px;bottom:34px;height:56px;border-radius:18px;background:var(--accent);color:#fff;display:flex;align-items:center;gap:8px;padding:0 20px 0 16px;font-weight:600;font-size:15px;box-shadow:0 6px 16px rgba(0,0,0,.18)}
+.appbar{display:flex;align-items:center;gap:6px;padding:6px 10px 0}
+.appbar .back{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--accent)}
+.qa{position:absolute;left:12px;right:12px;bottom:26px;background:#fff;border-radius:20px;box-shadow:0 6px 24px rgba(0,0,0,.14);padding:12px 14px}
+.qa .in{font-size:15px;color:var(--muted);padding:4px 2px 10px}
+.qa .tools{display:flex;gap:8px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:6px;background:var(--fill);border-radius:99px;padding:7px 12px;font-size:13px;font-weight:600;color:#3a3a3c}
+.pill svg.i{width:15px;height:15px}
+.send{margin-left:auto;width:38px;height:38px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.32)}
+.sheet{position:absolute;left:0;right:0;bottom:0;top:70px;background:#f6f6f9;border-radius:28px 28px 0 0;overflow:auto;padding:10px 14px 30px}
+.sheet .grab{width:38px;height:5px;border-radius:9px;background:#c7c7cc;margin:0 auto 10px}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.sheet-head b{font-size:15px}
+.sheet-head button{color:var(--accent);font-weight:600;font-size:15px;padding:6px 8px}
+.phone .sheet.enter{animation:sheetup 320ms var(--ease-drawer)}
+@keyframes sheetup{from{transform:translateY(100%)}}
+
+/* ---------- spec ---------- */
+.spec{background:#fff;border-radius:14px;padding:22px 26px;max-width:1280px;box-shadow:0 1px 0 rgba(0,0,0,.05)}
+.spec table{border-collapse:collapse;width:100%;font-size:13.5px}
+.spec td,.spec th{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.spec th{color:var(--muted);font-weight:600;font-size:12px}
+.spec code{background:#f2f2f7;padding:1px 6px;border-radius:5px;font-size:12.5px}
+.sw-demo{display:flex;gap:8px;flex-wrap:wrap}
+.sw-demo i{width:38px;height:38px;border-radius:10px;display:block}
+
+@media (prefers-reduced-motion:reduce){
+  .row,.sw::after,.revealable,.chk svg{transition-duration:1ms}
+  .detail.enter .card-stack,.phone .sheet.enter{animation:fade 160ms ease}
+  @keyframes fade{from{opacity:0}}
+  .sync.busy .led{animation:none}
+}
+@media (max-width:1100px){.app{grid-template-columns:240px 1fr}.detail{display:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+ <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+ <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+ <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></symbol>
+ <symbol id="i-alarm" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 1.5M4 6l3-2.5M20 6l-3-2.5"/></symbol>
+ <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 11V9.5A3.5 3.5 0 0 1 7.5 6H19M16 3l3 3-3 3M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H5M8 21l-3-3 3-3"/></symbol>
+ <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></symbol>
+ <symbol id="i-hash" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14M10 4L8 20M16 4l-2 16"/></symbol>
+ <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
+ <symbol id="i-excl" viewBox="0 0 24 24"><path d="M12 5v9M12 19h.01"/></symbol>
+ <symbol id="i-clip" viewBox="0 0 24 24"><path d="M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.5-7.5"/></symbol>
+ <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></symbol>
+ <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+ <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+ <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+ <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+ <symbol id="i-updown" viewBox="0 0 24 24"><path d="M8 9l4-4 4 4M8 15l4 4 4-4"/></symbol>
+ <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></symbol>
+ <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3.5 13l2.5-7.5h12l2.5 7.5v5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM3.5 13h5l1 2.5h5l1-2.5h5"/></symbol>
+ <symbol id="i-sync" viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 0-14-5.3L4 9M4 4v5h5M4 12a8 8 0 0 0 14 5.3L20 15M20 20v-5h-5"/></symbol>
+ <symbol id="i-img" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/></symbol>
+ <symbol id="i-bell2" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0M18 3.5l2 2"/></symbol>
+</defs></svg>
+
+<h1>remio – návrh designu</h1>
+<p class="lead">Web a Android podle dohody (D-001 až D-026) a pravidel Emila Kowalskiho pro pohyb. Prototyp je interaktivní: odškrtávej úkoly, přepínej seznamy a otevírej detail. Obě platformy sdílejí stejná data a stejné tokeny. Pohyb najdeš na konci.</p>
+
+<h2>Web (desktop, třísloupcový)</h2>
+<div class="browser">
+  <div class="bar"><i class="dot" style="background:#ff5f57"></i><i class="dot" style="background:#febc2e"></i><i class="dot" style="background:#28c840"></i><span class="url">remio.moje-domena.cz</span></div>
+  <div class="app" id="web"></div>
+</div>
+
+<h2>Android (úvod · seznam s rychlým zadáním · detail)</h2>
+<div class="phones" id="phones"></div>
+
+<h2>Pohyb a tokeny</h2>
+<div class="spec">
+<table>
+<tr><th>Prvek</th><th>Pohyb</th><th>Proč</th></tr>
+<tr><td>Odškrtnutí úkolu</td><td>Kolečko 160 ms, fajfka <code>scale .7→1</code> 200 ms ease-out, řádek po 380 ms zmizí (<code>opacity + translateX</code> 220 ms)</td><td>Dělá se desítkykrát denně, pohyb je krátký a potvrzuje akci. Úkol neskáče, jen mizí.</td></tr>
+<tr><td>Tlačítka, dlaždice, řádky</td><td><code>:active scale(.97)</code>, 140 ms ease-out</td><td>Rozhraní „slyší“ dotyk.</td></tr>
+<tr><td>Přepínač</td><td>Knoflík <code>translateX</code> 220 ms, pozadí 200 ms. Pole pod přepínačem se rozbalí 220 ms</td><td>Přepínání je občasné, smí mít jemný pohyb.</td></tr>
+<tr><td>Detail na webu</td><td>Obsah vjede <code>translateX(14px)+opacity</code> 240 ms ease-out. Při změně úkolu se přehraje, při úpravě polí ne</td><td>Prostorová návaznost bez zbytečného zdržení.</td></tr>
+<tr><td>Detail na Androidu</td><td>Bottom sheet <code>translateY(100%)→0</code> 320 ms, křivka <code>cubic-bezier(.32,.72,0,1)</code></td><td>Křivka šuplíku jako u iOS, sheet je interruptible a dá se táhnout dolů.</td></tr>
+<tr><td>Klávesové zkratky (⌘K, N, Esc)</td><td>Bez animace</td><td>Opakují se stokrát denně, každá animace by zpomalovala.</td></tr>
+<tr><td>Hover</td><td>Jen v <code>@media (hover:hover) and (pointer:fine)</code></td><td>Na dotyku by hover „zasekl“ stav.</td></tr>
+<tr><td>Sync indikátor</td><td>Tečka pulzuje jen při syncu (opacity), jinak stojí</td><td>Stavová informace, ne dekorace.</td></tr>
+<tr><td>Reduced motion</td><td>Pohyb pryč, zůstává opacity</td><td>Přístupnost.</td></tr>
+<tr><td>Zakázáno</td><td><code>transition:all</code>, <code>ease-in</code>, <code>scale(0)</code>, animace nad 300 ms u běžných prvků, animace <code>height/margin</code></td><td>Pravidla Emil Kowalski.</td></tr>
+</table>
+<h2 style="margin-top:24px">Barvy seznamů a chytrých seznamů</h2>
+<div class="sw-demo">
+ <i style="background:var(--accent)" title="Dnes / akcent"></i><i style="background:var(--red)" title="Naplánované"></i><i style="background:#3a3a3c" title="Vše"></i><i style="background:var(--pink)" title="Naléhavé"></i><i style="background:var(--gray)" title="Vyřízené"></i>
+ <i style="background:var(--green)"></i><i style="background:var(--orange)"></i><i style="background:var(--purple)"></i>
+</div>
+<p class="note" style="margin-top:14px">Typografie: systémové písmo (SF na Apple, Roboto na Androidu, Segoe UI na Windows), titulky 34/800, text 16, meta 13. Rádiusy 8/12/18, mezery po 4 px. Světlý režim je hotový, tmavý přijde podle stejných tokenů. Android používá stejnou vizuální řeč, ne čistý Material, aby se klienti nelišili.</p>
+</div>
+
+<script>
+const svg=(n,c='')=>`<svg class="i ${c}"><use href="#i-${n}"/></svg>`;
+const LISTS=[
+ {id:'filip',n:'Filip',c:'#0071e3',ic:'user'},
+ {id:'prace',n:'Práce',c:'#30d158',ic:'list'},
+ {id:'nakup',n:'Nákup',c:'#ff9f0a',ic:'inbox'},
+ {id:'filmy',n:'Filmy',c:'#bf5af2',ic:'list'}];
+const TAGS=[{n:'live',c:'#0071e3',b:'#dcebff'},{n:'software',c:'#bf5af2',b:'#f1e1fb'},{n:'vánoce',c:'#e0364c',b:'#fde1e5'}];
+const SMART=[
+ {id:'today',n:'Dnes',c:'#0071e3',ic:'cal'},
+ {id:'sched',n:'Naplánované',c:'#d93a30',ic:'cal'},
+ {id:'all',n:'Vše',c:'#3a3a3c',ic:'inbox'},
+ {id:'urgent',n:'Naléhavé',c:'#d92b50',ic:'alarm'},
+ {id:'done',n:'Vyřízené',c:'#6b7785',ic:'check',span:1}];
+const PRIO={0:'Žádná',1:'Nízká',2:'Střední',3:'Vysoká'};
+let T=[
+ {id:1,t:'Dobít O2',list:'filip',d:'30.07.2027',time:'12:00',day:'later',rep:'Každý rok',end:'Neukončovat',early:'Žádná',prio:2,tags:['live'],urgent:false,flag:false,notes:'Kredit na SIM, https://o2.cz',sub:[],att:0},
+ {id:2,t:'Zavolat zubaři',list:'filip',d:'Dnes',time:'9:00',day:'today',rep:'Nikdy',end:'—',early:'15 minut před',prio:3,tags:[],urgent:true,flag:true,notes:'',sub:[],att:0},
+ {id:3,t:'Odevzdat fakturu klientovi',list:'prace',d:'Dnes',time:'16:00',day:'today',rep:'Každý měsíc',end:'Neukončovat',early:'1 hodinu před',prio:2,tags:['software'],urgent:false,flag:false,notes:'Číslo objednávky v e-mailu od Jany.',assignee:'Jana',sub:[{t:'Zkontrolovat částky',d:1},{t:'Vygenerovat PDF',d:1},{t:'Odeslat e-mailem',d:0}],att:1},
+ {id:4,t:'Filtr do kávovaru',list:'nakup',d:'Včera',time:'18:00',day:'late',rep:'Každé 3 měsíce',end:'Neukončovat',early:'Žádná',prio:0,tags:[],urgent:false,flag:false,notes:'',sub:[],att:0},
+ {id:5,t:'Dárek pro mámu',list:'filip',d:'24.12.2026',time:'',day:'later',rep:'Nikdy',end:'—',early:'1 den před',prio:1,tags:['vánoce'],urgent:false,flag:true,notes:'Nápady v příloze.',sub:[],att:2},
+ {id:6,t:'Dune: Part Two',list:'filmy',d:'',time:'',day:'none',rep:'Nikdy',end:'—',early:'Žádná',prio:0,tags:[],urgent:false,flag:false,notes:'',sub:[],att:0},
+ {id:7,t:'Vyměnit filtr v bazénu',list:'filip',d:'Dnes',time:'8:00',day:'today',rep:'Nikdy',end:'—',early:'Žádná',prio:0,tags:[],urgent:false,flag:false,done:true,notes:'',sub:[],att:0}
+];
+const S={sel:'today',open:2,sync:false,animateDetail:true};
+const L=id=>LISTS.find(l=>l.id===id), TG=n=>TAGS.find(t=>t.n===n);
+const filt=id=>T.filter(t=>{
+  if(id==='done')return t.done; if(t.done)return false;
+  if(id==='all')return true; if(id==='today')return t.day==='today'||t.day==='late';
+  if(id==='sched')return t.day!=='none'; if(id==='urgent')return t.urgent;
+  if(id.startsWith('tag:'))return t.tags.includes(id.slice(4));
+  return t.list===id;});
+const cnt=id=>filt(id).length;
+const sel=()=>SMART.find(s=>s.id===S.sel)||L(S.sel)||{n:'#'+S.sel.slice(4),c:(TG(S.sel.slice(4))||{}).c};
+
+function row(t,showList){
+  const lc=L(t.list).c;
+  const meta=[
+   t.d&&`<span class="${t.day==='late'?'late':''}">${t.d}${t.time?' '+t.time:''}</span>`,
+   t.rep!=='Nikdy'&&`<span>${svg('repeat')}${t.rep}</span>`,
+   t.urgent&&`<span class="urg">${svg('alarm')}Naléhavé</span>`,
+   t.flag&&`<span style="color:var(--orange)">${svg('flag')}</span>`,
+   t.sub.length&&`<span>${svg('list')}${t.sub.filter(s=>s.d).length}/${t.sub.length}</span>`,
+   t.att&&`<span>${svg('clip')}${t.att}</span>`,
+   ...t.tags.map(g=>`<span class="tag" style="--tc:${TG(g).c}">#${g}</span>`),
+   showList&&`<span>${L(t.list).n}</span>`,
+   t.assignee&&`<span class="av" title="${t.assignee}">${t.assignee[0]}</span>`].filter(Boolean).join('');
+  return `<div class="row" data-id="${t.id}" aria-selected="${S.open===t.id}">
+   <button class="chk ${t.done?'on':''}" style="--c:${lc}" data-chk="${t.id}" aria-label="Splnit">${svg('check')}</button>
+   <div class="rb"><div class="rt ${t.done?'done':''}">${t.prio?`<span class="p">${'!'.repeat(t.prio)}</span>`:''}${t.t}</div><div class="rm">${meta}</div></div></div>`;
+}
+function groups(id){
+  const items=filt(id); if(!items.length)return `<p class="sub" style="margin-top:28px">Tady je prázdno. Skvělé.</p>`;
+  const smart=['today','sched','all','urgent'].includes(id);
+  if(id==='today'){
+    const late=items.filter(t=>t.day==='late'), td=items.filter(t=>t.day==='today');
+    return (late.length?`<div class="group late">Po termínu</div>${late.map(t=>row(t,1)).join('')}`:'')+
+           (td.length?`<div class="group">Dnes</div>${td.map(t=>row(t,1)).join('')}`:'');
+  }
+  return items.map(t=>row(t,smart||id==='done')).join('');
+}
+
+function field(ic,label,val,extra=''){return `<div class="fld">${svg(ic,'ic')}<span class="l">${label}${extra}</span><span class="v">${val}${svg('updown')}</span></div>`}
+function sw(key,on){return `<button class="sw press" role="switch" aria-checked="${on}" data-sw="${key}" aria-label="${key}"></button>`}
+function detail(t){
+  if(!t)return `<div class="note" style="margin:40px 20px;text-align:center">Vyber úkol</div>`;
+  const hasD=!!t.d,hasT=!!t.time,l=L(t.list);
+  return `<div class="card-stack">
+  <div class="d-title"><input value="${t.t}" aria-label="Název"><textarea rows="2" placeholder="Poznámky a URL">${t.notes}</textarea></div>
+  <div class="gl">Datum a čas</div>
+  <div class="grp">
+    <div class="fld">${svg('cal','ic')}<span class="l">Datum${hasD?`<span class="sub2">${t.d}</span>`:''}</span><span class="v">${sw('d',hasD)}</span></div>
+    <div class="fld">${svg('clock','ic')}<span class="l">Čas${hasT?`<span class="sub2">${t.time}</span>`:''}</span><span class="v">${sw('time',hasT)}</span></div>
+    <div class="fld">${svg('alarm','ic')}<span class="l">Naléhavé</span><span class="v">${sw('urgent',t.urgent)}</span></div>
+  </div>
+  <p class="note">Naléhavé připomínky zazní jako alarm i při vypnutém zvuku, dokud je nepotvrdíš.</p>
+  <div class="gl">Opakování</div>
+  <div class="grp">${field('repeat','Opakování',t.rep)}${field('repeat','Konec',t.end)}${field('bell','Předběžná připomínka',t.early)}</div>
+  <div class="gl">Organizace</div>
+  <div class="grp">
+    <div class="fld">${svg('list','ic')}<span class="l">Seznam</span><span class="v"><i class="badge" style="width:12px;height:12px;background:${l.c}"></i>${l.n}${svg('updown')}</span></div>
+    <div class="fld">${svg('hash','ic')}<span class="l">Značky</span><span class="v">${t.tags.map(g=>`<span class="tag" style="--tc:${TG(g).c}">#${g}</span>`).join(' ')||'Žádné'}${svg('chev')}</span></div>
+    ${L(t.list).id!=='filmy'?field('user','Řešitel',t.assignee||'Já'):''}
+  </div>
+  <div class="grp" style="margin-top:12px">
+    <div class="fld">${svg('flag','ic')}<span class="l">Označit</span><span class="v">${sw('flag',t.flag)}</span></div>
+    ${field('excl','Priorita',PRIO[t.prio])}
+  </div>
+  ${t.sub.length?`<div class="gl">Podúkoly</div><div class="grp">${t.sub.map(s=>`<div class="sub-row"><span class="chk ${s.d?'on':''}" style="--c:${l.c}">${svg('check')}</span><span class="${s.d?'rt done':''}">${s.t}</span></div>`).join('')}<div class="sub-row" style="color:var(--accent)">${svg('plus')}Přidat podúkol</div></div>`:''}
+  <div class="gl">Přílohy</div>
+  <div class="grp">${t.att?`<div class="att">${Array.from({length:t.att},()=>`<i>${svg('img')}</i>`).join('')}</div>`:''}
+    <div class="fld" style="color:var(--accent)">${svg('img')}<span>Přidat přílohu…</span></div></div>
+  </div>`;
+}
+
+function sideHTML(){
+  return `<div class="brand"><span class="logo">${svg('check')}</span>remio</div>
+  <div class="tiles">${SMART.map(s=>`<button class="tile press ${s.span?'span':''}" style="background:${s.c};color:${s.c}" data-sel="${s.id}" aria-current="${S.sel===s.id}">
+    <span class="top" style="color:#fff">${svg(s.ic)}${s.span?'':`<span class="n">${cnt(s.id)}</span>`}</span><span class="t" style="color:#fff">${s.n}</span>${s.span?`<span class="n" style="color:#fff;font-size:20px">${cnt(s.id)}</span>`:''}</button>`).join('')}</div>
+  <div class="sec">Moje seznamy</div>
+  ${LISTS.map(l=>`<button class="side-item press" data-sel="${l.id}" aria-current="${S.sel===l.id}"><i class="badge" style="background:${l.c}">${svg(l.ic)}</i>${l.n}<span class="c">${cnt(l.id)}</span></button>`).join('')}
+  <div class="sec">Značky</div>
+  <div class="chips"><button class="chip press" style="--tc:#3a3a3c">Všechny značky</button>${TAGS.map(g=>`<button class="chip press" style="--tc:${g.c};--tc-bg:${g.b}" data-sel="tag:${g.n}" aria-current="${S.sel==='tag:'+g.n}">#${g.n}</button>`).join('')}</div>
+  <div class="sync ${S.sync?'busy':''}"><i class="led"></i><span>${S.sync?'Synchronizuji…':'Synchronizováno před chvílí'}</span><button data-sync>${S.sync?'':'Synchronizovat'}</button></div>`;
+}
+function mainHTML(){
+  const s=sel(),n=filt(S.sel).length,col=s.c||'#0071e3';
+  const doneCnt=T.filter(t=>t.done).length;
+  return `<div class="head"><div class="title" style="color:${col}">${s.n}</div><div class="count" style="color:${col}">${n}</div></div>
+  <div class="sub">${doneCnt} vyřízených${S.sel==='today'?' · pondělí 28. listopadu':''}</div>
+  ${groups(S.sel)}
+  <div class="quick"><div class="quick-in">${svg('plus')}Nový úkol – zkus „Dobít O2 zítra v 12 každý rok #live“<kbd>N</kbd></div><p class="hint">Chytré zadání rozpozná <b>datum</b>, <b>čas</b>, <b>opakování</b>, <b>#značku</b> a <b>!!</b> prioritu.</p></div>`;
+}
+function webHTML(){return `<aside class="side">${sideHTML()}</aside><main class="main">${mainHTML()}</main><aside class="detail ${S.animateDetail?'enter':''}">${detail(T.find(t=>t.id===S.open))}</aside>`}
+
+function androidHTML(){
+  const s=sel(),col=s.c||'#0071e3',t=T.find(x=>x.id===S.open);
+  const status=`<div class="status"><span>9:41</span><span>●●● 100 %</span></div>`,gest=`<div class="gest"><i></i></div>`;
+  const home=`<div class="phone"><div class="screen">${status}<div class="scr-body">
+    <div class="a-title">remio</div><div class="search">${svg('search')}Hledat</div>
+    <div class="tiles">${SMART.map(x=>`<button class="tile press ${x.span?'span':''}" style="background:${x.c}" data-sel="${x.id}">
+      <span class="top" style="color:#fff">${svg(x.ic)}${x.span?'':`<span class="n">${cnt(x.id)}</span>`}</span><span class="t" style="color:#fff">${x.n}</span>${x.span?`<span class="n" style="color:#fff;font-size:20px">${cnt(x.id)}</span>`:''}</button>`).join('')}</div>
+    <div class="sec">Moje seznamy</div>
+    <div class="a-list">${LISTS.map(l=>`<button class="side-item press" data-sel="${l.id}"><i class="badge" style="background:${l.c}">${svg(l.ic)}</i>${l.n}<span class="c">${cnt(l.id)}</span>${svg('chev')}</button>`).join('')}</div>
+    <div class="sync ${S.sync?'busy':''}" style="margin-top:16px"><i class="led"></i><span>${S.sync?'Synchronizuji…':'Synchronizováno'}</span><button data-sync>${S.sync?'':'Synchronizovat'}</button></div>
+    </div><button class="fab press">${svg('plus')}Nový úkol</button>${gest}</div></div>`;
+  const list=`<div class="phone"><div class="screen">${status}
+    <div class="appbar"><button class="back press">${svg('back')}</button><span style="color:var(--accent);font-weight:600">Seznamy</span></div>
+    <div class="scr-body" style="padding-top:0"><div class="head" style="margin:4px 0 8px"><div class="title" style="color:${col};font-size:32px">${s.n}</div><div class="count" style="color:${col};font-size:32px">${filt(S.sel).length}</div></div>
+    ${groups(S.sel)}</div>
+    <div class="qa"><div class="in">Nový úkol…</div><div class="tools"><span class="pill">${svg('cal')}Dnes</span><span class="pill">${svg('hash')}Značka</span><span class="pill">${svg('excl')}</span><button class="send press" aria-label="Přidat">${svg('plus')}</button></div></div>${gest}</div></div>`;
+  const det=`<div class="phone"><div class="screen">${status}
+    <div class="scr-body" style="padding-top:0;opacity:.9"><div class="a-title">${s.n}</div>${groups(S.sel)}</div>
+    <div class="scrim"></div>
+    <div class="sheet ${S.animateDetail?'enter':''}"><div class="grab"></div><div class="sheet-head"><button>Zrušit</button><b>Podrobnosti</b><button>Hotovo</button></div>${detail(t)}</div></div></div>`;
+  return home+list+det;
+}
+
+function render(){
+  document.getElementById('web').innerHTML=webHTML();
+  document.getElementById('phones').innerHTML=androidHTML();
+  S.animateDetail=false;
+}
+document.addEventListener('click',e=>{
+  const c=e.target.closest('[data-chk]');
+  if(c){e.stopPropagation();const t=T.find(x=>x.id==+c.dataset.chk);t.done=!t.done;
+    document.querySelectorAll(`[data-chk="${t.id}"]`).forEach(b=>{b.classList.toggle('on',t.done);b.closest('.row').querySelector('.rt').classList.toggle('done',t.done)});
+    setTimeout(()=>{document.querySelectorAll(`.row[data-id="${t.id}"]`).forEach(r=>r.classList.add('leaving'));setTimeout(render,230)},380);return}
+  const sw=e.target.closest('[data-sw]');
+  if(sw){const t=T.find(x=>x.id===S.open),k=sw.dataset.sw;
+    if(k==='urgent'||k==='flag')t[k]=!t[k]; if(k==='d')t.d=t.d?'':'Dnes'; if(k==='time')t.time=t.time?'':'12:00';
+    render();return}
+  const s=e.target.closest('[data-sel]'); if(s){S.sel=s.dataset.sel;const f=filt(S.sel)[0];S.open=f?f.id:null;S.animateDetail=true;render();return}
+  const r=e.target.closest('.row'); if(r){S.open=+r.dataset.id;S.animateDetail=true;render();return}
+  if(e.target.closest('[data-sync]')){S.sync=true;render();setTimeout(()=>{S.sync=false;render()},1400)}
+});
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&S.open){S.open=null;render()} });
+render();
+</script>
+</body>
+</html>

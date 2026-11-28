@@ -1,0 +1,413 @@
+openapi: 3.1.0
+info:
+  title: remio API
+  version: 0.1.0-draft
+  description: |
+    Návrh kontraktu. Zdroj pravdy budou Zod schémata na serveru (fastify-zod-openapi),
+    tento soubor se bude z nich exportovat (`pnpm api:export`) a z něj se generují klienti.
+    Vše jen přes HTTPS (D-022). Protokol syncu: docs/SYNC.md, model: docs/DATA-MODEL.md.
+servers:
+  - url: https://remio.example.cz/api/v1
+security:
+  - bearer: []
+tags:
+  - { name: auth }
+  - { name: me }
+  - { name: sync }
+  - { name: lists }
+  - { name: attachments }
+  - { name: admin }
+
+paths:
+  /health:
+    get:
+      summary: Stav serveru
+      security: []
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Health" } } } }
+
+  /auth/config:
+    get:
+      tags: [auth]
+      summary: Údaje pro přihlášení přes PocketID (issuer, client_id, scopes)
+      security: []
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AuthConfig" } } } }
+
+  /auth/token:
+    post:
+      tags: [auth]
+      summary: Výměna autorizačního kódu (PKCE) za tokeny remio
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/TokenRequest" } } }
+      responses:
+        "200": { description: Tokeny, content: { application/json: { schema: { $ref: "#/components/schemas/TokenResponse" } } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { description: Uživatel je zablokován, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /auth/refresh:
+    post:
+      tags: [auth]
+      summary: Obnovení access tokenu (refresh token se otáčí)
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [refresh_token], properties: { refresh_token: { type: string } } } } }
+      responses:
+        "200": { description: Nové tokeny, content: { application/json: { schema: { $ref: "#/components/schemas/TokenResponse" } } } }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: Odhlášení aktuálního zařízení
+      responses:
+        "204": { description: Odhlášeno }
+
+  /me:
+    get:
+      tags: [me]
+      summary: Přihlášený uživatel a jeho předvolby
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
+    patch:
+      tags: [me]
+      summary: Změna předvoleb (čas celodenních připomínek, oznámení přiřazených, jazyk)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/Prefs" } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
+
+  /me/devices:
+    get:
+      tags: [me]
+      summary: Moje přihlášená zařízení
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Device" } } } } }
+
+  /me/devices/{deviceId}:
+    delete:
+      tags: [me]
+      summary: Odhlásit zařízení
+      parameters: [{ $ref: "#/components/parameters/DeviceId" }]
+      responses:
+        "204": { description: Zařízení odhlášeno }
+
+  /me/devices/{deviceId}/push-token:
+    put:
+      tags: [me]
+      summary: Registrace push tokenu (APNs nebo FCM)
+      parameters: [{ $ref: "#/components/parameters/DeviceId" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PushToken" } } }
+      responses:
+        "204": { description: Uloženo }
+
+  /me/export:
+    get:
+      tags: [me]
+      summary: Export mých dat (JSON + přílohy v ZIP)
+      responses:
+        "200": { description: ZIP, content: { application/zip: { schema: { type: string, format: binary } } } }
+
+  /users/search:
+    get:
+      tags: [lists]
+      summary: Hledání uživatelů pro pozvání do seznamu
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 2 } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/UserRef" } } } } }
+
+  /lists/{listId}/members:
+    post:
+      tags: [lists]
+      summary: Přidat člena do seznamu (jen vlastník), okamžitě bez potvrzení
+      parameters: [{ $ref: "#/components/parameters/ListId" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [user_id], properties: { user_id: { type: string, format: uuid } } } } }
+      responses:
+        "204": { description: Člen přidán, seznam se dostane k němu v dalším pullu }
+        "403": { $ref: "#/components/responses/Error" }
+  /lists/{listId}/members/{userId}:
+    delete:
+      tags: [lists]
+      summary: Odebrat člena, nebo odejít ze seznamu (člen sám sebe)
+      parameters: [{ $ref: "#/components/parameters/ListId" }, { name: userId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "204": { description: Odebráno, odebranému klientovi přijde list_removed }
+
+  /sync/push:
+    post:
+      tags: [sync]
+      summary: Odeslat frontu změn (idempotentní)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PushRequest" } } }
+      responses:
+        "200": { description: Výsledek po změnách, content: { application/json: { schema: { $ref: "#/components/schemas/PushResponse" } } } }
+        "413": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /sync/pull:
+    get:
+      tags: [sync]
+      summary: Stáhnout změny od kurzoru
+      parameters:
+        - { name: cursor, in: query, required: true, schema: { type: integer, format: int64, minimum: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 500 } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/PullResponse" } } } }
+        "410": { description: Kurzor je starší než retence tombstonů (cursor_expired), udělej plný resync, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /sync/events:
+    get:
+      tags: [sync]
+      summary: SSE, posílá jen nové seq (spustí pull)
+      responses:
+        "200": { description: text/event-stream, content: { text/event-stream: { schema: { type: string } } } }
+
+  /archive:
+    get:
+      tags: [sync]
+      summary: Starší vyřízené úkoly (dotažení na vyžádání, D-024)
+      parameters:
+        - { name: list_id, in: query, schema: { type: string, format: uuid } }
+        - { name: before, in: query, schema: { type: string, format: date-time } }
+        - { name: limit, in: query, schema: { type: integer, maximum: 200, default: 100 } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/PullResponse" } } } }
+
+  /attachments/{attachmentId}:
+    put:
+      tags: [attachments]
+      summary: Nahrát soubor přílohy (max 25 MB, kontrola SHA-256 podle metadat)
+      parameters: [{ $ref: "#/components/parameters/AttachmentId" }]
+      requestBody:
+        required: true
+        content: { application/octet-stream: { schema: { type: string, format: binary } } }
+      responses:
+        "204": { description: Nahráno, příloha je uploaded }
+        "413": { $ref: "#/components/responses/Error" }
+        "422": { description: Nesouhlasí SHA-256 nebo velikost, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    get:
+      tags: [attachments]
+      summary: Stáhnout soubor (autorizace podle členství v seznamu)
+      parameters: [{ $ref: "#/components/parameters/AttachmentId" }]
+      responses:
+        "200": { description: Soubor, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+
+  /admin/stats:
+    get:
+      tags: [admin]
+      summary: Přehled instance (počty, disk, stav služeb, údržba)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AdminStats" } } } }
+  /admin/users:
+    get:
+      tags: [admin]
+      summary: Seznam uživatelů
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/AdminUser" } } } } }
+  /admin/users/{userId}:
+    patch:
+      tags: [admin]
+      summary: Změna role nebo blokace
+      parameters: [{ name: userId, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { role: { enum: [admin, user] }, status: { enum: [active, blocked] } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AdminUser" } } } }
+  /admin/devices:
+    get:
+      tags: [admin]
+      summary: Zařízení všech uživatelů
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Device" } } } } }
+  /admin/devices/{deviceId}:
+    delete:
+      tags: [admin]
+      summary: Odhlásit zařízení libovolného uživatele
+      parameters: [{ $ref: "#/components/parameters/DeviceId" }]
+      responses:
+        "204": { description: Odhlášeno }
+  /admin/export:
+    get:
+      tags: [admin]
+      summary: Úplný export (JSON + přílohy v ZIP)
+      responses:
+        "200": { description: ZIP, content: { application/zip: { schema: { type: string, format: binary } } } }
+  /admin/cleanup:
+    post:
+      tags: [admin]
+      summary: Spustit úklid smazaných položek hned
+      responses:
+        "202": { description: Spuštěno }
+
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: access token (15 min) }
+  parameters:
+    DeviceId: { name: deviceId, in: path, required: true, schema: { type: string, format: uuid } }
+    ListId: { name: listId, in: path, required: true, schema: { type: string, format: uuid } }
+    AttachmentId: { name: attachmentId, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    Error: { description: Chyba, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, description: "např. cursor_expired, hlc_too_far_ahead, forbidden, validation" }
+        message: { type: string }
+    Health:
+      type: object
+      properties: { status: { enum: [ok] }, version: { type: string } }
+    AuthConfig:
+      type: object
+      properties: { issuer: { type: string }, client_id: { type: string }, scopes: { type: array, items: { type: string } } }
+    TokenRequest:
+      type: object
+      required: [code, code_verifier, redirect_uri, device]
+      properties:
+        code: { type: string }
+        code_verifier: { type: string }
+        redirect_uri: { type: string }
+        device: { $ref: "#/components/schemas/DeviceInfo" }
+    DeviceInfo:
+      type: object
+      required: [name, platform, app_version]
+      properties:
+        name: { type: string }
+        platform: { enum: [ios, android, macos, windows, web] }
+        app_version: { type: string }
+    TokenResponse:
+      type: object
+      properties:
+        access_token: { type: string }
+        refresh_token: { type: string }
+        expires_in: { type: integer }
+        device_id: { type: string, format: uuid }
+        server_hlc: { $ref: "#/components/schemas/Hlc" }
+    Prefs:
+      type: object
+      properties:
+        all_day_time: { type: string, pattern: "^\\d{2}:\\d{2}$", default: "09:00" }
+        notify_assigned: { type: boolean, default: true }
+        locale: { enum: [cs, en] }
+    Me:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        display_name: { type: string }
+        role: { enum: [admin, user] }
+        prefs: { $ref: "#/components/schemas/Prefs" }
+    UserRef:
+      type: object
+      properties: { id: { type: string, format: uuid }, display_name: { type: string } }
+    Device:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        name: { type: string }
+        platform: { enum: [ios, android, macos, windows, web] }
+        app_version: { type: string }
+        push_provider: { enum: [apns, fcm, none] }
+        last_sync_at: { type: string, format: date-time }
+    PushToken:
+      type: object
+      required: [provider, token]
+      properties: { provider: { enum: [apns, fcm] }, token: { type: string } }
+    Hlc:
+      type: string
+      description: "wallMs.counter.deviceId"
+      example: "1796000000000.0003.0b7f"
+    FieldValue:
+      type: object
+      required: [v, hlc]
+      properties:
+        v: { description: Hodnota pole (typ podle entity a pole) }
+        hlc: { $ref: "#/components/schemas/Hlc" }
+    Entity:
+      type: string
+      enum: [list, list_member, tag, task, task_tag, completion, attachment]
+    Change:
+      type: object
+      required: [change_id, entity, id, list_id]
+      properties:
+        change_id: { type: string, format: uuid }
+        entity: { $ref: "#/components/schemas/Entity" }
+        id: { type: string, format: uuid }
+        list_id: { type: string, format: uuid }
+        fields: { type: object, additionalProperties: { $ref: "#/components/schemas/FieldValue" } }
+        deleted: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Hlc" }], description: HLC smazání }
+    PushRequest:
+      type: object
+      required: [device_id, changes]
+      properties:
+        device_id: { type: string, format: uuid }
+        changes: { type: array, maxItems: 500, items: { $ref: "#/components/schemas/Change" } }
+    ChangeResult:
+      type: object
+      required: [change_id, status]
+      properties:
+        change_id: { type: string, format: uuid }
+        status: { enum: [applied, partial, rejected] }
+        lost_fields: { type: array, items: { type: string }, description: Pole, kde vyhrála vyšší HLC }
+        error: { $ref: "#/components/schemas/Error" }
+    PushResponse:
+      type: object
+      properties:
+        results: { type: array, items: { $ref: "#/components/schemas/ChangeResult" } }
+        server_hlc: { $ref: "#/components/schemas/Hlc" }
+    Record:
+      type: object
+      required: [entity, id, list_id, seq]
+      properties:
+        entity: { $ref: "#/components/schemas/Entity" }
+        id: { type: string, format: uuid }
+        list_id: { type: string, format: uuid }
+        seq: { type: integer, format: int64 }
+        fields: { type: object, additionalProperties: { $ref: "#/components/schemas/FieldValue" } }
+        deleted: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Hlc" }] }
+    ListRemoved:
+      type: object
+      properties: { list_id: { type: string, format: uuid }, seq: { type: integer, format: int64 } }
+    PullResponse:
+      type: object
+      properties:
+        records: { type: array, items: { $ref: "#/components/schemas/Record" } }
+        list_removed: { type: array, items: { $ref: "#/components/schemas/ListRemoved" } }
+        next_cursor: { type: integer, format: int64 }
+        has_more: { type: boolean }
+        server_hlc: { $ref: "#/components/schemas/Hlc" }
+    AdminUser:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        display_name: { type: string }
+        role: { enum: [admin, user] }
+        status: { enum: [active, blocked] }
+        lists: { type: integer }
+        devices: { type: integer }
+        last_seen_at: { type: string, format: date-time }
+    AdminStats:
+      type: object
+      properties:
+        users: { type: integer }
+        tasks: { type: integer }
+        done_tasks: { type: integer }
+        attachments_bytes: { type: integer, format: int64 }
+        disk_total_bytes: { type: integer, format: int64 }
+        services: { type: object, additionalProperties: { enum: [ok, warn, down] } }
+        pending_purge: { type: integer }
+        last_backup_at: { type: string, format: date-time }
+        tls_valid_until: { type: string, format: date }
+        version: { type: string }
