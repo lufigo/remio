@@ -20,6 +20,7 @@ Vše běží v dockeru, lokální Node ani pnpm není potřeba.
 - `cp .env.example .env` (jednou), pak `docker compose up -d --build` – server na `127.0.0.1:3000`, migrace se spustí při startu
 - `curl localhost:3000/health`
 - Testy a typecheck: `docker run --rm -v "$PWD":/app -w /app node:22-alpine sh -c 'corepack enable && pnpm install --frozen-lockfile && pnpm --filter @remio/server test && pnpm --filter @remio/server typecheck'`
+- Integrační testy auth potřebují Postgres: `docker compose up -d postgres`, jednou `docker compose exec postgres psql -U remio -c 'create database remio_test'`, pak do příkazu výše přidej `--network remio_default -e TEST_DATABASE_URL=postgres://remio:<heslo>@postgres:5432/remio_test` (bez proměnné se přeskočí)
 - Nová migrace po změně `server/src/db/schema.ts`: stejný kontejner s `pnpm --filter @remio/server db:generate`
 
 ## Konvence

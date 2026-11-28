@@ -23,6 +23,7 @@
 7. Design doplnit podle design skillu od uživatele, až ho pošle (tmavé varianty Android obrazovek, iPad layout jako primární).
 
 ### Poslední milníky
+- 2026-11-28 – Etapa 2 serveru (auth) napsaná: OIDC PKCE přes openid-client, HS256 access token 15 min, otáčený refresh token s detekcí opakování, zařízení, `/me*`; proti skutečnému PocketID zatím neověřeno
 - 2026-11-28 – Etapa 1 serveru hotová: pnpm monorepo, Fastify, config, Drizzle schéma + migrace, `/health`, Docker Compose (server + postgres)
 - 2026-11-28 – Design doplněn o chybějící obrazovky Android a iPad layout (artefakt, export v `design/artifact/`)
 - 2026-11-28 – Revize projektu (rizika, UX), zapsány D-035, D-037 až D-040

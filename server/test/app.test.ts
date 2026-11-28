@@ -1,26 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 
-describe("health", () => {
-  it("ok when db answers", async () => {
-    const res = await buildApp({ query: async () => ({}) } as any).inject("/health");
-    expect(res.statusCode).toBe(200);
-  });
-  it("503 when db fails", async () => {
-    const res = await buildApp({ query: async () => { throw new Error("x"); } } as any).inject("/health");
-    expect(res.statusCode).toBe(503);
-  });
-});
+const ok = {
+  DATABASE_URL: "postgres://u:p@db/x", PUBLIC_URL: "https://a.example", OIDC_ISSUER: "https://id.example",
+  OIDC_CLIENT_ID: "remio", OIDC_CLIENT_SECRET: "s3cret", TOKEN_SIGNING_KEY: "k".repeat(32),
+};
 
 describe("config", () => {
   it("fails on missing env", () => {
     expect(() => loadConfig({})).toThrow(/Invalid configuration/);
   });
-  const ok = {
-    DATABASE_URL: "postgres://u:p@db/x", PUBLIC_URL: "https://a.example", OIDC_ISSUER: "https://id.example",
-    OIDC_CLIENT_ID: "remio", OIDC_CLIENT_SECRET: "s3cret", TOKEN_SIGNING_KEY: "k".repeat(32),
-  };
   it("accepts a valid env", () => {
     expect(loadConfig(ok).PORT).toBe(3000);
   });

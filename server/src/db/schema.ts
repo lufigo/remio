@@ -33,7 +33,7 @@ export const devices = pgTable("devices", {
   id: uuid("id").primaryKey(),
   userId: uuid("user_id").notNull().references(() => users.id),
   name: text("name").notNull(),
-  platform: text("platform", { enum: ["ios", "android", "macos", "web"] }).notNull(),
+  platform: text("platform", { enum: ["ios", "android", "macos", "windows", "web"] }).notNull(),
   appVersion: text("app_version"),
   pushProvider: text("push_provider", { enum: ["apns", "fcm"] }),
   pushToken: text("push_token"),
