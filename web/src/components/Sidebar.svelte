@@ -38,6 +38,7 @@
       <li>
         <button class="row" class:cur={store.view.kind === "list" && store.view.id === l.id} onclick={() => store.go({ kind: "list", id: l.id })}>
           <i class="dot" style:--c={l.color ?? "#8e8e93"}></i><span class="name">{l.name}</span>
+          {#if store.sharedLists.has(l.id)}<svg class="sh" viewBox="0 0 16 16" role="img" aria-label={t("sharedWith")}><circle cx="6" cy="5" r="2.5" /><circle cx="11.5" cy="6" r="2" /><path d="M1.5 13c0-2.5 2-4 4.5-4s4.5 1.500 4.500 4M10.500 9.200c2.500-.5 4 .8 4 3.800" /></svg>{/if}
           <span class="cnt">{store.listCounts[l.id] ?? ""}</span>
         </button>
       </li>
@@ -99,6 +100,7 @@
   .dot{width:12px;height:12px;border-radius:50%;background:var(--c);flex:none}
   .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .cnt{color:var(--muted)}
+  .sh{width:14px;height:14px;fill:none;stroke:var(--muted);stroke-width:1.4;stroke-linecap:round;flex:none}
   .add{padding:8px 10px;color:var(--accent);font-weight:600}
   form{display:grid;gap:8px;padding:8px;background:var(--bg);border-radius:12px;border:1px solid var(--line)}
   .sw{display:flex;gap:6px;flex-wrap:wrap}

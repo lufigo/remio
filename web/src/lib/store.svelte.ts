@@ -1,10 +1,10 @@
 import { generateKeyBetween } from "fractional-indexing";
-import { api, ApiError, AuthError, refresh } from "./api";
+import { api, ApiError, AuthError, raw, refresh } from "./api";
 import { dateStr } from "./dates";
 import { Clock } from "./hlc";
 import { i18n, t } from "./i18n.svelte";
 import { mergeRec, type Entity, type Rec } from "./merge";
-import { byPosition, inSmart, SMART, toList, toTag, toTask, type ListT, type Smart, type TagT, type Task } from "./model";
+import { byPosition, inSmart, MAX_UPLOAD, SMART, toAttachment, toList, toTag, toTask, type AttachmentT, type ListT, type Member, type Smart, type TagT, type Task } from "./model";
 import { uuid7 } from "./uuid";
 
 export type Prefs = { locale: "cs" | "en"; all_day_time: string; notify_assigned: boolean };
@@ -37,6 +37,8 @@ class Store {
   recs = $state(emptyRecs());
   query = $state("");
   settingsOpen = $state(false);
+  shareListId = $state<string | null>(null);
+  members = $state<Record<string, { sig: string; list: Member[] }>>({});
   theme = $state<Theme>((["light", "dark"] as string[]).includes(localStorage.getItem("remio.theme") ?? "") ? (localStorage.getItem("remio.theme") as Theme) : "auto");
 
   private clock = new Clock(crypto.randomUUID().slice(0, 8)); // unique per tab
@@ -70,6 +72,15 @@ class Store {
     for (const x of this.tasks) if (!x.completedAt) for (const g of this.tagsOf.get(x.id) ?? []) m.get(g.key)!.count++;
     return [...m.values()].sort((a, b) => a.key.localeCompare(b.key));
   });
+  attachments = $derived.by(() => Object.values(this.recs.attachment).filter((r) => !r.deleted && this.liveLists.has(r.list_id)).map(toAttachment));
+  /** Live member user ids per list, straight from synced list_member records. */
+  memberIds = $derived.by(() => {
+    const m: Record<string, string[]> = {};
+    for (const r of Object.values(this.recs.list_member)) if (!r.deleted) (m[r.list_id] ??= []).push(String(r.fields.user_id?.v));
+    for (const a of Object.values(m)) a.sort();
+    return m;
+  });
+  sharedLists = $derived(new Set(Object.entries(this.memberIds).filter(([, ids]) => ids.length > 1).map(([id]) => id)));
   searching = $derived(this.query.trim() !== "");
   /** Everything except a plain list shows tasks from several lists, so rows name their list. */
   flat = $derived(this.searching || this.view.kind !== "list");
@@ -78,6 +89,11 @@ class Store {
     const v = this.view;
     return v.kind === "list" ? (this.lists.find((l) => l.id === v.id) ?? null) : null;
   });
+  attachmentsOf(id: string): AttachmentT[] { return this.attachments.filter((a) => a.taskId === id); }
+  membersOf(listId: string): Member[] { return this.members[listId]?.list ?? []; }
+  nameOf(listId: string, userId: string | null) {
+    return userId === this.me?.id ? this.me.display_name : (this.membersOf(listId).find((m) => m.user_id === userId)?.display_name ?? "");
+  }
   subtasks(id: string) { return this.tasks.filter((x) => x.parentId === id).sort(byPosition); }
 
   counts = $derived.by(() => {
@@ -150,8 +166,10 @@ class Store {
     this.stop();
     this.me = null;
     this.recs = emptyRecs();
+    this.members = {};
     this.cursor = 0;
     this.selectedId = null;
+    this.shareListId = null;
   }
 
   private onHash = () => { this.view = parseHash(location.hash); this.selectedId = null; this.query = ""; };
@@ -186,6 +204,7 @@ class Store {
         if (!r.has_more) break;
       }
       this.syncState = "idle";
+      void this.refreshMembers();
     } catch (e) {
       if (e instanceof ApiError && e.status === 410) { // cursor_expired: full resync (D-037)
         this.recs = emptyRecs();
@@ -194,6 +213,17 @@ class Store {
       }
       this.syncState = "error";
       this.fail(e);
+    }
+  }
+
+  /** Names come from GET /lists/{id}/members, fetched only for shared lists whose membership changed. */
+  private async refreshMembers() {
+    for (const l of this.lists) {
+      const ids = this.memberIds[l.id] ?? [];
+      const sig = ids.join(",");
+      if (this.members[l.id]?.sig === sig) continue;
+      if (ids.length <= 1) { this.members[l.id] = { sig, list: [] }; continue; }
+      try { this.members[l.id] = { sig, list: await api<Member[]>(`/lists/${l.id}/members`) }; } catch { /* retried after the next sync */ }
     }
   }
 
@@ -320,6 +350,52 @@ class Store {
       this.me = await api<Me>("/me", { method: "PATCH", body: patch });
       i18n.lang = this.me.prefs.locale;
     } catch (e) { this.fail(e); }
+  }
+
+  // ---- sharing (REST, not sync: the server stamps the records) ----
+  async searchUsers(q: string) { return api<{ id: string; display_name: string }[]>(`/users/search?q=${encodeURIComponent(q)}`); }
+  async addMember(listId: string, userId: string) {
+    try { await api(`/lists/${listId}/members`, { method: "POST", body: { user_id: userId } }); await this.sync(); }
+    catch (e) { this.fail(e); }
+  }
+  async removeMember(listId: string, userId: string) {
+    try {
+      await api(`/lists/${listId}/members/${userId}`, { method: "DELETE" });
+      if (userId === this.me?.id) { this.shareListId = null; this.go({ kind: "smart", smart: "today" }); }
+      await this.sync();
+    } catch (e) { this.fail(e); }
+  }
+
+  // ---- attachments: metadata through sync, the file through PUT (SYNC.md) ----
+  async upload(x: Task, file: File) {
+    if (file.size === 0) { this.flash(t("errFileEmpty")); return; }
+    if (file.size > MAX_UPLOAD) { this.flash(t("errTooLarge")); return; }
+    const sha256 = [...new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const id = uuid7();
+    await this.send([this.change("attachment", id, x.listId, {
+      task_id: x.id, filename: file.name.slice(0, 255) || "file", mime: (file.type || "application/octet-stream").slice(0, 127), size_bytes: file.size, sha256,
+    })]);
+    if (!this.recs.attachment[id]) return; // rejected and rolled back
+    try {
+      await raw(`/attachments/${id}`, { method: "PUT", headers: { "content-type": "application/octet-stream" }, body: file });
+    } catch (e) {
+      void this.commit("attachment", id, x.listId, {}, true); // do not leave a pending record without a file
+      if (e instanceof ApiError) this.flash(e.status === 413 ? t("errTooLarge") : e.status === 507 ? t("errStorage") : t("errGeneric")); else this.fail(e);
+      return;
+    }
+    await this.sync();
+  }
+  async download(a: AttachmentT) {
+    try {
+      const url = URL.createObjectURL(await (await raw(`/attachments/${a.id}`, {})).blob());
+      const el = Object.assign(document.createElement("a"), { href: url, download: a.filename });
+      el.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (e) { this.fail(e); }
+  }
+  removeAttachment(a: AttachmentT) {
+    const r = this.recs.attachment[a.id];
+    if (r) void this.commit("attachment", a.id, r.list_id, {}, true);
   }
 
   deleteTask(x: Task) {

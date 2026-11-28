@@ -7,6 +7,7 @@
   let { task, depth = 0, showList = false }: { task: Task; depth?: number; showList?: boolean } = $props();
   const listName = $derived(store.lists.find((l) => l.id === task.listId)?.name ?? "");
   const tags = $derived(store.tagsOf.get(task.id) ?? []);
+  const who = $derived(store.sharedLists.has(task.listId) && task.assigneeId ? store.nameOf(task.listId, task.assigneeId) : "");
   const late = $derived(!task.completedAt && task.remindDate != null && task.remindDate < store.today);
   const when = $derived.by(() => {
     const d = task.remindDate;
@@ -23,11 +24,12 @@
   </button>
   <button class="body" onclick={() => (store.selectedId = task.id)}>
     <span class="title">{#if task.urgent}<b class="urg" aria-label={t("urgent")}>!</b>{/if}{task.title}</span>
-    {#if showList || when || task.flagged || tags.length}
+    {#if showList || when || task.flagged || tags.length || who}
       <span class="meta">
         {#if showList}<span>{listName}</span>{/if}
         {#if when}<span class:late>{when}</span>{/if}
         {#each tags as g (g.id)}<span class="tag">#{g.name}</span>{/each}
+        {#if who}<span>→ {who}</span>{/if}
         {#if task.flagged}<span class="flag" aria-label={t("flagged")}>⚑</span>{/if}
       </span>
     {/if}

@@ -34,6 +34,16 @@ export function listRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier
     return rows;
   });
 
+  // names of the current members, for the sharing dialog and assignees; sync only carries user ids
+  app.get("/lists/:listId/members", pre, async (req) => {
+    const { listId } = listParams.parse(req.params);
+    if (!(await memberRole(db, listId, req.auth.userId))) throw new ApiError(404, "not_found"); // no hint whether the list exists
+    return db.select({ user_id: users.id, display_name: users.displayName, role: listMembers.role }).from(listMembers)
+      .innerJoin(users, eq(users.id, listMembers.userId))
+      .where(and(eq(listMembers.listId, listId), isNull(listMembers.deletedAt)))
+      .orderBy(sql`${listMembers.role} = 'owner' desc`, users.displayName);
+  });
+
   app.post("/lists/:listId/members", pre, async (req, reply) => {
     const { listId } = listParams.parse(req.params);
     const { user_id } = z.object({ user_id: z.string().uuid() }).parse(req.body);

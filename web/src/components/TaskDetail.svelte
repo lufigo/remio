@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from "../lib/i18n.svelte";
-  import type { Task } from "../lib/model";
+  import { fmtSize, type Task } from "../lib/model";
   import { store } from "../lib/store.svelte";
 
   let { task }: { task: Task } = $props();
@@ -14,6 +14,10 @@
   const known = $derived(store.tags.filter((g) => g.listId === task.listId));
   const kids = $derived(store.subtasks(task.id));
   const parent = $derived(task.parentId ? store.tasks.find((x) => x.id === task.parentId) : undefined);
+  const shared = $derived(store.sharedLists.has(task.listId));
+  const people = $derived(store.membersOf(task.listId));
+  const files = $derived(store.attachmentsOf(task.id));
+  let picker: HTMLInputElement | undefined = $state();
   let tagDraft = $state("");
   let subDraft = $state("");
   const listName = $derived(store.lists.find((l) => l.id === task.listId)?.name ?? "");
@@ -63,6 +67,15 @@
     </select>
   </label>
 
+  {#if shared && people.length}
+    <label class="field">{t("assignee")}
+      <select value={task.assigneeId ?? ""} onchange={(e) => set({ assignee_id: e.currentTarget.value || null })}>
+        <option value="">{t("unassigned")}</option>
+        {#each people as p (p.user_id)}<option value={p.user_id}>{p.display_name}</option>{/each}
+      </select>
+    </label>
+  {/if}
+
   <div class="field">{t("tags")}
     <div class="chips">
       {#each tags as g (g.id)}<span class="chip">#{g.name}<button aria-label={`${t("removeTag")} ${g.name}`} onclick={() => store.removeTag(task, g.id)}>×</button></span>{/each}
@@ -87,6 +100,19 @@
     </div>
   {/if}
 
+  <div class="field">{t("attachments")}
+    {#each files as a (a.id)}
+      <div class="file">
+        {#if a.uploaded}<button class="fname" title={t("download")} onclick={() => void store.download(a)}>{a.filename}</button>
+        {:else}<span class="fname">{a.filename} <i>{t("uploading")}</i></span>{/if}
+        <span class="size">{fmtSize(a.size)}</span>
+        <button class="x" aria-label={`${t("removeFile")} ${a.filename}`} onclick={() => store.removeAttachment(a)}>×</button>
+      </div>
+    {/each}
+    <input type="file" hidden bind:this={picker} onchange={(e) => { const f = e.currentTarget.files?.[0]; if (f) void store.upload(task, f); e.currentTarget.value = ""; }} />
+    <button class="btn add" onclick={() => picker?.click()}>+ {t("addFile")}</button>
+  </div>
+
   <button class="btn danger del" onclick={del}>{t("delete")}</button>
 </aside>
 
@@ -106,6 +132,12 @@
   .sub input{padding:0}
   .sub .done{color:var(--muted);text-decoration:line-through}
   .top{gap:8px}
+  .file{display:flex;align-items:center;gap:8px;font-weight:400;color:var(--ink);font-size:15px}
+  .fname{flex:1;min-width:0;overflow-wrap:anywhere;color:var(--accent)}
+  .fname i{color:var(--muted);font-style:normal}
+  .size{color:var(--muted);font-size:13px}
+  .x{color:var(--muted);padding:0 4px}
+  .add{justify-self:start}
   .del{align-self:flex-start;margin-top:auto}
   @media (max-width:760px){.detail{position:fixed;inset:0;z-index:5}}
 </style>

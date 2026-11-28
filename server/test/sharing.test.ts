@@ -22,6 +22,21 @@ describe.skipIf(!url)("sharing and attachments", () => {
   const addMember = (s: Session, listId: string, userId: string) =>
     h.call("POST", `/lists/${listId}/members`, { user_id: userId }, s.access_token);
 
+  it("lists member names for members only", async () => {
+    const a = await h.login("alice");
+    const b = await h.login("bobby");
+    const c = await h.login("carol");
+    const l = uid();
+    await push(a, [list(l)]);
+    await addMember(a, l, await meId(b));
+    const get = (s: Session) => h.call("GET", `/lists/${l}/members`, undefined, s.access_token);
+    expect((await get(b)).body.map((m: any) => `${m.display_name}:${m.role}`)).toEqual(["alice:owner", "bobby:member"]);
+    expect((await get(c)).status).toBe(404);
+    expect((await h.call("GET", `/lists/${uid()}/members`, undefined, c.access_token)).status).toBe(404);
+    await h.call("DELETE", `/lists/${l}/members/${await meId(b)}`, undefined, a.access_token);
+    expect((await get(b)).status).toBe(404);
+  });
+
   it("searches active users by name, escaping wildcards, never yourself", async () => {
     const a = await h.login("alice");
     await h.login("bobby");

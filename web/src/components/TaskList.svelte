@@ -36,6 +36,7 @@
         onkeydown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
       <div class="tools">
         <label><input type="checkbox" bind:checked={store.showDone} /> {t("showDone")}</label>
+        <button class="btn" onclick={() => (store.shareListId = list.id)}>{store.sharedLists.has(list.id) ? t("sharedWith") : t("share")}</button>
         {#if store.isOwner(list.id)}<button class="btn danger" onclick={del}>{t("deleteList")}</button>{/if}
       </div>
     {:else}

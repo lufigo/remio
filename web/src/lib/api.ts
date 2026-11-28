@@ -9,6 +9,17 @@ export const refresh = () =>
   (refreshing ??= fetch("/api/v1/auth/refresh", { method: "POST", credentials: "same-origin", headers: { "x-remio-csrf": "1" } })
     .then((r) => r.ok).catch(() => false).finally(() => { refreshing = null; }));
 
+/** Raw request with the same cookie refresh as api(); for uploads and downloads. */
+export async function raw(path: string, init: RequestInit, retry = true): Promise<Response> {
+  const res = await fetch(`/api/v1${path}`, { ...init, credentials: "same-origin", headers: { "x-remio-csrf": "1", ...init.headers } });
+  if (res.status === 401) {
+    if (retry && (await refresh())) return raw(path, init, false);
+    throw new AuthError();
+  }
+  if (!res.ok) throw new ApiError(res.status, (await res.json().catch(() => ({}))).code ?? "error");
+  return res;
+}
+
 export async function api<T>(path: string, opts: { method?: string; body?: unknown } = {}, retry = true): Promise<T> {
   const res = await fetch(`/api/v1${path}`, {
     method: opts.method ?? "GET", credentials: "same-origin",

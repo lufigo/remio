@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import Login from "./components/Login.svelte";
   import Sidebar from "./components/Sidebar.svelte";
+  import ShareDialog from "./components/ShareDialog.svelte";
   import Skeleton from "./components/Skeleton.svelte";
   import Settings from "./components/Settings.svelte";
   import TaskDetail from "./components/TaskDetail.svelte";
@@ -39,4 +40,5 @@
   </div>
 {/if}
 {#if store.me && store.settingsOpen}<Settings />{/if}
+{#if store.me && store.shareListId}<ShareDialog />{/if}
 {#if store.toast}<div class="toast" role="status">{store.toast}</div>{/if}

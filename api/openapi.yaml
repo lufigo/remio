@@ -147,6 +147,13 @@ paths:
         "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/UserRef" } } } } }
 
   /lists/{listId}/members:
+    get:
+      tags: [lists]
+      summary: Členové seznamu se jmény (jen člen, jinak 404)
+      parameters: [{ $ref: "#/components/parameters/ListId" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { type: object, properties: { user_id: { type: string, format: uuid }, display_name: { type: string }, role: { type: string, enum: [owner, member] } } } } } } }
+        "404": { $ref: "#/components/responses/Error" }
     post:
       tags: [lists]
       summary: Přidat člena do seznamu (jen vlastník), okamžitě bez potvrzení

@@ -3,8 +3,11 @@ import type { Rec } from "./merge";
 export type Task = {
   id: string; listId: string; title: string; notes: string; remindDate: string | null; remindTime: string | null;
   urgent: boolean; flagged: boolean; priority: number; completedAt: string | null; position: string;
-  parentId: string | null; recurring: boolean;
+  parentId: string | null; recurring: boolean; assigneeId: string | null;
 };
+export type AttachmentT = { id: string; taskId: string; filename: string; size: number; uploaded: boolean };
+export type Member = { user_id: string; display_name: string; role: "owner" | "member" };
+export const MAX_UPLOAD = 25 * 1024 * 1024; // D-008; the server enforces its own MAX_ATTACHMENT_BYTES
 export type TagT = { id: string; listId: string; name: string; key: string };
 export type ListT = { id: string; name: string; color: string | null; position: string };
 export type Smart = "today" | "scheduled" | "all" | "urgent" | "done";
@@ -19,8 +22,13 @@ export const toTask = (r: Rec): Task => ({
   urgent: v(r, "urgent") === true, flagged: v(r, "flagged") === true,
   priority: typeof v(r, "priority") === "number" ? (v(r, "priority") as number) : 0,
   completedAt: str(r, "completed_at"), position: str(r, "position") ?? "", parentId: str(r, "parent_id"),
-  recurring: v(r, "repeat_rule") != null,
+  recurring: v(r, "repeat_rule") != null, assigneeId: str(r, "assignee_id"),
 });
+export const toAttachment = (r: Rec): AttachmentT => ({
+  id: r.id, taskId: str(r, "task_id") ?? "", filename: str(r, "filename") ?? "",
+  size: typeof v(r, "size_bytes") === "number" ? (v(r, "size_bytes") as number) : 0, uploaded: str(r, "status") === "uploaded",
+});
+export const fmtSize = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} kB` : `${(n / 1048576).toFixed(1)} MB`);
 export const toTag = (r: Rec): TagT => { const name = str(r, "name") ?? ""; return { id: r.id, listId: r.list_id, name, key: name.toLowerCase() }; };
 export const toList = (r: Rec): ListT => ({ id: r.id, name: str(r, "name") ?? "", color: str(r, "color"), position: str(r, "position") ?? "" });
 
