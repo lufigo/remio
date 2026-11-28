@@ -23,6 +23,7 @@
 7. Design doplnit podle design skillu od uživatele, až ho pošle (tmavé varianty Android obrazovek, iPad layout jako primární).
 
 ### Poslední milníky
+- 2026-11-28 – Etapa 1 serveru hotová: pnpm monorepo, Fastify, config, Drizzle schéma + migrace, `/health`, Docker Compose (server + postgres)
 - 2026-11-28 – Design doplněn o chybějící obrazovky Android a iPad layout (artefakt, export v `design/artifact/`)
 - 2026-11-28 – Revize projektu (rizika, UX), zapsány D-035, D-037 až D-040
 - 2026-11-28 – Zapsána specifikace syncu, datový model schválen (D-028 až D-031), OpenAPI a server navrženy (D-032 až D-034)

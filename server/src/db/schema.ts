@@ -1,0 +1,157 @@
+import { sql } from "drizzle-orm";
+import {
+  bigint, boolean, date, index, integer, jsonb, pgSequence, pgTable, smallint,
+  text, time, timestamp, uniqueIndex, uuid,
+} from "drizzle-orm/pg-core";
+
+// Shared sync columns (DATA-MODEL.md). seq must also be re-assigned on UPDATE: done in the sync layer (stage 3).
+export const changeSeq = pgSequence("change_seq");
+const ts = (name: string) => timestamp(name, { withTimezone: true });
+const sync = () => ({
+  id: uuid("id").primaryKey(),
+  seq: bigint("seq", { mode: "bigint" }).notNull().default(sql`nextval('change_seq')`),
+  hlc: jsonb("hlc").$type<Record<string, string>>().notNull().default({}),
+  deletedAt: ts("deleted_at"),
+  deletedHlc: text("deleted_hlc"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+const seqIdx = (t: string) => (c: { seq: any }) => [index(`${t}_seq_idx`).on(c.seq)];
+
+export const users = pgTable("users", {
+  id: uuid("id").primaryKey(),
+  oidcSub: text("oidc_sub").notNull().unique(),
+  displayName: text("display_name").notNull(),
+  role: text("role", { enum: ["admin", "user"] }).notNull().default("user"),
+  status: text("status", { enum: ["active", "blocked"] }).notNull().default("active"),
+  prefs: jsonb("prefs").notNull().default({}),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  lastSeenAt: ts("last_seen_at"),
+});
+
+export const devices = pgTable("devices", {
+  id: uuid("id").primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  name: text("name").notNull(),
+  platform: text("platform", { enum: ["ios", "android", "macos", "web"] }).notNull(),
+  appVersion: text("app_version"),
+  pushProvider: text("push_provider", { enum: ["apns", "fcm"] }),
+  pushToken: text("push_token"),
+  refreshTokenHash: text("refresh_token_hash"),
+  lastSyncAt: ts("last_sync_at"),
+  lastSeq: bigint("last_seq", { mode: "bigint" }),
+  revokedAt: ts("revoked_at"),
+});
+
+export const lists = pgTable("lists", {
+  ...sync(),
+  ownerId: uuid("owner_id").notNull().references(() => users.id),
+  name: text("name").notNull(),
+  color: text("color"),
+  icon: text("icon"),
+  position: text("position").notNull(),
+}, seqIdx("lists"));
+
+export const listMembers = pgTable("list_members", {
+  ...sync(),
+  listId: uuid("list_id").notNull().references(() => lists.id),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  role: text("role", { enum: ["owner", "member"] }).notNull(),
+  position: text("position").notNull(),
+  joinedAt: ts("joined_at").notNull().defaultNow(),
+}, (c) => [
+  index("list_members_seq_idx").on(c.seq),
+  uniqueIndex("list_members_uniq").on(c.listId, c.userId).where(sql`deleted_at is null`),
+]);
+
+export const tags = pgTable("tags", {
+  ...sync(),
+  listId: uuid("list_id").notNull().references(() => lists.id),
+  name: text("name").notNull(),
+  color: text("color"),
+}, (c) => [
+  index("tags_seq_idx").on(c.seq),
+  uniqueIndex("tags_uniq").on(c.listId, sql`lower(${c.name})`).where(sql`deleted_at is null`),
+]);
+
+export const tasks = pgTable("tasks", {
+  ...sync(),
+  listId: uuid("list_id").notNull().references(() => lists.id),
+  parentId: uuid("parent_id"),
+  title: text("title").notNull(),
+  notes: text("notes").notNull().default(""),
+  // floating time (D-009): local date and time without a zone
+  remindDate: date("remind_date", { mode: "string" }),
+  remindTime: time("remind_time"),
+  earlyOffsetMin: integer("early_offset_min"),
+  urgent: boolean("urgent").notNull().default(false),
+  flagged: boolean("flagged").notNull().default(false),
+  priority: smallint("priority").notNull().default(0),
+  repeatRule: jsonb("repeat_rule"),
+  assigneeId: uuid("assignee_id").references(() => users.id),
+  position: text("position").notNull(),
+  completedAt: ts("completed_at"),
+  completedBy: uuid("completed_by").references(() => users.id),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+}, (c) => [
+  index("tasks_seq_idx").on(c.seq),
+  index("tasks_list_position_idx").on(c.listId, c.position).where(sql`deleted_at is null`),
+  index("tasks_assignee_remind_idx").on(c.assigneeId, c.remindDate),
+  index("tasks_list_completed_idx").on(c.listId, c.completedAt),
+]);
+
+export const taskTags = pgTable("task_tags", {
+  ...sync(),
+  taskId: uuid("task_id").notNull().references(() => tasks.id),
+  tagId: uuid("tag_id").notNull().references(() => tags.id),
+  listId: uuid("list_id").notNull().references(() => lists.id),
+}, (c) => [
+  index("task_tags_seq_idx").on(c.seq),
+  uniqueIndex("task_tags_uniq").on(c.taskId, c.tagId).where(sql`deleted_at is null`),
+]);
+
+export const completions = pgTable("completions", {
+  ...sync(),
+  taskId: uuid("task_id").notNull().references(() => tasks.id),
+  listId: uuid("list_id").notNull().references(() => lists.id),
+  occurrenceDate: date("occurrence_date", { mode: "string" }).notNull(),
+  completedAt: ts("completed_at").notNull(),
+  completedBy: uuid("completed_by").notNull().references(() => users.id),
+}, (c) => [
+  index("completions_seq_idx").on(c.seq),
+  uniqueIndex("completions_uniq").on(c.taskId, c.occurrenceDate),
+]);
+
+export const attachments = pgTable("attachments", {
+  ...sync(),
+  taskId: uuid("task_id").notNull().references(() => tasks.id),
+  listId: uuid("list_id").notNull().references(() => lists.id),
+  filename: text("filename").notNull(),
+  mime: text("mime").notNull(),
+  sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
+  sha256: text("sha256").notNull(),
+  storageKey: text("storage_key").notNull(), // server-generated only
+  status: text("status", { enum: ["pending", "uploaded"] }).notNull().default("pending"),
+  uploadedBy: uuid("uploaded_by").notNull().references(() => users.id),
+}, seqIdx("attachments"));
+
+// Server-only helper tables
+export const syncChanges = pgTable("sync_changes", {
+  changeId: uuid("change_id").primaryKey(),
+  deviceId: uuid("device_id").notNull().references(() => devices.id),
+  result: jsonb("result").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const listRemovals = pgTable("list_removals", {
+  id: uuid("id").primaryKey(),
+  listId: uuid("list_id").notNull(),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  seq: bigint("seq", { mode: "bigint" }).notNull().default(sql`nextval('change_seq')`),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const hlcState = pgTable("hlc_state", {
+  id: integer("id").primaryKey().default(1),
+  hlc: text("hlc").notNull(),
+});

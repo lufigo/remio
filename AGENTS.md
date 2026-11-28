@@ -16,7 +16,11 @@ docs/      – projektová dokumentace
 ```
 
 ## Příkazy
-_(doplnit po založení projektu)_
+Vše běží v dockeru, lokální Node ani pnpm není potřeba.
+- `cp .env.example .env` (jednou), pak `docker compose up -d --build` – server na `127.0.0.1:3000`, migrace se spustí při startu
+- `curl localhost:3000/health`
+- Testy a typecheck: `docker run --rm -v "$PWD":/app -w /app node:22-alpine sh -c 'corepack enable && pnpm install --frozen-lockfile && pnpm --filter @remio/server test && pnpm --filter @remio/server typecheck'`
+- Nová migrace po změně `server/src/db/schema.ts`: stejný kontejner s `pnpm --filter @remio/server db:generate`
 
 ## Konvence
 - Kód, identifikátory a komentáře anglicky; dokumentace česky; UI česky a anglicky (i18n klíče od začátku).

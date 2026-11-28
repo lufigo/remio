@@ -1,0 +1,28 @@
+# Production-like stack. TLS (Caddy, D-022) is added in the ops stage; until then bind to localhost only.
+services:
+  server:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://remio:${POSTGRES_PASSWORD}@postgres:5432/remio
+      DATA_DIR: /data
+    depends_on:
+      postgres: { condition: service_healthy }
+    ports: ["127.0.0.1:3000:3000"]
+    volumes: [data:/data]
+    restart: unless-stopped
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: remio
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: remio
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U remio"]
+      interval: 5s
+      retries: 10
+    volumes: [pgdata:/var/lib/postgresql/data]
+    restart: unless-stopped
+volumes:
+  data:
+  pgdata:
