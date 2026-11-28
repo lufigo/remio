@@ -1,0 +1,39 @@
+<script lang="ts">
+  import { t } from "../lib/i18n.svelte";
+  import { store, type Theme } from "../lib/store.svelte";
+
+  const prefs = $derived(store.me!.prefs);
+</script>
+
+<svelte:window onkeydown={(e) => { if (e.key === "Escape") store.settingsOpen = false; }} />
+<div class="back" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) store.settingsOpen = false; }}>
+  <div class="dlg" role="dialog" aria-modal="true" aria-label={t("settings")}>
+    <h2>{t("settings")}</h2>
+    <label>{t("language")}
+      <select value={prefs.locale} onchange={(e) => void store.savePrefs({ locale: e.currentTarget.value as "cs" | "en" })}>
+        <option value="cs">Čeština</option><option value="en">English</option>
+      </select>
+    </label>
+    <label>{t("theme")}
+      <select value={store.theme} onchange={(e) => store.setTheme(e.currentTarget.value as Theme)}>
+        {#each ["auto", "light", "dark"] as v (v)}<option value={v}>{t(`theme_${v}` as never)}</option>{/each}
+      </select>
+    </label>
+    <label>{t("allDay")}
+      <input type="time" value={prefs.all_day_time} required onchange={(e) => { if (e.currentTarget.value) void store.savePrefs({ all_day_time: e.currentTarget.value }); }} />
+    </label>
+    <label class="check"><input type="checkbox" checked={prefs.notify_assigned} onchange={(e) => void store.savePrefs({ notify_assigned: e.currentTarget.checked })} /> {t("notifyAssigned")}</label>
+    <button class="btn primary" onclick={() => (store.settingsOpen = false)}>{t("close")}</button>
+  </div>
+</div>
+
+<style>
+  .back{position:fixed;inset:0;background:rgba(0,0,0,.4);display:grid;place-items:center;z-index:20}
+  .dlg{background:var(--bg);border-radius:16px;padding:22px;width:min(420px,92vw);display:grid;gap:14px}
+  h2{font-size:18px}
+  label{display:grid;gap:4px;font-size:13px;color:var(--muted);font-weight:600}
+  label select,label input{font-weight:400;color:var(--ink);font-size:15px}
+  .check{display:flex;align-items:center;gap:8px}
+  .check input{padding:0}
+  .btn{justify-self:start}
+</style>

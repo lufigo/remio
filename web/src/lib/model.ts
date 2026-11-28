@@ -5,6 +5,7 @@ export type Task = {
   urgent: boolean; flagged: boolean; priority: number; completedAt: string | null; position: string;
   parentId: string | null; recurring: boolean;
 };
+export type TagT = { id: string; listId: string; name: string; key: string };
 export type ListT = { id: string; name: string; color: string | null; position: string };
 export type Smart = "today" | "scheduled" | "all" | "urgent" | "done";
 export const SMART: Smart[] = ["today", "scheduled", "all", "urgent", "done"];
@@ -20,6 +21,7 @@ export const toTask = (r: Rec): Task => ({
   completedAt: str(r, "completed_at"), position: str(r, "position") ?? "", parentId: str(r, "parent_id"),
   recurring: v(r, "repeat_rule") != null,
 });
+export const toTag = (r: Rec): TagT => { const name = str(r, "name") ?? ""; return { id: r.id, listId: r.list_id, name, key: name.toLowerCase() }; };
 export const toList = (r: Rec): ListT => ({ id: r.id, name: str(r, "name") ?? "", color: str(r, "color"), position: str(r, "position") ?? "" });
 
 export const byPosition = <T extends { position: string; id: string }>(a: T, b: T) =>

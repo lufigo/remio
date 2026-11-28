@@ -12,6 +12,9 @@ const D = {
     errRecurring: "Opakující se úkoly zatím web neumí splnit.",
     errClock: "Hodiny zařízení jsou posunuté, změna nebyla uložena. Zkontroluj čas.",
     errForbidden: "Na to nemáš oprávnění.", errGeneric: "Změna se nepodařila uložit.", errOffline: "Nelze se spojit se serverem.",
+    tags: "Značky", tagPh: "Přidat značku", removeTag: "Odebrat značku", subtasks: "Podúkoly", addSubtask: "Přidat podúkol", parentTask: "Nadřazený úkol",
+    search: "Hledání", searchPh: "Hledat", noResults: "Nic nenalezeno", settings: "Nastavení", language: "Jazyk", theme: "Vzhled",
+    theme_auto: "Podle systému", theme_light: "Světlý", theme_dark: "Tmavý", allDay: "Čas celodenních připomínek", notifyAssigned: "Upozornit na přiřazené úkoly",
     loginHint: "Pro přístup k úkolům se přihlas.", login: "Přihlásit se přes PocketID", loading: "Načítání…",
   },
   en: {
@@ -27,6 +30,9 @@ const D = {
     errRecurring: "The web client cannot complete recurring tasks yet.",
     errClock: "Your device clock is off, the change was not saved. Check the time.",
     errForbidden: "You are not allowed to do that.", errGeneric: "The change could not be saved.", errOffline: "Cannot reach the server.",
+    tags: "Tags", tagPh: "Add tag", removeTag: "Remove tag", subtasks: "Subtasks", addSubtask: "Add subtask", parentTask: "Parent task",
+    search: "Search", searchPh: "Search", noResults: "Nothing found", settings: "Settings", language: "Language", theme: "Appearance",
+    theme_auto: "Match system", theme_light: "Light", theme_dark: "Dark", allDay: "All-day reminder time", notifyAssigned: "Notify me about assigned tasks",
     loginHint: "Sign in to see your tasks.", login: "Sign in with PocketID", loading: "Loading…",
   },
 };

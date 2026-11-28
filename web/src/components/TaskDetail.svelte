@@ -10,6 +10,12 @@
   // svelte-ignore state_referenced_locally
   let notes = $state(task.notes);
   const set = (f: Record<string, unknown>) => store.setFields(task, f);
+  const tags = $derived(store.tagsOf.get(task.id) ?? []);
+  const known = $derived(store.tags.filter((g) => g.listId === task.listId));
+  const kids = $derived(store.subtasks(task.id));
+  const parent = $derived(task.parentId ? store.tasks.find((x) => x.id === task.parentId) : undefined);
+  let tagDraft = $state("");
+  let subDraft = $state("");
   const listName = $derived(store.lists.find((l) => l.id === task.listId)?.name ?? "");
 
   function del() {
@@ -20,6 +26,7 @@
 <aside class="detail" aria-label={t("detail")}>
   <div class="top">
     <span class="muted">{listName}</span>
+    {#if parent}<button class="btn" onclick={() => (store.selectedId = parent.id)}>↑ {t("parentTask")}: {parent.title}</button>{/if}
     <button class="btn" onclick={() => (store.selectedId = null)}>{t("close")}</button>
   </div>
 
@@ -56,11 +63,35 @@
     </select>
   </label>
 
+  <div class="field">{t("tags")}
+    <div class="chips">
+      {#each tags as g (g.id)}<span class="chip">#{g.name}<button aria-label={`${t("removeTag")} ${g.name}`} onclick={() => store.removeTag(task, g.id)}>×</button></span>{/each}
+    </div>
+    <form onsubmit={(e) => { e.preventDefault(); store.addTag(task, tagDraft); tagDraft = ""; }}>
+      <input bind:value={tagDraft} list="tags-{task.id}" placeholder={t("tagPh")} aria-label={t("tagPh")} maxlength="100" />
+      <datalist id="tags-{task.id}">{#each known as g (g.id)}<option value={g.name}></option>{/each}</datalist>
+    </form>
+  </div>
+
+  {#if !task.parentId}
+    <div class="field">{t("subtasks")}
+      {#each kids as k (k.id)}
+        <div class="sub">
+          <input type="checkbox" checked={!!k.completedAt} aria-label={t("completed")} onchange={() => store.toggleDone(k)} />
+          <button class:done={!!k.completedAt} onclick={() => (store.selectedId = k.id)}>{k.title}</button>
+        </div>
+      {/each}
+      <form onsubmit={(e) => { e.preventDefault(); const v = subDraft.trim(); if (v) store.addSubtask(task, v); subDraft = ""; }}>
+        <input bind:value={subDraft} placeholder={t("addSubtask")} aria-label={t("addSubtask")} maxlength="1000" />
+      </form>
+    </div>
+  {/if}
+
   <button class="btn danger del" onclick={del}>{t("delete")}</button>
 </aside>
 
 <style>
-  .detail{border-left:1px solid var(--line);padding:18px 20px;display:flex;flex-direction:column;gap:14px;overflow:auto;min-height:0;background:#fff}
+  .detail{border-left:1px solid var(--line);padding:18px 20px;display:flex;flex-direction:column;gap:14px;overflow:auto;min-height:0;background:var(--bg)}
   .top{display:flex;justify-content:space-between;align-items:center}
   .muted{color:var(--muted)}
   .field{display:grid;gap:4px;font-size:13px;color:var(--muted);font-weight:600}
@@ -69,6 +100,12 @@
   .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .check{display:flex;align-items:center;gap:8px}
   .check input{padding:0}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{background:var(--fill);border-radius:999px;padding:2px 4px 2px 10px;font-weight:400;color:var(--accent);display:inline-flex;gap:4px}
+  .sub{display:flex;align-items:center;gap:8px;font-weight:400;color:var(--ink);font-size:15px}
+  .sub input{padding:0}
+  .sub .done{color:var(--muted);text-decoration:line-through}
+  .top{gap:8px}
   .del{align-self:flex-start;margin-top:auto}
   @media (max-width:760px){.detail{position:fixed;inset:0;z-index:5}}
 </style>

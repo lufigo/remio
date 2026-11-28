@@ -8,10 +8,11 @@
   let target = $state("");
   const list = $derived(store.currentList);
   const smart = $derived(store.view.kind === "smart" ? store.view.smart : null);
-  const heading = $derived(smart ? t(`smart_${smart}` as never) : (list?.name ?? ""));
+  const tag = $derived(store.view.kind === "tag" ? store.tagGroups.find((g) => g.key === (store.view as { key: string }).key)?.name ?? (store.view as { key: string }).key : null);
+  const heading = $derived(store.searching ? `${t("search")}: ${store.query.trim()}` : tag !== null ? `#${tag}` : smart ? t(`smart_${smart}` as never) : (list?.name ?? ""));
   // quick entry from a smart list goes to the chosen list, by default the first one (open question in CLAUDE.md)
   const targetId = $derived(list?.id ?? store.lists.find((l) => l.id === target)?.id ?? store.lists[0]?.id);
-  const canAdd = $derived(smart !== "done" && (smart !== null || list !== null));
+  const canAdd = $derived(!store.searching && store.view.kind !== "tag" && smart !== "done" && (smart !== null || list !== null));
 
   function add(e: SubmitEvent) {
     e.preventDefault();
@@ -29,7 +30,7 @@
 
 <section class="main" aria-live="polite">
   <header>
-    {#if list}
+    {#if list && !store.searching}
       <input class="h1" value={list.name} aria-label={t("renameList")} maxlength="200"
         onblur={(e) => store.renameList(list, e.currentTarget.value.trim())}
         onkeydown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
@@ -58,8 +59,8 @@
   {/if}
 
   <div class="rows">
-    {#each store.rows as r (r.task.id)}<TaskRow task={r.task} depth={r.depth} showList={smart !== null} />{/each}
-    {#if store.rows.length === 0 && store.lists.length > 0}<p class="hint">{t("empty")}</p>{/if}
+    {#each store.rows as r (r.task.id)}<TaskRow task={r.task} depth={r.depth} showList={store.flat} />{/each}
+    {#if store.rows.length === 0 && store.lists.length > 0}<p class="hint">{store.searching ? t("noResults") : t("empty")}</p>{/if}
   </div>
 </section>
 

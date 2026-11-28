@@ -4,17 +4,21 @@ import { dateStr } from "./dates";
 import { Clock } from "./hlc";
 import { i18n, t } from "./i18n.svelte";
 import { mergeRec, type Entity, type Rec } from "./merge";
-import { byPosition, inSmart, SMART, toList, toTask, type ListT, type Smart, type Task } from "./model";
+import { byPosition, inSmart, SMART, toList, toTag, toTask, type ListT, type Smart, type TagT, type Task } from "./model";
 import { uuid7 } from "./uuid";
 
-export type Me = { id: string; display_name: string; role: "admin" | "user"; device_id: string; prefs: { locale: "cs" | "en" } };
-export type View = { kind: "smart"; smart: Smart } | { kind: "list"; id: string };
+export type Prefs = { locale: "cs" | "en"; all_day_time: string; notify_assigned: boolean };
+export type Me = { id: string; display_name: string; role: "admin" | "user"; device_id: string; prefs: Prefs };
+export type Theme = "auto" | "light" | "dark";
+export type View = { kind: "smart"; smart: Smart } | { kind: "list"; id: string } | { kind: "tag"; key: string };
 type Change = { change_id: string; entity: Entity; id: string; list_id: string; fields: Rec["fields"]; deleted: string | null };
 type Pull = { records: Rec[]; list_removed: { list_id: string; seq: number }[]; next_cursor: number; has_more: boolean; server_hlc: string };
 const ENTITIES: Entity[] = ["list", "list_member", "tag", "task", "task_tag", "completion", "attachment"];
 const emptyRecs = () => Object.fromEntries(ENTITIES.map((e) => [e, {}])) as Record<Entity, Record<string, Rec>>;
 
 export function parseHash(h: string): View {
+  const tg = /^#\/tag\/(.+)$/.exec(h);
+  if (tg) { try { return { kind: "tag", key: decodeURIComponent(tg[1]!) }; } catch { /* fall through to the default view */ } }
   const m = /^#\/(smart|list)\/([\w-]+)$/.exec(h);
   if (m?.[1] === "list") return { kind: "list", id: m[2]! };
   if (m?.[1] === "smart" && (SMART as string[]).includes(m[2]!)) return { kind: "smart", smart: m[2] as Smart };
@@ -31,6 +35,9 @@ class Store {
   showDone = $state(false);
   today = $state(dateStr());
   recs = $state(emptyRecs());
+  query = $state("");
+  settingsOpen = $state(false);
+  theme = $state<Theme>((["light", "dark"] as string[]).includes(localStorage.getItem("remio.theme") ?? "") ? (localStorage.getItem("remio.theme") as Theme) : "auto");
 
   private clock = new Clock(crypto.randomUUID().slice(0, 8)); // unique per tab
   private cursor = 0;
@@ -44,11 +51,34 @@ class Store {
   private liveLists = $derived(new Set(this.lists.map((l) => l.id)));
   tasks = $derived.by(() =>
     Object.values(this.recs.task).filter((r) => !r.deleted && this.liveLists.has(r.list_id)).map(toTask));
+  tags = $derived.by(() => Object.values(this.recs.tag).filter((r) => !r.deleted && this.liveLists.has(r.list_id)).map(toTag));
+  /** Live tags of each task, sorted by name; a task_tag whose tag or task is gone is ignored. */
+  tagsOf = $derived.by(() => {
+    const byId = new Map(this.tags.map((g) => [g.id, g]));
+    const m = new Map<string, TagT[]>();
+    for (const r of Object.values(this.recs.task_tag)) {
+      const g = r.deleted ? undefined : byId.get(String(r.fields.tag_id?.v));
+      if (g) { const k = String(r.fields.task_id?.v); m.set(k, [...(m.get(k) ?? []), g]); }
+    }
+    for (const a of m.values()) a.sort((x, y) => x.key.localeCompare(y.key));
+    return m;
+  });
+  /** Tags with the same name in different lists count as one in the sidebar. */
+  tagGroups = $derived.by(() => {
+    const m = new Map<string, { key: string; name: string; count: number }>();
+    for (const g of this.tags) if (!m.has(g.key)) m.set(g.key, { key: g.key, name: g.name, count: 0 });
+    for (const x of this.tasks) if (!x.completedAt) for (const g of this.tagsOf.get(x.id) ?? []) m.get(g.key)!.count++;
+    return [...m.values()].sort((a, b) => a.key.localeCompare(b.key));
+  });
+  searching = $derived(this.query.trim() !== "");
+  /** Everything except a plain list shows tasks from several lists, so rows name their list. */
+  flat = $derived(this.searching || this.view.kind !== "list");
   selected = $derived(this.tasks.find((x) => x.id === this.selectedId) ?? null);
   currentList = $derived.by(() => {
     const v = this.view;
     return v.kind === "list" ? (this.lists.find((l) => l.id === v.id) ?? null) : null;
   });
+  subtasks(id: string) { return this.tasks.filter((x) => x.parentId === id).sort(byPosition); }
 
   counts = $derived.by(() => {
     const c = { today: 0, scheduled: 0, all: 0, urgent: 0, done: 0 } as Record<Smart, number>;
@@ -64,6 +94,16 @@ class Store {
   /** Rows for the current view. Lists show top-level tasks with their subtasks underneath, smart lists show matching tasks flat. */
   rows = $derived.by(() => {
     const v = this.view;
+    const q = this.query.trim().toLowerCase();
+    if (q) {
+      const hit = (x: Task) => x.title.toLowerCase().includes(q) || x.notes.toLowerCase().includes(q)
+        || (this.tagsOf.get(x.id) ?? []).some((g) => g.key.includes(q));
+      return this.tasks.filter(hit).sort((a, b) => Number(!!a.completedAt) - Number(!!b.completedAt) || byPosition(a, b)).map((task) => ({ task, depth: 0 }));
+    }
+    if (v.kind === "tag") {
+      return this.tasks.filter((x) => !x.completedAt && (this.tagsOf.get(x.id) ?? []).some((g) => g.key === v.key))
+        .sort(byPosition).map((task) => ({ task, depth: 0 }));
+    }
     if (v.kind === "smart") {
       return this.tasks.filter((x) => inSmart(x, v.smart, this.today)).sort(byPosition).map((task) => ({ task, depth: 0 }));
     }
@@ -114,11 +154,12 @@ class Store {
     this.selectedId = null;
   }
 
-  private onHash = () => { this.view = parseHash(location.hash); this.selectedId = null; };
+  private onHash = () => { this.view = parseHash(location.hash); this.selectedId = null; this.query = ""; };
   private onVisible = () => { if (document.visibilityState === "visible" && this.me) void this.sync(); };
 
   go(v: View) {
-    location.hash = v.kind === "smart" ? `#/smart/${v.smart}` : `#/list/${v.id}`;
+    this.query = "";
+    location.hash = v.kind === "smart" ? `#/smart/${v.smart}` : v.kind === "tag" ? `#/tag/${encodeURIComponent(v.key)}` : `#/list/${v.id}`;
   }
 
   flash(msg: string) {
@@ -249,6 +290,38 @@ class Store {
     this.setFields(x, x.completedAt ? { completed_at: null, completed_by: null }
       : { completed_at: new Date().toISOString(), completed_by: this.me!.id });
   }
+  addSubtask(parent: Task, title: string) {
+    if (parent.parentId) return; // one level only, the server rejects deeper nesting
+    void this.commit("task", uuid7(), parent.listId, { title, parent_id: parent.id, position: this.after(parent.listId, parent.id) });
+  }
+  /** Reuses the list's tag of the same name (case-insensitive), otherwise creates it; both changes go out in one batch. */
+  addTag(x: Task, raw: string) {
+    const name = raw.trim().replace(/^#/, "").slice(0, 100);
+    const key = name.toLowerCase();
+    if (!name || this.tagsOf.get(x.id)?.some((g) => g.key === key)) return;
+    const changes: Change[] = [];
+    let tagId = this.tags.find((g) => g.listId === x.listId && g.key === key)?.id;
+    if (!tagId) { tagId = uuid7(); changes.push(this.change("tag", tagId, x.listId, { name })); }
+    changes.push(this.change("task_tag", uuid7(), x.listId, { task_id: x.id, tag_id: tagId }));
+    void this.send(changes);
+  }
+  removeTag(x: Task, tagId: string) {
+    const r = Object.values(this.recs.task_tag).find((q) => !q.deleted && q.fields.task_id?.v === x.id && q.fields.tag_id?.v === tagId);
+    if (r) void this.commit("task_tag", r.id, r.list_id, {}, true);
+  }
+
+  // ---- settings ----
+  setTheme(v: Theme) {
+    this.theme = v;
+    if (v === "auto") localStorage.removeItem("remio.theme"); else localStorage.setItem("remio.theme", v);
+  }
+  async savePrefs(patch: Partial<Prefs>) {
+    try {
+      this.me = await api<Me>("/me", { method: "PATCH", body: patch });
+      i18n.lang = this.me.prefs.locale;
+    } catch (e) { this.fail(e); }
+  }
+
   deleteTask(x: Task) {
     if (this.selectedId === x.id) this.selectedId = null;
     const kids = this.tasks.filter((k) => k.parentId === x.id);

@@ -6,6 +6,7 @@
 
   let { task, depth = 0, showList = false }: { task: Task; depth?: number; showList?: boolean } = $props();
   const listName = $derived(store.lists.find((l) => l.id === task.listId)?.name ?? "");
+  const tags = $derived(store.tagsOf.get(task.id) ?? []);
   const late = $derived(!task.completedAt && task.remindDate != null && task.remindDate < store.today);
   const when = $derived.by(() => {
     const d = task.remindDate;
@@ -22,10 +23,11 @@
   </button>
   <button class="body" onclick={() => (store.selectedId = task.id)}>
     <span class="title">{#if task.urgent}<b class="urg" aria-label={t("urgent")}>!</b>{/if}{task.title}</span>
-    {#if showList || when || task.flagged}
+    {#if showList || when || task.flagged || tags.length}
       <span class="meta">
         {#if showList}<span>{listName}</span>{/if}
         {#if when}<span class:late>{when}</span>{/if}
+        {#each tags as g (g.id)}<span class="tag">#{g.name}</span>{/each}
         {#if task.flagged}<span class="flag" aria-label={t("flagged")}>⚑</span>{/if}
       </span>
     {/if}
@@ -36,14 +38,15 @@
   .row{display:flex;gap:12px;align-items:flex-start;padding:8px 10px;border-radius:10px}
   .row.sub{margin-left:30px}
   .row.sel{background:var(--fill)}
-  .check{width:22px;height:22px;border-radius:50%;border:1.5px solid #c7c7cc;flex:none;margin-top:1px;display:grid;place-items:center}
+  .check{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--check);flex:none;margin-top:1px;display:grid;place-items:center;transition:background-color 140ms ease,border-color 140ms ease,transform 120ms var(--ease-out)}
   .done .check{background:var(--accent);border-color:var(--accent)}
   .check svg{width:14px;height:14px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
   .body{flex:1;min-width:0;display:grid;gap:1px}
-  .title{overflow-wrap:anywhere}
+  .title{overflow-wrap:anywhere;transition:color 160ms ease}
   .done .title{color:var(--muted);text-decoration:line-through}
   .urg{color:var(--orange);margin-right:6px}
   .meta{display:flex;gap:10px;font-size:13px;color:var(--muted)}
   .late{color:var(--red)}
+  .tag{color:var(--accent)}
   .flag{color:var(--orange)}
 </style>

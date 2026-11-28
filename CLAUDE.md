@@ -7,22 +7,24 @@
 ## Stav projektu
 
 **Aktualizováno:** 2026-11-28
-**Fáze:** Implementace serveru (etapy 1 až 7 hotové) a webu (první řez)
+**Fáze:** Implementace serveru (etapy 1 až 7 hotové) a webu (druhý řez)
 **Cíl fáze:** Dokončit web, ověřit server proti skutečnému PocketID a push službám, pak Android, Mac a iPad.
 
 ### Rozpracováno
 - [ ] Server etapy 1 až 7 jsou napsané a otestované (85 testů serveru, 10 webu), ale chybí ověření proti skutečnému PocketID, APNs a FCM a nasazení za Caddy s pravou doménou.
-- [ ] Web má první řez (přihlášení, seznamy, úkoly, detail, SSE).
+- [ ] Web má první a druhý řez (přihlášení, seznamy, úkoly, detail, SSE, značky, podúkoly, hledání, nastavení, tmavý režim).
 
 ### Další kroky
 1. Ověřit server naostro: PocketID klient (web i nativní redirect), první přihlášení jako admin, push klíče APNs a FCM, Caddy s doménou, zkušební obnova ze zálohy (`docs/OPERATIONS.md`).
-2. Webový klient dopsat podle `design/artifact/`: značky, sdílení a členové, přílohy, podúkoly, opakování, hledání, koš, nastavení, tmavý režim; přepsat administraci do Svelte.
+2. Webový klient dopsat podle `design/artifact/`: sdílení a členové, přílohy, opakování, koš, správa značek (přejmenování, barva, smazání); přepsat administraci do Svelte.
 3. Doladit detaily: pravidla předběžné připomínky u opakování, úrovně priority, `repeat_rule` formát (viz DATA-MODEL.md); web opakující se úkoly zatím nesplní.
 4. Pak Android, Mac a iPad (D-019), Apple UI tablet-first (D-040). Před nimi rozhodnout lokální DB klientů a knihovny HLC, UUIDv7 a fractional index pro Swift a Kotlin.
 5. Rozhodnout otevřené: politika přijímání nových uživatelů, výchozí seznam při rychlém zadání, server push pro floating time, rotace podpisového klíče tokenů.
 6. Design doplnit: iPhone varianta Apple, správa značek, tmavé varianty (viz milník o designu).
 
 ### Poslední milníky
+- 2026-11-28 – Web, druhý řez: značky (přidání k úkolu, filtr v postranním panelu), podúkoly v detailu, hledání přes seznamy, nastavení (jazyk, čas celodenních připomínek, oznámení), tmavý režim, 16 testů webu
+- 2026-11-28 – Web: skeleton při úvodním načtení (zpožděný, bez bliknutí při rychlém načtení) a jemné animace (vstup řádku, detailu, dialogu a toastu přes `@starting-style`, stisk tlačítek); výstupy jsou okamžité, respektuje `prefers-reduced-motion`
 - 2026-11-28 – Etapa 7 (provoz): úklid po 30 dnech, exporty (ZIP), zálohy a obnova ověřené round-tripem, Caddy profil `tls`, `docs/OPERATIONS.md`
 - 2026-11-28 – Etapa 6: `/admin/*`, cookie přihlášení webu, stránky administrace a první řez webového klienta (Svelte 5 + Vite, D-041): přihlášení, seznamy, chytré seznamy, úkoly, detail, živé aktualizace přes SSE. Zbývá značky, členové, přílohy, opakování, podúkoly, hledání, koš, nastavení
 - 2026-11-28 – Etapa 5 serveru (okamžitost) napsaná: SSE `/sync/events`, tichý push APNs/FCM s throttlingem, upozornění na přiřazení, plánovač; push proti skutečným službám neověřen

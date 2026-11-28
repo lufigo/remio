@@ -21,6 +21,8 @@
 
 <nav class="side" aria-label={t("sidebar")}>
   <div class="brand">remio</div>
+  <input class="q" type="search" bind:value={store.query} placeholder={t("searchPh")} aria-label={t("search")} maxlength="200"
+    onkeydown={(e) => { if (e.key === "Escape") store.query = ""; }} />
   <div class="tiles">
     {#each SMART as k (k)}
       <button class="tile" class:cur={store.view.kind === "smart" && store.view.smart === k} style:--c={TILE[k]}
@@ -42,6 +44,15 @@
     {/each}
   </ul>
 
+  {#if store.tagGroups.length}
+    <h2>{t("tags")}</h2>
+    <div class="tags">
+      {#each store.tagGroups as g (g.key)}
+        <button class="chip" class:cur={store.view.kind === "tag" && store.view.key === g.key} onclick={() => store.go({ kind: "tag", key: g.key })}>#{g.name}{#if g.count}<span>{g.count}</span>{/if}</button>
+      {/each}
+    </div>
+  {/if}
+
   {#if adding}
     <form onsubmit={create}>
       <input bind:value={name} placeholder={t("listName")} aria-label={t("listName")} maxlength="200" />
@@ -61,39 +72,45 @@
       <span class="sync" class:err={store.syncState === "error"} title={sync}><i></i>{sync}</span></div>
     <div class="links">
       {#if store.me?.role === "admin"}<a href="/admin/">{t("admin")}</a>{/if}
+      <button onclick={() => (store.settingsOpen = true)}>{t("settings")}</button>
       <button onclick={() => store.logout()}>{t("logout")}</button>
     </div>
   </div>
 </nav>
 
 <style>
-  .side{background:#f6f6f9;border-right:1px solid var(--line);padding:16px 14px;display:flex;flex-direction:column;gap:8px;overflow:auto;min-height:0}
+  .side{background:var(--side);border-right:1px solid var(--line);padding:16px 14px;display:flex;flex-direction:column;gap:8px;overflow:auto;min-height:0}
+  .q{width:100%}
+  .tags{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{padding:3px 10px;border-radius:999px;background:var(--fill);font-size:13px;display:inline-flex;gap:6px}
+  .chip.cur{background:var(--accent);color:var(--bg)}
+  .chip span{opacity:.7}
   .brand{font-weight:700;font-size:17px;letter-spacing:-.02em;margin:2px 4px 8px}
   .tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .tile{border-radius:12px;padding:10px 12px;color:#fff;background:var(--c);display:flex;flex-direction:column;gap:10px;min-height:68px}
   .tile:last-child:nth-child(odd){grid-column:span 2}
-  .tile.cur{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--c)}
+  .tile.cur{box-shadow:0 0 0 2px var(--side),0 0 0 4px var(--c)}
   .n{font-size:22px;font-weight:700;letter-spacing:-.02em}
   .t{font-size:13px;font-weight:600}
   h2{font-size:12px;font-weight:600;color:var(--muted);margin:12px 4px 0;text-transform:uppercase;letter-spacing:.04em}
   ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
   .row{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border-radius:9px}
-  .row.cur{background:#fff;box-shadow:0 0 0 1px var(--line);font-weight:600}
+  .row.cur{background:var(--bg);box-shadow:0 0 0 1px var(--line);font-weight:600}
   .dot{width:12px;height:12px;border-radius:50%;background:var(--c);flex:none}
   .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .cnt{color:var(--muted)}
   .add{padding:8px 10px;color:var(--accent);font-weight:600}
-  form{display:grid;gap:8px;padding:8px;background:#fff;border-radius:12px;border:1px solid var(--line)}
+  form{display:grid;gap:8px;padding:8px;background:var(--bg);border-radius:12px;border:1px solid var(--line)}
   .sw{display:flex;gap:6px;flex-wrap:wrap}
   .swatch{width:22px;height:22px;border-radius:50%;background:var(--c)}
-  .swatch.sel{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--c)}
+  .swatch.sel{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--c)}
   .acts{display:flex;gap:6px}
   .foot{margin-top:auto;padding-top:12px;border-top:1px solid var(--line);display:grid;gap:6px;font-size:13px}
   .who{display:flex;justify-content:space-between;gap:8px}
   .sync{color:var(--muted);display:inline-flex;align-items:center;gap:6px}
   .sync i{width:8px;height:8px;border-radius:50%;background:var(--green)}
   .sync.err i{background:var(--red)}
-  .links{display:flex;gap:12px;color:var(--accent)}
+  .links{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--accent)}
   .links a{color:inherit;text-decoration:none}
   @media (max-width:760px){.side{max-height:45vh}}
 </style>
