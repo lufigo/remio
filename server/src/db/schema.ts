@@ -155,3 +155,9 @@ export const hlcState = pgTable("hlc_state", {
   id: integer("id").primaryKey().default(1),
   hlc: text("hlc").notNull(),
 });
+
+// Highest seq whose tombstones were physically purged (cleanup job, stage 7). Pull cursors below it are expired (410).
+export const syncState = pgTable("sync_state", {
+  id: integer("id").primaryKey().default(1),
+  purgedSeq: bigint("purged_seq", { mode: "bigint" }).notNull().default(sql`0`),
+});

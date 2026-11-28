@@ -12,6 +12,7 @@ const schema = z.object({
   PORT: z.coerce.number().default(3000),
   // true only behind a trusted reverse proxy (Caddy), so req.ip and rate limits use the real client address
   TRUST_PROXY: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
+  SYNC_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
   DATABASE_URL: z.string().url(),
   PUBLIC_URL: httpsUrl,

@@ -9,6 +9,7 @@ import type { Oidc } from "./lib/oidc.js";
 import { authenticate } from "./plugins/auth.js";
 import { authRoutes } from "./modules/auth/routes.js";
 import { meRoutes } from "./modules/me/routes.js";
+import { syncRoutes } from "./modules/sync/routes.js";
 
 export type Deps = { pool: Pick<Pool, "query"> & Partial<Pool>; config: Config; oidc: Oidc; quiet?: boolean };
 
@@ -50,6 +51,7 @@ export async function buildApp({ pool, config, oidc, quiet }: Deps) {
     v1.get("/health", health);
     authRoutes(v1, { db, config, oidc, authenticate: auth });
     meRoutes(v1, { db, authenticate: auth });
+    syncRoutes(v1, { db, config, authenticate: auth });
   }, { prefix: "/api/v1" });
 
   return app;

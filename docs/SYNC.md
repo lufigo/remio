@@ -82,6 +82,14 @@ Po každém pullu klient přepočítá lokální notifikace pro nejbližší okn
 - 429 → exponenciální čekání, dávky se neztrácejí.
 - Plné uložiště serveru → přílohy odmítnuty, data v syncu pokračují.
 
+## Upřesnění implementace (etapa 3)
+- **Smazání je konečné:** tombstone s nejvyšší HLC vyhrává nad úpravami, smazaný záznam se nevzkřísí. „Zpět“ znamená nový záznam s novým `id`.
+- **Pořadí HLC:** čas, čítač (číselně), ID zařízení (řetězec). Server vrací `server_hlc` jako `<čas>.0000.srv`.
+- **Serializace zápisů:** každá transakce, která přiděluje `seq`, drží stejný advisory lock, takže pořadí `seq` odpovídá pořadí commitů a kurzor nic nepřeskočí.
+- **Vynucená pravidla:** `created_by`/`owner_id` nastaví server, `completed_by` musí být volající, `assignee_id` musí být člen seznamu, `task_tag.task_id/tag_id` a `completion.task_id` jsou po vytvoření neměnné, `completion` nejde mazat (`append_only`) a duplicita (`task_id`, `occurrence_date`) vrátí `rejected` s kódem `duplicate`.
+- **Zatím nepodporováno:** push `list_member` a `attachment` (`unsupported_entity`, etapa 4), `GET /archive`, SSE `/sync/events` (etapa 5). Pull `list_member` a `list_removed` už funguje.
+- **`cursor_expired`:** server porovnává kurzor s `sync_state.purged_seq`, který nastaví úklid (etapa 7).
+
 ## Otevřené otázky
 - Přesný formát `fields` v pullu: celý záznam, nebo jen změněná pole.
 - Volba knihoven (fractional index, UUIDv7, HLC) na Swiftu, Kotlinu a TypeScriptu.

@@ -1,0 +1,51 @@
+import { eq } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import type { Config } from "../../config.js";
+import type { Db } from "../../db/index.js";
+import { devices } from "../../db/schema.js";
+import { ApiError } from "../../lib/errors.js";
+import { serverHlc } from "../../lib/hlc.js";
+import { ENTITY_NAMES } from "./entities.js";
+import { pull, pushChange } from "./engine.js";
+
+const uuid = z.string().uuid();
+const pushBody = z.object({
+  device_id: uuid,
+  changes: z.array(z.object({
+    change_id: uuid,
+    entity: z.enum(ENTITY_NAMES),
+    id: uuid,
+    list_id: uuid,
+    fields: z.record(z.string().max(64), z.object({ v: z.unknown(), hlc: z.string().max(100) })).default({}),
+    deleted: z.string().max(100).nullable().optional(),
+  })).max(500),
+});
+const pullQuery = z.object({
+  cursor: z.string().regex(/^\d{1,15}$/).transform(Number),
+  limit: z.coerce.number().int().min(1).max(500).default(500),
+});
+
+export function syncRoutes(app: FastifyInstance, o: { db: Db; config: Config; authenticate: any }) {
+  const { db } = o;
+
+  app.post("/sync/push", {
+    preHandler: o.authenticate,
+    config: { rateLimit: { max: o.config.SYNC_RATE_LIMIT_MAX, timeWindow: "1 minute" } },
+  }, async (req) => {
+    const b = pushBody.parse(req.body);
+    if (b.device_id !== req.auth.deviceId) throw new ApiError(403, "forbidden", "device_id does not match the token");
+    const results = [];
+    for (const ch of b.changes) results.push(await pushChange(db, req.auth, ch as any)); // in order: create before update
+    await db.update(devices).set({ lastSyncAt: new Date() }).where(eq(devices.id, req.auth.deviceId));
+    return { results, server_hlc: serverHlc() };
+  });
+
+  app.get("/sync/pull", { preHandler: o.authenticate }, async (req) => {
+    const q = pullQuery.parse(req.query);
+    const res = await pull(db, req.auth.userId, q.cursor, q.limit);
+    await db.update(devices).set({ lastSyncAt: new Date(), lastSeq: BigInt(res.next_cursor) })
+      .where(eq(devices.id, req.auth.deviceId));
+    return res;
+  });
+}
