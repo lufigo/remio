@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>remio – První spuštění</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./m3.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="scr">
+  <div class="inset"></div>
+  <div class="body" style="padding:0 24px;display:flex;flex-direction:column">
+    <div style="margin-top:88px;display:flex;align-items:center;gap:12px"><span class="cir40" style="background:var(--p);width:48px;height:48px;border-radius:14px"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span style="font-size:28px;line-height:36px;font-weight:500">remio</span></div>
+    <h1 style="font-size:32px;line-height:40px;font-weight:400;margin-top:40px">Připoj se ke svému serveru</h1>
+    <p style="color:var(--on-sv);font-size:16px;line-height:24px;margin-top:12px">remio běží na tvém vlastním serveru. Zadej jeho adresu a přihlas se přes PocketID.</p>
+    <div class="tf" style="margin:36px 0 0;background:var(--surf)"><label style="background:var(--surf)">Adresa serveru</label><span>https://remio.moje-domena.cz</span></div>
+    <div style="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:14px;line-height:20px;color:#1b6e34"><svg class="ic s" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Server nalezen · verze 1.0.0 · přihlášení přes PocketID</div>
+    <p class="note" style="padding:12px 0 0">Adresu ti dá správce instance. Spojení je vždy šifrované (HTTPS), adresa bez https:// se odmítne.</p>
+    <span class="sp"></span>
+    <a class="btn fill" href="Main.dc.html" style="height:56px;border-radius:28px;font-size:16px">Přihlásit přes PocketID</a>
+    <p style="text-align:center;font-size:12px;line-height:16px;color:var(--on-sv);margin:12px 0 24px">Otevře se systémový prohlížeč. remio nikdy nevidí tvoje heslo.</p>
+  </div>
+  <div class="gesture"><i></i></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

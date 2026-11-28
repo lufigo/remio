@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>remio – Stav synchronizace</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./m3.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="scr">
+  <div class="inset"></div>
+  <div class="body" style="opacity:.6">
+    <div class="bar"><span class="ib"><svg class="ic" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></span><span class="sp"></span></div>
+    <div style="margin:0 16px 8px;height:40px;border-radius:12px;background:var(--err-c);color:#410002;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:14px"><svg class="ic s" viewBox="0 0 24 24"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></svg>Offline · 3 čekající změny</div>
+    <div class="lg"><h1>Práce</h1></div>
+    <div class="task" style="--lc:#1b8a3d"><span class="rc"></span><div><div class="tt">Odevzdat fakturu klientovi</div><div class="mt"><span>16:00</span></div></div></div>
+  </div>
+  <div class="scrim"></div>
+  <div class="sheet" style="padding-bottom:40px">
+    <div class="grab"></div>
+    <div style="padding:0 24px 8px;font-size:22px;line-height:28px">Synchronizace</div>
+    <div class="li" style="min-height:64px"><span class="cir40" style="background:var(--err-c);color:#410002"><svg class="ic" viewBox="0 0 24 24"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></svg></span><span class="tx"><span class="h">Nelze se připojit k serveru</span><span class="s">remio.moje-domena.cz neodpovídá</span></span></div>
+    <div class="li" style="min-height:56px"><svg class="ic" viewBox="0 0 24 24" style="color:var(--on-sv)"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span class="tx"><span class="h">Čeká na odeslání: 3 změny</span><span class="s">Zavolat zubaři, Dobít O2, Nákup: mléko</span></span></div>
+    <div class="li" style="min-height:56px"><svg class="ic" viewBox="0 0 24 24" style="color:var(--on-sv)"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span class="tx"><span class="h">Poslední úspěšná synchronizace</span><span class="s">Dnes 8:42</span></span></div>
+    <p class="note" style="padding:8px 24px 0">Zařízení funguje offline. Připomínky zazní dál a změny se odešlou, jakmile se spojení obnoví.</p>
+    <div style="display:flex;justify-content:flex-end;gap:8px;padding:16px 16px 0"><span class="btn text">Zavřít</span><span class="btn fill">Zkusit znovu</span></div>
+  </div>
+  <div class="gesture" style="position:absolute;left:0;right:0;bottom:0"><i></i></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

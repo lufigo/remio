@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>remio – Koš</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./m3.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="scr">
+  <div class="inset"></div>
+  <div class="body">
+    <div class="bar"><a class="ib" href="Nastaveni.dc.html" aria-label="Zpět"><svg class="ic" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></a><span class="ttl">Koš</span><button class="ib" aria-label="Více"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5h.01M12 12h.01M12 19h.01" stroke-width="3"/></svg></button></div>
+    <p class="note" style="padding:0 24px 8px">Smazané položky se po 30 dnech odstraní i s přílohami. Do té doby je můžeš obnovit.</p>
+    <div class="grp-h">Seznamy</div>
+    <div class="li" style="min-height:64px"><span class="cir40" style="background:#8e3fc8"><svg class="ic" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></span><span class="tx"><span class="h">Filmy 2</span><span class="s">Smazáno před 9 dny · zbývá 21 dní</span></span><span class="btn text">Obnovit</span></div>
+    <div class="grp-h">Úkoly</div>
+    <div class="li" style="min-height:64px"><span class="rc" style="--lc:#0a5dc2"></span><span class="tx"><span class="h">Zavolat do servisu</span><span class="s">Smazáno před 2 dny · zbývá 28 dní · Filip</span></span><span class="btn text">Obnovit</span></div>
+    <div class="divider"></div>
+    <div class="li" style="min-height:64px"><span class="rc" style="--lc:#1b8a3d"></span><span class="tx"><span class="h">Nabídka pro klienta</span><span class="s">Smazáno před 12 dny · zbývá 18 dní · Práce</span></span><span class="btn text">Obnovit</span></div>
+    <div class="divider"></div>
+    <div class="li" style="min-height:64px"><span class="rc" style="--lc:#c46f00"></span><span class="tx"><span class="h">Koupit baterie</span><span class="s">Smazáno před 27 dny · zbývá 3 dny · Nákup</span></span><span class="btn text">Obnovit</span></div>
+    <div style="padding:24px 16px 0"><span class="btn" style="width:100%;border:1px solid var(--outline-v);color:var(--err)">Vysypat koš</span></div>
+  </div>
+  <div class="gesture"><i></i></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

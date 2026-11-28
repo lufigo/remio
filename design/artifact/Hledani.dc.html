@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>remio – Hledání</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./m3.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="scr">
+  <div class="inset"></div>
+  <div class="body">
+    <div class="search" style="margin-top:8px"><a class="ib" href="Main.dc.html" aria-label="Zpět"><svg class="ic" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></a><span style="color:var(--on-s)">faktur<i style="display:inline-block;width:2px;height:22px;background:var(--p);vertical-align:-5px;margin-left:1px"></i></span><button class="ib" aria-label="Smazat hledání"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="chips" style="flex-wrap:nowrap;overflow:hidden;margin-bottom:8px">
+      <span class="chip sel"><svg class="ic s" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Vše</span><span class="chip">Nevyřízené</span><span class="chip">Vyřízené</span><span class="chip">Seznam</span><span class="chip">#značka</span>
+    </div>
+    <div class="grp-h">Nevyřízené · 1</div>
+    <div class="task" style="--lc:#1b8a3d"><span class="rc"></span><div><div class="tt">Odevzdat <b style="background:var(--pc);color:var(--on-pc);font-weight:400;border-radius:2px">faktur</b>u klientovi</div><div class="mt"><span>Dnes 16:00</span><span>Práce</span></div></div></div>
+    <div class="grp-h">Vyřízené · 2</div>
+    <div class="task done" style="--lc:#0a5dc2"><span class="rc on" style="--lc:#0a5dc2"><svg class="ic s" viewBox="0 0 24 24" style="stroke-width:3"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><div><div class="tt">Zaplatit <b style="background:var(--pc);color:var(--on-pc);font-weight:400;border-radius:2px">faktur</b>u za hosting</div><div class="mt"><span>Splněno 3. října 2026</span><span>Filip</span></div></div></div>
+    <div class="divider"></div>
+    <div class="task done" style="--lc:#1b8a3d"><span class="rc on" style="--lc:#1b8a3d"><svg class="ic s" viewBox="0 0 24 24" style="stroke-width:3"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><div><div class="tt">Poslat <b style="background:var(--pc);color:var(--on-pc);font-weight:400;border-radius:2px">faktur</b>u za únor</div><div class="mt"><span>Splněno 2. března 2026</span><span>Práce</span><span><svg class="ic s" viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17 9.5 4.3 4.3 0 0 1 17.5 18z"/></svg>z archivu</span></div></div></div>
+    <div style="padding:16px"><span class="btn tonal" style="width:100%">Hledat i ve starším archivu</span><p class="note" style="padding:8px 8px 0;text-align:center">Vyřízené starší než 90 dní jsou jen na serveru a stahují se na vyžádání.</p></div>
+  </div>
+  <div class="gesture"><i></i></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>remio – iPad, sdílený seznam Práce</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./web.css">
+</head>
+<body>
+<x-dc>
+<helmet><style>body{margin:0}</style></helmet>
+<div class="w" style="width:1194px;height:834px;min-height:0;grid-template-rows:minmax(0,1fr);overflow:hidden">
+  <aside class="side">
+    <div class="brand"><span class="logo"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>remio</div>
+    <div class="tiles">
+      <a class="tile press" style="--tc:#0071e3" href="IpadDnes.dc.html"><span class="top"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span class="n">3</span></span><span class="t">Dnes</span></a>
+      <a class="tile press" style="--tc:#b3261e" href="IpadDnes.dc.html"><span class="top"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span class="n">5</span></span><span class="t">Naplánované</span></a>
+      <a class="tile press" style="--tc:#3a3a3c" href="IpadDnes.dc.html"><span class="top"><svg class="i" viewBox="0 0 24 24"><path d="M3.5 13l2.5-7.5h12l2.5 7.5v5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM3.5 13h5l1 2.5h5l1-2.5h5"/></svg><span class="n">6</span></span><span class="t">Vše</span></a>
+      <a class="tile press" style="--tc:#d92b50" href="IpadDnes.dc.html"><span class="top"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 1.5M4 6l3-2.5M20 6l-3-2.5"/></svg><span class="n">1</span></span><span class="t">Naléhavé</span></a>
+      <a class="tile span press" style="--tc:#6b7785" href="IpadDnes.dc.html"><span class="top" style="gap:10px"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span class="t">Vyřízené</span></span><span class="n" style="font-size:20px;font-weight:700">418</span></a>
+    </div>
+    <div class="sec">Moje seznamy</div>
+    <a class="si press" href="IpadDnes.dc.html"><i class="badge" style="background:#0071e3"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg></i>Filip<span class="c">3</span></a>
+    <a class="si cur press" href="IpadPrace.dc.html"><i class="badge" style="background:#1b8a3d"><svg class="i" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></i>Práce<span class="c" style="display:flex;gap:6px;align-items:center"><svg class="i m" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 19a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14a5 5 0 0 1 4 5"/></svg>1</span></a>
+    <a class="si press" href="IpadDnes.dc.html"><i class="badge" style="background:#c46f00"><svg class="i" viewBox="0 0 24 24"><path d="M3.5 13l2.5-7.5h12l2.5 7.5v5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM3.5 13h5l1 2.5h5l1-2.5h5"/></svg></i>Nákup<span class="c">1</span></a>
+    <a class="si press" href="IpadDnes.dc.html"><i class="badge" style="background:#8e3fc8"><svg class="i" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></i>Filmy<span class="c">1</span></a>
+    <div class="sec">Značky</div>
+    <div class="chips"><span class="chip">Všechny značky</span><span class="chip" style="--tb:#dcebff;--tf:#0a4ea3">#live</span><span class="chip" style="--tb:#f1e1fb;--tf:#6a1b9a">#software</span><span class="chip" style="--tb:#fde1e5;--tf:#a11d30">#vánoce</span></div>
+    <div class="sync"><i class="led"></i>Synchronizováno před chvílí<button>Synchronizovat</button></div>
+    <div class="user"><span class="av" style="background:#0071e3">F</span><span style="flex:1">Filip</span><span class="btn sm press">Nastavení</span></div>
+  </aside>
+  <main class="main" style="overflow:auto">
+    <div class="topbar" style="justify-content:flex-end;margin-bottom:8px"><span class="search"><svg class="i m" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>Hledat <span style="margin-left:auto;font-size:11px">⌘K</span></span></div>
+    <div class="head"><div class="title" style="color:#1b8a3d">Práce</div><div class="title" style="color:#1b8a3d">1</div></div>
+    <div class="sub" style="display:flex;align-items:center;gap:8px"><span class="av sm" style="background:#0071e3">F</span><span class="av sm" style="background:#c2305f;margin-left:-12px;box-shadow:0 0 0 2px #fff">J</span>Sdíleno s Janou</div>
+    <div class="row sel"><span class="chk" style="--c:#1b8a3d"></span><div><div class="rt"><span class="p">!!</span>Odevzdat fakturu klientovi</div><div class="rm"><span>Dnes 16:00</span><span><svg class="i s" viewBox="0 0 24 24"><path d="M4 11V9.5A3.5 3.5 0 0 1 7.5 6H19M16 3l3 3-3 3M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H5M8 21l-3-3 3-3"/></svg>Každý měsíc</span><span>2/3</span><span class="tag" style="color:#6a1b9a">#software</span><span><span class="av sm" style="background:#c2305f">J</span>Jana</span></div></div></div>
+    <div class="quick"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nový úkol v seznamu Práce<kbd>N</kbd></div>
+    <p class="hint">Ukončené úkoly z tohoto seznamu najdeš ve Vyřízených.</p>
+  </main>
+  <aside class="detail" style="overflow:auto">
+    <div class="d-title"><div class="t1">Sdílení seznamu</div><div class="t2">Všichni členové mohou přidávat, upravovat a plnit úkoly a přiřazovat je.</div></div>
+    <div class="gl">Členové</div>
+    <div class="grp">
+      <div class="fld"><span class="av" style="background:#0071e3">F</span><span class="l">Filip (ty)<span style="font-size:12px;color:var(--muted)">Vlastník</span></span></div>
+      <div class="fld"><span class="av" style="background:#c2305f">J</span><span class="l">Jana<span style="font-size:12px;color:var(--muted)">Člen</span></span><span class="v"><span class="btn sm del">Odebrat</span></span></div>
+    </div>
+    <div class="gl">Pozvat</div>
+    <div class="grp">
+      <div class="fld" style="color:var(--muted)"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>Hledat uživatele…</div>
+      <div class="fld"><span class="av" style="background:#3f7d45">P</span><span class="l">Petr<span style="font-size:12px;color:var(--muted)">Účet z PocketID</span></span><span class="v"><span class="btn sm pri">Pozvat</span></span></div>
+    </div>
+    <p class="note">Pozvat jde jen uživatele, kteří mají účet na tomto serveru.</p>
+    <div class="gl">Značky seznamu</div>
+    <div class="grp"><div class="fld"><span class="chips" style="padding:0"><span class="chip" style="--tb:#f1e1fb;--tf:#6a1b9a">#software</span><span class="chip" style="--tb:#dcebff;--tf:#0a4ea3">#klient</span><span class="chip" style="background:#fff;border:1px dashed #c7c7cc">+ Nová</span></span></div></div>
+    <p class="note">Značky patří seznamu a vidí je všichni členové.</p>
+    <div style="margin-top:20px"><span class="btn del" style="width:100%;justify-content:center;background:#fff">Přestat sdílet</span></div>
+  </aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1194,"height":834}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

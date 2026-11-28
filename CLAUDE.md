@@ -19,10 +19,11 @@
 3. Založit server (etapa 1: monorepo, Fastify, config, Drizzle schéma, `/health`, Docker).
 4. Pak web a administrace, potom Android, Mac a iPad (D-019). Apple UI tablet-first (D-040).
 5. Rozhodnout otevřené: lokální DB klientů, politika přijímání nových uživatelů, výchozí seznam při rychlém zadání, server push pro floating time.
-6. Doplnit chybějící obrazovky návrhu: vyhledávání, archiv, tvorba seznamu, první spuštění se zadáním serveru, diagnostika připomínek, chybové stavy sync.
+6. Návrh doplněn o obrazovky: první spuštění, hledání, vyřízené, nový seznam, diagnostika, stav sync, koš a iPad layout (viz milník). Zbývá: iPhone varianta Apple, Naplánované/Vše, správa značek, tmavé varianty nových obrazovek.
 7. Design doplnit podle design skillu od uživatele, až ho pošle (tmavé varianty Android obrazovek, iPad layout jako primární).
 
 ### Poslední milníky
+- 2026-11-28 – Design doplněn o chybějící obrazovky Android a iPad layout (artefakt, export v `design/artifact/`)
 - 2026-11-28 – Revize projektu (rizika, UX), zapsány D-035, D-037 až D-040
 - 2026-11-28 – Zapsána specifikace syncu, datový model schválen (D-028 až D-031), OpenAPI a server navrženy (D-032 až D-034)
 - 2026-11-28 – Hotový návrh designu: web, administrace a Android v artefaktu, původní HTML v `design/index.html`

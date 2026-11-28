@@ -5,6 +5,7 @@
 .scr h1,.scr h2,.scr p{margin:0}
 .scr a{color:inherit;text-decoration:none}
 .scr button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.scr a:focus-visible,.scr button:focus-visible{outline:2px solid var(--p);outline-offset:2px;border-radius:12px}
 .inset{height:28px;flex:none}
 .gesture{height:24px;flex:none;display:grid;place-items:center}
 .gesture i{width:108px;height:4px;border-radius:2px;background:var(--on-s);display:block}

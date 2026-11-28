@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>remio – Diagnostika připomínek</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./m3.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="scr">
+  <div class="inset"></div>
+  <div class="body">
+    <div class="bar"><a class="ib" href="Nastaveni.dc.html" aria-label="Zpět"><svg class="ic" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></a><span class="ttl">Diagnostika připomínek</span></div>
+    <div style="margin:4px 16px 12px;border-radius:20px;background:#ffe8d6;color:#331200;padding:16px 20px;display:flex;gap:16px;align-items:center"><svg class="ic" viewBox="0 0 24 24" style="width:32px;height:32px"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></svg><div><div style="font-size:16px;line-height:24px;font-weight:500">Dvě věci mohou zpozdit připomínky</div><div style="font-size:14px;line-height:20px">Ostatní je v pořádku. Připomínky zazní i offline.</div></div></div>
+    <div class="sl">Oprávnění</div>
+    <div class="grp">
+      <div class="fr"><svg class="ic" viewBox="0 0 24 24" style="color:#1b6e34"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span class="tx">Oznámení<br><span class="s" style="color:var(--on-sv)">Povoleno</span></span></div>
+      <div class="fr"><svg class="ic" viewBox="0 0 24 24" style="color:#1b6e34"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span class="tx">Naléhavé alarmy<br><span class="s" style="color:var(--on-sv)">Povoleno · přerušují tichý režim</span></span></div>
+      <div class="fr"><svg class="ic" viewBox="0 0 24 24" style="color:#1b6e34"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span class="tx">Přesné alarmy<br><span class="s" style="color:var(--on-sv)">Povoleno</span></span></div>
+      <div class="fr"><svg class="ic" viewBox="0 0 24 24" style="color:#9c4400"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></svg><span class="tx">Úspora baterie<br><span class="s" style="color:#9c4400">Systém omezuje aplikaci na pozadí. Připomínky mohou přijít pozdě.</span></span><span class="btn text">Opravit</span></div>
+    </div>
+    <div class="sl">Plánování</div>
+    <div class="grp">
+      <div class="fr"><svg class="ic" viewBox="0 0 24 24" style="color:var(--on-sv)"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg><span class="tx">Naplánováno na zařízení<br><span class="s" style="color:var(--on-sv)">12 připomínek na dalších 7 dní · pásmo Europe/Prague</span></span></div>
+      <div class="fr"><svg class="ic" viewBox="0 0 24 24" style="color:#9c4400"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></svg><span class="tx">Záložní push<br><span class="s" style="color:#9c4400">Server nemá klíč FCM. Při smrti aplikace se připomínky nespolehnou na push.</span></span></div>
+    </div>
+    <div style="padding:8px 16px"><span class="btn fill" style="width:100%">Odeslat zkušební připomínku za 10 s</span></div>
+  </div>
+  <div class="gesture"><i></i></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

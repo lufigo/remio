@@ -1,6 +1,6 @@
 /* remio web – aplikace a administrace (podle původního HTML návrhu) */
 .w,.w *{box-sizing:border-box}
-.w{--ink:#1c1c1e;--muted:#6e6e73;--line:#e5e5ea;--fill:#f2f2f7;--accent:#0071e3;--red:#d93a30;--orange:#c46f00;--green:#1b8a3d;--pink:#d92b50;
+.w{--ink:#1c1c1e;--muted:#5c5c61;--line:#e5e5ea;--fill:#f2f2f7;--accent:#0066cc;--red:#b3261e;--orange:#c46f00;--green:#1b8a3d;--pink:#c0204a;
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;font-size:15px;line-height:1.4;color:var(--ink);background:#fff;
   width:100%;min-height:900px;display:grid;grid-template-columns:280px minmax(0,1fr) 380px;-webkit-font-smoothing:antialiased}
 .w.adm{grid-template-columns:248px minmax(0,1fr)}
@@ -11,6 +11,8 @@
 .i.s{width:14px;height:14px}.i.m{width:16px;height:16px}
 .press{transition:transform 140ms cubic-bezier(.23,1,.32,1),background-color 140ms ease}
 .press:active{transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){.press{transition:background-color 140ms ease}.press:active{transform:none}}
+.w a:focus-visible,.w button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (hover:hover) and (pointer:fine){.row:hover{background:#f7f7fa}.si:hover{background:rgba(0,0,0,.05)}.tbl tr:hover td{background:#fafafc}}
 
 /* sidebar */
@@ -97,7 +99,7 @@
 .card .big{font-size:28px;font-weight:800;letter-spacing:-.02em;margin-top:4px}
 .card .d{font-size:13px;color:var(--muted);margin-top:2px}
 .cards2{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:12px}
-.card h3{font-size:15px;font-weight:700;margin-bottom:10px}
+.card h2,.card h3{font-size:15px;font-weight:700;margin-bottom:10px}
 .kv{display:flex;justify-content:space-between;gap:16px;padding:8px 0;font-size:14px;border-top:1px solid var(--line)}
 .kv:first-of-type{border-top:0}.kv span:first-child{color:var(--muted)}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--green)}
