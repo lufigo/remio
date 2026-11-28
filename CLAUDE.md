@@ -23,7 +23,7 @@
 6. Design doplnit: iPhone varianta Apple, správa značek, tmavé varianty (viz milník o designu).
 
 ### Poslední milníky
-- 2026-11-28 – Etapa 7 (provoz): úklid po 30 dnech, exporty (ZIP), zálohy a obnova ověřené round-tripem, Caddy profil `tls`, CI workflow, `docs/OPERATIONS.md`
+- 2026-11-28 – Etapa 7 (provoz): úklid po 30 dnech, exporty (ZIP), zálohy a obnova ověřené round-tripem, Caddy profil `tls`, `docs/OPERATIONS.md`
 - 2026-11-28 – Etapa 6: `/admin/*`, cookie přihlášení webu, stránky administrace a první řez webového klienta (Svelte 5 + Vite, D-041): přihlášení, seznamy, chytré seznamy, úkoly, detail, živé aktualizace přes SSE. Zbývá značky, členové, přílohy, opakování, podúkoly, hledání, koš, nastavení
 - 2026-11-28 – Etapa 5 serveru (okamžitost) napsaná: SSE `/sync/events`, tichý push APNs/FCM s throttlingem, upozornění na přiřazení, plánovač; push proti skutečným službám neověřen
 - 2026-11-28 – Etapa 4 serveru (sdílení a přílohy) napsaná: členové seznamů, hledání uživatelů, přílohy na disk s kontrolou SHA-256, 41 testů
@@ -39,7 +39,7 @@
 ### Důležité věci
 - Rozsah v1 je velký (sdílení, přiřazování, přirozený jazyk, widgety, share extension). Při plánování rozdělit na etapy.
 - iOS má limit 64 lokálních notifikací, klient plánuje jen okno nejbližších (server push jako záloha).
-- Repo je git (větev main), na GitHubu `lufigo/remio`. Design je exportovaný do `design/artifact/`. CI workflow je v `.github/workflows/ci.yml` (push souboru do `.github/workflows` vyžaduje token s oprávněním `workflow`).
+- Repo je git (větev main), na GitHubu `lufigo/remio`. Design je exportovaný do `design/artifact/`. Testy a build se pouští jen lokálně v dockeru, žádné CI na GitHubu.
 - Rizika: spolehlivost připomínek (iOS 64 slotů, tichý push, Android baterie), sync ve třech jazycích (sdílené testovací vektory), auto-založení účtů z PocketID a první přihlášený jako admin.
 - Import z Apple Reminders zatím mimo plán (rozhodnout později).
 - Design je v artefaktu [remio – návrh](https://claude.ai/artifact/G7u6CY93djfNkSDHm5bFKc) (stránky Android a Web, soubory v scratchpadu session, nejsou v repu). Soubor `design/index.html` je jen původní prototyp webu.

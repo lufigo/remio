@@ -71,7 +71,7 @@ Tajemství se nikdy nedávají do repa (AGENTS.md).
 `/admin/*` smí jen role `admin` (kontrola z databáze při každém požadavku, změna role platí hned). `GET /admin/stats` (počty, přílohy, disk, stav služeb api/database/idp/apns/fcm, úklid k provedení, poslední sync), `GET`/`PATCH /admin/users` (role, blokace; nikdy nelze odebrat posledního aktivního admina, `409 last_admin`; blokace zavře otevřené SSE), `GET /admin/devices`, `DELETE /admin/devices/{id}`. `POST /admin/cleanup` spustí úklid hned (202), `GET /admin/export` je úplný export, `GET /me/export` export vlastních dat (ZIP s `data.json` a přílohami). Stránky administrace jsou na `/admin/`, CSP bez inline kódu, texty cs/en.
 
 ## Etapy
-1. **Základ:** monorepo, Fastify, config, Drizzle schéma a migrace, `/health`, CI, Docker.
+1. **Základ:** monorepo, Fastify, config, Drizzle schéma a migrace, `/health`, Docker.
 2. **Auth:** OIDC PKCE, tokeny, zařízení, `/me`.
 3. **Sync jádro:** seznamy, úkoly, push a pull, HLC, tombstony, simulátor.
 4. **Sdílení a přílohy:** členové, oprávnění, upload a download.
