@@ -40,7 +40,7 @@ describe.skipIf(!url)("sync simulator", () => {
       await push(devs[0]!, [{ change_id: uid(), entity: "list", id: listId, list_id: listId, fields: { name: f("L", t0), position: f("a", t0) } }]);
 
       const tasks = Array.from({ length: 3 }, () => uid());
-      const oracle = new Map<string, { fields: Record<string, { v: unknown; hlc: string }>; deleted: string | null }>();
+      const oracle = new Map<string, { fields: Record<string, { v: unknown; hlc: string }>; deleted: string | null; restored: string | null }>();
       const better = (a: string, b: string) => { // same order as the server
         const p = (s: string) => s.split(".");
         const [aw, ac, ad] = p(a) as [string, string, string], [bw, bc, bd] = p(b) as [string, string, string];
@@ -52,7 +52,7 @@ describe.skipIf(!url)("sync simulator", () => {
       };
       for (const id of tasks) {
         const d = devs[0]!, a = d.hlc(), b = d.hlc();
-        oracle.set(id, { fields: {}, deleted: null });
+        oracle.set(id, { fields: {}, deleted: null, restored: null });
         record(id, "title", "t", a); record(id, "position", "a", b);
         await push(d, [{ change_id: uid(), entity: "task", id, list_id: listId, fields: { title: f("t", a), position: f("a", b) } }]);
       }
@@ -65,6 +65,10 @@ describe.skipIf(!url)("sync simulator", () => {
           const o = oracle.get(id)!;
           if (!o.deleted || better(hl, o.deleted) > 0) o.deleted = hl;
           d.outbox.push({ change_id: uid(), entity: "task", id, list_id: listId, fields: {}, deleted: hl });
+        } else if (rnd() < 0.08) { // restore from the trash: an independent register, the later of the two decides
+          const o = oracle.get(id)!;
+          if (!o.restored || better(hl, o.restored) > 0) o.restored = hl;
+          d.outbox.push({ change_id: uid(), entity: "task", id, list_id: listId, fields: {}, restored: hl });
         } else {
           const name = pick(["title", "notes", "priority", "flagged"]);
           const v = name === "priority" ? Math.floor(rnd() * 4) : name === "flagged" ? rnd() < 0.5 : `${name}-${i}`;
@@ -93,11 +97,12 @@ describe.skipIf(!url)("sync simulator", () => {
       for (const id of tasks) {
         const rec = server.get(id), o = oracle.get(id)!;
         expect(rec.deleted).toBe(o.deleted);
+        expect(rec.restored).toBe(o.restored);
         expect(rec.fields).toEqual(o.fields);
       }
       // a brand-new device sees the identical state
       const fresh = await state(await h.login(`sim-${seed}`));
-      expect([...fresh.values()].map((r) => [r.id, r.fields, r.deleted])).toEqual([...server.values()].map((r) => [r.id, r.fields, r.deleted]));
+      expect([...fresh.values()].map((r) => [r.id, r.fields, r.deleted, r.restored])).toEqual([...server.values()].map((r) => [r.id, r.fields, r.deleted, r.restored]));
     });
   }
 });

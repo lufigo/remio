@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays, dateStr } from "../src/lib/dates";
 import { Clock, cmp, parse } from "../src/lib/hlc";
-import { mergeRec, type Rec } from "../src/lib/merge";
+import { isDeleted, mergeRec, type Rec } from "../src/lib/merge";
 import { inSmart, toTask, type Task } from "../src/lib/model";
 import { uuid7 } from "../src/lib/uuid";
 
@@ -57,6 +57,15 @@ describe("mergeRec", () => {
     expect(mergeRec(live, dead).deleted).toBe(h(15));
     expect(mergeRec(dead, live).deleted).toBe(h(15));
     expect(mergeRec(dead, rec({}, { deleted: h(30) })).deleted).toBe(h(30));
+  });
+  it("delete and restore are two registers: the newer one decides, in any order", () => {
+    const base = rec({ title: { v: "A", hlc: h(1) } });
+    const del = rec({}, { deleted: h(10) }), res = rec({}, { restored: h(20) }), del2 = rec({}, { deleted: h(30) });
+    expect(isDeleted(mergeRec(mergeRec(base, del), res))).toBe(false);
+    expect(isDeleted(mergeRec(mergeRec(base, res), del))).toBe(false); // restore arrives first
+    expect(isDeleted(mergeRec(mergeRec(mergeRec(base, del), res), del2))).toBe(true); // deleted again later
+    expect(isDeleted(mergeRec(mergeRec(mergeRec(base, del2), del), res))).toBe(true);
+    expect(isDeleted(base)).toBe(false);
   });
   it("does not alias the incoming record", () => {
     const inc = rec({ title: { v: "A", hlc: h(1) } });

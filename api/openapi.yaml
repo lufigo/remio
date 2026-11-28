@@ -382,7 +382,8 @@ components:
         id: { type: string, format: uuid }
         list_id: { type: string, format: uuid }
         fields: { type: object, additionalProperties: { $ref: "#/components/schemas/FieldValue" } }
-        deleted: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Hlc" }], description: HLC smazání }
+        deleted: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Hlc" }], description: HLC smazání (do koše) }
+        restored: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Hlc" }], description: HLC obnovy z koše, nikdy spolu s deleted (D-042) }
     PushRequest:
       type: object
       required: [device_id, changes]
@@ -412,6 +413,7 @@ components:
         seq: { type: integer, format: int64 }
         fields: { type: object, additionalProperties: { $ref: "#/components/schemas/FieldValue" } }
         deleted: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Hlc" }] }
+        restored: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Hlc" }], description: V koši je záznam, dokud je deleted novější než restored }
     ListRemoved:
       type: object
       properties: { list_id: { type: string, format: uuid }, seq: { type: integer, format: int64 } }

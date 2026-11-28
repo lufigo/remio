@@ -20,6 +20,7 @@ const pushBody = z.object({
     list_id: uuid,
     fields: z.record(z.string().max(64), z.object({ v: z.unknown(), hlc: z.string().max(100) })).default({}),
     deleted: z.string().max(100).nullable().optional(),
+    restored: z.string().max(100).nullable().optional(),
   })).max(500),
 });
 const pullQuery = z.object({

@@ -331,3 +331,11 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Rozhodnutí:** Svelte 5 (runes) a Vite, TypeScript, statický build servírovaný serverem z `WEB_DIR`. Hash routing, bez SSR. Klient mluví stejným sync API jako ostatní (pull, push s HLC po polích, SSE), ale bez trvalé fronty změn (D-016). Stávající administrace v prostém JS zůstává jako statická stránka, dokud se nepřepíše.
 - **Alternativy:** React + Vite.
 - **Důsledky:** Web potřebuje vlastní HLC, UUIDv7 a fractional index (knihovna `fractional-indexing`, zatím jen na webu, volba pro Swift a Kotlin zůstává otevřená). Dynamické styly jen přes CSSOM, kvůli CSP bez inline stylů.
+
+## D-042 – Smazání jde přes koš, konečné je až po 30 dnech
+- **Datum:** 2026-11-28
+- **Stav:** Platné
+- **Kontext:** Etapa 3 syncu brala smazání jako konečné (tombstone s nejvyšší HLC vyhrává, „zpět“ znamenalo nový záznam). Design přitom počítá s košem a obnovou a uživatel ji chce.
+- **Rozhodnutí:** Smazání a obnova jsou dva nezávislé registry „vyhrává novější“: `deleted` a `restored` (HLC). Záznam je v koši, dokud je `deleted` novější než `restored`. Obnova vrací stejný záznam, takže se vrátí i přílohy, značky, členové a podúkoly. Úpravy polí se slučují i v koši. Konečné je smazání až úklidem po 30 dnech (D-015), pak obnova selže s `not_found`. Obnova nesmí nechat záznam viset: podúkol vyžaduje živého rodiče, `task_tag` živý úkol i značku, a značku nejde obnovit, když je její název zabraný (`conflict`).
+- **Alternativy:** Obnova jako kopie s novým `id` a odkazem `restored_from` (zavrženo: ztrácí přílohy a členy, vyžaduje další sloupce).
+- **Důsledky:** Každý synchronizovaný řádek má `restored_hlc`, push i pull nesou `restored`. Klienti počítají „v koši“ jako `deleted > restored`. D-037 platí beze změny: po `cursor_expired` se nahrávají jen záznamy s nepotvrzenou změnou. Úklid maže jen řádky s `deleted_at`, obnovený záznam má `deleted_at` prázdné.

@@ -8,7 +8,7 @@ import { ENTITIES, toRecord } from "./entities.js";
 
 export type Change = {
   change_id: string; entity: string; id: string; list_id: string;
-  fields: Record<string, { v?: unknown; hlc: string }>; deleted?: string | null;
+  fields: Record<string, { v?: unknown; hlc: string }>; deleted?: string | null; restored?: string | null;
 };
 export type Result = {
   change_id: string; status: "applied" | "partial" | "rejected";
@@ -73,9 +73,10 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
   if (!spec || (spec.readOnly && ch.entity !== "list_member")) throw new Reject("unsupported_entity");
   if (ch.entity === "list" && ch.id !== ch.list_id) throw new Reject("validation", "list id must equal list_id");
 
+  if (ch.deleted && ch.restored) throw new Reject("validation", "a change cannot delete and restore");
   const names = Object.keys(ch.fields);
   if (names.length > 40) throw new Reject("validation", "too many fields");
-  for (const h of [...names.map((n) => ch.fields[n]!.hlc), ...(ch.deleted ? [ch.deleted] : [])]) {
+  for (const h of [...names.map((n) => ch.fields[n]!.hlc), ...(ch.deleted ? [ch.deleted] : []), ...(ch.restored ? [ch.restored] : [])]) {
     const p = parseHlc(h);
     if (!p) throw new Reject("validation", "invalid hlc");
     if (p.wall > now + MAX_FUTURE_MS) throw new Reject("hlc_too_far_ahead");
@@ -96,7 +97,7 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
   if (!role && !(ch.entity === "list" && !existing)) throw new Reject("forbidden");
   if (ch.entity === "list_member") {
     // only the member themself, only their own row, only position (membership changes use the members API)
-    if (!existing || existing.userId !== auth.userId || ch.deleted) throw new Reject("forbidden");
+    if (!existing || existing.userId !== auth.userId || ch.deleted || ch.restored) throw new Reject("forbidden");
   }
   if (ch.entity === "attachment" && parsed.size_bytes > ctx.maxAttachmentBytes) throw new Reject("too_large");
   if (ch.entity !== "list") {
@@ -104,7 +105,7 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
     if (!l || l.d) throw new Reject("list_deleted");
   }
   if (!existing) {
-    if (ch.deleted && !names.length) throw new Reject("not_found");
+    if ((ch.deleted || ch.restored) && !names.length) throw new Reject("not_found"); // e.g. already purged
     const missing = Object.entries(spec.fields).filter(([n, f]) => f.required && !(n in parsed)).map(([n]) => n);
     if (missing.length) throw new Reject("validation", `missing fields: ${missing.join(", ")}`);
   }
@@ -123,13 +124,19 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
     const h = ch.fields[n]!.hlc;
     if (!stored[n] || cmpHlc(h, stored[n]) > 0) { set[fld.col] = parsed[n]; hlc[n] = h; } else lost.push(n);
   }
-  // Delete is final: the tombstone with the highest HLC wins over any edit (SYNC.md clarification).
-  if (ch.deleted) {
+  // Trash (D-042): a delete and a restore are two last-write-wins registers, the record is in the trash while deleted > restored.
+  // Edits keep applying per field either way; the purge after 30 days is what makes a delete final (D-015).
+  if (ch.deleted || ch.restored) {
     if (spec.noDelete) throw new Reject("append_only");
     if (spec.ownerOnlyDelete && role !== "owner") throw new Reject("forbidden");
-    if (!existing?.deletedHlc || cmpHlc(ch.deleted, existing.deletedHlc) > 0) {
-      set.deletedHlc = ch.deleted;
-      if (!existing?.deletedAt) set.deletedAt = new Date(now);
+    let dh: string | null = existing?.deletedHlc ?? null, rh: string | null = existing?.restoredHlc ?? null;
+    if (ch.deleted && (!dh || cmpHlc(ch.deleted, dh) > 0)) { dh = ch.deleted; set.deletedHlc = dh; }
+    if (ch.restored && (!rh || cmpHlc(ch.restored, rh) > 0)) { rh = ch.restored; set.restoredHlc = rh; }
+    const inTrash = !!dh && (!rh || cmpHlc(dh, rh) > 0);
+    if (inTrash && !existing?.deletedAt) set.deletedAt = new Date(now);
+    if (!inTrash && existing?.deletedAt) {
+      await checkRestorable(tx, ch, existing);
+      set.deletedAt = null;
     }
   }
 
@@ -162,6 +169,15 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
       .where(eq(spec.table.id, ch.id));
   }
   return lost.length ? { change_id: ch.change_id, status: "partial", lost_fields: lost } : { change_id: ch.change_id, status: "applied" };
+}
+
+/** A record leaving the trash must not dangle: its parents have to be alive, and the list too (checked for every change). */
+async function checkRestorable(tx: any, ch: Change, row: any) {
+  const live = async (table: any, id: string) => !!(await tx.select({ id: table.id }).from(table).where(and(eq(table.id, id), isNull(table.deletedAt))))[0];
+  const bad = new Reject("validation", "restore the parent first");
+  if (ch.entity === "task" && row.parentId && !(await live(tasks, row.parentId))) throw bad;
+  if (ch.entity === "task_tag" && (!(await live(tasks, row.taskId)) || !(await live(tags, row.tagId)))) throw bad;
+  if (ch.entity === "attachment" && !(await live(tasks, row.taskId))) throw bad;
 }
 
 /** Cross-record rules: references stay inside the list, one level of subtasks, no impersonation. */

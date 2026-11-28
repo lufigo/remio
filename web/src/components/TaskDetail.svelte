@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from "../lib/i18n.svelte";
+  import Repeat from "./Repeat.svelte";
   import { fmtSize, type Task } from "../lib/model";
   import { store } from "../lib/store.svelte";
 
@@ -57,6 +58,8 @@
       <input type="time" value={task.remindTime ?? ""} disabled={!task.remindDate} onchange={(e) => set({ remind_time: e.currentTarget.value || null })} />
     </label>
   </div>
+
+  <Repeat {task} />
 
   <label class="check"><input type="checkbox" checked={task.urgent} onchange={(e) => set({ urgent: e.currentTarget.checked })} /> {t("urgent")}</label>
   <label class="check"><input type="checkbox" checked={task.flagged} onchange={(e) => set({ flagged: e.currentTarget.checked })} /> {t("flagged")}</label>

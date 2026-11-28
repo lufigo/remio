@@ -83,7 +83,7 @@ Po každém pullu klient přepočítá lokální notifikace pro nejbližší okn
 - Plné uložiště serveru → přílohy odmítnuty, data v syncu pokračují.
 
 ## Upřesnění implementace (etapa 3)
-- **Smazání je konečné:** tombstone s nejvyšší HLC vyhrává nad úpravami, smazaný záznam se nevzkřísí. „Zpět“ znamená nový záznam s novým `id`.
+- **Koš (D-042):** smazání (`deleted`) a obnova (`restored`) jsou dva registry „vyhrává novější HLC“, záznam je v koši, dokud je `deleted` novější. Push nese `deleted` nebo `restored` (nikdy obojí), pull obě značky. Obnova vrací stejný záznam, pole se slučují i v koši. Konečné je smazání až úklidem po 30 dnech, obnova pak vrátí `not_found`. Obnovit nejde podúkol bez živého rodiče, `task_tag` bez živého úkolu a značky, značku se zabraným názvem (`conflict`) ani cokoli v smazaném seznamu (nejdřív seznam).
 - **Pořadí HLC:** čas, čítač (číselně), ID zařízení (řetězec). Server vrací `server_hlc` jako `<čas>.0000.srv`.
 - **Serializace zápisů:** každá transakce, která přiděluje `seq`, drží stejný advisory lock, takže pořadí `seq` odpovídá pořadí commitů a kurzor nic nepřeskočí.
 - **Vynucená pravidla:** `created_by`/`owner_id` nastaví server, `completed_by` musí být volající, `assignee_id` musí být člen seznamu, `task_tag.task_id/tag_id` a `completion.task_id` jsou po vytvoření neměnné, `completion` nejde mazat (`append_only`) a duplicita (`task_id`, `occurrence_date`) vrátí `rejected` s kódem `duplicate`.

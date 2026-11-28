@@ -33,6 +33,72 @@ describe.skipIf(!url)("sync", () => {
     expect(p.body.has_more).toBe(false);
   });
 
+  describe("trash (D-042)", () => {
+    const del = (id: string, listId: string, h: string, entity = "task") => ({ change_id: uid(), entity, id, list_id: listId, fields: {}, deleted: h });
+    const res = (id: string, listId: string, h: string, entity = "task") => ({ change_id: uid(), entity, id, list_id: listId, fields: {}, restored: h });
+    const get = async (s: Session, id: string) => (await pull(s)).body.records.find((x: any) => x.id === id);
+    const dbDeleted = async (id: string) => (await h.pool.query("select deleted_at is not null as d from tasks where id=$1", [id])).rows[0].d;
+
+    it("a restore above the delete brings the record back with all its fields, and it is no longer due for the purge", async () => {
+      const a = await h.login("alice");
+      const l = uid(), t = uid();
+      await push(a, [newList(l), task(l, t, { notes: f("keep", hl(1)) })]);
+      await push(a, [del(t, l, hl(10))]);
+      expect(await dbDeleted(t)).toBe(true);
+      expect((await push(a, [res(t, l, hl(20))])).body.results[0].status).toBe("applied");
+      const rec = await get(a, t);
+      expect(rec).toMatchObject({ deleted: hl(10), restored: hl(20) });
+      expect(rec.fields.notes.v).toBe("keep");
+      expect(await dbDeleted(t)).toBe(false);
+    });
+
+    it("converges in any order: the later of delete and restore decides", async () => {
+      const a = await h.login("alice");
+      const l = uid(), t1 = uid(), t2 = uid();
+      await push(a, [newList(l), task(l, t1), task(l, t2)]);
+      // restore arrives before the delete it answers: the delete is newer than nothing, restore older than it
+      await push(a, [res(t1, l, hl(10)), del(t1, l, hl(20))]);
+      expect(await dbDeleted(t1)).toBe(true);
+      await push(a, [del(t2, l, hl(10)), res(t2, l, hl(20)), del(t2, l, hl(15))]); // a late, older delete changes nothing
+      expect(await dbDeleted(t2)).toBe(false);
+      await push(a, [del(t2, l, hl(30))]); // a newer delete puts it back in the trash
+      expect(await dbDeleted(t2)).toBe(true);
+    });
+
+    it("rejects restoring what does not exist (purged) and a change that both deletes and restores", async () => {
+      const a = await h.login("alice");
+      const l = uid(), t = uid();
+      await push(a, [newList(l), task(l, t)]);
+      const r = await push(a, [res(uid(), l, hl(5)), { ...del(t, l, hl(5)), restored: hl(6) }]);
+      expect(r.body.results.map((x: any) => x.error?.code)).toEqual(["not_found", "validation"]);
+    });
+
+    it("a subtask cannot leave the trash before its parent, a tag not while its name is taken", async () => {
+      const a = await h.login("alice");
+      const l = uid(), p = uid(), c = uid(), g1 = uid(), g2 = uid();
+      const tag = (id: string, name: string) => ({ change_id: uid(), entity: "tag", id, list_id: l, fields: { name: f(name, hl(1)) } });
+      await push(a, [newList(l), task(l, p), task(l, c, { parent_id: f(p, hl(1)) }), tag(g1, "Work")]);
+      await push(a, [del(c, l, hl(10)), del(p, l, hl(10)), del(g1, l, hl(10), "tag")]);
+      await push(a, [tag(g2, "work")]); // the name is free while the first one is in the trash
+      const r = await push(a, [res(c, l, hl(20)), res(p, l, hl(20)), res(c, l, hl(21)), res(g1, l, hl(20), "tag")]);
+      expect(r.body.results.map((x: any) => x.error?.code ?? x.status)).toEqual(["validation", "applied", "applied", "conflict"]);
+      expect(await dbDeleted(c)).toBe(false);
+      expect((await h.pool.query("select deleted_at is not null as d from tags where id=$1", [g1])).rows[0].d).toBe(true);
+    });
+
+    it("lists come back too, and edits to a record in the trash still merge", async () => {
+      const a = await h.login("alice");
+      const l = uid(), t = uid();
+      await push(a, [newList(l), task(l, t)]);
+      await push(a, [del(t, l, hl(10)), { change_id: uid(), entity: "task", id: t, list_id: l, fields: { title: f("Edited", hl(11)) } }]);
+      expect((await get(a, t)).fields.title.v).toBe("Edited");
+      await push(a, [del(l, l, hl(10), "list")]);
+      expect((await h.pool.query("select deleted_at is not null as d from lists where id=$1", [l])).rows[0].d).toBe(true);
+      expect((await push(a, [res(l, l, hl(20), "list")])).body.results[0].status).toBe("applied");
+      expect((await h.pool.query("select deleted_at is not null as d from lists where id=$1", [l])).rows[0].d).toBe(false);
+    });
+  });
+
   it("is idempotent: replaying a batch returns the same results and changes nothing", async () => {
     const a = await h.login("alice");
     const listId = uid();

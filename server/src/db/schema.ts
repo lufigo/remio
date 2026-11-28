@@ -13,6 +13,7 @@ const sync = () => ({
   hlc: jsonb("hlc").$type<Record<string, string>>().notNull().default({}),
   deletedAt: ts("deleted_at"),
   deletedHlc: text("deleted_hlc"),
+  restoredHlc: text("restored_hlc"), // D-042: a restore HLC above deleted_hlc brings a record back from the trash
   createdAt: ts("created_at").notNull().defaultNow(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });

@@ -1,9 +1,10 @@
 import type { Rec } from "./merge";
+import { parseRule, type RepeatRule } from "./recurrence";
 
 export type Task = {
   id: string; listId: string; title: string; notes: string; remindDate: string | null; remindTime: string | null;
   urgent: boolean; flagged: boolean; priority: number; completedAt: string | null; position: string;
-  parentId: string | null; recurring: boolean; assigneeId: string | null;
+  parentId: string | null; recurring: boolean; rule: RepeatRule | null; assigneeId: string | null;
 };
 export type AttachmentT = { id: string; taskId: string; filename: string; size: number; uploaded: boolean };
 export type Member = { user_id: string; display_name: string; role: "owner" | "member" };
@@ -22,7 +23,7 @@ export const toTask = (r: Rec): Task => ({
   urgent: v(r, "urgent") === true, flagged: v(r, "flagged") === true,
   priority: typeof v(r, "priority") === "number" ? (v(r, "priority") as number) : 0,
   completedAt: str(r, "completed_at"), position: str(r, "position") ?? "", parentId: str(r, "parent_id"),
-  recurring: v(r, "repeat_rule") != null, assigneeId: str(r, "assignee_id"),
+  recurring: v(r, "repeat_rule") != null, rule: parseRule(v(r, "repeat_rule")), assigneeId: str(r, "assignee_id"),
 });
 export const toAttachment = (r: Rec): AttachmentT => ({
   id: r.id, taskId: str(r, "task_id") ?? "", filename: str(r, "filename") ?? "",

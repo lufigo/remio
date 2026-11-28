@@ -23,7 +23,7 @@
     {#if task.completedAt}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg>{/if}
   </button>
   <button class="body" onclick={() => (store.selectedId = task.id)}>
-    <span class="title">{#if task.urgent}<b class="urg" aria-label={t("urgent")}>!</b>{/if}{task.title}</span>
+    <span class="title">{#if task.recurring}<span class="rep" role="img" aria-label={t("repeat")}>↻</span>{/if}{#if task.urgent}<b class="urg" aria-label={t("urgent")}>!</b>{/if}{task.title}</span>
     {#if showList || when || task.flagged || tags.length || who}
       <span class="meta">
         {#if showList}<span>{listName}</span>{/if}
@@ -46,6 +46,7 @@
   .body{flex:1;min-width:0;display:grid;gap:1px}
   .title{overflow-wrap:anywhere;transition:color 160ms ease}
   .done .title{color:var(--muted);text-decoration:line-through}
+  .rep{color:var(--muted);margin-right:6px}
   .urg{color:var(--orange);margin-right:6px}
   .meta{display:flex;gap:10px;font-size:13px;color:var(--muted)}
   .late{color:var(--red)}

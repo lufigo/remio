@@ -39,6 +39,11 @@
         <button class="btn" onclick={() => (store.shareListId = list.id)}>{store.sharedLists.has(list.id) ? t("sharedWith") : t("share")}</button>
         {#if store.isOwner(list.id)}<button class="btn danger" onclick={del}>{t("deleteList")}</button>{/if}
       </div>
+    {:else if store.view.kind === "tag" && !store.searching}
+      <input class="h1" value={tag ?? ""} aria-label={t("renameTag")} maxlength="100"
+        onblur={(e) => store.renameTag((store.view as { key: string }).key, e.currentTarget.value)}
+        onkeydown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+      <div class="tools"><button class="btn danger" onclick={() => { if (confirm(t("confirmDeleteTag", tag ?? ""))) store.deleteTag((store.view as { key: string }).key); }}>{t("deleteTag")}</button></div>
     {:else}
       <h1>{heading}</h1>
     {/if}

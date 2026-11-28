@@ -45,6 +45,10 @@
     {/each}
   </ul>
 
+  <button class="row trash" class:cur={store.view.kind === "trash"} onclick={() => store.go({ kind: "trash" })}>
+    <span class="name">{t("trash")}</span><span class="cnt">{store.trash.length || ""}</span>
+  </button>
+
   {#if store.tagGroups.length}
     <h2>{t("tags")}</h2>
     <div class="tags">
@@ -82,6 +86,7 @@
 <style>
   .side{background:var(--side);border-right:1px solid var(--line);padding:16px 14px;display:flex;flex-direction:column;gap:8px;overflow:auto;min-height:0}
   .q{width:100%}
+  .trash{margin-top:4px}
   .tags{display:flex;flex-wrap:wrap;gap:6px}
   .chip{padding:3px 10px;border-radius:999px;background:var(--fill);font-size:13px;display:inline-flex;gap:6px}
   .chip.cur{background:var(--accent);color:var(--bg)}

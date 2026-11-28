@@ -27,6 +27,7 @@ Platí pro `lists`, `list_members`, `tags`, `tasks`, `task_tags`, `completions`,
 | `hlc` | `jsonb` not null | mapa `pole → HLC značka` (D-028), návrh |
 | `deleted_at` | `timestamptz` null | tombstone (D-015) |
 | `deleted_hlc` | `text` null | HLC smazání, kvůli sloučení smazání a úpravy |
+| `restored_hlc` | `text` null | HLC obnovy z koše (D-042), záznam je v koši, dokud je `deleted_hlc` novější |
 | `created_at` / `updated_at` | `timestamptz` | informativní, o pořadí rozhoduje HLC |
 
 Výhoda `hlc jsonb`: přidání pole nemění schéma značek. Nevýhoda: nelze indexovat jednotlivé značky, což nikdo nepotřebuje.

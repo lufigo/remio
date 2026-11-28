@@ -7,6 +7,7 @@
   import Settings from "./components/Settings.svelte";
   import TaskDetail from "./components/TaskDetail.svelte";
   import TaskList from "./components/TaskList.svelte";
+  import Trash from "./components/Trash.svelte";
   import { store } from "./lib/store.svelte";
 
   // "auto" follows the system; the effect re-runs when the choice changes and the listener keeps up with system changes
@@ -33,7 +34,7 @@
 {:else}
   <div class="app" class:withDetail={store.selected}>
     <Sidebar />
-    <TaskList />
+    {#if store.view.kind === "trash"}<Trash />{:else}<TaskList />{/if}
     {#if store.selected}
       {#key store.selected.id}<TaskDetail task={store.selected} />{/key}
     {/if}

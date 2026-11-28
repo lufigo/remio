@@ -7,6 +7,7 @@ const rec = (entity: Rec["entity"], id: string, list_id: string, f: Record<strin
 
 let mod: typeof import("../src/lib/store.svelte");
 const pushed: any[] = [];
+let dupNext = false;
 const memberCalls: string[] = [];
 const calls: { url: string; method: string; body?: unknown }[] = [];
 
@@ -23,7 +24,8 @@ beforeAll(async () => {
     if (url.includes("/sync/push")) {
       const body = JSON.parse(init!.body!);
       pushed.push(body.changes);
-      return ok({ results: body.changes.map(() => ({ status: "applied" })), server_hlc: "2000.0000.srv" });
+      const dup = dupNext; dupNext = false;
+      return ok({ results: body.changes.map((c: any) => (dup && c.entity === "completion" ? { status: "rejected", error: { code: "duplicate" } } : { status: "applied" })), server_hlc: "2000.0000.srv" });
     }
     return ok({ records: [], list_removed: [], next_cursor: 0, has_more: false, server_hlc: "2000.0000.srv" });
   });
@@ -122,5 +124,107 @@ describe("sharing and attachments in the store", () => {
     await s.upload(task, new File([], "empty"));
     await s.upload(task, { size: 26 * 1024 * 1024 } as File);
     expect(pushed).toHaveLength(0);
+  });
+});
+
+const at = (msAgo: number, c = 0) => `${Date.now() - msAgo}.${String(c).padStart(4, "0")}.zzzz`;
+const rule = (o: object) => ({ freq: "day", interval: 1, mode: "schedule", end: { type: "never" }, ...o });
+
+describe("recurring tasks", () => {
+  it("completing moves the date and records the occurrence in one batch, the last one completes for real", () => {
+    const s = mod.store;
+    s.recs.task.R1 = rec("task", "R1", "L1", { title: "Water plants", position: "z", remind_date: s.today, repeat_rule: rule({ end: { type: "count", count: 2 } }) });
+    pushed.length = 0;
+    s.toggleDone(s.tasks.find((x) => x.id === "R1")!);
+    const [comp, move] = pushed[0];
+    expect(comp.entity).toBe("completion");
+    expect(comp.fields).toMatchObject({ task_id: { v: "R1" }, occurrence_date: { v: s.today }, completed_by: { v: "u1" } });
+    expect(move.fields.remind_date.v > s.today).toBe(true);
+    expect(move.fields.repeat_rule.v.end).toEqual({ type: "count", count: 1 });
+    expect(move.fields.completed_at).toBeUndefined();
+    pushed.length = 0;
+    s.toggleDone(s.tasks.find((x) => x.id === "R1")!);
+    expect(pushed[0][1].fields.completed_at.v).toBeTruthy();
+    expect(pushed[0][1].fields.remind_date).toBeUndefined();
+    expect(s.tasks.find((x) => x.id === "R1")!.completedAt).toBeTruthy();
+  });
+  it("drops its own completion copy when another device already recorded the occurrence", async () => {
+    const s = mod.store;
+    s.recs.task.R2 = rec("task", "R2", "L1", { title: "Daily", position: "y", remind_date: s.today, repeat_rule: rule({}) });
+    s.toast = null; // left over from earlier tests
+    const before = Object.keys(s.recs.completion).length; // R1's two from the test above
+    dupNext = true;
+    pushed.length = 0;
+    s.toggleDone(s.tasks.find((x) => x.id === "R2")!);
+    await vi.waitFor(() => expect(Object.keys(s.recs.completion)).toHaveLength(before));
+    expect(s.toast).toBeNull();
+  });
+  it("refuses a rule it cannot read instead of completing it", () => {
+    const s = mod.store;
+    s.recs.task.R3 = rec("task", "R3", "L1", { title: "Odd", position: "x", repeat_rule: { freq: "hour" } });
+    pushed.length = 0;
+    s.toggleDone(s.tasks.find((x) => x.id === "R3")!);
+    expect(pushed).toHaveLength(0);
+    expect(s.toast).toBeTruthy();
+  });
+});
+
+describe("tag management", () => {
+  it("renames a tag in every list at once and refuses a clash", () => {
+    const s = mod.store;
+    s.toast = null;
+    pushed.length = 0;
+    s.renameTag("errands", "Chores");
+    expect(pushed[0].map((c: any) => [c.id, c.fields.name.v]).sort()).toEqual([["G1", "Chores"], ["G2", "Chores"]]);
+    s.recs.tag.G9 = rec("tag", "G9", "L1", { name: "Other" });
+    pushed.length = 0;
+    s.renameTag("chores", "other"); // L1 already has "Other"
+    expect(pushed).toHaveLength(0);
+    expect(s.toast).toBeTruthy();
+  });
+  it("deleting removes the tag everywhere", () => {
+    const s = mod.store;
+    pushed.length = 0;
+    s.deleteTag("chores");
+    expect(pushed[0].map((c: any) => c.id).sort()).toEqual(["G1", "G2"]);
+    expect(pushed[0].every((c: any) => c.deleted)).toBe(true);
+  });
+});
+
+describe("trash", () => {
+  it("lists recent deletions, hides subtasks, expired and restored ones", () => {
+    const s = mod.store;
+    s.recs.task.D1 = rec("task", "D1", "L1", { title: "Gone", position: "a", notes: "n", urgent: true }, at(2 * 86_400_000));
+    s.recs.task.D2 = rec("task", "D2", "L1", { title: "Gone kid", position: "a", parent_id: "D1" }, at(2 * 86_400_000 - 300, 1));
+    s.recs.task.D3 = rec("task", "D3", "L1", { title: "Ancient", position: "a" }, at(40 * 86_400_000));
+    s.recs.task.D4 = { ...rec("task", "D4", "L1", { title: "Back again", position: "a" }, at(3 * 86_400_000)), restored: at(86_400_000) };
+    s.recs.list.DL = rec("list", "DL", "DL", { name: "Old list", position: "q" }, at(86_400_000));
+    s.recs.task.DT = rec("task", "DT", "DL", { title: "In old list", position: "a" });
+    expect(s.trash.map((x) => `${x.kind}:${x.title}:${x.subtasks}:${x.daysLeft}`)).toEqual(["list:Old list:1:29", "task:Gone:1:28"]);
+    expect(s.tasks.some((x) => x.id === "D4")).toBe(true); // restored after it was deleted: live
+  });
+  it("restoring sends restore changes for the same ids, the parent first, and the task is live at once", () => {
+    const s = mod.store;
+    pushed.length = 0;
+    expect(s.tasks.some((x) => x.id === "D1")).toBe(false);
+    s.restoreTask("D1");
+    expect(pushed[0].map((c: any) => [c.id, c.deleted, !!c.restored])).toEqual([["D1", null, true], ["D2", null, true]]);
+    expect(pushed[0][0].fields).toEqual({});
+    expect(s.tasks.find((x) => x.id === "D1")).toMatchObject({ title: "Gone", notes: "n", urgent: true });
+    expect(s.trash.some((x) => x.id === "D1")).toBe(false);
+  });
+  it("deleting again after a restore puts it back in the trash", () => {
+    const s = mod.store;
+    s.deleteTask(s.tasks.find((x) => x.id === "D1")!);
+    expect(s.trash.some((x) => x.id === "D1")).toBe(true);
+  });
+  it("restores a list", async () => {
+    const s = mod.store;
+    pushed.length = 0;
+    s.restoreList("DL");
+    expect(pushed[0].map((c: any) => [c.entity, c.id, !!c.restored])).toEqual([["list", "DL", true]]);
+    expect(s.lists.some((l) => l.id === "DL")).toBe(true);
+    expect(s.tasks.some((x) => x.id === "DT")).toBe(true);
+    expect(s.trash.some((x) => x.id === "DL")).toBe(false);
   });
 });

@@ -1,22 +1,26 @@
 import { generateKeyBetween } from "fractional-indexing";
 import { api, ApiError, AuthError, raw, refresh } from "./api";
 import { dateStr } from "./dates";
-import { Clock } from "./hlc";
+import { Clock, parse as parseHlc } from "./hlc";
 import { i18n, t } from "./i18n.svelte";
-import { mergeRec, type Entity, type Rec } from "./merge";
+import { advance } from "./recurrence";
+import { isDeleted, mergeRec, type Entity, type Rec } from "./merge";
 import { byPosition, inSmart, MAX_UPLOAD, SMART, toAttachment, toList, toTag, toTask, type AttachmentT, type ListT, type Member, type Smart, type TagT, type Task } from "./model";
 import { uuid7 } from "./uuid";
 
 export type Prefs = { locale: "cs" | "en"; all_day_time: string; notify_assigned: boolean };
 export type Me = { id: string; display_name: string; role: "admin" | "user"; device_id: string; prefs: Prefs };
 export type Theme = "auto" | "light" | "dark";
-export type View = { kind: "smart"; smart: Smart } | { kind: "list"; id: string } | { kind: "tag"; key: string };
-type Change = { change_id: string; entity: Entity; id: string; list_id: string; fields: Rec["fields"]; deleted: string | null };
+export type View = { kind: "smart"; smart: Smart } | { kind: "list"; id: string } | { kind: "tag"; key: string } | { kind: "trash" };
+export type TrashItem = { kind: "task" | "list"; id: string; title: string; where: string; deletedAt: number; daysLeft: number; subtasks: number };
+const TRASH_DAYS = 30; // D-015
+type Change = { change_id: string; entity: Entity; id: string; list_id: string; fields: Rec["fields"]; deleted: string | null; restored?: string | null };
 type Pull = { records: Rec[]; list_removed: { list_id: string; seq: number }[]; next_cursor: number; has_more: boolean; server_hlc: string };
 const ENTITIES: Entity[] = ["list", "list_member", "tag", "task", "task_tag", "completion", "attachment"];
 const emptyRecs = () => Object.fromEntries(ENTITIES.map((e) => [e, {}])) as Record<Entity, Record<string, Rec>>;
 
 export function parseHash(h: string): View {
+  if (h === "#/trash") return { kind: "trash" };
   const tg = /^#\/tag\/(.+)$/.exec(h);
   if (tg) { try { return { kind: "tag", key: decodeURIComponent(tg[1]!) }; } catch { /* fall through to the default view */ } }
   const m = /^#\/(smart|list)\/([\w-]+)$/.exec(h);
@@ -49,17 +53,17 @@ class Store {
   private stopped = false;
   private timers: ReturnType<typeof setInterval>[] = [];
 
-  lists = $derived.by(() => Object.values(this.recs.list).filter((r) => !r.deleted).map(toList).sort(byPosition));
+  lists = $derived.by(() => Object.values(this.recs.list).filter((r) => !isDeleted(r)).map(toList).sort(byPosition));
   private liveLists = $derived(new Set(this.lists.map((l) => l.id)));
   tasks = $derived.by(() =>
-    Object.values(this.recs.task).filter((r) => !r.deleted && this.liveLists.has(r.list_id)).map(toTask));
-  tags = $derived.by(() => Object.values(this.recs.tag).filter((r) => !r.deleted && this.liveLists.has(r.list_id)).map(toTag));
+    Object.values(this.recs.task).filter((r) => !isDeleted(r) && this.liveLists.has(r.list_id)).map(toTask));
+  tags = $derived.by(() => Object.values(this.recs.tag).filter((r) => !isDeleted(r) && this.liveLists.has(r.list_id)).map(toTag));
   /** Live tags of each task, sorted by name; a task_tag whose tag or task is gone is ignored. */
   tagsOf = $derived.by(() => {
     const byId = new Map(this.tags.map((g) => [g.id, g]));
     const m = new Map<string, TagT[]>();
     for (const r of Object.values(this.recs.task_tag)) {
-      const g = r.deleted ? undefined : byId.get(String(r.fields.tag_id?.v));
+      const g = isDeleted(r) ? undefined : byId.get(String(r.fields.tag_id?.v));
       if (g) { const k = String(r.fields.task_id?.v); m.set(k, [...(m.get(k) ?? []), g]); }
     }
     for (const a of m.values()) a.sort((x, y) => x.key.localeCompare(y.key));
@@ -72,15 +76,37 @@ class Store {
     for (const x of this.tasks) if (!x.completedAt) for (const g of this.tagsOf.get(x.id) ?? []) m.get(g.key)!.count++;
     return [...m.values()].sort((a, b) => a.key.localeCompare(b.key));
   });
-  attachments = $derived.by(() => Object.values(this.recs.attachment).filter((r) => !r.deleted && this.liveLists.has(r.list_id)).map(toAttachment));
+  attachments = $derived.by(() => Object.values(this.recs.attachment).filter((r) => !isDeleted(r) && this.liveLists.has(r.list_id)).map(toAttachment));
   /** Live member user ids per list, straight from synced list_member records. */
   memberIds = $derived.by(() => {
     const m: Record<string, string[]> = {};
-    for (const r of Object.values(this.recs.list_member)) if (!r.deleted) (m[r.list_id] ??= []).push(String(r.fields.user_id?.v));
+    for (const r of Object.values(this.recs.list_member)) if (!isDeleted(r)) (m[r.list_id] ??= []).push(String(r.fields.user_id?.v));
     for (const a of Object.values(m)) a.sort();
     return m;
   });
   sharedLists = $derived(new Set(Object.entries(this.memberIds).filter(([, ids]) => ids.length > 1).map(([id]) => id)));
+  /** Deleted tasks and lists younger than 30 days (D-015, D-042). Subtasks deleted together with their parent show under it. */
+  trash = $derived.by(() => {
+    const out: TrashItem[] = [];
+    const add = (kind: TrashItem["kind"], r: Rec, title: string, where: string, subtasks: number) => {
+      const at = parseHlc(r.deleted ?? "")?.wall ?? 0, age = Math.floor((Date.now() - at) / 86_400_000);
+      if (age < TRASH_DAYS) out.push({ kind, id: r.id, title, where, deletedAt: at, daysLeft: TRASH_DAYS - age, subtasks });
+    };
+    for (const r of Object.values(this.recs.list)) if (isDeleted(r)) {
+      add("list", r, String(r.fields.name?.v ?? ""), "", Object.values(this.recs.task).filter((x) => !isDeleted(x) && x.list_id === r.id).length);
+    }
+    for (const r of Object.values(this.recs.task)) {
+      if (!isDeleted(r) || !this.liveLists.has(r.list_id)) continue;
+      const p = this.recs.task[String(r.fields.parent_id?.v)];
+      if (p && isDeleted(p)) continue; // listed under its parent
+      add("task", r, String(r.fields.title?.v ?? ""), this.lists.find((l) => l.id === r.list_id)?.name ?? "", this.deletedKids(r).length);
+    }
+    return out.sort((a, b) => b.deletedAt - a.deletedAt);
+  });
+  private deletedKids(parent: Rec) {
+    const t0 = parseHlc(parent.deleted ?? "")?.wall ?? 0;
+    return Object.values(this.recs.task).filter((k) => isDeleted(k) && k.fields.parent_id?.v === parent.id && Math.abs((parseHlc(k.deleted ?? "")?.wall ?? 0) - t0) <= 5000);
+  }
   searching = $derived(this.query.trim() !== "");
   /** Everything except a plain list shows tasks from several lists, so rows name their list. */
   flat = $derived(this.searching || this.view.kind !== "list");
@@ -110,6 +136,7 @@ class Store {
   /** Rows for the current view. Lists show top-level tasks with their subtasks underneath, smart lists show matching tasks flat. */
   rows = $derived.by(() => {
     const v = this.view;
+    if (v.kind === "trash") return [];
     const q = this.query.trim().toLowerCase();
     if (q) {
       const hit = (x: Task) => x.title.toLowerCase().includes(q) || x.notes.toLowerCase().includes(q)
@@ -132,7 +159,7 @@ class Store {
 
   isOwner(listId: string) {
     return Object.values(this.recs.list_member).some((m) =>
-      !m.deleted && m.list_id === listId && m.fields.user_id?.v === this.me?.id && m.fields.role?.v === "owner");
+      !isDeleted(m) && m.list_id === listId && m.fields.user_id?.v === this.me?.id && m.fields.role?.v === "owner");
   }
 
   // ---- lifecycle ----
@@ -177,7 +204,7 @@ class Store {
 
   go(v: View) {
     this.query = "";
-    location.hash = v.kind === "smart" ? `#/smart/${v.smart}` : v.kind === "tag" ? `#/tag/${encodeURIComponent(v.key)}` : `#/list/${v.id}`;
+    location.hash = v.kind === "smart" ? `#/smart/${v.smart}` : v.kind === "trash" ? "#/trash" : v.kind === "tag" ? `#/tag/${encodeURIComponent(v.key)}` : `#/list/${v.id}`;
   }
 
   flash(msg: string) {
@@ -284,7 +311,9 @@ class Store {
       const res = await api<{ results: { status: string; error?: { code: string } }[]; server_hlc: string }>(
         "/sync/push", { method: "POST", body: { device_id: this.me!.device_id, changes } });
       this.clock.observe(res.server_hlc);
-      const bad = res.results.find((x) => x.status === "rejected");
+      // a duplicate completion means another device already recorded this occurrence: drop our copy, the next pull brings theirs
+      changes.forEach((ch, i) => { if (ch.entity === "completion" && res.results[i]?.error?.code === "duplicate") delete this.recs.completion[ch.id]; });
+      const bad = res.results.find((x) => x.status === "rejected" && x.error?.code !== "duplicate");
       if (bad) {
         this.flash(this.errText(bad.error?.code));
         this.recs = emptyRecs(); this.cursor = 0; // roll back the optimistic change by reloading
@@ -316,7 +345,7 @@ class Store {
   }
   setFields(x: Task, fields: Record<string, unknown>) { void this.commit("task", x.id, x.listId, fields); }
   toggleDone(x: Task) {
-    if (x.recurring) { this.flash(t("errRecurring")); return; } // repeat rules are not handled on the web yet
+    if (x.recurring && !x.completedAt) { this.completeOccurrence(x); return; }
     this.setFields(x, x.completedAt ? { completed_at: null, completed_by: null }
       : { completed_at: new Date().toISOString(), completed_by: this.me!.id });
   }
@@ -336,7 +365,7 @@ class Store {
     void this.send(changes);
   }
   removeTag(x: Task, tagId: string) {
-    const r = Object.values(this.recs.task_tag).find((q) => !q.deleted && q.fields.task_id?.v === x.id && q.fields.tag_id?.v === tagId);
+    const r = Object.values(this.recs.task_tag).find((q) => !isDeleted(q) && q.fields.task_id?.v === x.id && q.fields.tag_id?.v === tagId);
     if (r) void this.commit("task_tag", r.id, r.list_id, {}, true);
   }
 
@@ -396,6 +425,47 @@ class Store {
   removeAttachment(a: AttachmentT) {
     const r = this.recs.attachment[a.id];
     if (r) void this.commit("attachment", a.id, r.list_id, {}, true);
+  }
+
+  /** SYNC.md: a completion record for the occurrence plus the move to the next date, in one batch; the last occurrence completes the task. */
+  private completeOccurrence(x: Task) {
+    if (!x.rule) { this.flash(t("errRecurring")); return; } // a rule this client cannot read
+    const now = new Date().toISOString();
+    const done = { completed_at: now, completed_by: this.me!.id };
+    const next = advance(x.rule, x.remindDate, this.today);
+    void this.send([
+      this.change("completion", uuid7(), x.listId, { task_id: x.id, occurrence_date: x.remindDate ?? this.today, ...done }),
+      this.change("task", x.id, x.listId, next ? { remind_date: next.date, repeat_rule: next.rule } : done),
+    ]);
+  }
+
+  renameTag(key: string, raw: string) {
+    const name = raw.trim().slice(0, 100), nk = name.toLowerCase();
+    const mine = this.tags.filter((g) => g.key === key);
+    if (!name || name === mine[0]?.name) return;
+    if (nk !== key && this.tags.some((g) => g.key === nk && mine.some((m) => m.listId === g.listId))) { this.flash(t("errTagExists")); return; }
+    void this.send(mine.map((g) => this.change("tag", g.id, g.listId, { name }))).then(() => this.go({ kind: "tag", key: nk }));
+  }
+  deleteTag(key: string) {
+    this.go({ kind: "smart", smart: "today" });
+    void this.send(this.tags.filter((g) => g.key === key).map((g) => this.change("tag", g.id, g.listId, {}, true)));
+  }
+
+  // ---- trash: a restore brings the same record back, so attachments, tags, members and subtasks come with it ----
+  private restoreChange(r: Rec): Change {
+    const restored = this.clock.tick();
+    this.put({ entity: r.entity, id: r.id, list_id: r.list_id, seq: 0, fields: {}, deleted: null, restored });
+    return { change_id: uuid7(), entity: r.entity, id: r.id, list_id: r.list_id, fields: {}, deleted: null, restored };
+  }
+  restoreTask(id: string) {
+    const r = this.recs.task[id];
+    if (!r || !isDeleted(r) || !this.liveLists.has(r.list_id)) return;
+    void this.send([r, ...this.deletedKids(r)].map((x) => this.restoreChange(x))); // the parent first, the server checks it
+  }
+  restoreList(id: string) {
+    const r = this.recs.list[id];
+    if (!r || !isDeleted(r)) return;
+    void this.send([this.restoreChange(r)]).then(() => this.go({ kind: "list", id }));
   }
 
   deleteTask(x: Task) {

@@ -16,13 +16,14 @@
 
 ### Další kroky
 1. Ověřit server naostro: PocketID klient (web i nativní redirect), první přihlášení jako admin, push klíče APNs a FCM, Caddy s doménou, zkušební obnova ze zálohy (`docs/OPERATIONS.md`).
-2. Webový klient dopsat podle `design/artifact/`: opakování, koš, správa značek (přejmenování, barva, smazání); přepsat administraci do Svelte.
-3. Doladit detaily: pravidla předběžné připomínky u opakování, úrovně priority, `repeat_rule` formát (viz DATA-MODEL.md); web opakující se úkoly zatím nesplní.
+2. Webový klient dopsat: barvy značek, vysypání koše (zatím jen po 30 dnech), historie splnění opakovaných úkolů; přepsat administraci do Svelte.
+3. Doladit detaily: pravidla předběžné připomínky u opakování, úrovně priority, `repeat_rule` formát je na webu hotový (`web/src/lib/recurrence.ts`), zapsat ho do DATA-MODEL.md a potvrdit pro Swift a Kotlin.
 4. Pak Android, Mac a iPad (D-019), Apple UI tablet-first (D-040). Před nimi rozhodnout lokální DB klientů a knihovny HLC, UUIDv7 a fractional index pro Swift a Kotlin.
 5. Rozhodnout otevřené: politika přijímání nových uživatelů, výchozí seznam při rychlém zadání, server push pro floating time, rotace podpisového klíče tokenů.
 6. Design doplnit: iPhone varianta Apple, správa značek, tmavé varianty (viz milník o designu).
 
 ### Poslední milníky
+- 2026-11-28 – Web, čtvrtý řez: opakování úkolů (výpočet dalšího výskytu, splnění s `completion`, editor), správa značek a koš s obnovou; sync rozšířen o obnovu z koše (`restored`, D-042), server 91 testů, web 38
 - 2026-11-28 – Web, třetí řez: sdílení seznamů (dialog členů, hledání uživatelů, odebrání a opuštění), přiřazení řešitele, přílohy (nahrání se SHA-256, stažení, smazání); server doplněn o `GET /lists/{id}/members`, 18 testů webu a 86 serveru
 - 2026-11-28 – Web, druhý řez: značky (přidání k úkolu, filtr v postranním panelu), podúkoly v detailu, hledání přes seznamy, nastavení (jazyk, čas celodenních připomínek, oznámení), tmavý režim, 16 testů webu
 - 2026-11-28 – Web: skeleton při úvodním načtení (zpožděný, bez bliknutí při rychlém načtení) a jemné animace (vstup řádku, detailu, dialogu a toastu přes `@starting-style`, stisk tlačítek); výstupy jsou okamžité, respektuje `prefers-reduced-motion`
@@ -67,6 +68,7 @@
 - D-041 – Web: Svelte 5 + Vite + TypeScript
 - D-040 – iPad primární pro vzhled a rozložení, pořadí klientů dle D-019
 - D-037 – Plný resync nevzkřísí smazané záznamy
+- D-042 – Smazání jde přes koš (skutečná obnova), konečné až po 30 dnech
 - D-038 – NLP, widgety, share extension a přílohy do v1.1
 - D-039 – Požádat o Critical Alerts včas
 

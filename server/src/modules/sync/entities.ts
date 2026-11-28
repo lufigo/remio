@@ -104,5 +104,6 @@ export function toRecord(entity: string, row: any) {
     const hlc = row.hlc[name];
     if (hlc) fields[name] = { v: fld.out ? fld.out(row[fld.col]) : row[fld.col], hlc };
   }
-  return { entity, id: row.id, list_id: row[spec.listCol], seq: Number(row.seq), fields, deleted: row.deletedHlc ?? null };
+  // both raw HLCs go out: the client derives "in the trash" as deleted > restored (D-042)
+  return { entity, id: row.id, list_id: row[spec.listCol], seq: Number(row.seq), fields, deleted: row.deletedHlc ?? null, restored: row.restoredHlc ?? null };
 }
