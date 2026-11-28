@@ -23,6 +23,15 @@
       <input type="time" value={prefs.all_day_time} required onchange={(e) => { if (e.currentTarget.value) void store.savePrefs({ all_day_time: e.currentTarget.value }); }} />
     </label>
     <label class="check"><input type="checkbox" checked={prefs.notify_assigned} onchange={(e) => void store.savePrefs({ notify_assigned: e.currentTarget.checked })} /> {t("notifyAssigned")}</label>
+    <div class="grp">{t("data")}
+      <div class="row"><span>{t("account")}: {store.me?.display_name} · {location.host}</span></div>
+      <div class="row">
+        <button class="btn" onclick={() => void store.sync()}>{t("syncNow")}</button>
+        <button class="btn" onclick={() => void store.exportData()}>{t("exportMine")}</button>
+        <button class="btn" onclick={() => { store.settingsOpen = false; store.go({ kind: "trash" }); }}>{t("trash")}{store.trash.length ? ` (${store.trash.length})` : ""}</button>
+      </div>
+      <small>{t("exportHint")}</small>
+    </div>
     <button class="btn primary" onclick={() => (store.settingsOpen = false)}>{t("close")}</button>
   </div>
 </div>
@@ -36,4 +45,7 @@
   .check{display:flex;align-items:center;gap:8px}
   .check input{padding:0}
   .btn{justify-self:start}
+  .grp{display:grid;gap:8px;font-size:13px;color:var(--muted);font-weight:600}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-weight:400}
+  small{font-weight:400}
 </style>

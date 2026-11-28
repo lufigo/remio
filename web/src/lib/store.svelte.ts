@@ -11,7 +11,7 @@ import { uuid7 } from "./uuid";
 export type Prefs = { locale: "cs" | "en"; all_day_time: string; notify_assigned: boolean };
 export type Me = { id: string; display_name: string; role: "admin" | "user"; device_id: string; prefs: Prefs };
 export type Theme = "auto" | "light" | "dark";
-export type View = { kind: "smart"; smart: Smart } | { kind: "list"; id: string } | { kind: "tag"; key: string } | { kind: "trash" };
+export type View = { kind: "smart"; smart: Smart } | { kind: "list"; id: string } | { kind: "tag"; key: string } | { kind: "trash" } | { kind: "admin"; page: "overview" | "users" | "devices" | "backup" };
 export type TrashItem = { kind: "task" | "list"; id: string; title: string; where: string; deletedAt: number; daysLeft: number; subtasks: number };
 const TRASH_DAYS = 30; // D-015
 type Change = { change_id: string; entity: Entity; id: string; list_id: string; fields: Rec["fields"]; deleted: string | null; restored?: string | null };
@@ -21,6 +21,8 @@ const emptyRecs = () => Object.fromEntries(ENTITIES.map((e) => [e, {}])) as Reco
 
 export function parseHash(h: string): View {
   if (h === "#/trash") return { kind: "trash" };
+  const ad = /^#\/admin(?:\/(overview|users|devices|backup))?$/.exec(h);
+  if (ad) return { kind: "admin", page: (ad[1] ?? "overview") as "overview" | "users" | "devices" | "backup" };
   const tg = /^#\/tag\/(.+)$/.exec(h);
   if (tg) { try { return { kind: "tag", key: decodeURIComponent(tg[1]!) }; } catch { /* fall through to the default view */ } }
   const m = /^#\/(smart|list)\/([\w-]+)$/.exec(h);
@@ -41,7 +43,10 @@ class Store {
   recs = $state(emptyRecs());
   query = $state("");
   settingsOpen = $state(false);
+  navOpen = $state(false);
+  dragId = $state<string | null>(null);
   shareListId = $state<string | null>(null);
+  styleListId = $state<string | null>(null);
   members = $state<Record<string, { sig: string; list: Member[] }>>({});
   theme = $state<Theme>((["light", "dark"] as string[]).includes(localStorage.getItem("remio.theme") ?? "") ? (localStorage.getItem("remio.theme") as Theme) : "auto");
 
@@ -71,8 +76,8 @@ class Store {
   });
   /** Tags with the same name in different lists count as one in the sidebar. */
   tagGroups = $derived.by(() => {
-    const m = new Map<string, { key: string; name: string; count: number }>();
-    for (const g of this.tags) if (!m.has(g.key)) m.set(g.key, { key: g.key, name: g.name, count: 0 });
+    const m = new Map<string, { key: string; name: string; color: string | null; count: number }>();
+    for (const g of this.tags) if (!m.has(g.key) || (!m.get(g.key)!.color && g.color)) m.set(g.key, { key: g.key, name: g.name, color: g.color, count: 0 });
     for (const x of this.tasks) if (!x.completedAt) for (const g of this.tagsOf.get(x.id) ?? []) m.get(g.key)!.count++;
     return [...m.values()].sort((a, b) => a.key.localeCompare(b.key));
   });
@@ -107,6 +112,12 @@ class Store {
     const t0 = parseHlc(parent.deleted ?? "")?.wall ?? 0;
     return Object.values(this.recs.task).filter((k) => isDeleted(k) && k.fields.parent_id?.v === parent.id && Math.abs((parseHlc(k.deleted ?? "")?.wall ?? 0) - t0) <= 5000);
   }
+  kidCounts = $derived.by(() => {
+    const m = new Map<string, { done: number; total: number }>();
+    for (const x of this.tasks) if (x.parentId) { const c = m.get(x.parentId) ?? { done: 0, total: 0 }; c.total++; if (x.completedAt) c.done++; m.set(x.parentId, c); }
+    return m;
+  });
+  searchScope = $state<"all" | "open" | "done">("all");
   searching = $derived(this.query.trim() !== "");
   /** Everything except a plain list shows tasks from several lists, so rows name their list. */
   flat = $derived(this.searching || this.view.kind !== "list");
@@ -136,19 +147,21 @@ class Store {
   /** Rows for the current view. Lists show top-level tasks with their subtasks underneath, smart lists show matching tasks flat. */
   rows = $derived.by(() => {
     const v = this.view;
-    if (v.kind === "trash") return [];
+    if (v.kind === "trash" || v.kind === "admin") return [];
     const q = this.query.trim().toLowerCase();
     if (q) {
       const hit = (x: Task) => x.title.toLowerCase().includes(q) || x.notes.toLowerCase().includes(q)
         || (this.tagsOf.get(x.id) ?? []).some((g) => g.key.includes(q));
-      return this.tasks.filter(hit).sort((a, b) => Number(!!a.completedAt) - Number(!!b.completedAt) || byPosition(a, b)).map((task) => ({ task, depth: 0 }));
+      return this.tasks.filter((x) => hit(x) && (this.searchScope === "all" || (this.searchScope === "done") === !!x.completedAt)).sort((a, b) => Number(!!a.completedAt) - Number(!!b.completedAt) || byPosition(a, b)).map((task) => ({ task, depth: 0 }));
     }
     if (v.kind === "tag") {
       return this.tasks.filter((x) => !x.completedAt && (this.tagsOf.get(x.id) ?? []).some((g) => g.key === v.key))
         .sort(byPosition).map((task) => ({ task, depth: 0 }));
     }
     if (v.kind === "smart") {
-      return this.tasks.filter((x) => inSmart(x, v.smart, this.today)).sort(byPosition).map((task) => ({ task, depth: 0 }));
+      const list = this.tasks.filter((x) => inSmart(x, v.smart, this.today));
+      if (v.smart === "done") list.sort((a, b) => (b.completedAt ?? "").localeCompare(a.completedAt ?? "")); else list.sort(byPosition);
+      return list.map((task) => ({ task, depth: 0 }));
     }
     const mine = this.tasks.filter((x) => x.listId === v.id && (this.showDone || !x.completedAt));
     const kids = new Map<string, Task[]>();
@@ -204,7 +217,8 @@ class Store {
 
   go(v: View) {
     this.query = "";
-    location.hash = v.kind === "smart" ? `#/smart/${v.smart}` : v.kind === "trash" ? "#/trash" : v.kind === "tag" ? `#/tag/${encodeURIComponent(v.key)}` : `#/list/${v.id}`;
+    this.navOpen = false;
+    location.hash = v.kind === "smart" ? `#/smart/${v.smart}` : v.kind === "trash" ? "#/trash" : v.kind === "admin" ? `#/admin/${v.page}` : v.kind === "tag" ? `#/tag/${encodeURIComponent(v.key)}` : `#/list/${v.id}`;
   }
 
   flash(msg: string) {
@@ -337,6 +351,8 @@ class Store {
     const id = uuid7();
     void this.commit("list", id, id, { name, color, position }).then(() => this.go({ kind: "list", id }));
   }
+  setListStyle(l: ListT, f: { color?: string; icon?: string | null }) { void this.commit("list", l.id, l.id, f); }
+  setTagColor(key: string, color: string) { void this.send(this.tags.filter((g) => g.key === key).map((g) => this.change("tag", g.id, g.listId, { color }))); }
   renameList(l: ListT, name: string) { if (name && name !== l.name) void this.commit("list", l.id, l.id, { name }); }
   deleteList(l: ListT) { this.go({ kind: "smart", smart: "today" }); void this.commit("list", l.id, l.id, {}, true); }
 
@@ -370,6 +386,13 @@ class Store {
   }
 
   // ---- settings ----
+  async exportData() {
+    try {
+      const url = URL.createObjectURL(await (await raw("/me/export", {})).blob());
+      Object.assign(document.createElement("a"), { href: url, download: "remio-export.zip" }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (e) { this.fail(e); }
+  }
   setTheme(v: Theme) {
     this.theme = v;
     if (v === "auto") localStorage.removeItem("remio.theme"); else localStorage.setItem("remio.theme", v);
@@ -425,6 +448,23 @@ class Store {
   removeAttachment(a: AttachmentT) {
     const r = this.recs.attachment[a.id];
     if (r) void this.commit("attachment", a.id, r.list_id, {}, true);
+  }
+
+  /** New position for x between its siblings (same list and parent), before or after `target`; the pure move keeps other positions. */
+  move(x: Task, target: Task, where: "before" | "after") {
+    if (x.id === target.id || x.listId !== target.listId || x.parentId !== target.parentId) return;
+    const sib = this.tasks.filter((q) => q.listId === x.listId && q.parentId === x.parentId && q.id !== x.id).sort(byPosition);
+    const i = sib.findIndex((q) => q.id === target.id);
+    const a = where === "before" ? sib[i - 1]?.position ?? null : target.position;
+    const b = where === "before" ? target.position : sib[i + 1]?.position ?? null;
+    let position: string;
+    try { position = generateKeyBetween(a, b); } catch { return; }
+    this.setFields(x, { position });
+  }
+  nudge(x: Task, dir: -1 | 1) {
+    const sib = this.tasks.filter((q) => q.listId === x.listId && q.parentId === x.parentId).sort(byPosition);
+    const n = sib[sib.findIndex((q) => q.id === x.id) + dir];
+    if (n) this.move(x, n, dir < 0 ? "before" : "after");
   }
 
   /** SYNC.md: a completion record for the occurrence plus the move to the next date, in one batch; the last occurrence completes the task. */

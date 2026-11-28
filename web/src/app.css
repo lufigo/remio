@@ -11,11 +11,18 @@ input,select,textarea{border:1px solid var(--line);border-radius:9px;padding:8px
 .app{display:grid;grid-template-columns:280px minmax(0,1fr);height:100%}
 .app.withDetail{grid-template-columns:280px minmax(0,1fr) 380px}
 .toast{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:24px;background:#1c1c1e;color:#fff;border:1px solid #636366;padding:10px 16px;border-radius:12px;max-width:min(520px,90vw);z-index:10}
+.banner{position:fixed;top:12px;left:0;right:0;margin:0 auto;width:fit-content;max-width:min(560px,92vw);z-index:9;background:var(--bg);border:1px solid var(--red);color:var(--red);padding:8px 8px 8px 16px;border-radius:12px;display:flex;align-items:center;gap:12px;font-weight:600}
 .btn{display:inline-block;padding:7px 13px;border-radius:9px;background:var(--fill);font-weight:600;white-space:nowrap}
 .btn.primary{background:var(--accent);color:#fff}
 .btn.danger{color:var(--red)}
 @media (max-width:1000px){.app.withDetail{grid-template-columns:240px minmax(0,1fr)}}
-@media (max-width:760px){.app,.app.withDetail{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}}
+.menu,.navback{display:none}
+@media (max-width:760px){
+  .app,.app.withDetail{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr)}
+  .menu{display:block;position:fixed;top:8px;left:8px;z-index:7;width:40px;height:40px;border-radius:10px;background:var(--fill);text-align:center;font-size:20px;line-height:40px}
+  .navback{display:block;position:fixed;inset:0;z-index:7;background:rgba(0,0,0,.4)}
+  .main{padding-top:56px!important}
+}
 /* motion: entries use @starting-style (no JS), exits are instant; transitions retarget if triggered again */
 .btn{transition:background-color 140ms ease,transform 120ms var(--ease-out)}
 .btn:active,.row .check:active{transform:scale(.96)}
@@ -23,6 +30,7 @@ input,select,textarea{border:1px solid var(--line);border-radius:9px;padding:8px
 .detail{transition:opacity 200ms var(--ease-out),transform 200ms var(--ease-out)}
 .back{transition:opacity 180ms var(--ease-out)}
 .dlg{transition:opacity 200ms var(--ease-out),transform 200ms var(--ease-out)}
+.banner{transition:opacity 180ms var(--ease-out),transform 180ms var(--ease-out)}
 .toast{transition:opacity 180ms var(--ease-out),transform 180ms var(--ease-out)}
 @starting-style{
   .rows>.row{opacity:0;transform:translateY(4px)}
@@ -30,8 +38,9 @@ input,select,textarea{border:1px solid var(--line);border-radius:9px;padding:8px
   .back{opacity:0}
   .dlg{opacity:0;transform:scale(.96)}
   .toast{opacity:0;transform:translateY(8px)}
+  .banner{opacity:0;transform:translateY(-8px)}
 }
 @media (prefers-reduced-motion:reduce){
   .btn:active,.row .check:active{transform:none}
-  @starting-style{.rows>.row,.detail,.dlg,.toast{transform:none}}
+  @starting-style{.rows>.row,.detail,.dlg,.toast,.banner{transform:none}}
 }

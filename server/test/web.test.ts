@@ -129,7 +129,7 @@ describe.skipIf(!url)("web login (cookies) and static files", () => {
     expect(page.headers["x-frame-options"]).toBe("DENY");
     expect(page.body).not.toMatch(/<script(?![^>]*src=)/); // no inline script
     expect((await inject("GET", "/admin")).statusCode).toBe(301); // trailing slash redirect
-    expect((await inject("GET", "/admin/admin.js")).headers["content-type"]).toContain("javascript");
+    expect(page.body).toContain("/#/admin/overview"); // the administration lives in the web app now
     for (const p of ["/..%2f..%2fetc%2fpasswd", "/%2e%2e/%2e%2e/etc/passwd", "/admin/..%2f..%2fpackage.json"]) {
       expect([400, 404]).toContain((await inject("GET", p)).statusCode);
     }

@@ -59,6 +59,12 @@
     </label>
   </div>
 
+  <label class="field">{t("early")}
+    <select value={String(task.earlyOffset ?? "")} disabled={!task.remindDate} onchange={(e) => set({ early_offset_min: e.currentTarget.value ? Number(e.currentTarget.value) : null })}>
+      {#each [["", t("early_none")], ["5", t("early_5")], ["10", t("early_10")], ["15", t("early_15")], ["30", t("early_30")], ["60", t("early_60")], ["120", t("early_120")], ["1440", t("early_1440")]] as [v, label] (v)}<option value={v}>{label}</option>{/each}
+    </select>
+  </label>
+
   <Repeat {task} />
 
   <label class="check"><input type="checkbox" checked={task.urgent} onchange={(e) => set({ urgent: e.currentTarget.checked })} /> {t("urgent")}</label>

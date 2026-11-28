@@ -11,6 +11,15 @@ Návod pro správce instance. Vše běží v Dockeru (`docker-compose.yml`): `se
 4. Zkontroluj `curl localhost:3000/health` (server naslouchá jen na `127.0.0.1:3000`).
 5. **První přihlášený uživatel se stane administrátorem.** Přihlas se tedy sám dřív, než instanci někomu sdělíš.
 
+### Zkušební prohlídka webu po nasazení
+Otevři `PUBLIC_URL` v prohlížeči a projdi:
+1. Přihlášení přes PocketID (vrátí tě do aplikace, v administraci jsi jako první uživatel administrátor).
+2. Vytvoř seznam, úkol s datem a časem, značku a podúkol, v detailu zkus opakování (splnění posune datum).
+3. Smaž úkol a obnov ho z Koše, nahraj a stáhni přílohu, v Nastavení stáhni export.
+4. Druhý účet: sdílej seznam (Sdílení), přiřaď úkol a zkontroluj, že změna dorazí druhému uživateli bez obnovení stránky (SSE).
+5. Administrace (`#/admin`): přehled (PocketID v provozu, disk), uživatelé, zařízení, zálohy. Spusť `./ops/backup.sh` a ověř „Poslední záloha“.
+6. Telefon: stejná adresa, tlačítko s nabídkou, tmavý režim podle systému.
+
 ## TLS (Caddy, D-022)
 Klienti smí mluvit jen přes HTTPS. Caddy je v profilu `tls`:
 1. DNS záznam domény ukazuje na hostitele, porty 80 a 443 jsou dostupné.
@@ -29,7 +38,7 @@ Stav klíčů ukazuje přehled v administraci. Bez klíčů fungují SSE a loká
 ## Každodenní provoz
 - Logy: `docker compose logs -f server`. Neobsahují obsah úkolů, tokeny ani query stringy.
 - Aktualizace: `git pull && docker compose up -d --build`. Migrace se spustí při startu, před větší aktualizací udělej zálohu.
-- Zablokování uživatele a odhlášení zařízení: administrace (`/admin/`). Platí okamžitě, otevřené SSE se zavře.
+- Zablokování uživatele a odhlášení zařízení: administrace (web, `#/admin`). Platí okamžitě, otevřené SSE se zavře.
 - Přehled v administraci: počty, přílohy a disk, stav služeb, údržba, poslední záloha.
 
 ## Zálohy a obnova (D-025)

@@ -2,8 +2,11 @@
   import { onMount } from "svelte";
   import Login from "./components/Login.svelte";
   import Sidebar from "./components/Sidebar.svelte";
+  import Admin from "./components/Admin.svelte";
+  import ListStyle from "./components/ListStyle.svelte";
   import ShareDialog from "./components/ShareDialog.svelte";
   import Skeleton from "./components/Skeleton.svelte";
+  import { t } from "./lib/i18n.svelte";
   import Settings from "./components/Settings.svelte";
   import TaskDetail from "./components/TaskDetail.svelte";
   import TaskList from "./components/TaskList.svelte";
@@ -25,14 +28,21 @@
   });
 </script>
 
-<svelte:window onkeydown={(e) => { if (e.key === "Escape") store.selectedId = null; }} />
+<svelte:window onkeydown={(e) => {
+  if (e.key === "Escape") store.selectedId = null;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); document.querySelector<HTMLInputElement>("input[data-search]")?.focus(); }
+}} />
 
 {#if !store.started}
   <Skeleton />
 {:else if !store.me}
   <Login />
+{:else if store.view.kind === "admin"}
+  <Admin page={store.view.page} />
 {:else}
-  <div class="app" class:withDetail={store.selected}>
+  <button class="menu" aria-label={t("menu")} aria-expanded={store.navOpen} onclick={() => (store.navOpen = !store.navOpen)}>☰</button>
+  {#if store.navOpen}<div class="navback" role="presentation" onclick={() => (store.navOpen = false)}></div>{/if}
+  <div class="app" class:withDetail={store.selected} class:navopen={store.navOpen}>
     <Sidebar />
     {#if store.view.kind === "trash"}<Trash />{:else}<TaskList />{/if}
     {#if store.selected}
@@ -40,6 +50,10 @@
     {/if}
   </div>
 {/if}
+{#if store.me && store.syncState === "error"}
+  <div class="banner" role="alert">{t("offlineBanner")} <button class="btn" onclick={() => void store.sync()}>{t("retry")}</button></div>
+{/if}
 {#if store.me && store.settingsOpen}<Settings />{/if}
 {#if store.me && store.shareListId}<ShareDialog />{/if}
+{#if store.me && store.styleListId}<ListStyle />{/if}
 {#if store.toast}<div class="toast" role="status">{store.toast}</div>{/if}

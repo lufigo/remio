@@ -58,7 +58,7 @@ describe("hash routes", () => {
 describe("tags, search and subtasks in the store", () => {
   it("groups same-named tags across lists and ignores removed links", () => {
     const s = mod.store;
-    expect(s.tagGroups).toEqual([{ key: "errands", name: "Errands", count: 2 }]);
+    expect(s.tagGroups).toEqual([{ key: "errands", name: "Errands", color: null, count: 2 }]);
     expect(s.tagsOf.get("T3")).toBeUndefined();
   });
   it("tag view lists open tasks of every list", () => {
@@ -226,5 +226,57 @@ describe("trash", () => {
     expect(s.lists.some((l) => l.id === "DL")).toBe(true);
     expect(s.tasks.some((x) => x.id === "DT")).toBe(true);
     expect(s.trash.some((x) => x.id === "DL")).toBe(false);
+  });
+});
+
+describe("list and tag looks, search scope, subtask counts", () => {
+  it("setListStyle and setTagColor push the right fields to every affected record", () => {
+    const s = mod.store;
+    pushed.length = 0;
+    s.setListStyle(s.lists.find((l) => l.id === "L1")!, { color: "#34c759", icon: "🏠" });
+    expect(pushed[0][0]).toMatchObject({ entity: "list", id: "L1", fields: { color: { v: "#34c759" }, icon: { v: "🏠" } } });
+    expect(s.lists.find((l) => l.id === "L1")).toMatchObject({ color: "#34c759", icon: "🏠" });
+    s.recs.tag.C1 = rec("tag", "C1", "L1", { name: "Paint" });
+    s.recs.tag.C2 = rec("tag", "C2", "L2", { name: "paint" });
+    pushed.length = 0;
+    s.setTagColor("paint", "#ff375f");
+    expect(pushed[0].map((c: any) => [c.id, c.fields.color.v]).sort()).toEqual([["C1", "#ff375f"], ["C2", "#ff375f"]]);
+    expect(s.tagGroups.find((g) => g.key === "paint")?.color).toBe("#ff375f");
+  });
+  it("search scope narrows to open or completed tasks", () => {
+    const s = mod.store;
+    s.query = "e";
+    s.searchScope = "done";
+    expect(s.rows.every((r) => !!r.task.completedAt)).toBe(true);
+    s.searchScope = "open";
+    expect(s.rows.every((r) => !r.task.completedAt)).toBe(true);
+    s.searchScope = "all"; s.query = "";
+  });
+  it("counts subtasks per parent", () => {
+    const s = mod.store;
+    s.recs.task.P1 = rec("task", "P1", "L1", { title: "Parent", position: "p" });
+    s.recs.task.P2 = rec("task", "P2", "L1", { title: "Kid a", position: "a", parent_id: "P1" });
+    s.recs.task.P3 = rec("task", "P3", "L1", { title: "Kid b", position: "b", parent_id: "P1", completed_at: "2026-01-01T00:00:00Z" });
+    expect(s.kidCounts.get("P1")).toEqual({ done: 1, total: 2 });
+  });
+});
+
+describe("reordering", () => {
+  it("move places a task between its siblings and nudge swaps neighbours, never across parents", () => {
+    const s = mod.store;
+    s.recs.list.L9 = rec("list", "L9", "L9", { name: "Order", position: "z" }); // a list of its own: other fixtures use positions that are not valid keys
+    for (const [id, p] of [["O1", "a0"], ["O2", "a1"], ["O3", "a2"]]) s.recs.task[id!] = rec("task", id!, "L9", { title: id!, position: p });
+    s.recs.task.OK = rec("task", "OK", "L9", { title: "kid", position: "a0", parent_id: "O1" });
+    const t = (id: string) => s.tasks.find((x) => x.id === id)!;
+    const order = () => s.tasks.filter((x) => x.listId === "L9" && !x.parentId).sort((a, b) => (a.position < b.position ? -1 : 1)).map((x) => x.id);
+    s.move(t("O3"), t("O1"), "before");
+    expect(order()).toEqual(["O3", "O1", "O2"]);
+    s.nudge(t("O3"), 1);
+    expect(order()).toEqual(["O1", "O3", "O2"]);
+    s.nudge(t("O1"), -1); // already first: nothing
+    expect(order()).toEqual(["O1", "O3", "O2"]);
+    pushed.length = 0;
+    s.move(t("OK"), t("O2"), "after"); // different parent: refused
+    expect(pushed).toHaveLength(0);
   });
 });
