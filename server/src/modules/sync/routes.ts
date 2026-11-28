@@ -36,7 +36,7 @@ export function syncRoutes(app: FastifyInstance, o: { db: Db; config: Config; au
     const b = pushBody.parse(req.body);
     if (b.device_id !== req.auth.deviceId) throw new ApiError(403, "forbidden", "device_id does not match the token");
     const results = [];
-    for (const ch of b.changes) results.push(await pushChange(db, req.auth, ch as any)); // in order: create before update
+    for (const ch of b.changes) results.push(await pushChange(db, req.auth, ch as any, { maxAttachmentBytes: o.config.MAX_ATTACHMENT_BYTES })); // in order: create before update
     await db.update(devices).set({ lastSyncAt: new Date() }).where(eq(devices.id, req.auth.deviceId));
     return { results, server_hlc: serverHlc() };
   });

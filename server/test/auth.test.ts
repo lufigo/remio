@@ -8,7 +8,7 @@ import type { Oidc } from "../src/lib/oidc.js";
 const url = process.env.TEST_DATABASE_URL;
 const config: any = {
   OIDC_ISSUER: "https://id.example", OIDC_CLIENT_ID: "remio", TOKEN_SIGNING_KEY: "k".repeat(32),
-  TRUST_PROXY: false, AUTH_RATE_LIMIT_MAX: 1000,
+  DATA_DIR: "/tmp", MAX_ATTACHMENT_BYTES: 1000, TRUST_PROXY: false, AUTH_RATE_LIMIT_MAX: 1000,
 };
 // fake IdP: code "alice" -> sub alice, anything else fails
 const oidc: Oidc = {

@@ -1,7 +1,7 @@
 import { and, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import type { Db } from "../../db/index.js";
-import { listMembers, listRemovals, lists, syncChanges, syncState, tags, tasks } from "../../db/schema.js";
+import { attachments, listMembers, listRemovals, lists, syncChanges, syncState, tags, tasks } from "../../db/schema.js";
 import { ApiError } from "../../lib/errors.js";
 import { MAX_FUTURE_MS, cmpHlc, parseHlc, serverHlc } from "../../lib/hlc.js";
 import { ENTITIES, toRecord } from "./entities.js";
@@ -15,6 +15,7 @@ export type Result = {
   lost_fields?: string[]; error?: { code: string; message: string };
 };
 type Auth = { userId: string; deviceId: string };
+export type Ctx = { maxAttachmentBytes: number; now?: number };
 
 class Reject extends Error {
   constructor(public code: string, message = code) { super(message); }
@@ -23,7 +24,7 @@ const rejected = (id: string, e: Reject): Result => ({ change_id: id, status: "r
 const same = (a: unknown, b: unknown) => (a instanceof Date && b instanceof Date ? +a === +b : a === b);
 const pgCode = (e: any) => e?.cause?.code ?? e?.code;
 
-const memberRole = async (tx: any, listId: string, userId: string) => {
+export const memberRole = async (tx: any, listId: string, userId: string) => {
   const [r] = await tx.select({ role: listMembers.role }).from(listMembers)
     .where(and(eq(listMembers.listId, listId), eq(listMembers.userId, userId), isNull(listMembers.deletedAt)));
   return r?.role as "owner" | "member" | undefined;
@@ -34,7 +35,8 @@ const memberRole = async (tx: any, listId: string, userId: string) => {
  * Every transaction that assigns `seq` takes the same advisory lock, so seq order equals commit order
  * and a pull cursor can never skip a row that commits late. Stage 4 writers must take it too.
  */
-export async function pushChange(db: Db, auth: Auth, ch: Change, now = Date.now()): Promise<Result> {
+export async function pushChange(db: Db, auth: Auth, ch: Change, ctx: Ctx): Promise<Result> {
+  const now = ctx.now ?? Date.now();
   try {
     return await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(2)`);
@@ -43,7 +45,7 @@ export async function pushChange(db: Db, auth: Auth, ch: Change, now = Date.now(
         if (prior.deviceId !== auth.deviceId) throw new Reject("conflict", "change_id already used");
         return prior.result as Result;
       }
-      const result = await apply(tx, auth, ch, now);
+      const result = await apply(tx, auth, ch, ctx, now);
       await tx.insert(syncChanges).values({ changeId: ch.change_id, deviceId: auth.deviceId, result });
       return result;
     });
@@ -53,16 +55,14 @@ export async function pushChange(db: Db, auth: Auth, ch: Change, now = Date.now(
     else if (pgCode(e) === "23505") rej = new Reject(ch.entity === "completion" ? "duplicate" : "conflict", "unique constraint");
     else throw e; // unexpected: 500, the client retries the whole batch
     const result = rejected(ch.change_id, rej);
-    if (rej.code !== "conflict" || ch.entity !== "task") {
-      await db.insert(syncChanges).values({ changeId: ch.change_id, deviceId: auth.deviceId, result }).onConflictDoNothing();
-    }
+    await db.insert(syncChanges).values({ changeId: ch.change_id, deviceId: auth.deviceId, result }).onConflictDoNothing();
     return result;
   }
 }
 
-async function apply(tx: any, auth: Auth, ch: Change, now: number): Promise<Result> {
+async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number): Promise<Result> {
   const spec = ENTITIES[ch.entity];
-  if (!spec || spec.readOnly) throw new Reject("unsupported_entity");
+  if (!spec || (spec.readOnly && ch.entity !== "list_member")) throw new Reject("unsupported_entity");
   if (ch.entity === "list" && ch.id !== ch.list_id) throw new Reject("validation", "list id must equal list_id");
 
   const names = Object.keys(ch.fields);
@@ -76,6 +76,7 @@ async function apply(tx: any, auth: Auth, ch: Change, now: number): Promise<Resu
   for (const n of names) {
     const fld = spec.fields[n];
     if (!fld) throw new Reject("validation", `unknown field ${n}`);
+    if (fld.serverOnly) throw new Reject("validation", `${n} is read-only`);
     const r = fld.schema.safeParse(ch.fields[n]!.v);
     if (!r.success) throw new Reject("validation", `invalid value for ${n}`);
     parsed[n] = r.data;
@@ -85,6 +86,11 @@ async function apply(tx: any, auth: Auth, ch: Change, now: number): Promise<Resu
   if (existing && existing[spec.listCol] !== ch.list_id) throw new Reject("forbidden");
   const role = await memberRole(tx, ch.list_id, auth.userId);
   if (!role && !(ch.entity === "list" && !existing)) throw new Reject("forbidden");
+  if (ch.entity === "list_member") {
+    // only the member themself, only their own row, only position (membership changes use the members API)
+    if (!existing || existing.userId !== auth.userId || ch.deleted) throw new Reject("forbidden");
+  }
+  if (ch.entity === "attachment" && parsed.size_bytes > ctx.maxAttachmentBytes) throw new Reject("too_large");
   if (ch.entity !== "list") {
     const [l] = await tx.select({ d: lists.deletedAt }).from(lists).where(eq(lists.id, ch.list_id));
     if (!l || l.d) throw new Reject("list_deleted");
@@ -120,8 +126,14 @@ async function apply(tx: any, auth: Auth, ch: Change, now: number): Promise<Resu
   }
 
   if (!existing) {
+    const extra: Record<string, unknown> = {};
+    if (ch.entity === "attachment") {
+      const k = randomUUID();
+      extra.storageKey = `${k.slice(0, 2)}/${k}`; // server-generated, never from the client
+      hlc.status = serverHlc(now);
+    }
     await tx.insert(spec.table).values({
-      id: ch.id, ...set, hlc,
+      id: ch.id, ...set, ...extra, hlc,
       ...(spec.listCol === "listId" ? { listId: ch.list_id } : {}),
       ...(spec.ownerCol ? { [spec.ownerCol]: auth.userId } : {}),
     });
@@ -164,6 +176,7 @@ async function checkRefs(tx: any, ch: Change, p: Record<string, any>, auth: Auth
     if (p.task_id && !(await inList(tasks, p.task_id))) throw bad("task not in list");
     if (p.tag_id && !(await inList(tags, p.tag_id))) throw bad("tag not in list");
   }
+  if (ch.entity === "attachment" && p.task_id && !(await inList(tasks, p.task_id))) throw bad("task not in list");
   if (ch.entity === "completion") {
     if (p.task_id && !(await inList(tasks, p.task_id))) throw bad("task not in list");
     if (p.completed_by && p.completed_by !== auth.userId) throw bad("completed_by must be the caller");

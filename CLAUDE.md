@@ -23,6 +23,7 @@
 7. Design doplnit podle design skillu od uživatele, až ho pošle (tmavé varianty Android obrazovek, iPad layout jako primární).
 
 ### Poslední milníky
+- 2026-11-28 – Etapa 4 serveru (sdílení a přílohy) napsaná: členové seznamů, hledání uživatelů, přílohy na disk s kontrolou SHA-256, 41 testů
 - 2026-11-28 – Etapa 3 serveru (sync jádro) napsaná: push/pull, HLC po polích, tombstony, idempotence, simulátor klientů s orákulem (31 testů)
 - 2026-11-28 – Etapa 2 serveru (auth) napsaná: OIDC PKCE přes openid-client, HS256 access token 15 min, otáčený refresh token s detekcí opakování, zařízení, `/me*`; proti skutečnému PocketID zatím neověřeno
 - 2026-11-28 – Etapa 1 serveru hotová: pnpm monorepo, Fastify, config, Drizzle schéma + migrace, `/health`, Docker Compose (server + postgres)

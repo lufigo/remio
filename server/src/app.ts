@@ -8,6 +8,8 @@ import { ApiError } from "./lib/errors.js";
 import type { Oidc } from "./lib/oidc.js";
 import { authenticate } from "./plugins/auth.js";
 import { authRoutes } from "./modules/auth/routes.js";
+import { attachmentRoutes } from "./modules/attachments/routes.js";
+import { listRoutes } from "./modules/lists/routes.js";
 import { meRoutes } from "./modules/me/routes.js";
 import { syncRoutes } from "./modules/sync/routes.js";
 
@@ -52,6 +54,8 @@ export async function buildApp({ pool, config, oidc, quiet }: Deps) {
     authRoutes(v1, { db, config, oidc, authenticate: auth });
     meRoutes(v1, { db, authenticate: auth });
     syncRoutes(v1, { db, config, authenticate: auth });
+    listRoutes(v1, { db, authenticate: auth });
+    attachmentRoutes(v1, { db, config, authenticate: auth });
   }, { prefix: "/api/v1" });
 
   return app;

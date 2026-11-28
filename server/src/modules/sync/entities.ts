@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { completions, listMembers, lists, tags, taskTags, tasks } from "../../db/schema.js";
+import { attachments, completions, listMembers, lists, tags, taskTags, tasks } from "../../db/schema.js";
 
-export type Field = { col: string; schema: z.ZodType; required?: boolean; immutable?: boolean; out?: (v: any) => any };
+export type Field = { col: string; schema: z.ZodType; required?: boolean; immutable?: boolean; serverOnly?: boolean; out?: (v: any) => any };
 export type Spec = {
   table: any;
   listCol: "id" | "listId";
   fields: Record<string, Field>;
-  ownerCol?: "ownerId" | "createdBy"; // set from the authenticated user on creation, never from the client
+  ownerCol?: "ownerId" | "createdBy" | "uploadedBy"; // set from the authenticated user on creation, never from the client
   readOnly?: boolean; // not writable via push yet
   noDelete?: boolean; // append-only
   ownerOnlyDelete?: boolean;
@@ -34,10 +34,12 @@ export const ENTITIES: Record<string, Spec> = {
     },
   },
   list_member: {
-    table: listMembers, listCol: "listId", readOnly: true, // sharing arrives in stage 4
+    table: listMembers, listCol: "listId", readOnly: true, // no create or delete via push
     fields: {
-      user_id: f("userId", uuid), role: f("role", str(16)), position: f("position", str(64)),
-      joined_at: f("joinedAt", instant, { out: iso }),
+      // membership is managed by the members API; a member may only reorder their own row (position)
+      user_id: f("userId", uuid, { serverOnly: true }), role: f("role", str(16), { serverOnly: true }),
+      position: f("position", str(64, 1)),
+      joined_at: f("joinedAt", instant, { serverOnly: true, out: iso }),
     },
   },
   tag: {
@@ -68,6 +70,18 @@ export const ENTITIES: Record<string, Spec> = {
     fields: {
       task_id: f("taskId", uuid, { required: true, immutable: true }),
       tag_id: f("tagId", uuid, { required: true, immutable: true }),
+    },
+  },
+  attachment: {
+    // metadata only; the file goes through PUT /attachments/{id}. storage_key never leaves the server.
+    table: attachments, listCol: "listId", ownerCol: "uploadedBy",
+    fields: {
+      task_id: f("taskId", uuid, { required: true, immutable: true }),
+      filename: f("filename", str(255, 1), { required: true }),
+      mime: f("mime", str(127, 1), { required: true, immutable: true }),
+      size_bytes: f("sizeBytes", z.number().int().min(0), { required: true, immutable: true }),
+      sha256: f("sha256", z.string().regex(/^[0-9a-f]{64}$/), { required: true, immutable: true }),
+      status: f("status", str(16), { serverOnly: true }),
     },
   },
   completion: {
