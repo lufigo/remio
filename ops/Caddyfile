@@ -1,0 +1,11 @@
+# TLS termination (D-022). SITE_ADDRESS is the public host name, e.g. remio.example.com.
+# Certificates are issued and renewed automatically (Let's Encrypt) when the name resolves here and ports 80 and 443 are reachable.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	request_body {
+		max_size 30MB
+	}
+	# text/event-stream (SSE) is flushed immediately by default
+	reverse_proxy server:3000
+}

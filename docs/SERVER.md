@@ -59,8 +59,8 @@ Tajemství se nikdy nedávají do repa (AGENTS.md).
 ## Provoz
 - `docker-compose.yml`: `server`, `postgres`, `caddy`. Volume pro `DATA_DIR` a pro databázi.
 - Migrace se spouští při startu (`drizzle-kit migrate`), s kontrolou verze.
-- Plánovač (v procesu): denní úklid (D-015), pravidelná kontrola certifikátu a klíčů push pro stav v administraci.
-- Zálohy: dokumentovaný postup (D-025).
+- Plánovač (v procesu): úklid po 30 dnech každých 6 hodin (D-015, `jobs/cleanup.ts`), denní kontrola klíčů push pro stav v administraci. Provozní návod: [OPERATIONS.md](OPERATIONS.md).
+- Zálohy: `ops/backup.sh` a `ops/restore.sh` (D-025). TLS: Caddy v profilu `tls`, `ops/Caddyfile`.
 
 ## Testování
 - Vitest pro jednotky (HLC, fractional index, opakování).
@@ -68,7 +68,7 @@ Tajemství se nikdy nedávají do repa (AGENTS.md).
 - **Simulátor syncu**: několik virtuálních klientů s řízenými hodinami a pořadím doručení, ověřuje konvergenci, idempotenci, tombstony a `cursor_expired` (AGENTS.md vyžaduje test u každé změny syncu).
 
 ## Administrace (etapa 6)
-`/admin/*` smí jen role `admin` (kontrola z databáze při každém požadavku, změna role platí hned). `GET /admin/stats` (počty, přílohy, disk, stav služeb api/database/idp/apns/fcm, úklid k provedení, poslední sync), `GET`/`PATCH /admin/users` (role, blokace; nikdy nelze odebrat posledního aktivního admina, `409 last_admin`; blokace zavře otevřené SSE), `GET /admin/devices`, `DELETE /admin/devices/{id}`. Export a úklid (`/admin/export`, `/admin/cleanup`) patří do etapy 7. Stránky administrace jsou na `/admin/`, CSP bez inline kódu, texty cs/en.
+`/admin/*` smí jen role `admin` (kontrola z databáze při každém požadavku, změna role platí hned). `GET /admin/stats` (počty, přílohy, disk, stav služeb api/database/idp/apns/fcm, úklid k provedení, poslední sync), `GET`/`PATCH /admin/users` (role, blokace; nikdy nelze odebrat posledního aktivního admina, `409 last_admin`; blokace zavře otevřené SSE), `GET /admin/devices`, `DELETE /admin/devices/{id}`. `POST /admin/cleanup` spustí úklid hned (202), `GET /admin/export` je úplný export, `GET /me/export` export vlastních dat (ZIP s `data.json` a přílohami). Stránky administrace jsou na `/admin/`, CSP bez inline kódu, texty cs/en.
 
 ## Etapy
 1. **Základ:** monorepo, Fastify, config, Drizzle schéma a migrace, `/health`, CI, Docker.

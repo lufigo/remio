@@ -1,6 +1,8 @@
 import pg from "pg";
 import { buildApp } from "../src/app.js";
+import { createDb } from "../src/db/index.js";
 import { runMigrations } from "../src/db/migrate.js";
+import { inflateRawSync } from "node:zlib";
 import type { Oidc } from "../src/lib/oidc.js";
 import type { Pusher, PushResult } from "../src/lib/push/index.js";
 import { randomUUID } from "node:crypto";
@@ -14,7 +16,7 @@ const config: any = {
   OIDC_ISSUER: "https://id.example", OIDC_CLIENT_ID: "remio", TOKEN_SIGNING_KEY: "k".repeat(32),
   WEB_DIR: fileURLToPath(new URL("../../web/public", import.meta.url)), PUBLIC_URL: "http://localhost:3000",
   DATA_DIR: mkdtempSync(path.join(tmpdir(), "remio-test-")), MAX_ATTACHMENT_BYTES: 1000,
-  TRUST_PROXY: false, PUSH_MIN_GAP_MS: 0, AUTH_RATE_LIMIT_MAX: 100000, SYNC_RATE_LIMIT_MAX: 100000,
+  TRUST_PROXY: false, PUSH_MIN_GAP_MS: 0, AUTH_RATE_LIMIT_MAX: 100000, SYNC_RATE_LIMIT_MAX: 100000, EXPORT_RATE_LIMIT_MAX: 100000,
 };
 // fake IdP: the code is the subject
 export const oidc: Oidc = {
@@ -62,9 +64,31 @@ export async function setup(opts: { pusher?: Pusher; config?: object } = {}) {
   const reset = () => pool.query("truncate users, devices, lists, sync_state cascade");
   const listen = async () => { await app.listen({ port: 0, host: "127.0.0.1" }); return `http://127.0.0.1:${(app.server.address() as any).port}/api/v1`; };
   const close = async () => { await app.close(); await pool.end(); };
-  return { app, pool, call, raw, listen, login, reset, close };
+  return { app, pool, db: createDb(pool), dataDir: (config as any).DATA_DIR as string, call, raw, listen, login, reset, close };
 }
 
 export type Session = { access_token: string; device_id: string };
 export const uid = () => randomUUID();
 export const f = (v: unknown, hlc: string) => ({ v, hlc });
+
+/** Minimal ZIP reader for tests: central directory, stored or deflated entries. */
+export function readZip(buf: Buffer): Record<string, Buffer> {
+  let e = buf.length - 22;
+  while (e >= 0 && buf.readUInt32LE(e) !== 0x06054b50) e--;
+  if (e < 0) throw new Error("not a zip");
+  const count = buf.readUInt16LE(e + 10);
+  let p = buf.readUInt32LE(e + 16);
+  const out: Record<string, Buffer> = {};
+  for (let i = 0; i < count; i++) {
+    if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error("bad central directory");
+    const method = buf.readUInt16LE(p + 10), size = buf.readUInt32LE(p + 20);
+    const nameLen = buf.readUInt16LE(p + 28), extraLen = buf.readUInt16LE(p + 30), commentLen = buf.readUInt16LE(p + 32);
+    const local = buf.readUInt32LE(p + 42);
+    const name = buf.subarray(p + 46, p + 46 + nameLen).toString("utf8");
+    const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
+    const raw = buf.subarray(start, start + size);
+    out[name] = method === 8 ? inflateRawSync(raw) : Buffer.from(raw);
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  return out;
+}

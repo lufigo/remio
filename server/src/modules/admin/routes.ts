@@ -1,11 +1,13 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { statfs } from "node:fs/promises";
+import { readFile, statfs } from "node:fs/promises";
+import path from "node:path";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { Config } from "../../config.js";
 import type { Db } from "../../db/index.js";
 import { devices, users } from "../../db/schema.js";
 import { ApiError } from "../../lib/errors.js";
+import type { Cleanup } from "../../jobs/cleanup.js";
 import type { Oidc } from "../../lib/oidc.js";
 import type { Pusher } from "../../lib/push/index.js";
 import type { Notifier } from "../sync/notifier.js";
@@ -16,7 +18,7 @@ const patchBody = z.object({ role: z.enum(["admin", "user"]).optional(), status:
 const TOMBSTONE_TABLES = ["lists", "list_members", "tags", "tasks", "task_tags", "completions", "attachments"];
 
 export function adminRoutes(app: FastifyInstance, o: {
-  db: Db; config: Config; oidc: Oidc; pusher?: Pusher; notifier: Notifier; authenticate: any;
+  db: Db; config: Config; oidc: Oidc; pusher?: Pusher; notifier: Notifier; cleanup: Cleanup; authenticate: any;
 }) {
   const { db } = o;
   const guard = {
@@ -28,6 +30,18 @@ export function adminRoutes(app: FastifyInstance, o: {
         (select count(*) from list_members m where m.user_id = u.id and m.deleted_at is null)::int as lists,
         (select count(*) from devices d where d.user_id = u.id and d.revoked_at is null)::int as devices
       from users u ${id ? sql`where u.id = ${id}` : sql``} order by u.created_at`)).rows as any[];
+
+  // ops/backup.sh writes the time of the last successful backup here
+  const lastBackup = async () => {
+    const t = await readFile(path.join(o.config.DATA_DIR, ".last-backup"), "utf8").catch(() => "");
+    return Number.isNaN(Date.parse(t.trim())) ? null : new Date(t.trim()).toISOString();
+  };
+
+  app.post("/admin/cleanup", guard, async (req, reply) => {
+    req.log.info({ admin: req.auth.userId }, "admin started cleanup");
+    void o.cleanup.run().catch((e) => req.log.error({ err: e.message }, "cleanup failed"));
+    return reply.code(202).send({ started: true });
+  });
 
   app.get("/admin/stats", guard, async () => {
     const union = TOMBSTONE_TABLES.map((t) => `select deleted_at from ${t} where deleted_at is not null`).join(" union all ");
@@ -59,7 +73,9 @@ export function adminRoutes(app: FastifyInstance, o: {
       disk_free_bytes: disk ? disk.bavail * disk.bsize : null,
       services, pending_purge: r.pending_purge, next_purge_at: r.next_purge_at,
       last_sync: r.last_sync, version: process.env.APP_VERSION ?? "dev",
-      // last_backup_at, tls_valid_until: stage 7 (host-side backup, TLS is terminated by the reverse proxy)
+      last_cleanup: o.cleanup.last,
+      last_backup_at: await lastBackup(),
+      // tls_valid_until: TLS is terminated by the reverse proxy, the server cannot see the certificate
     };
   });
 

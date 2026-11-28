@@ -8,12 +8,14 @@ import type { Config } from "./config.js";
 import { createDb } from "./db/index.js";
 import { ApiError } from "./lib/errors.js";
 import type { Oidc } from "./lib/oidc.js";
+import { Cleanup } from "./jobs/cleanup.js";
 import { startJobs } from "./jobs/scheduler.js";
 import type { Pusher } from "./lib/push/index.js";
 import { eventRoutes } from "./modules/sync/events.js";
 import { Notifier } from "./modules/sync/notifier.js";
 import { authenticate } from "./plugins/auth.js";
 import { authRoutes } from "./modules/auth/routes.js";
+import { exportRoutes } from "./modules/export/routes.js";
 import { adminRoutes } from "./modules/admin/routes.js";
 import { attachmentRoutes } from "./modules/attachments/routes.js";
 import { listRoutes } from "./modules/lists/routes.js";
@@ -66,8 +68,12 @@ export async function buildApp({ pool, config, oidc, pusher, quiet, jobs }: Deps
   const auth = authenticate(db, config.TOKEN_SIGNING_KEY);
   const notifier = new Notifier(db, pusher, { minPushGapMs: config.PUSH_MIN_GAP_MS, log: app.log });
   app.addHook("onClose", async () => notifier.close());
-  if (jobs && pusher) {
-    const stop = startJobs([{ name: "push-credentials", everyMs: 24 * 3600_000, run: () => pusher.check() }], app.log);
+  const cleanup = new Cleanup(db, config.DATA_DIR);
+  if (jobs) {
+    const stop = startJobs([
+      { name: "cleanup", everyMs: 6 * 3600_000, run: async () => { await cleanup.run(); } }, // idempotent, cheap when nothing is due
+      ...(pusher ? [{ name: "push-credentials", everyMs: 24 * 3600_000, run: () => pusher.check() }] : []),
+    ], app.log);
     app.addHook("onClose", async () => stop());
   }
   await app.register(async (v1) => {
@@ -77,7 +83,8 @@ export async function buildApp({ pool, config, oidc, pusher, quiet, jobs }: Deps
     syncRoutes(v1, { db, config, notifier, authenticate: auth });
     eventRoutes(v1, { notifier, authenticate: auth });
     listRoutes(v1, { db, notifier, authenticate: auth });
-    adminRoutes(v1, { db, config, oidc, pusher, notifier, authenticate: auth });
+    adminRoutes(v1, { db, config, oidc, pusher, notifier, cleanup, authenticate: auth });
+    exportRoutes(v1, { db, config, authenticate: auth });
     attachmentRoutes(v1, { db, config, notifier, authenticate: auth });
   }, { prefix: "/api/v1" });
 

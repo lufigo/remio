@@ -1,4 +1,4 @@
-# Production-like stack. TLS (Caddy, D-022) is added in the ops stage; until then bind to localhost only.
+# Stack: server and postgres. Add TLS with `docker compose --profile tls up -d` (Caddy, D-022), see docs/OPERATIONS.md.
 services:
   server:
     build: .
@@ -10,6 +10,15 @@ services:
       postgres: { condition: service_healthy }
     ports: ["127.0.0.1:3000:3000"]
     volumes: [data:/data, "./secrets:/secrets:ro"]
+    restart: unless-stopped
+  caddy:
+    profiles: [tls]
+    image: caddy:2-alpine
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    ports: ["80:80", "443:443"]
+    volumes: ["./ops/Caddyfile:/etc/caddy/Caddyfile:ro", "caddy_data:/data", "caddy_config:/config"]
+    depends_on: [server]
     restart: unless-stopped
   postgres:
     image: postgres:17-alpine
@@ -26,3 +35,5 @@ services:
 volumes:
   data:
   pgdata:
+  caddy_data:
+  caddy_config:

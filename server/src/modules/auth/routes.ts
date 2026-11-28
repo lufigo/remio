@@ -102,7 +102,10 @@ export function authRoutes(app: FastifyInstance, o: { db: Db; config: Config; oi
     const verifier = randomBytes(32).toString("base64url");
     const challenge = createHash("sha256").update(verifier).digest("base64url");
     const payload = Buffer.from(JSON.stringify({ state, verifier, ret })).toString("base64url");
-    const url = await oidc.authUrl({ redirectUri: callbackUrl, state, challenge });
+    const url = await oidc.authUrl({ redirectUri: callbackUrl, state, challenge }).catch((e) => {
+      req.log.warn({ err: (e as Error).message }, "identity provider unreachable");
+      throw new ApiError(502, "idp_unavailable");
+    });
     // Lax: the IdP redirects back with a cross-site navigation, Strict would drop the cookie
     reply.header("set-cookie", cookie(LOGIN_COOKIE, `${payload}.${sign(payload)}`, { maxAge: 600, path: "/api/v1/auth/web", sameSite: "Lax", secure }));
     return reply.redirect(url);

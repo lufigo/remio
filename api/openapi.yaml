@@ -263,7 +263,9 @@ paths:
   /admin/export:
     get:
       tags: [admin]
-      summary: Úplný export (JSON + přílohy v ZIP)
+      summary: Úplný export (JSON + přílohy v ZIP), s user_id jen data jednoho uživatele
+      parameters:
+        - { name: user_id, in: query, schema: { type: string, format: uuid } }
       responses:
         "200": { description: ZIP, content: { application/zip: { schema: { type: string, format: binary } } } }
   /admin/cleanup:
@@ -439,6 +441,6 @@ components:
         pending_purge: { type: integer, description: Smazané položky starší než 30 dní }
         next_purge_at: { type: [string, "null"], format: date-time }
         last_sync: { type: [object, "null"], properties: { at: { type: string, format: date-time }, device: { type: string }, user: { type: string } } }
-        last_backup_at: { type: string, format: date-time, description: "Etapa 7" }
-        tls_valid_until: { type: string, format: date, description: "Etapa 7" }
+        last_cleanup: { type: [object, "null"], properties: { at: { type: string, format: date-time }, rows: { type: integer }, files: { type: integer }, orphans: { type: integer } }, description: Poslední úklid od startu serveru }
+        last_backup_at: { type: [string, "null"], format: date-time, description: Čas z ops/backup.sh }
         version: { type: string }

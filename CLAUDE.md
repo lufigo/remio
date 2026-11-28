@@ -7,23 +7,23 @@
 ## Stav projektu
 
 **Aktualizováno:** 2026-11-28
-**Fáze:** Návrh funkcí, designu a techniky (před kódem)
-**Cíl fáze:** Uzavřít design a technické specifikace, pak založit server (etapa 1 v SERVER.md).
+**Fáze:** Implementace serveru (etapy 1 až 7 hotové) a webu (první řez)
+**Cíl fáze:** Dokončit web, ověřit server proti skutečnému PocketID a push službám, pak Android, Mac a iPad.
 
 ### Rozpracováno
-- [ ] Uživatel prochází zapsané specifikace (SYNC.md, DATA-MODEL.md schválen, SERVER.md, api/openapi.yaml). Nic z nich není implementované.
+- [ ] Server etapy 1 až 7 jsou napsané a otestované (85 testů serveru, 10 webu), ale chybí ověření proti skutečnému PocketID, APNs a FCM a nasazení za Caddy s pravou doménou.
+- [ ] Web má první řez (přihlášení, seznamy, úkoly, detail, SSE).
 
 ### Další kroky
-0. Webový klient dopsat podle `design/artifact/`: značky, sdílení a členové, přílohy, podúkoly, opakování, hledání, koš, nastavení, tmavý režim; přepsat administraci do Svelte.
-1. Uživatel projde `docs/SYNC.md`, `docs/SERVER.md` a `api/openapi.yaml` a potvrdí návrhy (tokeny, přidání člena bez potvrzení, web cookie).
-2. Doladit detaily: pravidla předběžné připomínky u opakování, úrovně priority, `repeat_rule` formát (viz DATA-MODEL.md).
-3. Založit server (etapa 1: monorepo, Fastify, config, Drizzle schéma, `/health`, Docker).
-4. Pak web a administrace, potom Android, Mac a iPad (D-019). Apple UI tablet-first (D-040).
-5. Rozhodnout otevřené: lokální DB klientů, politika přijímání nových uživatelů, výchozí seznam při rychlém zadání, server push pro floating time.
-6. Návrh doplněn o obrazovky: první spuštění, hledání, vyřízené, nový seznam, diagnostika, stav sync, koš a iPad layout (viz milník). Zbývá: iPhone varianta Apple, Naplánované/Vše, správa značek, tmavé varianty nových obrazovek.
-7. Design doplnit podle design skillu od uživatele, až ho pošle (tmavé varianty Android obrazovek, iPad layout jako primární).
+1. Ověřit server naostro: PocketID klient (web i nativní redirect), první přihlášení jako admin, push klíče APNs a FCM, Caddy s doménou, zkušební obnova ze zálohy (`docs/OPERATIONS.md`).
+2. Webový klient dopsat podle `design/artifact/`: značky, sdílení a členové, přílohy, podúkoly, opakování, hledání, koš, nastavení, tmavý režim; přepsat administraci do Svelte.
+3. Doladit detaily: pravidla předběžné připomínky u opakování, úrovně priority, `repeat_rule` formát (viz DATA-MODEL.md); web opakující se úkoly zatím nesplní.
+4. Pak Android, Mac a iPad (D-019), Apple UI tablet-first (D-040). Před nimi rozhodnout lokální DB klientů a knihovny HLC, UUIDv7 a fractional index pro Swift a Kotlin.
+5. Rozhodnout otevřené: politika přijímání nových uživatelů, výchozí seznam při rychlém zadání, server push pro floating time, rotace podpisového klíče tokenů.
+6. Design doplnit: iPhone varianta Apple, správa značek, tmavé varianty (viz milník o designu).
 
 ### Poslední milníky
+- 2026-11-28 – Etapa 7 (provoz): úklid po 30 dnech, exporty (ZIP), zálohy a obnova ověřené round-tripem, Caddy profil `tls`, CI workflow, `docs/OPERATIONS.md`
 - 2026-11-28 – Etapa 6: `/admin/*`, cookie přihlášení webu, stránky administrace a první řez webového klienta (Svelte 5 + Vite, D-041): přihlášení, seznamy, chytré seznamy, úkoly, detail, živé aktualizace přes SSE. Zbývá značky, členové, přílohy, opakování, podúkoly, hledání, koš, nastavení
 - 2026-11-28 – Etapa 5 serveru (okamžitost) napsaná: SSE `/sync/events`, tichý push APNs/FCM s throttlingem, upozornění na přiřazení, plánovač; push proti skutečným službám neověřen
 - 2026-11-28 – Etapa 4 serveru (sdílení a přílohy) napsaná: členové seznamů, hledání uživatelů, přílohy na disk s kontrolou SHA-256, 41 testů
@@ -39,7 +39,7 @@
 ### Důležité věci
 - Rozsah v1 je velký (sdílení, přiřazování, přirozený jazyk, widgety, share extension). Při plánování rozdělit na etapy.
 - iOS má limit 64 lokálních notifikací, klient plánuje jen okno nejbližších (server push jako záloha).
-- Repo je git (větev main), zatím bez commitu. Design je exportovaný do `design/artifact/`.
+- Repo je git (větev main), na GitHubu `lufigo/remio`. Design je exportovaný do `design/artifact/`. CI workflow je v `.github/workflows/ci.yml` (push souboru do `.github/workflows` vyžaduje token s oprávněním `workflow`).
 - Rizika: spolehlivost připomínek (iOS 64 slotů, tichý push, Android baterie), sync ve třech jazycích (sdílené testovací vektory), auto-založení účtů z PocketID a první přihlášený jako admin.
 - Import z Apple Reminders zatím mimo plán (rozhodnout později).
 - Design je v artefaktu [remio – návrh](https://claude.ai/artifact/G7u6CY93djfNkSDHm5bFKc) (stránky Android a Web, soubory v scratchpadu session, nejsou v repu). Soubor `design/index.html` je jen původní prototyp webu.

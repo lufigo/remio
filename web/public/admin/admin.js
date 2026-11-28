@@ -20,8 +20,13 @@ const TEXT = {
     device: "Zařízení", push: "Push", appVersion: "Verze", logout: "Odhlásit", noPush: "Bez push",
     devicesHint: "Odhlášením se zařízení zruší token a při dalším spuštění se musí přihlásit znovu. Zařízení bez push dostávají připomínky jen lokálně.",
     confirmLogout: (n) => `Odhlásit zařízení ${n}?`,
-    soon: "Brzy", backupHint: "Export, úklid a návod k obnově přibudou v další etapě. Zálohy zajišťuje hostitel (cron nebo Docker volume).",
-    export: "Stáhnout export", cleanup: "Spustit úklid", never: "nikdy",
+    backupHint: "Plánované zálohy zajišťuje hostitel (cron nebo Docker volume). Tady najdeš ruční export a návod k obnově.",
+    exportAll: "Úplný export", exportAllHint: "Všechna data všech uživatelů jako JSON včetně příloh v archivu ZIP.",
+    exportUser: "Export dat uživatele", exportUserHint: "Každý uživatel si stáhne jen svoje data v nastavení. Tady to můžeš udělat za něj.",
+    download: "Stáhnout", cleanup: "Spustit úklid", cleanupHint: "Fyzicky smaže položky smazané před více než 30 dny a jejich soubory. Běží i automaticky každých 6 hodin.",
+    cleanupStarted: "Úklid běží, přehled se obnoví za chvíli.", never: "nikdy",
+    lastBackup: "Poslední záloha", lastCleanup: "Poslední úklid", cleanedRows: (n) => `${n} záznamů`,
+    howTitle: "Záloha a obnova", howHint: "Na hostiteli v adresáři s docker-compose.yml. Podrobně v docs/OPERATIONS.md.",
   },
   en: {
     title: "Administration", overview: "Overview", users: "Users", devices: "Devices", backup: "Backups and export",
@@ -43,8 +48,13 @@ const TEXT = {
     device: "Device", push: "Push", appVersion: "Version", logout: "Sign out", noPush: "No push",
     devicesHint: "Signing out revokes the device token, it has to sign in again on next launch. Devices without push get reminders locally only.",
     confirmLogout: (n) => `Sign out ${n}?`,
-    soon: "Soon", backupHint: "Export, cleanup and the restore guide arrive in the next stage. Backups are handled by the host (cron or a Docker volume).",
-    export: "Download export", cleanup: "Run cleanup", never: "never",
+    backupHint: "Scheduled backups are handled by the host (cron or a Docker volume). Here you find the manual export and the restore guide.",
+    exportAll: "Full export", exportAllHint: "All data of all users as JSON, with attachments, in a ZIP archive.",
+    exportUser: "Export a user's data", exportUserHint: "Every user can download their own data in settings. Here you can do it on their behalf.",
+    download: "Download", cleanup: "Run cleanup", cleanupHint: "Permanently removes items deleted more than 30 days ago and their files. Also runs automatically every 6 hours.",
+    cleanupStarted: "Cleanup is running, the overview refreshes shortly.", never: "never",
+    lastBackup: "Last backup", lastCleanup: "Last cleanup", cleanedRows: (n) => `${n} records`,
+    howTitle: "Backup and restore", howHint: "On the host, in the directory with docker-compose.yml. Details in docs/OPERATIONS.md.",
   },
 };
 const lang = (navigator.language || "cs").toLowerCase().startsWith("cs") ? "cs" : "en";
@@ -145,6 +155,8 @@ async function overview() {
     el("div", { class: "card" }, el("h3", {}, t("maintenance")),
       el("div", { class: "svc" }, el("span", {}, t("purgeDue")), el("span", {}, s.pending_purge)),
       el("div", { class: "svc" }, el("span", {}, t("purgeNext")), el("span", {}, date(s.next_purge_at))),
+      el("div", { class: "svc" }, el("span", {}, t("lastCleanup")), el("span", {}, s.last_cleanup ? `${rel(s.last_cleanup.at)}, ${t("cleanedRows", s.last_cleanup.rows)}` : t("never"))),
+      el("div", { class: "svc" }, el("span", {}, t("lastBackup")), el("span", {}, rel(s.last_backup_at))),
       el("div", { class: "svc" }, el("span", {}, t("version")), el("span", {}, s.version))));
 }
 
@@ -187,9 +199,26 @@ async function devicesPage() {
 }
 
 async function backupPage() {
+  const [s, people] = await Promise.all([api("/admin/stats"), api("/admin/users")]);
+  const pick = el("select", { "aria-label": t("exportUser") }, people.map((u) => el("option", { value: u.id }, u.display_name)));
+  const userLink = el("a", { class: "btn", href: `/api/v1/admin/export?user_id=${pick.value}`, download: true }, t("download"));
+  pick.addEventListener("change", () => userLink.setAttribute("href", `/api/v1/admin/export?user_id=${encodeURIComponent(pick.value)}`));
+  const note = el("p", { class: "muted", hidden: true, role: "status" }, t("cleanupStarted"));
+  const run = el("button", { class: "btn", onclick: async () => {
+    await api("/admin/cleanup", { method: "POST" });
+    note.hidden = false;
+    setTimeout(render, 2500);
+  } }, t("cleanup"));
+  const cmd = "./ops/backup.sh\n./ops/restore.sh backups/db-<stamp>.dump backups/data-<stamp>.tar --yes";
   shell("backup", el("h1", {}, t("backup")), el("p", { class: "muted" }, t("backupHint")),
-    el("div", { class: "actions" }, el("button", { class: "btn", disabled: true }, `${t("export")} · ${t("soon")}`),
-      el("button", { class: "btn", disabled: true }, `${t("cleanup")} · ${t("soon")}`)));
+    el("div", { class: "card" }, el("h3", {}, t("exportAll")), el("p", { class: "muted" }, t("exportAllHint")),
+      el("p", {}, el("a", { class: "btn", href: "/api/v1/admin/export", download: true }, t("download")))),
+    el("div", { class: "card" }, el("h3", {}, t("exportUser")), el("p", { class: "muted" }, t("exportUserHint")),
+      el("div", { class: "actions" }, pick, userLink)),
+    el("div", { class: "card" }, el("h3", {}, t("cleanup")), el("p", { class: "muted" }, t("cleanupHint")),
+      el("p", {}, `${t("purgeDue")}: ${s.pending_purge}`), el("div", { class: "actions" }, run), note),
+    el("div", { class: "card" }, el("h3", {}, t("howTitle")), el("p", { class: "muted" }, t("howHint")),
+      el("p", {}, `${t("lastBackup")}: ${rel(s.last_backup_at)}`), el("pre", {}, cmd)));
 }
 
 async function render() {
