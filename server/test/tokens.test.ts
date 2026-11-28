@@ -7,7 +7,7 @@ const d = "0b7f0000-0000-4000-8000-000000000002";
 
 describe("access token", () => {
   it("round-trips", () => {
-    expect(verifyAccess(key, signAccess(key, u, d))).toEqual({ userId: u, deviceId: d });
+    expect(verifyAccess(key, signAccess(key, u, d, 0), 1)).toEqual({ userId: u, deviceId: d, exp: ACCESS_TTL_S });
   });
   it("rejects expiry, wrong key, tampering and garbage", () => {
     const t = signAccess(key, u, d, 0);

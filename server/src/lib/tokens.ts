@@ -24,7 +24,7 @@ export function verifyAccess(key: string, token: string, now = Date.now()) {
     const c = JSON.parse(Buffer.from(p, "base64url").toString());
     if (typeof c.exp !== "number" || c.exp * 1000 <= now) return null;
     if (typeof c.sub !== "string" || typeof c.did !== "string") return null;
-    return { userId: c.sub as string, deviceId: c.did as string };
+    return { userId: c.sub as string, deviceId: c.did as string, exp: c.exp as number };
   } catch {
     return null;
   }

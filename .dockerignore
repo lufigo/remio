@@ -7,3 +7,4 @@ docs
 .impeccable
 .pnpm-store
 **/dist
+secrets/

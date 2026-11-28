@@ -5,7 +5,7 @@ import { devices, users } from "../db/schema.js";
 import { ApiError } from "../lib/errors.js";
 import { verifyAccess } from "../lib/tokens.js";
 
-export type AuthInfo = { userId: string; deviceId: string; role: "admin" | "user" };
+export type AuthInfo = { userId: string; deviceId: string; role: "admin" | "user"; exp: number };
 declare module "fastify" {
   interface FastifyRequest { auth: AuthInfo }
 }
@@ -21,5 +21,5 @@ export const authenticate = (db: Db, key: string) => async (req: FastifyRequest)
     .innerJoin(users, eq(users.id, devices.userId))
     .where(and(eq(devices.id, claims.deviceId), eq(users.id, claims.userId)));
   if (!row || row.revokedAt || row.status !== "active") throw new ApiError(401, "unauthorized");
-  req.auth = { userId: claims.userId, deviceId: claims.deviceId, role: row.role };
+  req.auth = { userId: claims.userId, deviceId: claims.deviceId, role: row.role, exp: claims.exp };
 };

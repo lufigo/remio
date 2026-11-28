@@ -87,10 +87,13 @@ Po každém pullu klient přepočítá lokální notifikace pro nejbližší okn
 - **Pořadí HLC:** čas, čítač (číselně), ID zařízení (řetězec). Server vrací `server_hlc` jako `<čas>.0000.srv`.
 - **Serializace zápisů:** každá transakce, která přiděluje `seq`, drží stejný advisory lock, takže pořadí `seq` odpovídá pořadí commitů a kurzor nic nepřeskočí.
 - **Vynucená pravidla:** `created_by`/`owner_id` nastaví server, `completed_by` musí být volající, `assignee_id` musí být člen seznamu, `task_tag.task_id/tag_id` a `completion.task_id` jsou po vytvoření neměnné, `completion` nejde mazat (`append_only`) a duplicita (`task_id`, `occurrence_date`) vrátí `rejected` s kódem `duplicate`.
-- **Zatím nepodporováno:** `GET /archive`, SSE `/sync/events` (etapa 5).
+- **Zatím nepodporováno:** `GET /archive`.
 - **Členové (etapa 4):** přidání a odebrání jde přes `POST`/`DELETE /lists/{id}/members`, ne přes push. Přidání znovu označí `seq` všech živých záznamů seznamu, takže nový člen dostane vše od kurzoru 0. Odebrání nastaví tombstone členství, zapíše `list_removals` a vynuluje `assignee_id` odebraného (HLC serveru). Přes push může člen měnit jen `position` vlastního řádku `list_member`.
 - **Přílohy (etapa 4):** metadata (`attachment`) jdou syncem, `status` (`pending`/`uploaded`) a `storage_key` řídí jen server (klientské zápisy `status` se odmítnou, `storage_key` se nikdy neposílá). Soubor jde přes `PUT /attachments/{id}`, server ověří velikost a SHA-256 podle metadat, při shodě nastaví `uploaded` a zvýší `seq`. Opakované nahrání hotové přílohy je no-op (204). Stažení vrací vždy `application/octet-stream` s `nosniff` a `attachment`, nečlenové dostanou 404.
 - **`cursor_expired`:** server porovnává kurzor s `sync_state.purged_seq`, který nastaví úklid (etapa 7).
+
+- **Okamžitost (etapa 5):** po každém zápisu server rozešle jen upozornění, nikdy data. Připojeným zařízením (SSE `GET /sync/events`) pošle `{seq}`, ostatním zařízením uživatele a členů seznamu tichý push (`content-available` / FCM `data`), nejvýš jeden za `PUSH_MIN_GAP_MS` (výchozí 30 s) na zařízení, změny v okně se spojí do jednoho opožděného. Zařízení, které změnu poslalo, se přeskočí. SSE se zavře při vypršení access tokenu (klient se připojí s novým), při odhlášení zařízení a při novém spojení téhož zařízení. Při připojení přijde okamžitě aktuální `seq`, aby klient dohnal zmeškané. EventSource v prohlížeči neumí hlavičku Authorization, web bude používat cookie (etapa 6).
+- **Přiřazení (D-023):** změna `assignee_id` na jiného uživatele pošle novému řešiteli jedno viditelné upozornění s obecným textem (bez názvu úkolu, cs/en podle `prefs.locale`), pokud nevypnul `notify_assigned`. Neplatný push token (APNs 410 / FCM 404) se smaže.
 
 ## Otevřené otázky
 - Přesný formát `fields` v pullu: celý záznam, nebo jen změněná pole.

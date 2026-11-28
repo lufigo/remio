@@ -90,9 +90,9 @@ describe.skipIf(!url)("auth and me", () => {
     expect((await call("GET", "/me/devices", undefined, a.access_token)).json()).toHaveLength(1);
     const del = await call("DELETE", `/me/devices/${a.device_id}`, undefined, b.access_token);
     expect(del.statusCode).toBe(404);
-    const put = await call("PUT", `/me/devices/${a.device_id}/push-token`, { provider: "apns", token: "t" }, b.access_token);
+    const put = await call("PUT", `/me/devices/${a.device_id}/push-token`, { provider: "apns", token: "ab".repeat(32) }, b.access_token);
     expect(put.statusCode).toBe(404);
-    expect((await call("PUT", `/me/devices/${a.device_id}/push-token`, { provider: "apns", token: "t" }, a.access_token)).statusCode).toBe(204);
+    expect((await call("PUT", `/me/devices/${a.device_id}/push-token`, { provider: "apns", token: "ab".repeat(32) }, a.access_token)).statusCode).toBe(204);
     expect((await call("DELETE", `/me/devices/${a.device_id}`, undefined, a.access_token)).statusCode).toBe(204);
   });
 });

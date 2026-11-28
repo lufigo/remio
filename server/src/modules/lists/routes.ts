@@ -7,6 +7,7 @@ import { listMembers, listRemovals, lists, tasks, users } from "../../db/schema.
 import { ApiError } from "../../lib/errors.js";
 import { serverHlc } from "../../lib/hlc.js";
 import { memberRole } from "../sync/engine.js";
+import type { Notifier } from "../sync/notifier.js";
 
 const SEQ_TABLES = ["tags", "tasks", "task_tags", "completions", "attachments", "list_members"];
 
@@ -18,9 +19,11 @@ async function bumpListSeq(tx: any, listId: string) {
   }
 }
 
-export function listRoutes(app: FastifyInstance, o: { db: Db; authenticate: any }) {
+export function listRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier; authenticate: any }) {
   const { db } = o;
   const pre = { preHandler: o.authenticate };
+  const notify = (req: any, e: Parameters<Notifier["afterWrite"]>[0]) =>
+    void o.notifier.afterWrite({ ...e, origin: req.auth.deviceId }).catch((err) => req.log.warn({ err: err.message }, "notify failed"));
   const listParams = z.object({ listId: z.string().uuid() });
 
   app.get("/users/search", pre, async (req) => {
@@ -49,6 +52,7 @@ export function listRoutes(app: FastifyInstance, o: { db: Db; authenticate: any 
       });
       await bumpListSeq(tx, listId);
     });
+    notify(req, { listIds: [listId], users: [user_id] });
     return reply.code(204).send();
   });
 
@@ -75,6 +79,7 @@ export function listRoutes(app: FastifyInstance, o: { db: Db; authenticate: any 
         .where(and(eq(tasks.listId, listId), eq(tasks.assigneeId, userId), isNull(tasks.deletedAt)));
       await tx.insert(listRemovals).values({ id: randomUUID(), listId, userId });
     });
+    notify(req, { listIds: [listId], users: [userId] }); // the removed user must learn about list_removed too
     return reply.code(204).send();
   });
 }

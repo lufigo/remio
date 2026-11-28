@@ -2,6 +2,7 @@ import pg from "pg";
 import { buildApp } from "../src/app.js";
 import { runMigrations } from "../src/db/migrate.js";
 import type { Oidc } from "../src/lib/oidc.js";
+import type { Pusher, PushResult } from "../src/lib/push/index.js";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,15 +12,32 @@ export const url = process.env.TEST_DATABASE_URL;
 const config: any = {
   OIDC_ISSUER: "https://id.example", OIDC_CLIENT_ID: "remio", TOKEN_SIGNING_KEY: "k".repeat(32),
   DATA_DIR: mkdtempSync(path.join(tmpdir(), "remio-test-")), MAX_ATTACHMENT_BYTES: 1000,
-  TRUST_PROXY: false, AUTH_RATE_LIMIT_MAX: 100000, SYNC_RATE_LIMIT_MAX: 100000,
+  TRUST_PROXY: false, PUSH_MIN_GAP_MS: 0, AUTH_RATE_LIMIT_MAX: 100000, SYNC_RATE_LIMIT_MAX: 100000,
 };
 // fake IdP: the code is the subject
 const oidc: Oidc = { exchange: async ({ code }) => ({ sub: code, name: code }) };
 
-export async function setup() {
+export function fakePusher() {
+  const calls: { provider: string; token: string; kind: any }[] = [];
+  const results = new Map<string, PushResult>();
+  const p: Pusher & { calls: typeof calls; results: typeof results } = {
+    calls, results, status: { apns: "ok", fcm: "ok" },
+    async send(provider, token, kind) { calls.push({ provider, token, kind }); return results.get(token) ?? "ok"; },
+    async check() {},
+  };
+  return p;
+}
+
+export async function waitFor(fn: () => boolean | Promise<boolean>, ms = 3000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) { if (await fn()) return; await new Promise((r) => setTimeout(r, 20)); }
+  throw new Error("waitFor timed out");
+}
+
+export async function setup(opts: { pusher?: Pusher; config?: object } = {}) {
   const pool = new pg.Pool({ connectionString: url });
   await runMigrations(pool);
-  const app = await buildApp({ pool, config, oidc, quiet: true });
+  const app = await buildApp({ pool, config: { ...config, ...opts.config }, oidc, pusher: opts.pusher, quiet: true });
   const call = async (method: any, path: string, body?: object, token?: string) => {
     const r = await app.inject({ method, url: `/api/v1${path}`, payload: body as any, headers: token ? { authorization: `Bearer ${token}` } : {} });
     return { status: r.statusCode, body: r.body ? r.json() : null };

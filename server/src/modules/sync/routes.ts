@@ -7,7 +7,8 @@ import { devices } from "../../db/schema.js";
 import { ApiError } from "../../lib/errors.js";
 import { serverHlc } from "../../lib/hlc.js";
 import { ENTITY_NAMES } from "./entities.js";
-import { pull, pushChange } from "./engine.js";
+import { pull, pushChange, type Effects } from "./engine.js";
+import type { Notifier } from "./notifier.js";
 
 const uuid = z.string().uuid();
 const pushBody = z.object({
@@ -26,7 +27,7 @@ const pullQuery = z.object({
   limit: z.coerce.number().int().min(1).max(500).default(500),
 });
 
-export function syncRoutes(app: FastifyInstance, o: { db: Db; config: Config; authenticate: any }) {
+export function syncRoutes(app: FastifyInstance, o: { db: Db; config: Config; notifier: Notifier; authenticate: any }) {
   const { db } = o;
 
   app.post("/sync/push", {
@@ -36,7 +37,11 @@ export function syncRoutes(app: FastifyInstance, o: { db: Db; config: Config; au
     const b = pushBody.parse(req.body);
     if (b.device_id !== req.auth.deviceId) throw new ApiError(403, "forbidden", "device_id does not match the token");
     const results = [];
-    for (const ch of b.changes) results.push(await pushChange(db, req.auth, ch as any, { maxAttachmentBytes: o.config.MAX_ATTACHMENT_BYTES })); // in order: create before update
+    const effects: Effects = { lists: new Set(), assigned: [] };
+    const ctx = { maxAttachmentBytes: o.config.MAX_ATTACHMENT_BYTES, effects };
+    for (const ch of b.changes) results.push(await pushChange(db, req.auth, ch as any, ctx)); // in order: create before update
+    void o.notifier.afterWrite({ listIds: effects.lists, assigned: effects.assigned, origin: req.auth.deviceId })
+      .catch((e) => req.log.warn({ err: e.message }, "notify failed")); // never blocks or fails the push
     await db.update(devices).set({ lastSyncAt: new Date() }).where(eq(devices.id, req.auth.deviceId));
     return { results, server_hlc: serverHlc() };
   });

@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Db } from "../../db/index.js";
 import { devices, users } from "../../db/schema.js";
 import { ApiError } from "../../lib/errors.js";
+import type { Notifier } from "../sync/notifier.js";
 
 const prefsPatch = z
   .object({
@@ -14,10 +15,13 @@ const prefsPatch = z
   .partial()
   .strict();
 const defaults = { all_day_time: "09:00", notify_assigned: true, locale: "cs" };
-const pushBody = z.object({ provider: z.enum(["apns", "fcm"]), token: z.string().min(1).max(4096) });
+const pushBody = z.object({ provider: z.enum(["apns", "fcm"]), token: z.string().min(1).max(4096) }).refine(
+  (b) => (b.provider === "apns" ? /^[0-9a-fA-F]{32,200}$/.test(b.token) : /^[\w:.-]{20,4096}$/.test(b.token)),
+  "invalid token format",
+);
 const deviceParams = z.object({ deviceId: z.string().uuid() });
 
-export function meRoutes(app: FastifyInstance, o: { db: Db; authenticate: any }) {
+export function meRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier; authenticate: any }) {
   const { db } = o;
   const pre = { preHandler: o.authenticate };
   const own = (req: { auth: { userId: string }; params: unknown }) => {
@@ -53,6 +57,7 @@ export function meRoutes(app: FastifyInstance, o: { db: Db; authenticate: any })
       .set({ revokedAt: new Date(), refreshTokenHash: null, pushToken: null })
       .where(own(req)).returning({ id: devices.id });
     if (!rows.length) throw new ApiError(404, "not_found");
+    o.notifier.closeDevice(rows[0]!.id);
     return reply.code(204).send();
   });
 

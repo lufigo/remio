@@ -7,6 +7,7 @@ import type { Db } from "../../db/index.js";
 import { devices, users } from "../../db/schema.js";
 import { ApiError } from "../../lib/errors.js";
 import type { Oidc } from "../../lib/oidc.js";
+import type { Notifier } from "../sync/notifier.js";
 import { ACCESS_TTL_S, newRefresh, parseRefresh, signAccess } from "../../lib/tokens.js";
 
 export const platform = z.enum(["ios", "android", "macos", "windows", "web"]);
@@ -18,7 +19,7 @@ const tokenBody = z.object({
 });
 const refreshBody = z.object({ refresh_token: z.string().min(1).max(512) });
 
-export function authRoutes(app: FastifyInstance, o: { db: Db; config: Config; oidc: Oidc; authenticate: any }) {
+export function authRoutes(app: FastifyInstance, o: { db: Db; config: Config; oidc: Oidc; notifier: Notifier; authenticate: any }) {
   const { db, config, oidc } = o;
   const limit = { config: { rateLimit: { max: config.AUTH_RATE_LIMIT_MAX, timeWindow: "1 minute" } } };
   const response = (userId: string, deviceId: string, refresh: string) => ({
@@ -94,6 +95,7 @@ export function authRoutes(app: FastifyInstance, o: { db: Db; config: Config; oi
     await db.update(devices)
       .set({ revokedAt: new Date(), refreshTokenHash: null, pushToken: null })
       .where(eq(devices.id, req.auth.deviceId));
+    o.notifier.closeDevice(req.auth.deviceId);
     return reply.code(204).send();
   });
 }

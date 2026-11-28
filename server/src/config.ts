@@ -27,13 +27,19 @@ const schema = z.object({
   APNS_TEAM_ID: z.string().optional(),
   APNS_KEY_FILE: z.string().optional(),
   APNS_BUNDLE_ID: z.string().optional(),
+  APNS_SANDBOX: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
+  // at most one silent push per device in this window; changes inside it collapse into one
+  PUSH_MIN_GAP_MS: z.coerce.number().int().min(0).default(30000),
   FCM_SERVICE_ACCOUNT_FILE: z.string().optional(),
 });
 
+const apnsKeys = ["APNS_KEY_ID", "APNS_TEAM_ID", "APNS_KEY_FILE", "APNS_BUNDLE_ID"] as const;
 export type Config = z.infer<typeof schema>;
 
 /** Throws with a readable message on invalid env, so the process fails at startup. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const partial = apnsKeys.filter((k) => env[k]).length % apnsKeys.length !== 0;
+  if (partial) throw new Error(`Invalid configuration: ${apnsKeys.join(", ")} must be set together`);
   const r = schema.safeParse(env);
   if (!r.success) {
     const bad = r.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");

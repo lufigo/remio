@@ -1,0 +1,105 @@
+import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import type { Db } from "../../db/index.js";
+import { devices, listMembers, users } from "../../db/schema.js";
+import type { PushKind, PushProvider, Pusher } from "../../lib/push/index.js";
+
+type Sub = { deviceId: string; send(seq: number): void; close(): void };
+type Dev = { id: string; provider: PushProvider; token: string };
+export type WriteEvent = {
+  listIds?: Iterable<string>; users?: string[]; assigned?: { userId: string; listId: string }[]; origin?: string;
+};
+
+// generic text only: no task content ever goes through Apple or Google (D-023)
+const ASSIGNED = {
+  cs: { type: "assigned", title: "Nový úkol", body: "Byl ti přiřazen úkol." },
+  en: { type: "assigned", title: "New task", body: "A task was assigned to you." },
+} as const;
+const MAX_STREAMS_PER_USER = 10;
+
+/**
+ * Tells other devices that something changed: SSE hint to connected ones, silent push (throttled per device)
+ * to the rest, and one generic alert to a new assignee. Never carries data, clients always pull (D-014).
+ */
+export class Notifier {
+  private subs = new Map<string, Map<string, Sub>>();
+  private gate = new Map<string, { last: number; timer?: NodeJS.Timeout }>();
+
+  constructor(
+    private db: Db, private pusher: Pusher | undefined,
+    private opts: { minPushGapMs: number; log: { warn: (o: object, m: string) => void } },
+  ) {}
+
+  subscribe(userId: string, sub: Sub) {
+    const m = this.subs.get(userId) ?? new Map<string, Sub>();
+    this.subs.set(userId, m);
+    m.get(sub.deviceId)?.close(); // a reconnect replaces the stale stream of the same device
+    while (m.size >= MAX_STREAMS_PER_USER) m.values().next().value!.close();
+    m.set(sub.deviceId, sub);
+    return () => {
+      if (m.get(sub.deviceId) === sub) m.delete(sub.deviceId);
+      if (!m.size && this.subs.get(userId) === m) this.subs.delete(userId);
+    };
+  }
+
+  closeDevice(deviceId: string) {
+    for (const m of this.subs.values()) m.get(deviceId)?.close();
+  }
+
+  close() {
+    for (const g of this.gate.values()) clearTimeout(g.timer);
+    for (const m of [...this.subs.values()]) for (const s of [...m.values()]) s.close();
+  }
+
+  async currentSeq() {
+    const r = await this.db.execute(sql`select last_value from change_seq`);
+    return Number((r.rows[0] as { last_value: string }).last_value);
+  }
+
+  async afterWrite(e: WriteEvent) {
+    const lists = [...(e.listIds ?? [])];
+    const ids = new Set(e.users ?? []);
+    if (lists.length) {
+      const rows = await this.db.select({ u: listMembers.userId }).from(listMembers)
+        .where(and(inArray(listMembers.listId, lists), isNull(listMembers.deletedAt)));
+      for (const r of rows) ids.add(r.u);
+    }
+    if (!ids.size) return;
+
+    const seq = await this.currentSeq();
+    const connected = new Set<string>();
+    for (const u of ids) for (const [d, s] of this.subs.get(u) ?? []) { connected.add(d); if (d !== e.origin) s.send(seq); }
+    if (!this.pusher) return;
+
+    const devs = await this.db.select({ id: devices.id, provider: devices.pushProvider, token: devices.pushToken }).from(devices)
+      .where(and(inArray(devices.userId, [...ids]), isNull(devices.revokedAt), isNotNull(devices.pushToken)));
+    for (const d of devs as Dev[]) if (d.id !== e.origin && !connected.has(d.id)) this.silent(d);
+    for (const a of e.assigned ?? []) await this.alert(a.userId);
+  }
+
+  /** At most one silent push per device per gap; changes during the gap collapse into one trailing push. */
+  private silent(d: Dev) {
+    const g = this.gate.get(d.id) ?? { last: 0 };
+    this.gate.set(d.id, g);
+    if (g.timer) return;
+    const fire = () => { g.timer = undefined; g.last = Date.now(); void this.deliver(d, { type: "sync" }); };
+    const wait = g.last + this.opts.minPushGapMs - Date.now();
+    if (wait <= 0) fire(); else g.timer = setTimeout(fire, wait).unref();
+  }
+
+  private async alert(userId: string) {
+    const [u] = await this.db.select({ prefs: users.prefs, status: users.status }).from(users).where(eq(users.id, userId));
+    const prefs = (u?.prefs ?? {}) as { notify_assigned?: boolean; locale?: "cs" | "en" };
+    if (!u || u.status !== "active" || prefs.notify_assigned === false) return;
+    const devs = await this.db.select({ id: devices.id, provider: devices.pushProvider, token: devices.pushToken }).from(devices)
+      .where(and(eq(devices.userId, userId), isNull(devices.revokedAt), isNotNull(devices.pushToken)));
+    for (const d of devs as Dev[]) await this.deliver(d, ASSIGNED[prefs.locale ?? "cs"] ?? ASSIGNED.cs);
+  }
+
+  private async deliver(d: Dev, kind: PushKind) {
+    const r = await this.pusher!.send(d.provider, d.token, kind);
+    if (r === "invalid") { // uninstalled or rotated: forget the token (clients re-register on launch)
+      await this.db.update(devices).set({ pushProvider: null, pushToken: null })
+        .where(and(eq(devices.id, d.id), eq(devices.pushToken, d.token)));
+    } else if (r === "error") this.opts.log.warn({ provider: d.provider }, "push delivery failed");
+  }
+}

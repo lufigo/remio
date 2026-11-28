@@ -5,3 +5,4 @@ node_modules/
 .impeccable/
 .pnpm-store/
 dist/
+secrets/

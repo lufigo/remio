@@ -9,7 +9,7 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
     ports: ["127.0.0.1:3000:3000"]
-    volumes: [data:/data]
+    volumes: [data:/data, "./secrets:/secrets:ro"]
     restart: unless-stopped
   postgres:
     image: postgres:17-alpine

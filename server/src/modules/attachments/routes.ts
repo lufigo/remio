@@ -12,11 +12,12 @@ import type { Db } from "../../db/index.js";
 import { attachments, listMembers } from "../../db/schema.js";
 import { ApiError } from "../../lib/errors.js";
 import { serverHlc } from "../../lib/hlc.js";
+import type { Notifier } from "../sync/notifier.js";
 
 const params = z.object({ attachmentId: z.string().uuid() });
 const rfc5987 = (s: string) => encodeURIComponent(s).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 
-export function attachmentRoutes(app: FastifyInstance, o: { db: Db; config: Config; authenticate: any }) {
+export function attachmentRoutes(app: FastifyInstance, o: { db: Db; config: Config; notifier: Notifier; authenticate: any }) {
   const { db, config } = o;
   const root = path.resolve(config.DATA_DIR, "attachments");
   // raw body as a stream: never buffered in memory
@@ -78,6 +79,8 @@ export function attachmentRoutes(app: FastifyInstance, o: { db: Db; config: Conf
         })
         .where(eq(attachments.id, att.id));
     });
+    void o.notifier.afterWrite({ listIds: [att.listId], origin: req.auth.deviceId })
+      .catch((e) => req.log.warn({ err: e.message }, "notify failed"));
     return reply.code(204).send();
   });
 

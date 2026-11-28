@@ -15,7 +15,9 @@ export type Result = {
   lost_fields?: string[]; error?: { code: string; message: string };
 };
 type Auth = { userId: string; deviceId: string };
-export type Ctx = { maxAttachmentBytes: number; now?: number };
+export type Effects = { lists: Set<string>; assigned: { userId: string; listId: string }[] };
+export type Ctx = { maxAttachmentBytes: number; now?: number; effects?: Effects };
+type Fx = { changed?: boolean; assigned?: { userId: string; listId: string } };
 
 class Reject extends Error {
   constructor(public code: string, message = code) { super(message); }
@@ -37,18 +39,24 @@ export const memberRole = async (tx: any, listId: string, userId: string) => {
  */
 export async function pushChange(db: Db, auth: Auth, ch: Change, ctx: Ctx): Promise<Result> {
   const now = ctx.now ?? Date.now();
+  const fx: Fx = {}; // collected inside the transaction, published only after it committed
   try {
-    return await db.transaction(async (tx) => {
+    const out = await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(2)`);
       const [prior] = await tx.select().from(syncChanges).where(eq(syncChanges.changeId, ch.change_id));
       if (prior) {
         if (prior.deviceId !== auth.deviceId) throw new Reject("conflict", "change_id already used");
         return prior.result as Result;
       }
-      const result = await apply(tx, auth, ch, ctx, now);
+      const result = await apply(tx, auth, ch, ctx, now, fx);
       await tx.insert(syncChanges).values({ changeId: ch.change_id, deviceId: auth.deviceId, result });
       return result;
     });
+    if (fx.changed && ctx.effects) {
+      ctx.effects.lists.add(ch.list_id);
+      if (fx.assigned) ctx.effects.assigned.push(fx.assigned);
+    }
+    return out;
   } catch (e: any) {
     let rej: Reject;
     if (e instanceof Reject) rej = e;
@@ -60,7 +68,7 @@ export async function pushChange(db: Db, auth: Auth, ch: Change, ctx: Ctx): Prom
   }
 }
 
-async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number): Promise<Result> {
+async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx: Fx): Promise<Result> {
   const spec = ENTITIES[ch.entity];
   if (!spec || (spec.readOnly && ch.entity !== "list_member")) throw new Reject("unsupported_entity");
   if (ch.entity === "list" && ch.id !== ch.list_id) throw new Reject("validation", "list id must equal list_id");
@@ -125,6 +133,10 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number): Pr
     }
   }
 
+  if (!existing || Object.keys(set).length) fx.changed = true;
+  if (ch.entity === "task" && set.assigneeId && set.assigneeId !== existing?.assigneeId && set.assigneeId !== auth.userId) {
+    fx.assigned = { userId: set.assigneeId, listId: ch.list_id };
+  }
   if (!existing) {
     const extra: Record<string, unknown> = {};
     if (ch.entity === "attachment") {
