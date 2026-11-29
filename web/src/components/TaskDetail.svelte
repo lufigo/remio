@@ -26,9 +26,7 @@
   const listName = $derived(list?.name ?? "");
   const dayLabel = $derived(task.remindDate === store.today ? t("today") : (task.remindDate ?? ""));
 
-  function del() {
-    if (confirm(t("confirmDeleteTask", task.title))) store.deleteTask(task);
-  }
+  const del = () => store.deleteTask(task);
 </script>
 
 <aside class="detail" aria-label={t("detail")}>

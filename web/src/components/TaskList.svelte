@@ -51,9 +51,7 @@
     title = "";
   }
   const month = (iso: string | null) => (iso ? fmt({ month: "long", year: "numeric" }, new Date(iso)) : "");
-  function del() {
-    if (list && confirm(t("confirmDeleteList", list.name))) store.deleteList(list);
-  }
+  const del = () => { if (list) store.deleteList(list); };
 </script>
 
 <section class="main" aria-live="polite">

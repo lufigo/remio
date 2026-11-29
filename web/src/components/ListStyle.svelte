@@ -3,6 +3,7 @@
   import { COLORS } from "../lib/model";
   import { loadTabler, tabler } from "../lib/tabler.svelte";
   import { store } from "../lib/store.svelte";
+  import { exit } from "../lib/motion";
 
   const list = $derived(store.lists.find((l) => l.id === store.styleListId));
   const PAGE = 240;
@@ -29,8 +30,8 @@
 
 <svelte:window onkeydown={(e) => { if (e.key === "Escape") store.styleListId = null; }} />
 {#if list}
-  <div class="back" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) store.styleListId = null; }}>
-    <div class="dlg" role="dialog" aria-modal="true" aria-label={`${t("look")}: ${list.name}`}>
+  <div class="back" out:exit role="presentation" onclick={(e) => { if (e.target === e.currentTarget) store.styleListId = null; }}>
+    <div class="dlg" out:exit={{ scale: 0.97 }} role="dialog" aria-modal="true" aria-label={`${t("look")}: ${list.name}`}>
       <h2>{t("look")}: {list.name}</h2>
       <div class="grp">{t("color")}
         <div class="sw">

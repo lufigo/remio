@@ -17,3 +17,16 @@ export function collapse(node: HTMLElement, { duration = 160 }: { duration?: num
       `overflow:hidden;opacity:${t};transform:translateX(${(1 - t) * -8}px);height:${t * h}px;padding-top:${t * pt}px;padding-bottom:${t * pb}px;border-bottom-width:${t * bb}px`,
   };
 }
+
+/**
+ * Exit that mirrors the enter (spatial consistency): fades and settles back along the way it came in.
+ * Dialogs scale back to .97 around their centre, toasts drop 8px. 140ms, ease-out. Reduced motion: fade only.
+ */
+export function exit(node: HTMLElement, { y = 0, scale = 1, duration = 140 }: { y?: number; scale?: number; duration?: number } = {}) {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return {
+    duration: reduce ? 100 : duration,
+    easing: quintOut,
+    css: (t: number) => reduce ? `opacity:${t}` : `opacity:${t};transform:translateY(${(1 - t) * y}px) scale(${scale + (1 - scale) * t})`,
+  };
+}

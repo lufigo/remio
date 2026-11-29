@@ -21,7 +21,7 @@ export function taskMenu(x: Task): MenuItem[] {
     { label: t("ctxEdit"), icon: "edit", run: () => { store.shareListId = null; store.selectedId = x.id; focusSoon(".detail .t1"); } },
     { label: t("ctxShare"), icon: "share", run: () => onList(x.listId, () => { store.selectedId = null; store.shareListId = x.listId; }) },
     "sep",
-    { label: t("ctxDelete"), icon: "trash", danger: true, run: () => { if (confirm(t("confirmDeleteTask", x.title))) store.deleteTask(x); } },
+    { label: t("ctxDelete"), icon: "trash", danger: true, run: () => store.deleteTask(x) },
   ];
 }
 
@@ -35,7 +35,7 @@ export function listMenu(l: ListT): MenuItem[] {
     { label: t("share"), icon: "share", run: () => onList(l.id, () => { store.selectedId = null; store.shareListId = l.id; }) },
     "sep",
     owner
-      ? { label: t("deleteList"), icon: "trash", danger: true, run: () => { if (confirm(t("confirmDeleteList", l.name))) store.deleteList(l); } }
+      ? { label: t("deleteList"), icon: "trash", danger: true, run: () => store.deleteList(l) }
       : { label: t("leave"), icon: "leave", danger: true, run: () => { if (confirm(t("confirmLeave", l.name))) void store.removeMember(l.id, store.me!.id); } },
   ];
 }

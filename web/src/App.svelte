@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import Icon from "./components/Icon.svelte";
   import ContextMenu from "./components/ContextMenu.svelte";
+  import { exit } from "./lib/motion";
   import Login from "./components/Login.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import Admin from "./components/Admin.svelte";
@@ -48,7 +49,7 @@
   <Admin page={store.view.page} />
 {:else}
   <button class="menu" aria-label={t("menu")} aria-expanded={store.navOpen} onclick={() => (store.navOpen = !store.navOpen)}><Icon name="menu" /></button>
-  {#if store.navOpen}<div class="navback" role="presentation" onclick={() => (store.navOpen = false)}></div>{/if}
+  {#if store.navOpen}<div class="navback" out:exit role="presentation" onclick={() => (store.navOpen = false)}></div>{/if}
   <div class="app" class:withDetail={store.selected || (store.shareListId && store.view.kind === "list")} class:navopen={store.navOpen}>
     <Sidebar />
     {#if store.view.kind === "trash"}<Trash />{:else}<TaskList />{/if}
@@ -58,9 +59,9 @@
   </div>
 {/if}
 {#if store.me && store.syncState === "error"}
-  <div class="banner" role="alert">{t("offlineBanner")} <button class="btn" onclick={() => void store.sync()}>{t("retry")}</button></div>
+  <div class="banner" role="alert" out:exit={{ y: -8 }}>{t("offlineBanner")} <button class="btn" onclick={() => void store.sync()}>{t("retry")}</button></div>
 {/if}
 {#if store.me && store.settingsOpen}<Settings />{/if}
 {#if store.me && store.styleListId}<ListStyle />{/if}
 {#if store.me}<ContextMenu />{/if}
-{#if store.toast}<div class="toast" role="status">{store.toast}</div>{/if}
+{#if store.toast}<div class="toast" role="status" out:exit={{ y: 8 }}>{store.toast}{#if store.toastAction}{@const a = store.toastAction}<button class="undo" onclick={() => { a.run(); store.toast = null; store.toastAction = null; }}>{a.label}</button>{/if}</div>{/if}

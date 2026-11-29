@@ -1,13 +1,14 @@
 <script lang="ts">
   import { t } from "../lib/i18n.svelte";
   import { store, type Theme } from "../lib/store.svelte";
+  import { exit } from "../lib/motion";
 
   const prefs = $derived(store.me!.prefs);
 </script>
 
 <svelte:window onkeydown={(e) => { if (e.key === "Escape") store.settingsOpen = false; }} />
-<div class="back" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) store.settingsOpen = false; }}>
-  <div class="dlg" role="dialog" aria-modal="true" aria-label={t("settings")}>
+<div class="back" out:exit role="presentation" onclick={(e) => { if (e.target === e.currentTarget) store.settingsOpen = false; }}>
+  <div class="dlg" out:exit={{ scale: 0.97 }} role="dialog" aria-modal="true" aria-label={t("settings")}>
     <h2>{t("settings")}</h2>
     <label>{t("language")}
       <select value={prefs.locale} onchange={(e) => void store.savePrefs({ locale: e.currentTarget.value as "cs" | "en" })}>

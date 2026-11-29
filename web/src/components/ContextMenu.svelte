@@ -50,7 +50,7 @@
 
 <style>
   .ctx:focus{outline:none}
-  .ctx{position:fixed;z-index:30;min-width:220px;padding:6px;border-radius:14px;background:var(--bg);border:1px solid var(--line);box-shadow:0 10px 32px rgba(0,0,0,.18),0 2px 6px rgba(0,0,0,.08);display:grid;gap:1px;
+  .ctx{position:fixed;z-index:30;min-width:220px;padding:6px;border-radius:14px;background:color-mix(in srgb,var(--bg) 80%,transparent);backdrop-filter:blur(20px) saturate(180%);border:1px solid var(--line);box-shadow:0 10px 32px rgba(0,0,0,.18),0 2px 6px rgba(0,0,0,.08);display:grid;gap:1px;
     transition:opacity 125ms var(--ease-out),transform 125ms var(--ease-out)}
   @starting-style{.ctx{opacity:0;transform:scale(.96)}}
   button{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;font-size:14px;text-align:left;width:100%}
@@ -61,4 +61,5 @@
   button:focus-visible{background:var(--fill);outline:none}
   hr{border:0;border-top:1px solid var(--line);margin:4px 6px}
   @media (prefers-reduced-motion:reduce){@starting-style{.ctx{transform:none}}}
+  @media (prefers-reduced-transparency:reduce){.ctx{background:var(--bg);backdrop-filter:none}}
 </style>

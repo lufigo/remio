@@ -222,9 +222,12 @@ class Store {
     location.hash = v.kind === "smart" ? `#/smart/${v.smart}` : v.kind === "trash" ? "#/trash" : v.kind === "admin" ? `#/admin/${v.page}` : v.kind === "tag" ? `#/tag/${encodeURIComponent(v.key)}` : `#/list/${v.id}`;
   }
 
-  flash(msg: string) {
+  toastAction = $state<{ label: string; run: () => void } | null>(null);
+  /** A message that goes away by itself; with an action (Undo) it stays a little longer. */
+  flash(msg: string, action: { label: string; run: () => void } | null = null) {
     this.toast = msg;
-    setTimeout(() => { if (this.toast === msg) this.toast = null; }, 5000);
+    this.toastAction = action;
+    setTimeout(() => { if (this.toast === msg) { this.toast = null; this.toastAction = null; } }, action ? 8000 : 5000);
   }
 
   // ---- sync ----
@@ -362,7 +365,12 @@ class Store {
   completeAll(listId: string) {
     for (const x of this.tasks.filter((q) => q.listId === listId && !q.completedAt)) this.toggleDone(x);
   }
-  deleteList(l: ListT) { this.go({ kind: "smart", smart: "today" }); void this.commit("list", l.id, l.id, {}, true); }
+  /** Deleting goes to the trash (D-042), so there is no confirmation, just an Undo for a while (forgiveness instead of a dialog). */
+  deleteList(l: ListT) {
+    this.go({ kind: "smart", smart: "today" });
+    void this.commit("list", l.id, l.id, {}, true);
+    this.flash(t("listDeleted", l.name), { label: t("undo"), run: () => this.restoreList(l.id) });
+  }
 
   addTask(listId: string, title: string, extra: Record<string, unknown> = {}) {
     void this.commit("task", uuid7(), listId, { title, position: this.after(listId, null), ...extra });
@@ -547,6 +555,7 @@ class Store {
     if (this.selectedId === x.id) this.selectedId = null;
     const kids = this.tasks.filter((k) => k.parentId === x.id);
     void this.send([x, ...kids].map((k) => this.change("task", k.id, k.listId, {}, true)));
+    this.flash(t("taskDeleted"), { label: t("undo"), run: () => this.restoreTask(x.id) });
   }
 }
 
