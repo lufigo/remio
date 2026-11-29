@@ -2,6 +2,7 @@
   import { addDays } from "../lib/dates";
   import { i18n, t } from "../lib/i18n.svelte";
   import type { Task } from "../lib/model";
+  import { collapse } from "../lib/motion";
   import { store } from "../lib/store.svelte";
   import Icon from "./Icon.svelte";
 
@@ -31,7 +32,7 @@
   ondragover={(e) => { const d = dragged; if (!reorder || !d || d.id === task.id || d.listId !== task.listId || d.parentId !== task.parentId) return; e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); over = e.clientY < r.top + r.height / 2 ? "top" : "bottom"; }}
   ondragleave={() => (over = null)}
   ondrop={(e) => { e.preventDefault(); const d = dragged; if (d && over) store.move(d, task, over === "top" ? "before" : "after"); over = null; store.dragId = null; }}
-  role="presentation" style:--c={color} class:sel={store.selectedId === task.id} class:done={!!task.completedAt} class:sub={depth > 0}>
+  role="presentation" out:collapse|local style:--c={color} class:sel={store.selectedId === task.id} class:done={!!task.completedAt} class:sub={depth > 0}>
   <button class="check" role="checkbox" aria-checked={!!task.completedAt} aria-label={t("completed")} onclick={() => store.toggleDone(task)}>
     {#if task.completedAt}<Icon name="check" size={14} />{/if}
   </button>

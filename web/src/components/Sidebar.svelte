@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from "../lib/i18n.svelte";
   import { COLORS, SMART, SMART_COLOR as TILE } from "../lib/model";
+  import { collapse } from "../lib/motion";
   import { store } from "../lib/store.svelte";
   import Icon from "./Icon.svelte";
   import ListIcon from "./ListIcon.svelte";
@@ -35,7 +36,7 @@
   <h2>{t("myLists")}</h2>
   <ul>
     {#each store.lists as l (l.id)}
-      <li>
+      <li out:collapse|local>
         <button class="si" class:cur={store.view.kind === "list" && store.view.id === l.id} onclick={() => store.go({ kind: "list", id: l.id })}>
           <i class="badge" style:background={l.color ?? "#8e8e93"}><ListIcon name={l.icon} size={16} /></i>
           <span class="name">{l.name}</span>
@@ -94,12 +95,16 @@
   .tile.span{grid-column:span 2;min-height:0;flex-direction:row;align-items:center;justify-content:space-between;gap:10px}
   .tile.span .top{order:2;gap:10px;flex-direction:row-reverse}
   .tile.span .top .n{font-size:20px}
+  .tile{transition:box-shadow 160ms var(--ease-out),transform 120ms var(--ease-out)}
+  .tile:active{transform:scale(.97)}
   .tile.cur{box-shadow:0 0 0 2px var(--side),0 0 0 4px var(--c)}
   .top{display:flex;justify-content:space-between;align-items:center}
   .n{font-size:24px;font-weight:700;letter-spacing:-.02em}
   .t{font-size:13px;font-weight:600}
   h2{font-size:12px;font-weight:600;color:var(--muted);margin:20px 6px 6px}
   ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+  li{transition:opacity 160ms var(--ease-out),transform 160ms var(--ease-out)}
+  @starting-style{li{opacity:0;transform:translateY(-4px)}}
   .si{display:flex;align-items:center;gap:10px;width:100%;padding:7px 8px;border-radius:9px;font-size:14px;font-weight:500;transition:background-color 140ms ease,transform 140ms var(--ease-out)}
   .si:active{transform:scale(.98)}
   .si.cur{background:color-mix(in srgb,var(--ink) 8%,transparent)}
@@ -132,5 +137,5 @@
     :global(.app.navopen) .side{transform:none}
   }
   @media (max-width:760px) and (prefers-reduced-motion:reduce){.side{transition:none}}
-  @media (prefers-reduced-motion:reduce){.si:active{transform:none}}
+  @media (prefers-reduced-motion:reduce){.si:active,.tile:active{transform:none}@starting-style{li{transform:none}}}
 </style>

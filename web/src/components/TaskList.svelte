@@ -21,6 +21,8 @@
   // quick entry from a smart list goes to the chosen list, by default the first one (open question in CLAUDE.md)
   const targetId = $derived(list?.id ?? store.lists.find((l) => l.id === target)?.id ?? store.lists[0]?.id);
   const canAdd = $derived(!store.searching && store.view.kind !== "tag" && smart !== "done" && (smart !== null || list !== null));
+  // a new key remounts the header and rows, which plays the enter animation of .view
+  const viewKey = $derived(store.view.kind === "smart" ? `s:${store.view.smart}` : store.view.kind === "list" ? `l:${store.view.id}` : store.view.kind === "tag" ? `t:${store.view.key}` : "x");
   const fmt = (o: Intl.DateTimeFormatOptions, d: Date) => new Intl.DateTimeFormat(i18n.lang, o).format(d);
   const sub = $derived.by(() => {
     if (store.searching) return "";
@@ -56,6 +58,8 @@
 
 <section class="main" aria-live="polite">
   <Search />
+  {#key viewKey}
+  <div class="view">
   <header>
     {#if list && !store.searching}
       <input class="h1" style:color value={list.name} aria-label={t("renameList")} maxlength="200"
@@ -116,6 +120,9 @@
     {#if rows.length === 0 && store.archive.length === 0 && store.lists.length > 0}<p class="hint">{store.searching ? t("noResults") : t("empty")}</p>{/if}
   </div>
 
+  </div>
+  {/key}
+
   {#if canAdd}
     {#if store.lists.length === 0}
       <p class="hint">{t("noLists")}</p>
@@ -137,7 +144,11 @@
 
 <style>
   .main{padding:26px 32px;overflow:auto;min-height:0;display:flex;flex-direction:column;gap:0}
+  .view{display:flex;flex-direction:column;transition:opacity 160ms var(--ease-out),transform 160ms var(--ease-out)}
+  @starting-style{.view{opacity:0;transform:translateY(4px)}}
+  @media (prefers-reduced-motion:reduce){@starting-style{.view{transform:none}}}
   header{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-top:8px}
+  h1,.h1,.count{transition:color 200ms var(--ease-out)}
   h1,.h1{font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1.15;margin:0}
   .h1{border:1px solid transparent;background:none;padding:0 6px;margin-left:-7px;min-width:0;flex:1;border-radius:9px}
   .h1:hover,.h1:focus{border-color:var(--line)}
@@ -164,7 +175,6 @@
   .seg .on{background:var(--bg);box-shadow:0 0 0 1px var(--line)}
   .quick{margin-top:20px;background:var(--fill);border-radius:12px;padding:3px 14px;color:var(--muted);display:flex;align-items:center;gap:10px}
   .quick input{flex:1;border:0;background:none;padding:8px 0;outline:none;color:var(--ink)}
-  .quick:focus-within{outline:2px solid var(--accent);outline-offset:2px}
   .quick select{border:0;background:var(--bg);font-size:13px;padding:4px 8px}
   .quick kbd{font:inherit;font-size:11px;background:var(--bg);border-radius:5px;padding:1px 6px;border:1px solid var(--line)}
   .quick input:focus ~ kbd{display:none}

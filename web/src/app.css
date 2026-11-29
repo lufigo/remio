@@ -8,6 +8,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
 input,select,textarea{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:var(--bg);min-width:0}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input:focus-visible,textarea:focus-visible,select:focus-visible{outline:none} /* text fields show no focus ring, the caret is enough */
 .app{display:grid;grid-template-columns:280px minmax(0,1fr);height:100%}
 .app.withDetail{grid-template-columns:280px minmax(0,1fr) 380px}
 .toast{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:24px;background:#1c1c1e;color:#fff;border:1px solid #636366;padding:10px 16px;border-radius:12px;max-width:min(520px,90vw);z-index:10}

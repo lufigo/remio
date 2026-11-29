@@ -1,0 +1,19 @@
+import { quintOut } from "svelte/easing";
+
+/**
+ * Exit for rows and list entries: fades and slides out while its height closes, so the rows below move up smoothly.
+ * Height is animated on purpose, a removed row has no transform equivalent. 160ms, strong ease-out (like --ease-out).
+ * Reduced motion keeps only the fade. Use with `|local` so a whole view being swapped does not play it per row.
+ */
+export function collapse(node: HTMLElement, { duration = 160 }: { duration?: number } = {}) {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const s = getComputedStyle(node);
+  const px = (v: string) => parseFloat(v) || 0;
+  const h = px(s.height), pt = px(s.paddingTop), pb = px(s.paddingBottom), bb = px(s.borderBottomWidth);
+  return {
+    duration: reduce ? 100 : duration,
+    easing: quintOut,
+    css: (t: number) => reduce ? `opacity:${t}` :
+      `overflow:hidden;opacity:${t};transform:translateX(${(1 - t) * -8}px);height:${t * h}px;padding-top:${t * pt}px;padding-bottom:${t * pb}px;border-bottom-width:${t * bb}px`,
+  };
+}
