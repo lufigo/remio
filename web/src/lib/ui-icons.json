@@ -1,0 +1,7 @@
+{
+  "check": "check", "cal": "calendar", "calsched": "calendar-event", "tray": "inbox", "alarm": "alarm", "person": "user",
+  "list": "list", "group": "users", "search": "search", "plus": "plus", "repeat": "repeat", "flag": "flag",
+  "clip": "paperclip", "clock": "clock", "bell": "bell", "hash": "hash", "exclam": "exclamation-mark", "image": "photo",
+  "grid": "layout-grid", "phone": "device-mobile", "db": "database", "download": "download", "trash": "trash",
+  "close": "x", "menu": "menu-2", "back": "arrow-left", "up": "arrow-up", "restore": "restore"
+}

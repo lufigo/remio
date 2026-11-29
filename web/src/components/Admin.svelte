@@ -22,7 +22,7 @@
         <a href={`#/admin/${p}`} aria-current={p === page ? "page" : undefined}><Icon name={ICON[p]} />{ta(p)}</a>
       {/each}
     </div>
-    <a class="btn back" href="#/smart/today">{ta("back")}</a>
+    <a class="btn back" href="#/smart/today"><Icon name="back" size={16} />{ta("back")}</a>
   </nav>
   <main>
     {#if forbidden}
@@ -46,7 +46,7 @@
   .nav a:active{transform:scale(.98)}
   .nav a[aria-current=page]{background:color-mix(in srgb,var(--ink) 8%,transparent)}
   @media (hover:hover) and (pointer:fine){.nav a:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}}
-  .back{margin-top:auto;display:flex;justify-content:center;text-decoration:none;color:var(--ink)}
+  .back{margin-top:auto;display:flex;align-items:center;gap:8px;justify-content:center;text-decoration:none;color:var(--ink)}
   main{padding:32px 40px;overflow:auto;display:grid;gap:12px;align-content:start}
   main :global(h1){font-size:28px;font-weight:800;letter-spacing:-.025em}
   main :global(.muted){color:var(--muted);font-size:14px;max-width:640px;margin-top:-6px}

@@ -12,7 +12,6 @@ export const MAX_UPLOAD = 25 * 1024 * 1024; // D-008; the server enforces its ow
 export type TagT = { id: string; listId: string; name: string; key: string; color: string | null };
 export type ListT = { id: string; name: string; color: string | null; icon: string | null; position: string };
 export const COLORS = ["#0a84ff", "#34c759", "#ff9f0a", "#ff375f", "#af52de", "#5e5ce6", "#64d2ff", "#8e8e93"];
-export const ICONS = ["🏠", "🛒", "💼", "🎬", "✈️", "🎁", "📚", "💡", "🧺", "🍳", "🐾", "🏃"];
 export type Smart = "today" | "scheduled" | "all" | "urgent" | "done";
 export const SMART: Smart[] = ["today", "scheduled", "all", "urgent", "done"];
 export const SMART_COLOR: Record<Smart, string> = { today: "#0071e3", scheduled: "#b3261e", all: "#3a3a3c", urgent: "#d92b50", done: "#6b7785" };

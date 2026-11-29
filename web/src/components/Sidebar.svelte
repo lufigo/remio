@@ -3,8 +3,9 @@
   import { COLORS, SMART, SMART_COLOR as TILE } from "../lib/model";
   import { store } from "../lib/store.svelte";
   import Icon from "./Icon.svelte";
+  import ListIcon from "./ListIcon.svelte";
 
-  const TILE_ICON = { today: "cal", scheduled: "cal", all: "tray", urgent: "alarm", done: "check" } as const;
+  const TILE_ICON = { today: "cal", scheduled: "calsched", all: "tray", urgent: "alarm", done: "check" } as const;
   let adding = $state(false);
   let name = $state("");
   let color = $state(COLORS[0]!);
@@ -36,7 +37,7 @@
     {#each store.lists as l (l.id)}
       <li>
         <button class="si" class:cur={store.view.kind === "list" && store.view.id === l.id} onclick={() => store.go({ kind: "list", id: l.id })}>
-          <i class="badge" style:background={l.color ?? "#8e8e93"}>{#if l.icon}<span class="emoji" aria-hidden="true">{l.icon}</span>{:else}<Icon name="list" size={14} />{/if}</i>
+          <i class="badge" style:background={l.color ?? "#8e8e93"}><ListIcon name={l.icon} size={16} /></i>
           <span class="name">{l.name}</span>
           <span class="c">{#if store.sharedLists.has(l.id)}<span role="img" aria-label={t("sharedWith")}><Icon name="group" size={16} /></span>{/if}{store.listCounts[l.id] ?? ""}</span>
         </button>
@@ -105,7 +106,7 @@
   @media (hover:hover) and (pointer:fine){.si:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}}
   .trash{margin-top:4px;color:var(--muted)}
   .badge{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none;font-style:normal}
-  .emoji{font-size:14px;line-height:1}
+  .badge :global(svg){stroke:#fff}
   .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
   .c{margin-left:auto;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;display:flex;gap:6px;align-items:center}
   .add{padding:7px 8px;color:var(--accent);font-weight:600;font-size:14px}

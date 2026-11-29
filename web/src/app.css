@@ -24,7 +24,7 @@ input,select,textarea{border:1px solid var(--line);border-radius:9px;padding:8px
 .menu,.navback{display:none}
 @media (max-width:760px){
   .app,.app.withDetail{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr)}
-  .menu{display:block;position:fixed;top:8px;left:8px;z-index:7;width:40px;height:40px;border-radius:10px;background:var(--fill);text-align:center;font-size:20px;line-height:40px}
+  .menu{display:block;position:fixed;top:8px;left:8px;z-index:7;width:40px;height:40px;border-radius:10px;background:var(--fill);display:grid;place-items:center}
   .navback{display:block;position:fixed;inset:0;z-index:7;background:rgba(0,0,0,.4)}
   .main{padding-top:56px!important}
 }

@@ -34,7 +34,7 @@
 <aside class="detail" aria-label={t("detail")}>
   <div class="top">
     <span class="muted">{listName}</span>
-    {#if parent}<button class="btn sm" onclick={() => (store.selectedId = parent.id)}>↑ {t("parentTask")}: {parent.title}</button>{/if}
+    {#if parent}<button class="btn sm" onclick={() => (store.selectedId = parent.id)}><Icon name="up" size={14} /> {t("parentTask")}: {parent.title}</button>{/if}
     <button class="btn sm" onclick={() => (store.selectedId = null)}>{t("close")}</button>
   </div>
 
@@ -81,7 +81,7 @@
     <div class="fld"><Icon name="list" /><span class="l">{t("list")}</span><span class="v"><i class="dot" style:background={list?.color ?? "var(--accent)"}></i>{listName}</span></div>
     <div class="fld tagsrow"><Icon name="hash" /><span class="l">{t("tags")}</span>
       <span class="v wrap">
-        {#each tags as g (g.id)}<span class="chip">#{g.name}<button aria-label={`${t("removeTag")} ${g.name}`} onclick={() => store.removeTag(task, g.id)}>×</button></span>{/each}
+        {#each tags as g (g.id)}<span class="chip">#{g.name}<button aria-label={`${t("removeTag")} ${g.name}`} onclick={() => store.removeTag(task, g.id)}><Icon name="close" size={12} /></button></span>{/each}
         <form onsubmit={(e) => { e.preventDefault(); store.addTag(task, tagDraft); tagDraft = ""; }}>
           <input bind:value={tagDraft} list="tags-{task.id}" placeholder={t("tagPh")} aria-label={t("tagPh")} maxlength="100" />
           <datalist id="tags-{task.id}">{#each known as g (g.id)}<option value={g.name}></option>{/each}</datalist>
@@ -128,7 +128,7 @@
         {#if a.uploaded}<button class="fname" title={t("download")} onclick={() => void store.download(a)}>{a.filename}</button>
         {:else}<span class="fname">{a.filename} <i>{t("uploading")}</i></span>{/if}
         <span class="size">{fmtSize(a.size)}</span>
-        <button class="x" aria-label={`${t("removeFile")} ${a.filename}`} onclick={() => store.removeAttachment(a)}>×</button>
+        <button class="x" aria-label={`${t("removeFile")} ${a.filename}`} onclick={() => store.removeAttachment(a)}><Icon name="close" size={16} /></button>
       </div>
     {/each}
     <input type="file" hidden bind:this={picker} onchange={(e) => { const f = e.currentTarget.files?.[0]; if (f) void store.upload(task, f); e.currentTarget.value = ""; }} />

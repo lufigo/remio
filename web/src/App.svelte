@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import Icon from "./components/Icon.svelte";
   import Login from "./components/Login.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import Admin from "./components/Admin.svelte";
@@ -45,7 +46,7 @@
 {:else if store.view.kind === "admin"}
   <Admin page={store.view.page} />
 {:else}
-  <button class="menu" aria-label={t("menu")} aria-expanded={store.navOpen} onclick={() => (store.navOpen = !store.navOpen)}>☰</button>
+  <button class="menu" aria-label={t("menu")} aria-expanded={store.navOpen} onclick={() => (store.navOpen = !store.navOpen)}><Icon name="menu" /></button>
   {#if store.navOpen}<div class="navback" role="presentation" onclick={() => (store.navOpen = false)}></div>{/if}
   <div class="app" class:withDetail={store.selected || (store.shareListId && store.view.kind === "list")} class:navopen={store.navOpen}>
     <Sidebar />
