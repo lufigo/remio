@@ -11,7 +11,7 @@
 **Cíl fáze:** Dokončit vydání a ověřit server naostro (push APNs a FCM, obnova ze zálohy), pak Android, Mac a iPad.
 
 ### Rozpracováno
-- [ ] Vydání `v0.1.1` (amd64 a arm64): po testech čeká job `gate` na schválení v environmentu `release`. Pak ověřit multi-arch index a přepnout balíček v ghcr na veřejný (v organizaci je veřejná viditelnost zakázaná, povolit v nastavení Packages organizace). `v0.1.0` je jen amd64. Stav ověř v Actions.
+- [ ] Vydání `v0.1.1` je hotové (2026-11-29): image `ghcr.io/lufigo/remio` je veřejný a má `linux/amd64` i `linux/arm64`, tagy `0.1.1`, `0.1` a `latest` (`0.1.0` je jen amd64). Zbývá přepnout weby-de na `docker compose pull`.
 - [ ] Organizace `lufigo` (jen UI): 2FA, rozpočet 0 $ pro Actions a Packages, seznam povolených akcí (GitHub a `docker/*`).
 - [ ] Ověření naostro: push APNs a FCM, zkušební obnova ze zálohy, „Zkušební prohlídka webu“ v `docs/OPERATIONS.md`, SSE přes NPM.
 
