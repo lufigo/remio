@@ -7,3 +7,7 @@ updates:
   - package-ecosystem: docker
     directory: /
     schedule: { interval: weekly }
+    # node:26 has no corepack, the Dockerfile needs a change first; major Node bumps are done by hand
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
