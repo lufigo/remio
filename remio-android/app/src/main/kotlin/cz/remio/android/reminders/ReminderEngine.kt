@@ -26,7 +26,7 @@ import javax.inject.Singleton
 /** Keeps alarms in step with the local data: every change of the records, a sync, a restart or a time zone change re-plans (SYNC.md, "Připomínky po syncu"). */
 @OptIn(FlowPreview::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @Singleton
-class ReminderEngine @Inject constructor(private val session: SessionManager, private val scheduler: ReminderScheduler) {
+class ReminderEngine @Inject constructor(private val session: SessionManager, private val scheduler: ReminderScheduler, private val settings: cz.remio.android.auth.SettingsStore) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     @Volatile private var last: Pair<List<Task>, String>? = null
 
@@ -42,11 +42,13 @@ class ReminderEngine @Inject constructor(private val session: SessionManager, pr
                 else a.repo.records.debounce(1_000).map { recs -> recs.filter { it.entity == Entities.TASK && !it.isDeleted }.map { it.toTask() } to a.userId }
             }.collect { last = it; replan() }
         }
+        scope.launch { settings.allDayTime.collect { replan() } }
     }
 
     fun replan() {
         val (tasks, user) = last ?: return
-        scheduler.apply(planReminders(tasks, user, ZoneId.systemDefault(), System.currentTimeMillis()))
+        val allDay = runCatching { java.time.LocalTime.parse(settings.allDayTime.value) }.getOrDefault(java.time.LocalTime.of(9, 0))
+        scheduler.apply(planReminders(tasks, user, ZoneId.systemDefault(), System.currentTimeMillis(), allDayTime = allDay))
     }
 }
 

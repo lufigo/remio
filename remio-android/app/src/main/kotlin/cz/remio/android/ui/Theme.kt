@@ -13,10 +13,10 @@ import androidx.compose.ui.platform.LocalContext
 
 /** D-027: palette from the wallpaper on Android 12+, fixed blue otherwise. Colours of meaning (Scheduled, Urgent, list colours) stay fixed. */
 @Composable
-fun RemioTheme(content: @Composable () -> Unit) {
+fun RemioTheme(dynamic: Boolean = true, content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
     val scheme = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> if (dark) dynamicDarkColorScheme(LocalContext.current) else dynamicLightColorScheme(LocalContext.current)
+        dynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> if (dark) dynamicDarkColorScheme(LocalContext.current) else dynamicLightColorScheme(LocalContext.current)
         dark -> darkColorScheme(primary = Color(0xFFA8C8FF))
         else -> lightColorScheme(primary = Color(0xFF0A5DC2))
     }

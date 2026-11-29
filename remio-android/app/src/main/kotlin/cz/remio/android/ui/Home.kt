@@ -199,3 +199,22 @@ fun NewTaskDialog(lists: List<cz.remio.core.model.TaskList>, onDismiss: () -> Un
         dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
+
+@Composable
+fun EditListDialog(list: cz.remio.core.model.TaskList, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
+    var name by remember { mutableStateOf(list.name) }
+    var color by remember { mutableStateOf(list.color ?: ListColors[0]) }
+    AlertDialog(
+        onDismissRequest = onDismiss, title = { Text(stringResource(R.string.edit_list)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.list_name)) }, singleLine = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ListColors.take(6).forEach { c -> Box(Modifier.size(32.dp).clip(CircleShape).background(parseColor(c, Color.Gray)).clickable { color = c }, Alignment.Center) { if (c == color) Ic(ic.check, tint = Color.White, size = 18.dp) } }
+                }
+            }
+        },
+        confirmButton = { TextButton({ onSave(name, color) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.save)) } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}

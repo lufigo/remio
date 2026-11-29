@@ -3,6 +3,15 @@ package cz.remio.android.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRailItem
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
@@ -52,8 +61,12 @@ private fun MainNav(vm: MainViewModel) {
     val layout = layoutFor(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp)
     fun go(d: String) { stack = Nav.open(stack, d, layout) }
     fun back() { stack = Nav.back(stack) }
+    fun top(i: Int) { stack = if (i == 0) "home" else "home|${TOP[i]}" }
     BackHandler(dests.size > 1) { back() }
     LaunchedEffect(Unit) { vm.sync() }
+    // live sync while the app is visible: a hint from the server pulls at once (the server also covers other devices)
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.liveSync() } }
 
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -69,25 +82,54 @@ private fun MainNav(vm: MainViewModel) {
     val toast by vm.toast.collectAsStateWithLifecycle()
     toast?.let { msg -> val text = stringResource(msg); LaunchedEffect(msg) { snack.showSnackbar(text); vm.toast.value = null } }
 
-    Scaffold(snackbarHost = { SnackbarHost(snack) }, contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0)) { pad ->
-        Box(Modifier.fillMaxSize().padding(pad)) {
-            val d = dests.last()
-            val kind = kindOf(d)
-            val arg = d.substringAfter(":", "")
-            if (layout == Layout.COMPACT) when (kind) {
-                "home" -> HomeScreen(vm, onOpen = ::go)
-                "trash" -> TrashScreen(vm, onBack = ::back)
-                "share" -> ShareScreen(vm, arg, onBack = ::back)
-                "reminders" -> RemindersScreen(vm, arg == "onboarding") { ui.edit().putBoolean("onboarded", true).apply(); back() }
-                "task" -> DetailScreen(vm, arg, onBack = ::back, notify = notify)
-                else -> TasksScreen(vm, kind, arg, onBack = ::back, onOpen = ::go, notify = notify)
-            } else {
+    val labels = listOf(R.string.lists, R.string.today, R.string.search, R.string.settings)
+    val icons = listOf(ic.list, ic.cal, R.drawable.ic_search, R.drawable.ic_adjustments)
+    val current = topIndex(dests.last())
+    val showBar = layout == Layout.COMPACT && current >= 0
+    val overlayShown = layout != Layout.COMPACT && Nav.panes(stack).overlay?.let { kindOf(it) in setOf("trash", "share", "reminders") } == true
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snack) }, contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0),
+        bottomBar = {
+            if (showBar) androidx.compose.material3.NavigationBar {
+                labels.forEachIndexed { i, l -> NavigationBarItem(current == i, { top(i) }, icon = { Ic(icons[i]) }, label = { Text(stringResource(l)) }) }
+            }
+        },
+    ) { pad ->
+        Row(Modifier.fillMaxSize().padding(pad)) {
+            if (layout != Layout.COMPACT) {
                 val panes = Nav.panes(stack)
-                if (panes.overlay != null) when (kindOf(panes.overlay)) {
+                val sel = when (panes.overlay) { "search" -> 2; "settings" -> 3; else -> if (panes.view == "smart:today") 1 else 0 }
+                androidx.compose.material3.NavigationRail(Modifier.fillMaxHeight()) {
+                    Spacer(Modifier.weight(1f))
+                    labels.forEachIndexed { i, l -> NavigationRailItem(sel == i, { stack = if (i == 0) "home" else if (i == 1) "home|smart:today" else "home|${TOP[i]}" }, icon = { Ic(icons[i]) }, label = { Text(stringResource(l)) }) }
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxHeight().then(if (showBar) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) {
+                val d = dests.last()
+                val kind = kindOf(d)
+                val arg = d.substringAfter(":", "")
+                if (layout == Layout.COMPACT) when (kind) {
+                    "home" -> HomeScreen(vm, onOpen = ::go)
+                    "search" -> SearchScreen(vm, onOpen = ::go)
+                    "settings" -> SettingsScreen(vm, onOpen = ::go)
                     "trash" -> TrashScreen(vm, onBack = ::back)
-                    "share" -> ShareScreen(vm, panes.overlay.substringAfter(":"), onBack = ::back)
-                    else -> RemindersScreen(vm, panes.overlay.substringAfter(":") == "onboarding") { ui.edit().putBoolean("onboarded", true).apply(); back() }
-                } else WidePanes(vm, layout, panes, ::go, { stack = "home" }, { stack = Nav.back(stack) }, notify)
+                    "share" -> ShareScreen(vm, arg, onBack = ::back)
+                    "reminders" -> RemindersScreen(vm, arg == "onboarding") { ui.edit().putBoolean("onboarded", true).apply(); back() }
+                    "task" -> DetailScreen(vm, arg, onBack = ::back, notify = notify)
+                    else -> TasksScreen(vm, kind, arg, onBack = ::back, onOpen = ::go, notify = notify)
+                } else {
+                    val panes = Nav.panes(stack)
+                    when (panes.overlay?.let(::kindOf)) {
+                        "search" -> SearchScreen(vm, onOpen = { t -> stack = "home|smart:today|$t" })
+                        "settings" -> SettingsScreen(vm, onOpen = ::go)
+                        "trash" -> TrashScreen(vm, onBack = ::back)
+                        "share" -> ShareScreen(vm, panes.overlay!!.substringAfter(":"), onBack = ::back)
+                        "reminders" -> RemindersScreen(vm, panes.overlay!!.substringAfter(":") == "onboarding") { ui.edit().putBoolean("onboarded", true).apply(); back() }
+                        else -> WidePanes(vm, layout, panes, ::go, { stack = "home" }, { stack = Nav.back(stack) }, notify)
+                    }
+                }
             }
         }
     }

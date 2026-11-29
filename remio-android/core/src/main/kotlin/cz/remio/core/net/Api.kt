@@ -36,7 +36,13 @@ import java.util.concurrent.TimeUnit
     @SerialName("expires_in") val expiresIn: Int = 0, @SerialName("device_id") val deviceId: String? = null,
     @SerialName("server_hlc") val serverHlc: String? = null,
 )
-@Serializable data class Me(val id: String, @SerialName("display_name") val displayName: String = "", val role: String = "user", @SerialName("device_id") val deviceId: String? = null)
+@Serializable data class Prefs(
+    @SerialName("all_day_time") val allDayTime: String? = null, @SerialName("notify_assigned") val notifyAssigned: Boolean? = null, val locale: String? = null,
+)
+@Serializable data class Me(
+    val id: String, @SerialName("display_name") val displayName: String = "", val role: String = "user",
+    @SerialName("device_id") val deviceId: String? = null, val prefs: Prefs? = null,
+)
 @Serializable data class PushRequest(@SerialName("device_id") val deviceId: String, val changes: List<Change>)
 @Serializable data class ApiError(val code: String = "error")
 @Serializable data class ChangeResult(@SerialName("change_id") val changeId: String, val status: String, val error: ApiError? = null)
@@ -59,6 +65,7 @@ interface RemioApi {
     @POST("auth/token") suspend fun token(@Body b: TokenRequest): TokenResponse
     @POST("auth/logout") suspend fun logout()
     @GET("me") suspend fun me(): Me
+    @retrofit2.http.PATCH("me") suspend fun patchPrefs(@Body p: Prefs): Me
     @GET("users/search") suspend fun searchUsers(@Query("q") q: String): List<UserRef>
     @GET("lists/{id}/members") suspend fun members(@Path("id") listId: String): List<MemberDto>
     @POST("lists/{id}/members") suspend fun addMember(@Path("id") listId: String, @Body b: AddMember)
@@ -83,8 +90,14 @@ fun normalizeServerUrl(input: String): String? {
     return if (s.startsWith("https://") && s.length > "https://".length && !s.contains(' ')) s else null
 }
 
+/** The REST service plus the authenticated client it uses, for streams that Retrofit does not cover (SSE). */
+class Connection(val api: RemioApi, val client: OkHttpClient, val base: String)
+
 object ApiFactory {
-    fun create(serverUrl: String, tokens: TokenStore, onAuthLost: () -> Unit, extra: OkHttpClient.Builder.() -> Unit = {}): RemioApi {
+    fun create(serverUrl: String, tokens: TokenStore, onAuthLost: () -> Unit, extra: OkHttpClient.Builder.() -> Unit = {}): RemioApi =
+        connect(serverUrl, tokens, onAuthLost, extra).api
+
+    fun connect(serverUrl: String, tokens: TokenStore, onAuthLost: () -> Unit, extra: OkHttpClient.Builder.() -> Unit = {}): Connection {
         val base = "$serverUrl/api/v1/"
         val media = "application/json".toMediaType()
         val bare = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).apply(extra).build()
@@ -96,7 +109,7 @@ object ApiFactory {
             }
             .authenticator(auth)
             .build()
-        return Retrofit.Builder().baseUrl(base).client(client).addConverterFactory(RemioJson.asConverterFactory(media)).build().create(RemioApi::class.java)
+        return Connection(Retrofit.Builder().baseUrl(base).client(client).addConverterFactory(RemioJson.asConverterFactory(media)).build().create(RemioApi::class.java), client, base)
     }
 
     private val lock = Any()

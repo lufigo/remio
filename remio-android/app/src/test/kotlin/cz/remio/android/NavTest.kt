@@ -37,4 +37,14 @@ class NavTest {
         assertEquals("share:a", p.overlay); assertEquals(null, p.task); assertEquals("list:a", p.view)
         assertEquals("t1", Nav.panes(Nav.back(s)).task)
     }
+
+    @Test fun searchAndSettingsAreTopLevelAndCoverThePanesOnWideWindows() {
+        assertEquals(0, cz.remio.android.ui.topIndex("home"))
+        assertEquals(1, cz.remio.android.ui.topIndex("smart:today"))
+        assertEquals(2, cz.remio.android.ui.topIndex("search"))
+        assertEquals(3, cz.remio.android.ui.topIndex("settings"))
+        assertEquals(-1, cz.remio.android.ui.topIndex("list:a"))
+        val p = Nav.panes("home|settings")
+        assertEquals("settings", p.overlay); assertEquals("smart:today", p.view)
+    }
 }

@@ -135,4 +135,20 @@
     <string name="load_older">Načíst starší vyřízené</string>
     <string name="task_hint_smart">Přidat úkol, třeba zítra v 9 zavolat mámě #rodina</string>
     <string name="select_task">Vyber úkol</string>
+    <string name="search">Hledat</string>
+    <string name="search_hint">Hledat úkoly, poznámky a značky</string>
+    <string name="scope_open">Otevřené</string>
+    <string name="no_results">Žádný úkol nenalezen</string>
+    <string name="settings">Nastavení</string>
+    <string name="lists">Seznamy</string>
+    <string name="account">Účet</string>
+    <string name="appearance">Vzhled</string>
+    <string name="dynamic_colors">Dynamické barvy</string>
+    <string name="dynamic_colors_text">Barvy se řídí tapetou (Android 12+)</string>
+    <string name="all_day_time">Čas celodenních připomínek</string>
+    <string name="all_day_time_text">Úkol s datem bez času připomene v tuto hodinu</string>
+    <string name="data">Data</string>
+    <string name="version">Verze %1$s</string>
+    <string name="edit_list">Upravit seznam</string>
+    <string name="save">Uložit</string>
 </resources>

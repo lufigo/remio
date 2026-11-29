@@ -98,3 +98,17 @@ fun deletedKids(tasks: List<Rec>, parent: Rec): List<Rec> {
             kotlin.math.abs((k.deleted?.let { Hlc.parse(it)?.wall } ?: 0L) - t0) <= 5000
     }
 }
+
+enum class SearchScope { ALL, OPEN, DONE }
+
+private fun fold(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase()
+
+/** Searches titles, notes and tag names, ignoring case and diacritics ("kava" finds "Káva"). Subtasks match too and are shown as tasks. */
+fun searchTasks(tasks: List<Task>, tagsOf: Map<String, List<Tag>>, query: String, scope: SearchScope): List<Task> {
+    val q = fold(query.trim())
+    if (q.isEmpty()) return emptyList()
+    return tasks.filter { t ->
+        (scope == SearchScope.ALL || (scope == SearchScope.DONE) == (t.completedAt != null)) &&
+            (fold(t.title).contains(q) || fold(t.notes).contains(q) || tagsOf[t.id].orEmpty().any { fold(it.name).contains(q.removePrefix("#")) })
+    }.sortedWith(compareBy({ it.completedAt != null }, { it.remindDate ?: "9999" }, { it.title }))
+}

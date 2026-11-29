@@ -65,6 +65,7 @@ fun TasksScreen(vm: MainViewModel, kind: String, arg: String, onBack: () -> Unit
     var showDone by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var leave by remember { mutableStateOf(false) }
+    var editList by remember { mutableStateOf(false) }
 
     val color = when (smart) {
         Smart.SCHEDULED -> ScheduledColor; Smart.URGENT -> UrgentColor; Smart.ALL, Smart.DONE -> Color(0xFF5B5F66)
@@ -85,6 +86,7 @@ fun TasksScreen(vm: MainViewModel, kind: String, arg: String, onBack: () -> Unit
     val taskDeleted = stringResource(R.string.task_deleted)
     val listDeleted = list?.let { stringResource(R.string.list_deleted, it.name) }.orEmpty()
 
+    if (editList && list != null) EditListDialog(list, { editList = false }) { n, c -> vm.updateList(list, n, c); editList = false }
     if (leave && list != null) LeaveDialog(list.name, { leave = false }) { leave = false; vm.leaveList(list.id, d.userId) { onBack() } }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
@@ -96,6 +98,7 @@ fun TasksScreen(vm: MainViewModel, kind: String, arg: String, onBack: () -> Unit
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem({ Text(stringResource(R.string.show_done) + " ($doneCount)") }, { menu = false; showDone = !showDone }, leadingIcon = { Ic(ic.circleCheck) })
                     DropdownMenuItem({ Text(stringResource(R.string.mark_all_done)) }, { menu = false; vm.completeAll(list.id) }, enabled = shown.any { it.completedAt == null }, leadingIcon = { Ic(ic.checks) })
+                    DropdownMenuItem({ Text(stringResource(R.string.edit_list)) }, { menu = false; editList = true }, leadingIcon = { Ic(R.drawable.ic_pencil) })
                     DropdownMenuItem({ Text(stringResource(R.string.share)) }, { menu = false; onOpen("share:${list.id}") }, leadingIcon = { Ic(ic.users) })
                     if (d.owned(list.id)) DropdownMenuItem({ Text(stringResource(R.string.delete_list), color = MaterialTheme.colorScheme.error) }, {
                         menu = false; vm.deleteList(list); onBack()

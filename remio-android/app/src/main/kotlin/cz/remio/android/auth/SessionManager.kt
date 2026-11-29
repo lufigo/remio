@@ -36,14 +36,16 @@ sealed interface Auth {
     data object Loading : Auth
     /** `expired`: the session ended but local data is kept and will be sent after signing in again. */
     data class LoggedOut(val expired: Boolean = false, val serverUrl: String = "") : Auth
-    data class LoggedIn(val serverUrl: String, val userId: String, val name: String, val repo: SyncRepo, val api: RemioApi) : Auth
+    data class LoggedIn(val serverUrl: String, val userId: String, val name: String, val repo: SyncRepo, val conn: cz.remio.core.net.Connection) : Auth {
+        val api: RemioApi get() = conn.api
+    }
 }
 
 class ServerProbe(val url: String, val version: String, val config: AuthConfig)
 
 /** Server address, tokens (Keystore-backed, D-022 and SERVER.md) and the sync repository of the signed-in user. */
 @Singleton
-class SessionManager @Inject constructor(@ApplicationContext private val ctx: Context, private val store: LocalStore) {
+class SessionManager @Inject constructor(@ApplicationContext private val ctx: Context, private val store: LocalStore, private val settings: SettingsStore) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val prefs = ctx.getSharedPreferences("session", Context.MODE_PRIVATE)
     private val secure by lazy {
@@ -66,15 +68,16 @@ class SessionManager @Inject constructor(@ApplicationContext private val ctx: Co
 
     init { scope.launch { restore() } }
 
-    private fun api(url: String) = ApiFactory.create(url, tokens, onAuthLost = { _auth.value = Auth.LoggedOut(expired = true, serverUrl = url) })
+    private fun conn(url: String) = ApiFactory.connect(url, tokens, onAuthLost = { _auth.value = Auth.LoggedOut(expired = true, serverUrl = url) })
+    private fun api(url: String) = conn(url).api
 
     private suspend fun restore() {
         val url = prefs.getString("server", null)
         val dev = prefs.getString("device", null)
         val uid = prefs.getString("user", null)
         if (url == null || dev == null || uid == null || tokens.refresh == null) { _auth.value = Auth.LoggedOut(serverUrl = url ?: ""); return }
-        val api = api(url)
-        _auth.value = Auth.LoggedIn(url, uid, prefs.getString("name", "") ?: "", SyncRepo.open(store, api, dev, uid), api)
+        val c = conn(url)
+        _auth.value = Auth.LoggedIn(url, uid, prefs.getString("name", "") ?: "", SyncRepo.open(store, c.api, dev, uid), c)
     }
 
     /** HTTPS only (D-022): returns null for anything else without touching the network. */
@@ -95,7 +98,8 @@ class SessionManager @Inject constructor(@ApplicationContext private val ctx: Co
     }
 
     suspend fun completeLogin(serverUrl: String, code: String, verifier: String): Result<Unit> = runCatching {
-        val api = api(serverUrl)
+        val c = conn(serverUrl)
+        val api = c.api
         val t = api.token(TokenRequest(code, verifier, REDIRECT, DeviceInfo(Build.MODEL ?: "Android", appVersion = BuildConfig.VERSION_NAME)))
         tokens.access = t.accessToken
         tokens.refresh = t.refreshToken
@@ -103,7 +107,8 @@ class SessionManager @Inject constructor(@ApplicationContext private val ctx: Co
         val deviceId = t.deviceId ?: me.deviceId ?: error("no device id")
         if (prefs.getString("user", null) != me.id) store.clearAll() // another account: nothing of the old one may leak
         prefs.edit { putString("server", serverUrl); putString("device", deviceId); putString("user", me.id); putString("name", me.displayName) }
-        _auth.value = Auth.LoggedIn(serverUrl, me.id, me.displayName, SyncRepo.open(store, api, deviceId, me.id), api)
+        me.prefs?.allDayTime?.let { settings.setAllDayTime(it, push = false) }
+        _auth.value = Auth.LoggedIn(serverUrl, me.id, me.displayName, SyncRepo.open(store, api, deviceId, me.id), c)
     }
 
     /** Session ended (refresh failed or the user asked): local data and queued edits stay for the next sign-in. */

@@ -25,6 +25,7 @@ dependencies {
     implementation(libs.androidx.sqlite.bundled)
     ksp(libs.room3.compiler)
     implementation(libs.okhttp)
+    implementation(libs.okhttp.sse)
     implementation(libs.retrofit2)
     implementation(libs.retrofit2.kotlinx.serialization.converter)
 

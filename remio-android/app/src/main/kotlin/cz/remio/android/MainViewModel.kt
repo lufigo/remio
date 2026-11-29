@@ -66,6 +66,7 @@ data class Data(
 class MainViewModel @Inject constructor(
     private val session: SessionManager, val scheduler: cz.remio.android.reminders.ReminderScheduler,
     @dagger.hilt.android.qualifiers.ApplicationContext private val ctx: android.content.Context,
+    val settings: cz.remio.android.auth.SettingsStore,
 ) : ViewModel() {
     val auth: StateFlow<Auth> = session.auth
 
@@ -95,6 +96,23 @@ class MainViewModel @Inject constructor(
         if (code == null || verifier == null) { loginError.value = if (denied) R.string.err_denied else R.string.err_login; return@launch }
         session.completeLogin(serverUrl, code, verifier).onFailure { loginError.value = R.string.err_login }.onSuccess { sync() }
     }
+    /** The all-day time is also sent to the server so the other devices plan the same moment. */
+    fun setAllDayTime(time: String) {
+        settings.setAllDayTime(time)
+        (session.auth.value as? Auth.LoggedIn)?.let { a -> viewModelScope.launch { runCatching { a.api.patchPrefs(cz.remio.core.net.Prefs(allDayTime = time)) } } }
+    }
+
+    /** Foreground live sync: the server hints over SSE that something changed, then we pull (SYNC.md). */
+    suspend fun liveSync() {
+        val a = session.auth.value as? Auth.LoggedIn ?: return
+        cz.remio.core.net.runLiveSync(a.conn) { a.repo.sync(); refreshMembers(); uploadPending() }
+    }
+
+    fun updateList(l: TaskList, name: String, color: String) {
+        val n = name.trim()
+        if (n.isNotEmpty() && (n != l.name || color != l.color)) edit(Edit(Entities.LIST, l.id, l.id, mapOf("name" to JsonPrimitive(n), "color" to JsonPrimitive(color))))
+    }
+
     fun signOut() = viewModelScope.launch { session.signOut() }
     fun reLogin() = session.expire()
 

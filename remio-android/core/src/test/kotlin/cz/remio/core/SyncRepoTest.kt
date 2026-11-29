@@ -66,6 +66,7 @@ class FakeApi : RemioApi {
     override suspend fun token(b: TokenRequest) = TokenResponse("a", "r")
     override suspend fun logout() {}
     override suspend fun me() = Me("u1")
+    override suspend fun patchPrefs(p: cz.remio.core.net.Prefs) = Me("u1")
     override suspend fun searchUsers(q: String) = emptyList<cz.remio.core.net.UserRef>()
     override suspend fun members(listId: String) = emptyList<cz.remio.core.net.MemberDto>()
     override suspend fun addMember(listId: String, b: cz.remio.core.net.AddMember) {}

@@ -153,3 +153,20 @@ class TrashTest {
         assertTrue(trashItems(listOf(list, r), now).isEmpty())
     }
 }
+
+class SearchTest {
+    private fun task(id: String, title: String, notes: String = "", done: Boolean = false, date: String? = null) =
+        cz.remio.core.model.Task(id, "l", title, notes, date, null, false, false, 0, if (done) "2027-01-01T00:00:00Z" else null, "a0", null, false, null, null)
+
+    @Test fun ignoresCaseAndDiacriticsAndSearchesNotesAndTags() {
+        val ts = listOf(task("1", "Koupit Kávu"), task("2", "Zavolat", notes = "Ordinace zubaře"), task("3", "Faktura"), task("4", "Hotovo káva", done = true))
+        val tags = mapOf("3" to listOf(cz.remio.core.model.Tag("g", "l", "Účetnictví", null)))
+        fun ids(q: String, s: cz.remio.core.model.SearchScope = cz.remio.core.model.SearchScope.ALL) = cz.remio.core.model.searchTasks(ts, tags, q, s).map { it.id }
+        assertEquals(listOf("1", "4"), ids("kav"))
+        assertEquals(listOf("2"), ids("ZUBARE"))
+        assertEquals(listOf("3"), ids("#ucetnictvi"))
+        assertEquals(listOf("1"), ids("kav", cz.remio.core.model.SearchScope.OPEN))
+        assertEquals(listOf("4"), ids("kav", cz.remio.core.model.SearchScope.DONE))
+        assertTrue(ids("  ").isEmpty())
+    }
+}

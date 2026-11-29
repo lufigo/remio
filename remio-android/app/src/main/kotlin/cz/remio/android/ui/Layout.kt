@@ -10,7 +10,7 @@ fun layoutFor(widthDp: Int) = when {
 }
 
 private val VIEW_KINDS = setOf("smart", "list", "tag")
-private val OVERLAY_KINDS = setOf("trash", "share", "reminders")
+private val OVERLAY_KINDS = setOf("trash", "share", "reminders", "search", "settings")
 fun kindOf(dest: String) = dest.substringBefore(":")
 
 /**
@@ -42,3 +42,7 @@ object Nav {
         return Panes(overlay, view, if (overlay == null) task else null)
     }
 }
+
+/** Top-level destinations of the bottom bar and the rail. */
+val TOP = listOf("home", "smart:today", "search", "settings")
+fun topIndex(dest: String): Int = when { dest == "home" -> 0; dest == "smart:today" -> 1; dest == "search" -> 2; dest == "settings" -> 3; else -> -1 }
