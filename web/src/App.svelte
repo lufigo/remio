@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import Icon from "./components/Icon.svelte";
+  import ContextMenu from "./components/ContextMenu.svelte";
   import Login from "./components/Login.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import Admin from "./components/Admin.svelte";
@@ -61,4 +62,5 @@
 {/if}
 {#if store.me && store.settingsOpen}<Settings />{/if}
 {#if store.me && store.styleListId}<ListStyle />{/if}
+{#if store.me}<ContextMenu />{/if}
 {#if store.toast}<div class="toast" role="status">{store.toast}</div>{/if}

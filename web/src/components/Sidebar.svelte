@@ -2,6 +2,7 @@
   import { t } from "../lib/i18n.svelte";
   import { COLORS, SMART, SMART_COLOR as TILE } from "../lib/model";
   import { collapse } from "../lib/motion";
+  import { listMenu } from "../lib/menus";
   import { store } from "../lib/store.svelte";
   import Icon from "./Icon.svelte";
   import ListIcon from "./ListIcon.svelte";
@@ -37,7 +38,7 @@
   <ul>
     {#each store.lists as l (l.id)}
       <li out:collapse|local>
-        <button class="si" class:cur={store.view.kind === "list" && store.view.id === l.id} onclick={() => store.go({ kind: "list", id: l.id })}>
+        <button class="si" class:cur={store.view.kind === "list" && store.view.id === l.id} oncontextmenu={(e) => store.openMenu(e, listMenu(l))} onclick={() => store.go({ kind: "list", id: l.id })}>
           <i class="badge" style:background={l.color ?? "#8e8e93"}><ListIcon name={l.icon} size={16} /></i>
           <span class="name">{l.name}</span>
           <span class="c">{#if store.sharedLists.has(l.id)}<span role="img" aria-label={t("sharedWith")}><Icon name="group" size={16} /></span>{/if}{store.listCounts[l.id] ?? ""}</span>

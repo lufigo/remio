@@ -10,6 +10,7 @@ import { uuid7 } from "./uuid";
 
 export type Prefs = { locale: "cs" | "en"; all_day_time: string; notify_assigned: boolean };
 export type Me = { id: string; display_name: string; role: "admin" | "user"; device_id: string; prefs: Prefs };
+export type MenuItem = { label: string; icon: string; run: () => void; danger?: boolean; disabled?: boolean } | "sep";
 export type Theme = "auto" | "light" | "dark";
 export type View = { kind: "smart"; smart: Smart } | { kind: "list"; id: string } | { kind: "tag"; key: string } | { kind: "trash" } | { kind: "admin"; page: "overview" | "users" | "devices" | "backup" };
 export type TrashItem = { kind: "task" | "list"; id: string; title: string; where: string; deletedAt: number; daysLeft: number; subtasks: number };
@@ -354,6 +355,13 @@ class Store {
   setListStyle(l: ListT, f: { color?: string; icon?: string | null }) { void this.commit("list", l.id, l.id, f); }
   setTagColor(key: string, color: string) { void this.send(this.tags.filter((g) => g.key === key).map((g) => this.change("tag", g.id, g.listId, { color }))); }
   renameList(l: ListT, name: string) { if (name && name !== l.name) void this.commit("list", l.id, l.id, { name }); }
+  /** Right-click menu, see components/ContextMenu.svelte. */
+  menu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null);
+  openMenu(e: MouseEvent, items: MenuItem[]) { e.preventDefault(); e.stopPropagation(); this.menu = { x: e.clientX, y: e.clientY, items }; }
+  /** Completes every open task of the list; recurring ones move to their next occurrence like a single completion does. */
+  completeAll(listId: string) {
+    for (const x of this.tasks.filter((q) => q.listId === listId && !q.completedAt)) this.toggleDone(x);
+  }
   deleteList(l: ListT) { this.go({ kind: "smart", smart: "today" }); void this.commit("list", l.id, l.id, {}, true); }
 
   addTask(listId: string, title: string, extra: Record<string, unknown> = {}) {
