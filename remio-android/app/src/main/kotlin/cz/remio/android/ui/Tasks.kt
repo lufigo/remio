@@ -53,7 +53,7 @@ import cz.remio.core.model.inSmart
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun TasksScreen(vm: MainViewModel, kind: String, arg: String, onBack: () -> Unit, onOpen: (String) -> Unit, notify: (String, () -> Unit) -> Unit) {
+fun TasksScreen(vm: MainViewModel, kind: String, arg: String, onBack: () -> Unit, onOpen: (String) -> Unit, notify: (String, () -> Unit) -> Unit, showBack: Boolean = true) {
     val data by vm.data.collectAsStateWithLifecycle()
     val sync by vm.syncState.collectAsStateWithLifecycle()
     val pending by vm.pending.collectAsStateWithLifecycle()
@@ -89,7 +89,7 @@ fun TasksScreen(vm: MainViewModel, kind: String, arg: String, onBack: () -> Unit
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onBack) { Ic(ic.back, description = stringResource(R.string.back)) }
+            if (showBack) IconButton(onBack) { Ic(ic.back, description = stringResource(R.string.back)) } else Box(Modifier.size(48.dp))
             Box(Modifier.weight(1f))
             if (list != null) Box {
                 IconButton({ menu = true }) { Ic(ic.dots, description = stringResource(R.string.more)) }

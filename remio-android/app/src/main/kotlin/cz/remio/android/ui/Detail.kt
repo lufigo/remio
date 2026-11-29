@@ -57,7 +57,7 @@ private fun BlurField(value: String, label: String, singleLine: Boolean, onCommi
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DetailScreen(vm: MainViewModel, taskId: String, onBack: () -> Unit, notify: (String, () -> Unit) -> Unit) {
+fun DetailScreen(vm: MainViewModel, taskId: String, onBack: () -> Unit, notify: (String, () -> Unit) -> Unit, showBack: Boolean = true) {
     val data by vm.data.collectAsStateWithLifecycle()
     val d = data ?: return
     val t = d.tasks.find { it.id == taskId }
@@ -73,7 +73,7 @@ fun DetailScreen(vm: MainViewModel, taskId: String, onBack: () -> Unit, notify: 
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onBack) { Ic(ic.back, description = stringResource(R.string.back)) }
+            if (showBack) IconButton(onBack) { Ic(ic.back, description = stringResource(R.string.back)) } else androidx.compose.foundation.layout.Spacer(Modifier.padding(start = 12.dp))
             Text(d.lists.find { it.id == t.listId }?.name.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             IconButton({ vm.toggleDone(t) }) { Ic(ic.circleCheck, tint = if (t.completedAt != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
             IconButton({ val gone = vm.deleteTask(t); onBack(); notify(taskDeleted) { vm.restoreTasks(gone) } }) { Ic(ic.trash, tint = MaterialTheme.colorScheme.error, description = stringResource(R.string.delete)) }

@@ -24,6 +24,7 @@
 6. Volitelně web: gesta na mobilu (tažení panelu, podržení řádku pro menu), testy komponent nebo e2e, PNG ikona pro iOS (`apple-touch-icon`), přechod na novější Node (image `node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-11-29 – Android etapa 5 (necommitnuto): adaptivní layout podle šířky okna: telefon beze změny, od 600 dp sidebar a seznam nebo detail, od 840 dp sidebar, seznam a detail vedle sebe; navigace nahrazuje pohled a úkol místo skládání, přehledy a sdílení překrývají panely; 4 testy navigace. Bez vizuální kontroly (emulátor nešel použít), chybí navigační rail, protože Hledat a Nastavení ještě nejsou
 - 2026-11-29 – Android etapa 4 (necommitnuto): chytré zadání (port `smart.ts`, 8 testů z webu), značky (v řádku, detail, pohled podle značky), přílohy (výběr souboru, nahrání po syncu i offline, stažení na vyžádání), koš s obnovou a starší vyřízené z archivu; 42 testů v `core`. Bez ověření na zařízení
 - 2026-11-29 – Android etapa 3 (necommitnuto): sdílení seznamů (členové, pozvání hledáním uživatelů, odebrání), Opustit seznam s potvrzením, řešitel úkolu, podtitulek „Sdíleno s“ a avatar řešitele; API členů a test členství. Bez ověření na zařízení
 - 2026-11-29 – Android etapa 2 (necommitnuto): lokální připomínky přes AlarmManager (přesné, floating time, předběžné), kanály, akce Splnit a Odložit, naléhavý alarm na celou obrazovku s opakováním po 2 min, přeplánování po změně dat, restartu a změně pásma, průvodce oprávněními a diagnostika; 7 testů plánovače. Bez FCM (chybí projekt Firebase) a bez ověření na zařízení

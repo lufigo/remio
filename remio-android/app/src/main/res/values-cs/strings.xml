@@ -134,4 +134,5 @@
     <string name="restore">Obnovit</string>
     <string name="load_older">Načíst starší vyřízené</string>
     <string name="task_hint_smart">Přidat úkol, třeba zítra v 9 zavolat mámě #rodina</string>
+    <string name="select_task">Vyber úkol</string>
 </resources>
