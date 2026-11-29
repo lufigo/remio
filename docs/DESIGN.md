@@ -85,3 +85,12 @@ Podrobný návrh tabulek je v [DATA-MODEL.md](DATA-MODEL.md), protokol syncu v [
 - Vydání jede z tagu `v*` ve workflow `.github/workflows/image.yml`: testy, schválení majitelem v environmentu `release`, nativní build `linux/amd64` a `linux/arm64`, spojení do jednoho tagu v `ghcr.io/lufigo/remio` (`X.Y.Z`, `X.Y`, `latest`).
 - Server se nasazuje `docker compose pull && up -d` (verzi lze připnout `REMIO_TAG`), TLS řeší reverzní proxy mimo stack. Postup a zálohy v [OPERATIONS.md](OPERATIONS.md).
 
+## Chování klientů sjednocené s webem
+Web je referenční implementace, nativní klienty (Android, iPad, iPhone, Mac) mají přebrat stejné chování. Obrazovky jsou v designovém artefaktu (Android a iPad).
+- **Menu na dlouhé podržení (Android) a kontextové menu (Apple):** úkol má Označit jako dokončené (u hotového Označit jako nedokončené), Upravit, Sdílet a Smazat. Seznam má Upravit, Vzhled, Označit vše jako dokončené (vypnuté u prázdného seznamu), Sdílení a Smazat seznam, nevlastníkovi se místo mazání nabízí Opustit seznam.
+- **Smazání bez potvrzení (D-042):** úkol i seznam jdou do koše a hláška „smazán“ nabídne Vrátit (asi 8 s). Potvrzení zůstává jen u nevratných akcí. Koš nemá ruční vysypání (D-015).
+- **Starší vyřízené (D-024):** vyřízené starší než 90 dní se do syncu nezahrnují, Vyřízené je dotáhnou na vyžádání přes `GET /archive` a ukážou jen ke čtení.
+- **Chytré zadání (D-043):** datum, čas, opakování, `#značka` a priorita `!` se čtou z napsaného řádku, vzor je `web/src/lib/smart.ts` a jeho testy.
+- **Ikony seznamu (D-046):** `icon` je název ikony Tabler, výběr nabízí celou sadu s filtrem podle názvu a klíčových slov, ikona je bílá na barvě seznamu. Nativní klient musí názvy namapovat nebo přibalit Tabler.
+- **Smart seznamy:** Dnes seskupuje Po termínu a Dnes, v postranním panelu je chip Všechny značky.
+

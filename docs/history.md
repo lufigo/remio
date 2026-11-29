@@ -3,6 +3,7 @@
 Archiv dokončených milníků a uzavřených plánů. Nejnovější nahoře. Plní ho `/project-docs sync` z `CLAUDE.md`.
 
 <!-- - YYYY-MM-DD – <milník> -->
+- 2026-11-28 – Server (etapy 1 až 7) a web v1 napsané a otestované, rozhodnutí D-001 až D-042 (podrobnosti v řádcích níže)
 - 2026-11-28 – Web dokončen pro v1 (kromě archivu starších než 90 dní a vysypání koše): priority a předběžná připomínka, počty podúkolů, vyřízené po měsících, hledání s filtrem, vzhled seznamu (barva, ikona) a barvy značek, přesouvání úkolů (tažení i Alt+šipky), nastavení s exportem, indikace chyby synchronizace, mobilní nabídka, administrace přepsaná do Svelte (`#/admin`), 42 testů webu
 - 2026-11-28 – Web, čtvrtý řez: opakování úkolů (výpočet dalšího výskytu, splnění s `completion`, editor), správa značek a koš s obnovou; sync rozšířen o obnovu z koše (`restored`, D-042), server 91 testů, web 38
 - 2026-11-28 – Web, třetí řez: sdílení seznamů (dialog členů, hledání uživatelů, odebrání a opuštění), přiřazení řešitele, přílohy (nahrání se SHA-256, stažení, smazání); server doplněn o `GET /lists/{id}/members`, 18 testů webu a 86 serveru

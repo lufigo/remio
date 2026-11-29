@@ -18,15 +18,15 @@
 ### Další kroky
 1. Na weby-de přejít z buildu ze zdrojáků na `docker compose pull && up -d` z ghcr.io (D-044, `docs/OPERATIONS.md`).
 2. Ověřit server naostro: push klíče APNs a FCM, nativní redirect PocketID, zkušební obnova ze zálohy.
-3. Design artefakt dorovnat na web: ikony Tabler, pravý klik menu, hláška Vrátit, výběr ikon, panel sdílení, iPhone varianta Apple, správa značek.
+3. Design artefakt: Android a iPad jsou dorovnané na web. Zbývá iPhone varianta Apple, správa značek a převod webových a administračních obrazovek na ikony Tabler.
 4. Pak Android, Mac a iPad (D-019), Apple UI tablet-first (D-040). Před nimi rozhodnout lokální DB klientů a knihovny HLC, UUIDv7 a fractional index pro Swift a Kotlin. Parser chytrého zadání (`web/src/lib/smart.ts`) a formát `repeat_rule` jsou vzor.
 5. Rozhodnout otevřené: politika přijímání nových uživatelů, výchozí seznam při rychlém zadání, server push pro floating time, rotace podpisového klíče tokenů.
 6. Volitelně web: gesta na mobilu (tažení panelu, podržení řádku pro menu), testy komponent nebo e2e, PNG ikona pro iOS (`apple-touch-icon`), přechod na novější Node (image `node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-11-29 – Design artefakt dorovnán na web pro Android a iPad: menu úkolu a seznamu (dlouhé podržení), smazání s Vrátit bez potvrzení, výběr ikony s filtrem, starší vyřízené na vyžádání jen ke čtení, koš bez ručního vysypání, chip Všechny značky, ikony Tabler v 25 obrazovkách; 8 nových obrazovek
 - 2026-11-29 – Release na ghcr.io (D-044, D-045): workflow na tag `v*` (testy, schválení v environmentu `release`, nativní build amd64 a arm64 a spojení do jednoho tagu), zabezpečení repa (omezené Actions, SHA piny, rulesety, secret scanning, Dependabot), override esbuildu, tagy `v0.1.0` a `v0.1.1`
 - 2026-11-29 – Web nasazen na weby-de za NPM, přihlášení přes PocketID funguje: přepis podle designu, Tabler ikony a výběr ikon (D-046), pravý klik menu, animace a Vrátit místo potvrzování, průchod podle Apple principů, písmo i rozestupy v rem, favicona, archiv starších vyřízených (`GET /archive`), chytré zadání (D-043), panel sdílení; server 91 testů, web 50
-- 2026-11-28 – Server (etapy 1 až 7) a web v1 napsané a otestované, rozhodnutí D-001 až D-042; podrobnosti v `docs/history.md`
 
 ### Důležité věci
 - Rozsah v1 je velký (sdílení, přiřazování, widgety, share extension). Při plánování rozdělit na etapy.
@@ -37,7 +37,7 @@
 - Ikony jsou jen z Tabler Icons (D-046), žádné emoji. Písmo a rozestupy jsou v `rem`. Smazání úkolu a seznamu jde do koše a ukáže hlášku Vrátit, bez potvrzení.
 - Rizika: spolehlivost připomínek (iOS 64 slotů, tichý push, Android baterie), sync ve třech jazycích (sdílené testovací vektory), auto-založení účtů z PocketID a první přihlášený jako admin.
 - Import z Apple Reminders zatím mimo plán (rozhodnout později). Ruční vysypání koše před 30 dny záměrně chybí (kolidovalo by s D-015).
-- Design je v artefaktu [remio – návrh](https://claude.ai/artifact/G7u6CY93djfNkSDHm5bFKc) (stránky Android, Web a iPad, soubory v scratchpadu session, nejsou v repu) a je pozadu za webem, viz další kroky. Soubor `design/index.html` je jen původní prototyp webu.
+- Design je v artefaktu [remio – návrh](https://claude.ai/artifact/G7u6CY93djfNkSDHm5bFKc) (stránky Android, Web a iPad, soubory v scratchpadu session, nejsou v repu) je dorovnaný na web v Androidu a iPadu (2026-11-29), webové a administrační obrazovky v něm mají ještě staré ikony. Chování pro nativní klienty je v `docs/DESIGN.md`. Soubor `design/index.html` je jen původní prototyp webu.
 - Nepotvrzené návrhy v SERVER.md: access token 15 min a otáčený refresh token, členové do seznamu bez potvrzení, web přes cookie.
 - Místní účty a registrace přijdou později, tlačítko v administraci je zatím vypnuté se štítkem Brzy.
 
