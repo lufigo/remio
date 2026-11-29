@@ -18,11 +18,11 @@
   .card{width:100%;max-width:400px;background:var(--bg);border-radius:22px;padding:40px 32px;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.08)}
   .big{width:56px;height:56px;border-radius:16px;margin:0 auto 20px}
   .big :global(.i){stroke-width:2.6}
-  h1{font-size:26px;font-weight:800;letter-spacing:-.02em}
-  .tag{color:var(--muted);margin:6px 0 28px;font-size:15px}
-  .go{display:flex;align-items:center;justify-content:center;height:46px;border-radius:12px;background:var(--accent);color:#fff;font-size:16px;font-weight:600;text-decoration:none;transition:transform 140ms var(--ease-out),background-color 140ms ease}
+  h1{font-size:1.625rem;font-weight:800;letter-spacing:-.02em}
+  .tag{color:var(--muted);margin:6px 0 28px;font-size:0.9375rem}
+  .go{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:12px;background:var(--accent);color:#fff;font-size:1rem;font-weight:600;text-decoration:none;transition:transform 140ms var(--ease-out),background-color 140ms ease}
   .go:active{transform:scale(.97)}
-  .note{color:var(--muted);font-size:12px;margin-top:20px;line-height:1.5}
+  .note{color:var(--muted);font-size:0.75rem;margin-top:20px;line-height:1.5}
   /* the card eases in once per visit; a keyboard-free, rare screen, so motion is fine here */
   .card{transition:opacity 240ms var(--ease-out),transform 240ms var(--ease-out)}
   @starting-style{.card{opacity:0;transform:translateY(8px)}}

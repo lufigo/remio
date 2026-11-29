@@ -69,10 +69,10 @@
   .done .check{background:var(--c);border-color:var(--c)}
   .check :global(.i){stroke-width:3}
   .body{flex:1;min-width:0;display:grid;gap:3px}
-  .title{font-size:16px;line-height:1.3;overflow-wrap:anywhere;transition:color 160ms ease}
+  .title{font-size:1rem;line-height:1.3;overflow-wrap:anywhere;transition:color 160ms ease}
   .done .title{color:var(--muted);text-decoration:line-through}
   .prio{color:var(--accent);margin-right:6px}
-  .meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:13px;color:var(--muted)}
+  .meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:0.8125rem;color:var(--muted)}
   .meta span{display:inline-flex;align-items:center;gap:4px}
   .late{color:var(--red)}
   .urg{color:var(--pink);font-weight:600}

@@ -62,14 +62,14 @@
 <style>
   .back{position:fixed;inset:0;background:rgba(0,0,0,.4);display:grid;place-items:center;z-index:20}
   .dlg{background:var(--bg);border-radius:16px;padding:22px;width:min(560px,94vw);max-height:90vh;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:14px}
-  h2{font-size:18px;overflow-wrap:anywhere}
-  .grp{display:grid;gap:8px;font-size:13px;color:var(--muted);font-weight:600;min-height:0;grid-template-rows:auto auto auto minmax(0,1fr)}
+  h2{font-size:1.125rem;overflow-wrap:anywhere}
+  .grp{display:grid;gap:8px;font-size:0.8125rem;color:var(--muted);font-weight:600;min-height:0;grid-template-rows:auto auto auto minmax(0,1fr)}
   .grp:first-of-type{grid-template-rows:none}
   .sw{display:flex;gap:8px;flex-wrap:wrap}
   .swatch{width:28px;height:28px;border-radius:50%;background:var(--c)}
   .bar{display:flex;gap:8px}
   .bar input{flex:1}
-  .count{font-weight:400;font-size:12px}
+  .count{font-weight:400;font-size:0.75rem}
   .icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:6px;overflow:auto;min-height:0;max-height:min(46vh,340px);align-content:start}
   /* the icon is shown the way it will look in the sidebar: white on the list colour */
   .ico{height:42px;border-radius:10px;background:var(--lc,#0a84ff);display:grid;place-items:center;content-visibility:auto;contain-intrinsic-size:42px}

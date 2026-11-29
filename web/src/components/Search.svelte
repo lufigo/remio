@@ -14,9 +14,9 @@
 
 <style>
   .topbar{display:flex;justify-content:flex-end}
-  .search{display:flex;align-items:center;gap:8px;background:var(--fill);border-radius:10px;padding:0 12px;color:var(--muted);font-size:14px;min-width:220px}
+  .search{display:flex;align-items:center;gap:8px;background:var(--fill);border-radius:10px;padding:0 12px;color:var(--muted);font-size:0.875rem;min-width:220px}
   .search input{border:0;background:none;padding:8px 0;flex:1;min-width:0;outline:none}
-  kbd{font:inherit;font-size:11px}
+  kbd{font:inherit;font-size:0.6875rem}
   .search input:focus ~ kbd{display:none}
   @media (max-width:760px){kbd{display:none}}
 </style>

@@ -40,13 +40,13 @@
 <style>
   .back{position:fixed;inset:0;background:rgba(0,0,0,.4);display:grid;place-items:center;z-index:20}
   .dlg{background:var(--bg);border-radius:16px;padding:22px;width:min(420px,92vw);display:grid;gap:14px}
-  h2{font-size:18px}
-  label{display:grid;gap:4px;font-size:13px;color:var(--muted);font-weight:600}
-  label select,label input{font-weight:400;color:var(--ink);font-size:15px}
+  h2{font-size:1.125rem}
+  label{display:grid;gap:4px;font-size:0.8125rem;color:var(--muted);font-weight:600}
+  label select,label input{font-weight:400;color:var(--ink);font-size:0.9375rem}
   .check{display:flex;align-items:center;gap:8px}
   .check input{padding:0}
   .btn{justify-self:start}
-  .grp{display:grid;gap:8px;font-size:13px;color:var(--muted);font-weight:600}
+  .grp{display:grid;gap:8px;font-size:0.8125rem;color:var(--muted);font-weight:600}
   .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-weight:400}
   small{font-weight:400}
 </style>

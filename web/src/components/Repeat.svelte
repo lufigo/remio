@@ -94,15 +94,15 @@
 
 <style>
   .rep{display:grid;border-bottom:1px solid var(--line)}
-  .r1{display:flex;align-items:center;gap:12px;padding:11px 16px;min-height:50px;font-size:15px}
+  .r1{display:flex;align-items:center;gap:12px;padding:11px 16px;min-height:50px;font-size:0.9375rem}
   .r1 :global(.i){color:var(--muted)}
-  .pick{margin-left:auto;border:0;background:none;padding:0;color:var(--muted);font-size:14px;text-align:right;cursor:pointer}
-  .more{display:grid;gap:8px;padding:0 16px 12px 48px;font-size:14px}
-  .more select,.more input{font-size:14px}
+  .pick{margin-left:auto;border:0;background:none;padding:0;color:var(--muted);font-size:0.875rem;text-align:right;cursor:pointer}
+  .more{display:grid;gap:8px;padding:0 16px 12px 48px;font-size:0.875rem}
+  .more select,.more input{font-size:0.875rem}
   .line{display:flex;align-items:center;gap:8px}
   .line input[type=number]{width:80px}
   .days{display:flex;gap:4px;flex-wrap:wrap}
   .day{min-width:36px;padding:6px 8px;border-radius:9px;background:var(--fill);color:var(--ink);font-weight:600;text-align:center}
   .day.on{background:var(--accent);color:var(--bg)}
-  .warn{color:var(--orange);padding:0 16px 12px 48px;font-size:14px}
+  .warn{color:var(--orange);padding:0 16px 12px 48px;font-size:0.875rem}
 </style>

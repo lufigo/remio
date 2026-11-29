@@ -33,5 +33,5 @@
 {:else if !error}<p class="muted" role="status">{ta("loading")}</p>{/if}
 
 <style>
-  .muted2{color:var(--muted);font-size:12px}
+  .muted2{color:var(--muted);font-size:0.75rem}
 </style>

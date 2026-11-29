@@ -38,12 +38,12 @@
 
 <style>
   .main{padding:26px 32px;overflow:auto;min-height:0;display:flex;flex-direction:column;gap:12px}
-  h1{font-size:34px;font-weight:800;letter-spacing:-.03em;margin-top:8px}
-  h2{font-size:13px;font-weight:700;color:var(--muted);margin-top:12px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+  h1{font-size:2.125rem;font-weight:800;letter-spacing:-.03em;margin-top:8px}
+  h2{font-size:0.8125rem;font-weight:700;color:var(--muted);margin-top:12px;padding-bottom:6px;border-bottom:1px solid var(--line)}
   .hint{color:var(--muted)}
   ul{list-style:none;margin:0;padding:0;display:grid}
   li{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:10px 4px;border-bottom:1px solid var(--line)}
   .what{display:grid;gap:2px;min-width:0}
   .title{overflow-wrap:anywhere}
-  .meta{color:var(--muted);font-size:13px}
+  .meta{color:var(--muted);font-size:0.8125rem}
 </style>

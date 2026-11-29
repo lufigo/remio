@@ -139,24 +139,24 @@
 <style>
   .detail{border-left:1px solid var(--line);background:var(--side);padding:16px 16px 28px;display:flex;flex-direction:column;overflow:auto;min-height:0}
   .detail > :global(*){flex:none}
-  .top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;font-size:13px}
+  .top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;font-size:0.8125rem}
   .muted{color:var(--muted)}
   .d-title{background:var(--bg);border-radius:18px;padding:14px 16px}
   .d-title input,.d-title textarea{border:0;background:none;width:100%;padding:0;border-radius:0}
-  .t1{font-size:21px;font-weight:700;letter-spacing:-.02em;padding-bottom:10px!important;border-bottom:1px solid var(--line)!important}
-  .t2{font-size:14px;margin-top:10px;color:var(--ink);resize:vertical}
-  .gl{font-size:12px;font-weight:600;color:var(--muted);margin:16px 8px 6px}
+  .t1{font-size:1.3125rem;font-weight:700;letter-spacing:-.02em;padding-bottom:10px!important;border-bottom:1px solid var(--line)!important}
+  .t2{font-size:0.875rem;margin-top:10px;color:var(--ink);resize:vertical}
+  .gl{font-size:0.75rem;font-weight:600;color:var(--muted);margin:16px 8px 6px}
   .grp{background:var(--bg);border-radius:18px;overflow:hidden}
-  .fld{display:flex;align-items:center;gap:12px;padding:11px 16px;min-height:50px;font-size:15px;width:100%}
+  .fld{display:flex;align-items:center;gap:12px;padding:11px 16px;min-height:50px;font-size:0.9375rem;width:100%}
   .fld+.fld,.grp > :global(* + .fld),.grp > :global(.rep + .fld){border-top:1px solid var(--line)}
   .fld :global(.i){color:var(--muted)}
   .l{display:flex;flex-direction:column}
-  .s2{font-size:12px;color:var(--accent);margin-top:1px}
-  .v{margin-left:auto;color:var(--muted);display:flex;align-items:center;gap:8px;font-size:14px;text-align:right}
+  .s2{font-size:0.75rem;color:var(--accent);margin-top:1px}
+  .v{margin-left:auto;color:var(--muted);display:flex;align-items:center;gap:8px;font-size:0.875rem;text-align:right}
   .v.wrap{flex-wrap:wrap;justify-content:flex-end}
-  select.v,.v input[type=date],.v input[type=time]{border:0;background:none;padding:0;color:var(--muted);font-size:14px;text-align:right;width:auto;min-width:0;cursor:pointer}
+  select.v,.v input[type=date],.v input[type=time]{border:0;background:none;padding:0;color:var(--muted);font-size:0.875rem;text-align:right;width:auto;min-width:0;cursor:pointer}
   .dot{width:12px;height:12px;border-radius:50%;flex:none}
-  .note{font-size:12px;color:var(--muted);margin:6px 10px 0;line-height:1.4}
+  .note{font-size:0.75rem;color:var(--muted);margin:6px 10px 0;line-height:1.4}
   /* switch: a real checkbox, so keyboard and screen readers keep working */
   .sw{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:99px;background:var(--fill);position:relative;flex:none;padding:0;border:0;cursor:pointer;transition:background-color 180ms var(--ease-out)}
   .sw::after{content:"";position:absolute;left:2px;top:2px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform 180ms var(--ease-out)}
@@ -165,17 +165,17 @@
   .sw:disabled{opacity:.4;cursor:default}
   .tagsrow{align-items:flex-start}
   .tagsrow .v form{display:contents}
-  .tagsrow input{border:0;background:none;padding:0;width:96px;font-size:14px;text-align:right}
-  .chip{background:var(--fill);border-radius:99px;padding:2px 4px 2px 10px;font-size:13px;font-weight:600;color:var(--accent);display:inline-flex;gap:4px}
-  .sub-row{display:flex;align-items:center;gap:10px;padding:9px 16px;font-size:14px}
+  .tagsrow input{border:0;background:none;padding:0;width:96px;font-size:0.875rem;text-align:right}
+  .chip{background:var(--fill);border-radius:99px;padding:2px 4px 2px 10px;font-size:0.8125rem;font-weight:600;color:var(--accent);display:inline-flex;gap:4px}
+  .sub-row{display:flex;align-items:center;gap:10px;padding:9px 16px;font-size:0.875rem}
   .sub-row+.sub-row{border-top:1px solid var(--line)}
   .sub-row input[type=checkbox]{padding:0}
   .sub-row .done{color:var(--muted);text-decoration:line-through}
   .plain{border:0;background:none;padding:0;flex:1}
-  .file{font-size:14px}
+  .file{font-size:0.875rem}
   .fname{flex:1;min-width:0;overflow-wrap:anywhere;color:var(--accent);text-align:left}
   .fname i{color:var(--muted);font-style:normal}
-  .size{color:var(--muted);font-size:13px}
+  .size{color:var(--muted);font-size:0.8125rem}
   .x{color:var(--muted);padding:0 4px}
   .addfile{color:var(--accent);text-align:left}
   .addfile :global(.i){color:var(--accent)}
