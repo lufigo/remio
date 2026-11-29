@@ -110,3 +110,23 @@ fun advance(rule: RepeatRule, due: String?, today: String): Advanced? {
     return Advanced(next, rule)
 }
 
+
+/**
+ * The rule the editor produces. `freq` null means no repeat. Weekdays belong to weekly rules only, the day of the month is taken from
+ * the date the series starts on (a rule on the 31st clamps in short months without drifting), numbers are kept inside what the server accepts.
+ */
+fun buildRule(freq: String?, interval: Int, weekdays: Set<Int>, completionMode: Boolean, end: RepeatEnd, anchorDate: String): RepeatRule? {
+    if (freq == null || freq !in setOf("day", "week", "month", "year")) return null
+    val cleanEnd = when (end) {
+        is RepeatEnd.Count -> RepeatEnd.Count(end.count.coerceIn(1, 9999))
+        is RepeatEnd.OnDate -> if (end.date >= anchorDate) end else RepeatEnd.Never // an end before the start would stop the series at once
+        RepeatEnd.Never -> end
+    }
+    return RepeatRule(
+        freq, interval.coerceIn(1, 999), weekdays.filter { it in 1..7 }.toSortedSet().toList().takeIf { freq == "week" && it.isNotEmpty() },
+        if (freq == "month") LocalDate.parse(anchorDate).dayOfMonth else null, completionMode, cleanEnd,
+    )
+}
+
+/** Early reminder choices in minutes before the due time (null: none). */
+val EARLY_OFFSETS = listOf(null, 5, 15, 30, 60, 1440)

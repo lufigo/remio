@@ -67,6 +67,8 @@ fun DetailScreen(vm: MainViewModel, taskId: String, onBack: () -> Unit, notify: 
     var timePicker by remember { mutableStateOf(false) }
     var newSub by remember { mutableStateOf("") }
     var assignPicker by remember { mutableStateOf(false) }
+    var repeatDialog by remember { mutableStateOf(false) }
+    var earlyDialog by remember { mutableStateOf(false) }
     val names by vm.memberNames.collectAsStateWithLifecycle()
     val people = names[t.listId].orEmpty()
     val taskDeleted = stringResource(R.string.task_deleted)
@@ -92,8 +94,16 @@ fun DetailScreen(vm: MainViewModel, taskId: String, onBack: () -> Unit, notify: 
                 OutlinedButton({ timePicker = true }) { Text(t.remindTime ?: stringResource(R.string.none)) }
                 if (t.remindTime != null) IconButton({ vm.setTime(t, null) }) { Ic(ic.x, size = 18.dp) }
             }
-            t.rule?.let { Row(verticalAlignment = Alignment.CenterVertically) { Ic(ic.repeat); Text(repeatLabel(it), Modifier.padding(start = 16.dp)) } }
-                ?: if (t.recurring) Row(verticalAlignment = Alignment.CenterVertically) { Ic(ic.repeat); Text(stringResource(R.string.repeat_unsupported), Modifier.padding(start = 16.dp)) } else Unit
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Ic(ic.repeat); Text(stringResource(R.string.repeats), Modifier.weight(1f).padding(start = 16.dp))
+                OutlinedButton({ if (!t.recurring || t.rule != null) repeatDialog = true }) {
+                    Text(t.rule?.let { repeatSummary(it) } ?: if (t.recurring) stringResource(R.string.repeat_unsupported) else stringResource(R.string.repeat_never), maxLines = 1)
+                }
+            }
+            if (t.remindDate != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Ic(ic.bell); Text(stringResource(R.string.early_reminder), Modifier.weight(1f).padding(start = 16.dp))
+                OutlinedButton({ earlyDialog = true }) { Text(earlyLabel(t.earlyOffsetMin)) }
+            }
             if (d.shared(t.listId)) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Ic(ic.user); Text(stringResource(R.string.assignee), Modifier.weight(1f).padding(start = 16.dp))
                 OutlinedButton({ assignPicker = true }) { Text(people.find { it.id == t.assigneeId }?.name?.let { if (t.assigneeId == d.userId) "$it (${stringResource(R.string.you)})" else it } ?: stringResource(R.string.nobody)) }
@@ -154,6 +164,12 @@ fun DetailScreen(vm: MainViewModel, taskId: String, onBack: () -> Unit, notify: 
         }
     }
 
+    if (repeatDialog) RepeatDialog(t.rule, t.remindDate ?: d.today, { repeatDialog = false }) { vm.setRepeat(t, it); repeatDialog = false }
+    if (earlyDialog) AlertDialog(
+        { earlyDialog = false }, title = { Text(stringResource(R.string.early_reminder)) },
+        text = { Column { cz.remio.core.model.EARLY_OFFSETS.forEach { m -> TextButton({ vm.setEarlyOffset(t, m); earlyDialog = false }) { Text(earlyLabel(m)) } } } },
+        confirmButton = {}, dismissButton = { TextButton({ earlyDialog = false }) { Text(stringResource(R.string.cancel)) } },
+    )
     if (assignPicker) AlertDialog(
         { assignPicker = false }, title = { Text(stringResource(R.string.assignee)) },
         text = {
@@ -181,12 +197,4 @@ fun DetailScreen(vm: MainViewModel, taskId: String, onBack: () -> Unit, notify: 
             dismissButton = { TextButton({ timePicker = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
-}
-
-@Composable
-private fun repeatLabel(r: RepeatRule): String = when (r.freq) {
-    "day" -> stringResource(R.string.repeat_day, r.interval)
-    "week" -> stringResource(R.string.repeat_week, r.interval)
-    "month" -> stringResource(R.string.repeat_month, r.interval)
-    else -> stringResource(R.string.repeat_year, r.interval)
 }

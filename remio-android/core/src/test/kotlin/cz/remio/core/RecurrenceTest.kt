@@ -62,4 +62,16 @@ class RecurrenceTest {
         assertNull(RepeatRule.parse(Json.parseToJsonElement("""{"freq":"day","interval":0}""")))
         assertNull(RepeatRule.parse(Json.parseToJsonElement("""{"freq":"week","weekdays":[8]}""")))
     }
+
+    @Test fun editorRulesAreNormalised() {
+        assertNull(cz.remio.core.model.buildRule(null, 1, emptySet(), false, RepeatEnd.Never, "2027-07-30"))
+        val w = cz.remio.core.model.buildRule("week", 2, setOf(3, 1, 9), true, RepeatEnd.Count(0), "2027-07-30")!!
+        assertEquals(listOf(1, 3), w.weekdays); assertEquals(2, w.interval); assertEquals(true, w.completionMode); assertEquals(RepeatEnd.Count(1), w.end)
+        assertNull(cz.remio.core.model.buildRule("day", 1, setOf(1), false, RepeatEnd.Never, "2027-07-30")!!.weekdays) // weekdays only for weekly
+        assertEquals(31, cz.remio.core.model.buildRule("month", 1, emptySet(), false, RepeatEnd.Never, "2027-01-31")!!.monthday)
+        assertEquals(RepeatEnd.Never, cz.remio.core.model.buildRule("day", 1, emptySet(), false, RepeatEnd.OnDate("2027-01-01"), "2027-07-30")!!.end)
+        assertEquals(999, cz.remio.core.model.buildRule("day", 5000, emptySet(), false, RepeatEnd.Never, "2027-07-30")!!.interval)
+        // what the editor writes is what the parser reads back
+        assertEquals(w, RepeatRule.parse(w.toJson()))
+    }
 }

@@ -185,6 +185,15 @@ class MainViewModel @Inject constructor(
     }
 
     fun setFields(t: Task, fields: Map<String, JsonElement>) = edit(Edit(Entities.TASK, t.id, t.listId, fields))
+    /** A repeat needs a date: without one the series starts today. Removing the repeat keeps the date. */
+    fun setRepeat(t: Task, rule: cz.remio.core.model.RepeatRule?) {
+        val fields = mutableMapOf<String, JsonElement>("repeat_rule" to (rule?.toJson() ?: JsonNull))
+        if (rule != null && t.remindDate == null) fields["remind_date"] = JsonPrimitive(data.value?.today ?: LocalDate.now().toString())
+        setFields(t, fields)
+    }
+
+    fun setEarlyOffset(t: Task, minutes: Int?) = setFields(t, mapOf("early_offset_min" to (minutes?.let { JsonPrimitive(it) } ?: JsonNull)))
+
     fun setDate(t: Task, date: String?) = setFields(t, mapOf("remind_date" to str(date)) + if (date == null) mapOf("remind_time" to JsonNull) else emptyMap())
     fun setTime(t: Task, time: String?) = setFields(t, mapOf("remind_time" to str(time)))
 

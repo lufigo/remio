@@ -24,6 +24,7 @@
 6. Volitelně web: gesta na mobilu (tažení panelu, podržení řádku pro menu), testy komponent nebo e2e, PNG ikona pro iOS (`apple-touch-icon`), přechod na novější Node (image `node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-11-29 – Android etapa 11 (necommitnuto): editor opakování v detailu úkolu (denně až ročně, interval, dny v týdnu, od splnění, konec datem nebo počtem) a předběžná připomínka; pravidlo staví `buildRule` s testem (core 58). Bez vizuální kontroly
 - 2026-11-29 – Android etapa 10 (necommitnuto): nezávislý audit kódu bez zařízení a opravy 13 nálezů: nekonečná smyčka kalendáře, nezrušitelné opakování naléhavého alarmu, práce v čerstvě spuštěném procesu před načtením relace, odhlášení při 429 z refresh, alarmy a události po odhlášení, výjimky v kalendáři opakování, zásah akcí notifikace do termínu, hodiny HLC v budoucnosti, zaseknutý stav sync, dávkový zápis stránky, alarmy smazaného seznamu; +12 testů (core 57)
 - 2026-11-29 – Android etapa 9 (necommitnuto): synchronizace na pozadí (WorkManager po 15 min) jako náhrada za FCM a správa značek (přejmenování, barva, smazání s Vrátit); worker bez testu a bez ověření na zařízení
 - 2026-11-29 – Android etapa 8 (necommitnuto): úkoly v kalendáři zařízení (D-050), kalendář na seznam, úpravy z kalendáře zpět do úkolu, nová událost jako úkol, převod opakování (RRULE) s testy; poskytovatel kalendáře neověřen na zařízení

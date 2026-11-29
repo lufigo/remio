@@ -162,4 +162,26 @@
     <string name="err_tag_exists">Značka s tímto názvem už existuje.</string>
     <string name="tag_deleted">Značka smazána</string>
     <string name="tags_empty">Zatím žádné značky. Přidáš je zápisem #název u úkolu.</string>
+    <string name="repeat_never">Nikdy</string>
+    <string name="repeat_daily">Denně</string>
+    <string name="repeat_weekly">Týdně</string>
+    <string name="repeat_monthly">Měsíčně</string>
+    <string name="repeat_yearly">Ročně</string>
+    <string name="repeat_every">Každý N-tý</string>
+    <string name="repeat_from_completion">Od splnění</string>
+    <string name="repeat_from_completion_text">Další termín se počítá ode dne splnění, ne podle plánu</string>
+    <string name="repeat_from_completion_short">od splnění</string>
+    <string name="repeat_end">Konec</string>
+    <string name="repeat_end_never">Nikdy</string>
+    <string name="repeat_end_date">Datem</string>
+    <string name="repeat_end_count">Po</string>
+    <string name="repeat_end_count_label">Počet opakování</string>
+    <string name="repeat_until">do %1$s</string>
+    <string name="repeat_times">%1$d krát</string>
+    <string name="wd_mo">Po</string><string name="wd_tu">Út</string><string name="wd_we">St</string><string name="wd_th">Čt</string>
+    <string name="wd_fr">Pá</string><string name="wd_sa">So</string><string name="wd_su">Ne</string>
+    <string name="early_reminder">Předběžná připomínka</string>
+    <string name="early_minutes">%1$d minut předem</string>
+    <string name="early_hour">1 hodinu předem</string>
+    <string name="early_day">1 den předem</string>
 </resources>

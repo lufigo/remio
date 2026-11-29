@@ -162,4 +162,26 @@
     <string name="err_tag_exists">A tag with that name already exists.</string>
     <string name="tag_deleted">Tag deleted</string>
     <string name="tags_empty">No tags yet. Add one with #name when you write a task.</string>
+    <string name="repeat_never">Never</string>
+    <string name="repeat_daily">Daily</string>
+    <string name="repeat_weekly">Weekly</string>
+    <string name="repeat_monthly">Monthly</string>
+    <string name="repeat_yearly">Yearly</string>
+    <string name="repeat_every">Every N-th</string>
+    <string name="repeat_from_completion">From completion</string>
+    <string name="repeat_from_completion_text">The next date counts from the day you complete it, not from the schedule</string>
+    <string name="repeat_from_completion_short">from completion</string>
+    <string name="repeat_end">Ends</string>
+    <string name="repeat_end_never">Never</string>
+    <string name="repeat_end_date">On a date</string>
+    <string name="repeat_end_count">After</string>
+    <string name="repeat_end_count_label">Number of times</string>
+    <string name="repeat_until">until %1$s</string>
+    <string name="repeat_times">%1$d times</string>
+    <string name="wd_mo">Mo</string><string name="wd_tu">Tu</string><string name="wd_we">We</string><string name="wd_th">Th</string>
+    <string name="wd_fr">Fr</string><string name="wd_sa">Sa</string><string name="wd_su">Su</string>
+    <string name="early_reminder">Early reminder</string>
+    <string name="early_minutes">%1$d minutes before</string>
+    <string name="early_hour">1 hour before</string>
+    <string name="early_day">1 day before</string>
 </resources>
