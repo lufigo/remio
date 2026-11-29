@@ -11,7 +11,7 @@ server/    – API (Fastify), sync, auth, Postgres migrace (Drizzle)
 web/       – webový klient a administrace
 api/       – OpenAPI spec (zdroj pravdy) a generované klienty
 apple/     – SwiftUI klient (iPad, iPhone, Mac)
-android/   – Kotlin/Compose klient
+remio-android/ – Kotlin/Compose klient (D-047)
 docs/      – projektová dokumentace
 ops/       – zálohy, obnova, Caddy
 design/    – export návrhu
@@ -35,6 +35,9 @@ Vše běží v dockeru, lokální Node ani pnpm není potřeba.
 - Čas připomínky je floating (místní čas bez pásma), viz D-009.
 - Web: ikony jen z Tabler Icons (D-046), žádné emoji. Velikosti písma i rozestupy v `rem`. Třídy komponent nesmí kolidovat s globálními z `app.css` (např. `.menu`). Smazání jde do koše a nabízí Vrátit, potvrzení jen u nevratných akcí.
 - Commity: _(doplnit)_
+
+## Android
+- Staví se podle skillu claude-android-ninja (https://github.com/Drjacky/claude-android-ninja, D-047). Rozhodnutí remio mají přednost před skillem. Po změně modulů, DI, navigace, Room schématu nebo verzí AGP/Kotlin/KSP: `./gradlew help` a `:app:assembleDebug`.
 
 ## Testování
 - Sync a opakování (recurrence) jsou netriviální logika, každá změna musí mít test.

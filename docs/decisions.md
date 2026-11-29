@@ -373,3 +373,30 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Alternativy:** Emoji (původní stav), SF Symbols jen pro Apple.
 - **Důsledky:** Pole `icon` seznamu drží název ikony Tabler (např. `briefcase`), starší emoji zobrazí výchozí ikonu. Nativní klienty musí názvy namapovat na vlastní sadu nebo přibalit Tabler. Design artefakt je potřeba dorovnat.
 
+
+## D-047 – Android klient: rozsah, stack a umístění
+- **Datum:** 2026-11-29
+- **Stav:** Platné
+- **Kontext:** Po webu a serveru je na řadě Android (D-019).
+- **Rozhodnutí:** Složka `remio-android/` v tomto repu, `applicationId` `cz.remio.android`, minSdk 31 (dynamické barvy z D-027 jsou vždy k dispozici, fallback jen při vypnutí). Kotlin, Compose (Material 3), Room jako lokální DB a fronta změn, Retrofit + OkHttp + kotlinx.serialization (SSE přes OkHttp), Hilt, WorkManager pro sync, FCM pro tichý push. Moduly začínají jako `app` + `core`. Layout je adaptivní (window size classes): telefon jedna kolona, tablet a skládací zařízení sidebar + seznam + detail. HLC, UUIDv7, fractional index a parser chytrého zadání jsou vlastní porty z webu a serveru ověřené sdílenými JSON vektory. Rozsah po etapách: 1) přihlášení, sync, seznamy a úkoly, 2) připomínky a alarm, 3) sdílení a členové, 4) přílohy, chytré zadání, koš a archiv. Widgety a share extension až v1.1 (D-038).
+- **Alternativy:** Ktor + Koin nebo SQLDelight (pro případné KMP), plná parita s webem hned, jen telefon.
+- **Důsledky:** Otevřená otázka „lokální DB klientů“ je pro Android vyřešena (Room). Test vektory musí být sdílené se serverem. Mapování názvů ikon Tabler (D-046) na Androidu je potřeba vyřešit (přibalit sadu).
+
+## D-048 – Android: přihlášení a připomínky
+- **Datum:** 2026-11-29
+- **Stav:** Platné
+- **Kontext:** Nativní přihlášení přes PocketID a spolehlivý alarm (D-006, D-011).
+- **Rozhodnutí:** Přihlášení přes AppAuth a Chrome Custom Tab, návrat přes custom scheme (v PocketID povolit jeden redirect), klient posílá server `POST /auth/login` s `code`, `code_verifier` a `redirect_uri`. Připomínky plánuje klient z lokální DB přes `AlarmManager.setExactAndAllowWhileIdle`, oprávnění `SCHEDULE_EXACT_ALARM` s onboardingem, kanály s vlastním zvukem, naléhavé jako full-screen intent s opakováním do potvrzení, přeplánování po restartu a po každém pullu. FCM je jen záloha a probuzení syncu.
+- **Alternativy:** App Link na doméně (víc provozní práce), WorkManager místo přesných alarmů (nepřesné kvůli Doze).
+- **Důsledky:** Tokeny v Keystore. Redirect URI je potřeba doplnit do PocketID a do OpenAPI popisu.
+
+## D-049 – Android: distribuce přes Google Play
+- **Datum:** 2026-11-29
+- **Stav:** Platné
+- **Kontext:** Uživatel chce interní a uzavřené testování v Google Play.
+- **Rozhodnutí:** Distribuce přes Google Play (interní, potom uzavřené testování). Účet Play Console a Firebase projekt jsou vstupem před první distribucí.
+- **Alternativy:** Podepsané APK z GitHub Release.
+- **Důsledky:** Riziko: Play omezuje `USE_EXACT_ALARM` a `USE_FULL_SCREEN_INTENT` (od Androidu 14 jen pro budíky a telefonování), proto použijeme `SCHEDULE_EXACT_ALARM` s ručním povolením a připravíme zdůvodnění. Podpisový klíč a keystore nikdy v repu (AGENTS.md).
+- **Aktualizace 2026-11-29:** Kromě Google Play se vydává i podepsané APK jako příloha GitHub Release (stejný tag `v*` a schválení v environmentu `release`, D-044, D-045). Keystore jen jako secret environmentu `release`, nikdy v repu. Podpis APK a Play se musí shodovat, jinak nejde přeinstalovat jedno přes druhé: buď se Play App Signing nastaví na vlastní klíč, nebo APK dostane `applicationIdSuffix` (a jde instalovat vedle). Rozhodnuto: vlastní klíč pro Play App Signing, jeden klíč pro oba kanály.
+
+- **Aktualizace 2026-11-29 (D-047):** Android klient se staví podle skillu [claude-android-ninja](https://github.com/Drjacky/claude-android-ninja) (Apache-2.0, ověřeno na commitu `5d40f86`): version catalog, convention pluginy v `build-logic/`, Room 3 se `SQLiteDriver`, Navigation3, adaptivní layout, Detekt a Spotless. Při rozporu platí rozhodnutí remio (D-047 až D-049, `docs/SYNC.md`), skill dává vzory a pinované verze. Nejdřív se čte `settings.gradle.kts` a katalog, až potom se kopírují šablony z `assets/`.

@@ -25,7 +25,7 @@ flowchart LR
 | server | API, sync, auth, push, úklid | TypeScript, Node.js LTS, Fastify, Zod, Drizzle, OpenAPI (viz [SERVER.md](SERVER.md)) |
 | web | Plný klient a administrace | Svelte 5 + Vite + TypeScript (D-041); administrace je součást webu (`#/admin`), ikony jen Tabler (D-046), písmo a rozestupy v `rem` |
 | apple | iPad, iPhone, Mac, widgety, share extension | SwiftUI, lokální DB _(doplnit)_ |
-| android | Android klient | Kotlin, Compose, Room? |
+| android | Android klient (`remio-android/`, D-047) | Kotlin, Compose, Room, Retrofit/OkHttp, Hilt, WorkManager, FCM |
 | api | OpenAPI spec a generované klienty | OpenAPI |
 
 ## Datový model (první náčrt)

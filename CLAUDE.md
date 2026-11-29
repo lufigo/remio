@@ -18,12 +18,13 @@
 ### Další kroky
 1. Na weby-de přejít z buildu ze zdrojáků na `docker compose pull && up -d` z ghcr.io (D-044, `docs/OPERATIONS.md`).
 2. Ověřit server naostro: push klíče APNs a FCM, nativní redirect PocketID, zkušební obnova ze zálohy.
-3. Design artefakt: Android a iPad jsou dorovnané na web. Zbývá iPhone varianta Apple, správa značek a převod webových a administračních obrazovek na ikony Tabler.
+3. Design artefakt: Android má i oprávnění, chyby přihlášení, přílohy, členské menu, prázdné stavy, značky, chytré zadání, podúkoly, English a tablet/foldable; web a administrace mají ikony Tabler. Zbývá iPhone varianta Apple a ověřit nové obrazovky vizuálně.
 4. Pak Android, Mac a iPad (D-019), Apple UI tablet-first (D-040). Před nimi rozhodnout lokální DB klientů a knihovny HLC, UUIDv7 a fractional index pro Swift a Kotlin. Parser chytrého zadání (`web/src/lib/smart.ts`) a formát `repeat_rule` jsou vzor.
 5. Rozhodnout otevřené: politika přijímání nových uživatelů, výchozí seznam při rychlém zadání, server push pro floating time, rotace podpisového klíče tokenů.
 6. Volitelně web: gesta na mobilu (tažení panelu, podržení řádku pro menu), testy komponent nebo e2e, PNG ikona pro iOS (`apple-touch-icon`), přechod na novější Node (image `node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-11-29 – Android: rozhodnutí D-047 až D-049 (Room, Retrofit, Hilt, minSdk 31, Play + APK s vlastním klíčem, skill claude-android-ninja); design artefakt doplněn o 18 Android obrazovek, tablet a foldable, web a admin převedeny na ikony Tabler
 - 2026-11-29 – Design artefakt dorovnán na web pro Android a iPad: menu úkolu a seznamu (dlouhé podržení), smazání s Vrátit bez potvrzení, výběr ikony s filtrem, starší vyřízené na vyžádání jen ke čtení, koš bez ručního vysypání, chip Všechny značky, ikony Tabler v 25 obrazovkách; 8 nových obrazovek
 - 2026-11-29 – Release na ghcr.io (D-044, D-045): workflow na tag `v*` (testy, schválení v environmentu `release`, nativní build amd64 a arm64 a spojení do jednoho tagu), zabezpečení repa (omezené Actions, SHA piny, rulesety, secret scanning, Dependabot), override esbuildu, tagy `v0.1.0` a `v0.1.1`
 - 2026-11-29 – Web nasazen na weby-de za NPM, přihlášení přes PocketID funguje: přepis podle designu, Tabler ikony a výběr ikon (D-046), pravý klik menu, animace a Vrátit místo potvrzování, průchod podle Apple principů, písmo i rozestupy v rem, favicona, archiv starších vyřízených (`GET /archive`), chytré zadání (D-043), panel sdílení; server 91 testů, web 50
@@ -66,6 +67,9 @@
 - D-044 – Release image na ghcr.io jen na tag, nativní amd64 a arm64, po souhlasu
 - D-045 – Zabezpečení repa a vydání
 - D-046 – Ikony jen z Tabler Icons
+- D-047 – Android: Room, Retrofit, Hilt, minSdk 31, adaptivní layout, `remio-android/`
+- D-048 – Android: AppAuth přihlášení, přesné alarmy
+- D-049 – Android: distribuce přes Google Play
 
 ## Údržba dokumentace
 
