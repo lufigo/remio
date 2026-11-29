@@ -7,7 +7,7 @@ import { devices } from "../../db/schema.js";
 import { ApiError } from "../../lib/errors.js";
 import { serverHlc } from "../../lib/hlc.js";
 import { ENTITY_NAMES } from "./entities.js";
-import { pull, pushChange, type Effects } from "./engine.js";
+import { archive, pull, pushChange, type Effects } from "./engine.js";
 import type { Notifier } from "./notifier.js";
 
 const uuid = z.string().uuid();
@@ -45,6 +45,13 @@ export function syncRoutes(app: FastifyInstance, o: { db: Db; config: Config; no
       .catch((e) => req.log.warn({ err: e.message }, "notify failed")); // never blocks or fails the push
     await db.update(devices).set({ lastSyncAt: new Date() }).where(eq(devices.id, req.auth.deviceId));
     return { results, server_hlc: serverHlc() };
+  });
+
+  app.get("/archive", { preHandler: o.authenticate }, async (req) => {
+    const q = z.object({
+      list_id: uuid.optional(), before: z.coerce.date().optional(), limit: z.coerce.number().int().min(1).max(200).default(100),
+    }).parse(req.query);
+    return archive(db, req.auth.userId, { listId: q.list_id, before: q.before, limit: q.limit });
   });
 
   app.get("/sync/pull", { preHandler: o.authenticate }, async (req) => {

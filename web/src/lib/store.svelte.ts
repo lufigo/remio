@@ -359,6 +359,17 @@ class Store {
   addTask(listId: string, title: string, extra: Record<string, unknown> = {}) {
     void this.commit("task", uuid7(), listId, { title, position: this.after(listId, null), ...extra });
   }
+  /** Smart entry: the task and its tags go out in one batch, tags reuse the list's tag of the same name. */
+  addParsed(listId: string, title: string, extra: Record<string, unknown>, tagNames: string[]) {
+    const id = uuid7();
+    const changes: Change[] = [this.change("task", id, listId, { title, position: this.after(listId, null), ...extra })];
+    for (const name of tagNames) {
+      let tagId = this.tags.find((g) => g.listId === listId && g.key === name.toLowerCase())?.id;
+      if (!tagId) { tagId = uuid7(); changes.push(this.change("tag", tagId, listId, { name })); }
+      changes.push(this.change("task_tag", uuid7(), listId, { task_id: id, tag_id: tagId }));
+    }
+    void this.send(changes);
+  }
   setFields(x: Task, fields: Record<string, unknown>) { void this.commit("task", x.id, x.listId, fields); }
   toggleDone(x: Task) {
     if (x.recurring && !x.completedAt) { this.completeOccurrence(x); return; }
@@ -405,6 +416,22 @@ class Store {
   }
 
   // ---- sharing (REST, not sync: the server stamps the records) ----
+  /** Completed tasks older than the sync window (D-024), fetched on request and shown read-only; not part of recs, so never pushed. */
+  archive = $state<Task[]>([]);
+  archiveMore = $state(true);
+  archiveBusy = false;
+  async loadArchive() {
+    if (this.archiveBusy || !this.archiveMore) return;
+    this.archiveBusy = true;
+    try {
+      const last = this.archive.at(-1)?.completedAt;
+      const r = await api<{ records: Rec[]; has_more: boolean }>(`/archive?limit=50${last ? `&before=${encodeURIComponent(last)}` : ""}`);
+      const known = new Set(this.archive.map((x) => x.id));
+      this.archive = [...this.archive, ...r.records.map(toTask).filter((x) => !known.has(x.id))];
+      this.archiveMore = r.has_more;
+    } catch (e) { this.fail(e); }
+    finally { this.archiveBusy = false; }
+  }
   async searchUsers(q: string) { return api<{ id: string; display_name: string }[]>(`/users/search?q=${encodeURIComponent(q)}`); }
   async addMember(listId: string, userId: string) {
     try { await api(`/lists/${listId}/members`, { method: "POST", body: { user_id: userId } }); await this.sync(); }

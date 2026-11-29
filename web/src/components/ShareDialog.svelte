@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from "../lib/i18n.svelte";
   import { store } from "../lib/store.svelte";
+  import Icon from "./Icon.svelte";
 
   const list = $derived(store.lists.find((l) => l.id === store.shareListId));
   const owner = $derived(list ? store.isOwner(list.id) : false);
@@ -27,44 +28,59 @@
 
 <svelte:window onkeydown={(e) => { if (e.key === "Escape") store.shareListId = null; }} />
 {#if list}
-  <div class="back" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) store.shareListId = null; }}>
-    <div class="dlg" role="dialog" aria-modal="true" aria-label={`${t("share")}: ${list.name}`}>
-      <h2>{t("share")}: {list.name}</h2>
-      <ul>
-        {#each members as m (m.user_id)}
-          <li>
-            <span class="n">{m.display_name}{#if m.user_id === store.me?.id} <span class="role">({t("you")})</span>{/if}</span>
-            {#if m.role === "owner"}<span class="role">{t("owner")}</span>
-            {:else if owner}<button class="btn" onclick={() => void store.removeMember(list.id, m.user_id)}>{t("remove")}</button>{/if}
-          </li>
-        {/each}
-        {#if members.length === 0}<li class="role">{store.me?.display_name}</li>{/if}
-      </ul>
+  <aside class="detail" aria-label={`${t("share")}: ${list.name}`}>
+    <div class="top"><span class="muted">{list.name}</span><button class="btn sm" onclick={() => (store.shareListId = null)}>{t("close")}</button></div>
+    <div class="d-title"><div class="t1">{t("shareTitle")}</div><div class="t2">{t("shareDesc")}</div></div>
 
-      {#if owner}
-        <input type="search" bind:value={q} placeholder={t("findUsers")} aria-label={t("findUsers")} maxlength="100" />
-        {#if found}
-          <ul class="res">
-            {#each found as u (u.id)}
-              <li><span class="n">{u.display_name}</span><button class="btn primary" onclick={() => void add(u.id)}>{t("add")}</button></li>
-            {:else}<li class="role">{t("noUsers")}</li>{/each}
-          </ul>
-        {/if}
-      {:else}
-        <button class="btn danger" onclick={leave}>{t("leave")}</button>
-      {/if}
-      <button class="btn close" onclick={() => (store.shareListId = null)}>{t("close")}</button>
+    <div class="gl">{t("members")}</div>
+    <div class="grp">
+      {#each members as m (m.user_id)}
+        <div class="fld">
+          <span class="av" style:--c={m.role === "owner" ? "var(--accent)" : "#c2305f"}>{m.display_name.trim().charAt(0).toUpperCase()}</span>
+          <span class="l">{m.display_name}{#if m.user_id === store.me?.id} ({t("you")}){/if}<span class="s2">{m.role === "owner" ? t("owner") : t("memberRole")}</span></span>
+          {#if m.role !== "owner" && owner}<button class="btn sm danger v" onclick={() => void store.removeMember(list.id, m.user_id)}>{t("remove")}</button>{/if}
+        </div>
+      {/each}
+      {#if members.length === 0}<div class="fld"><span class="av" style:--c="var(--accent)">{(store.me?.display_name ?? "?").trim().charAt(0).toUpperCase()}</span><span class="l">{store.me?.display_name} ({t("you")})<span class="s2">{t("owner")}</span></span></div>{/if}
     </div>
-  </div>
+
+    {#if owner}
+      <div class="gl">{t("invite")}</div>
+      <div class="grp">
+        <label class="fld"><Icon name="search" size={18} />
+          <input class="plain" type="search" bind:value={q} placeholder={t("findUsers")} aria-label={t("findUsers")} maxlength="100" /></label>
+        {#if found}
+          {#each found as u (u.id)}
+            <div class="fld"><span class="av" style:--c="#3f7d45">{u.display_name.trim().charAt(0).toUpperCase()}</span><span class="l">{u.display_name}</span>
+              <button class="btn sm primary v" onclick={() => void add(u.id)}>{t("invite")}</button></div>
+          {:else}<div class="fld muted">{t("noUsers")}</div>{/each}
+        {/if}
+      </div>
+      <p class="note">{t("inviteNote")}</p>
+    {:else}
+      <button class="btn danger leave" onclick={leave}>{t("leave")}</button>
+    {/if}
+  </aside>
 {/if}
 
 <style>
-  .back{position:fixed;inset:0;background:rgba(0,0,0,.4);display:grid;place-items:center;z-index:20}
-  .dlg{background:var(--bg);border-radius:16px;padding:22px;width:min(440px,92vw);display:grid;gap:12px;max-height:90vh;overflow:auto}
-  h2{font-size:18px;overflow-wrap:anywhere}
-  ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-  li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
-  .n{overflow-wrap:anywhere}
-  .role{color:var(--muted);font-size:13px}
-  .close{justify-self:start}
+  .detail{border-left:1px solid var(--line);background:var(--side);padding:16px 16px 28px;display:flex;flex-direction:column;overflow:auto;min-height:0}
+  .detail > :global(*){flex:none}
+  .top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;font-size:13px}
+  .muted{color:var(--muted)}
+  .d-title{background:var(--bg);border-radius:18px;padding:14px 16px}
+  .t1{font-size:21px;font-weight:700;letter-spacing:-.02em;padding-bottom:10px;border-bottom:1px solid var(--line)}
+  .t2{font-size:14px;margin-top:10px}
+  .gl{font-size:12px;font-weight:600;color:var(--muted);margin:16px 8px 6px}
+  .grp{background:var(--bg);border-radius:18px;overflow:hidden}
+  .fld{display:flex;align-items:center;gap:12px;padding:11px 16px;min-height:50px;font-size:15px}
+  .fld+.fld{border-top:1px solid var(--line)}
+  .fld :global(.i){color:var(--muted)}
+  .l{display:flex;flex-direction:column}
+  .s2{font-size:12px;color:var(--muted)}
+  .v{margin-left:auto}
+  .plain{border:0;background:none;padding:0;flex:1}
+  .note{font-size:12px;color:var(--muted);margin:6px 10px 0;line-height:1.4}
+  .leave{align-self:flex-start;margin-top:20px}
+  @media (max-width:760px){.detail{position:fixed;inset:0;z-index:5}}
 </style>

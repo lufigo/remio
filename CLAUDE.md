@@ -6,7 +6,7 @@
 
 ## Stav projektu
 
-**Aktualizováno:** 2026-11-28
+**Aktualizováno:** 2026-11-29
 **Fáze:** Server (etapy 1 až 7) a web hotové, čeká na nasazení a ověření naostro
 **Cíl fáze:** Dokončit web, ověřit server proti skutečnému PocketID a push službám, pak Android, Mac a iPad.
 
@@ -16,13 +16,14 @@
 
 ### Další kroky
 1. Ověřit server naostro: PocketID klient (web i nativní redirect), první přihlášení jako admin, push klíče APNs a FCM, Caddy s doménou, zkušební obnova ze zálohy (`docs/OPERATIONS.md`).
-2. Web: archiv vyřízených starších než 90 dní (potřebuje `GET /archive` na serveru), vysypání koše před 30 dny, chytré zadání (D-038, v1.1).
-3. Doladit detaily: pravidla předběžné připomínky u opakování, úrovně priority, `repeat_rule` formát je na webu hotový (`web/src/lib/recurrence.ts`), zapsat ho do DATA-MODEL.md a potvrdit pro Swift a Kotlin.
+2. Web: hotový. Záměrně chybí ruční vysypání koše před 30 dny (kolidovalo by s D-015 a invalidovalo kurzory ostatních zařízení). Ověřit naostro po nasazení.
+3. Doladit detaily: pravidla předběžné připomínky u opakování, úrovně priority. Formát `repeat_rule` je zapsaný v DATA-MODEL.md, parser chytrého zadání je vzor pro nativní klienty.
 4. Pak Android, Mac a iPad (D-019), Apple UI tablet-first (D-040). Před nimi rozhodnout lokální DB klientů a knihovny HLC, UUIDv7 a fractional index pro Swift a Kotlin.
 5. Rozhodnout otevřené: politika přijímání nových uživatelů, výchozí seznam při rychlém zadání, server push pro floating time, rotace podpisového klíče tokenů.
 6. Design doplnit: iPhone varianta Apple, správa značek, tmavé varianty (viz milník o designu).
 
 ### Poslední milníky
+- 2026-11-29 – Web přepsán podle designu (přihlášení, postranní panel, seznam, detail, administrace, panel sdílení), archiv vyřízených starších než 90 dní (`GET /archive`) a chytré zadání (D-043); server nasazen na weby-de za NPM, čeká na PocketID a doménu
 - 2026-11-28 – Web dokončen pro v1 (kromě archivu starších než 90 dní a vysypání koše): priority a předběžná připomínka, počty podúkolů, vyřízené po měsících, hledání s filtrem, vzhled seznamu (barva, ikona) a barvy značek, přesouvání úkolů (tažení i Alt+šipky), nastavení s exportem, indikace chyby synchronizace, mobilní nabídka, administrace přepsaná do Svelte (`#/admin`), 42 testů webu
 - 2026-11-28 – Web, čtvrtý řez: opakování úkolů (výpočet dalšího výskytu, splnění s `completion`, editor), správa značek a koš s obnovou; sync rozšířen o obnovu z koše (`restored`, D-042), server 91 testů, web 38
 - 2026-11-28 – Web, třetí řez: sdílení seznamů (dialog členů, hledání uživatelů, odebrání a opuštění), přiřazení řešitele, přílohy (nahrání se SHA-256, stažení, smazání); server doplněn o `GET /lists/{id}/members`, 18 testů webu a 86 serveru

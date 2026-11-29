@@ -35,7 +35,7 @@
   <button class="check" role="checkbox" aria-checked={!!task.completedAt} aria-label={t("completed")} onclick={() => store.toggleDone(task)}>
     {#if task.completedAt}<Icon name="check" size={14} />{/if}
   </button>
-  <button class="body" title={reorder ? t("moveHint") : undefined} onclick={() => (store.selectedId = task.id)}
+  <button class="body" title={reorder ? t("moveHint") : undefined} onclick={() => { store.shareListId = null; store.selectedId = task.id; }}
     onkeydown={(e) => { if (reorder && e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); store.nudge(task, e.key === "ArrowUp" ? -1 : 1); } }}>
     <span class="title">{#if task.priority}<b class="prio" aria-label={`${t("priority")}: ${t(`prio_${task.priority}` as never)}`}>{"!".repeat(task.priority)}</b>{/if}{task.title}</span>
     {#if showList || when || task.recurring || task.urgent || task.flagged || tags.length || who || kids || doneOn || files}

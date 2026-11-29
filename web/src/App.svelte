@@ -47,18 +47,17 @@
 {:else}
   <button class="menu" aria-label={t("menu")} aria-expanded={store.navOpen} onclick={() => (store.navOpen = !store.navOpen)}>☰</button>
   {#if store.navOpen}<div class="navback" role="presentation" onclick={() => (store.navOpen = false)}></div>{/if}
-  <div class="app" class:withDetail={store.selected} class:navopen={store.navOpen}>
+  <div class="app" class:withDetail={store.selected || (store.shareListId && store.view.kind === "list")} class:navopen={store.navOpen}>
     <Sidebar />
     {#if store.view.kind === "trash"}<Trash />{:else}<TaskList />{/if}
     {#if store.selected}
       {#key store.selected.id}<TaskDetail task={store.selected} />{/key}
-    {/if}
+    {:else if store.shareListId && store.view.kind === "list"}<ShareDialog />{/if}
   </div>
 {/if}
 {#if store.me && store.syncState === "error"}
   <div class="banner" role="alert">{t("offlineBanner")} <button class="btn" onclick={() => void store.sync()}>{t("retry")}</button></div>
 {/if}
 {#if store.me && store.settingsOpen}<Settings />{/if}
-{#if store.me && store.shareListId}<ShareDialog />{/if}
 {#if store.me && store.styleListId}<ListStyle />{/if}
 {#if store.toast}<div class="toast" role="status">{store.toast}</div>{/if}

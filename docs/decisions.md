@@ -307,6 +307,7 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Rozhodnutí:** Do v1.1 se odkládá rychlé zadání přirozeným jazykem, widgety, share extension a přílohy. V1 je jádro: seznamy, úkoly, připomínky, sync, sdílení.
 - **Alternativy:** Vše ve v1 (D-018).
 - **Důsledky:** Etapa 4 v SERVER.md se zúží na sdílení, přílohy se přesunou za ni. Datový model příloh zůstává.
+- **Aktualizace 2026-11-29:** Web už má přílohy (D-008) i chytré zadání (D-043), zbývají widgety a share extension.
 
 ## D-039 – Critical Alerts požádat včas
 - **Datum:** 2026-11-28
@@ -339,3 +340,11 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Rozhodnutí:** Smazání a obnova jsou dva nezávislé registry „vyhrává novější“: `deleted` a `restored` (HLC). Záznam je v koši, dokud je `deleted` novější než `restored`. Obnova vrací stejný záznam, takže se vrátí i přílohy, značky, členové a podúkoly. Úpravy polí se slučují i v koši. Konečné je smazání až úklidem po 30 dnech (D-015), pak obnova selže s `not_found`. Obnova nesmí nechat záznam viset: podúkol vyžaduje živého rodiče, `task_tag` živý úkol i značku, a značku nejde obnovit, když je její název zabraný (`conflict`).
 - **Alternativy:** Obnova jako kopie s novým `id` a odkazem `restored_from` (zavrženo: ztrácí přílohy a členy, vyžaduje další sloupce).
 - **Důsledky:** Každý synchronizovaný řádek má `restored_hlc`, push i pull nesou `restored`. Klienti počítají „v koši“ jako `deleted > restored`. D-037 platí beze změny: po `cursor_expired` se nahrávají jen záznamy s nepotvrzenou změnou. Úklid maže jen řádky s `deleted_at`, obnovený záznam má `deleted_at` prázdné.
+
+## D-043 – Chytré zadání na webu, parser je vzor pro nativní klienty
+- **Datum:** 2026-11-29
+- **Stav:** Platné
+- **Kontext:** D-038 odložilo přirozený jazyk do v1.1, web ale mohl parser snadno přidat a návrh ho ukazuje.
+- **Rozhodnutí:** Web rozpoznává z napsaného řádku datum (dnes, zítra, pozítří, dny v týdnu, `d.m.`, ISO, „za N dní“), čas (`v 12`, `12:30`, `5pm`), opakování (každý den až rok, „každé 2 týdny“, denně a spol.), `#značky` a priority `!` až `!!!`, česky i anglicky. Cokoli nerozpoznané zůstane v názvu. Den v týdnu znamená nejbližší po dnešku, `d.m.` v minulosti znamená příští rok.
+- **Alternativy:** Čekat na v1.1 se třemi implementacemi najednou.
+- **Důsledky:** `web/src/lib/smart.ts` a `web/test/smart.test.ts` jsou referenční implementace a sdílené testovací vektory pro Swift a Kotlin. Vyřízené starší než 90 dní jdou přes `GET /archive` (D-024), na webu jen ke čtení.

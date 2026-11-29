@@ -19,4 +19,5 @@
   .search:focus-within{outline:2px solid var(--accent);outline-offset:2px}
   kbd{font:inherit;font-size:11px}
   .search input:focus ~ kbd{display:none}
+  @media (max-width:760px){kbd{display:none}}
 </style>

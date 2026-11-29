@@ -65,6 +65,7 @@
   {#if store.tagGroups.length}
     <h2>{t("tags")}</h2>
     <div class="chips">
+      <button class="chip" class:cur={store.view.kind === "smart" && store.view.smart === "all"} onclick={() => store.go({ kind: "smart", smart: "all" })}>{t("allTags")}</button>
       {#each store.tagGroups as g (g.key)}
         <button class="chip" class:cur={store.view.kind === "tag" && store.view.key === g.key} style:--tc={g.color ?? undefined}
           onclick={() => store.go({ kind: "tag", key: g.key })}>#{g.name}{#if g.count}<span>{g.count}</span>{/if}</button>

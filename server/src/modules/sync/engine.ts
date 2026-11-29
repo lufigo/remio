@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import type { Db } from "../../db/index.js";
 import { attachments, listMembers, listRemovals, lists, syncChanges, syncState, tags, tasks } from "../../db/schema.js";
@@ -212,6 +212,18 @@ async function checkRefs(tx: any, ch: Change, p: Record<string, any>, auth: Auth
 }
 
 const ARCHIVE_DAYS = 90; // D-024: older completed tasks are fetched via /archive, not synced
+
+/** Completed tasks older than the sync window, newest first, for on-demand viewing (D-024). Read-only, not part of the cursor. */
+export async function archive(db: Db, userId: string, o: { listId?: string; before?: Date; limit: number }) {
+  const mine = db.select({ id: listMembers.listId }).from(listMembers)
+    .where(and(eq(listMembers.userId, userId), isNull(listMembers.deletedAt)));
+  const cutoff = new Date(Date.now() - ARCHIVE_DAYS * 86_400_000);
+  const upper = o.before && o.before < cutoff ? o.before : cutoff;
+  const rows = await db.select().from(tasks)
+    .where(and(inArray(tasks.listId, mine), isNull(tasks.deletedAt), lt(tasks.completedAt, upper), o.listId ? eq(tasks.listId, o.listId) : undefined))
+    .orderBy(desc(tasks.completedAt), tasks.id).limit(o.limit + 1);
+  return { records: rows.slice(0, o.limit).map((r) => toRecord("task", r)), has_more: rows.length > o.limit };
+}
 
 export async function pull(db: Db, userId: string, cursor: number, limit: number) {
   const [state] = await db.select().from(syncState);

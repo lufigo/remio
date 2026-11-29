@@ -3,6 +3,7 @@
   import { i18n, t } from "../lib/i18n.svelte";
   import { store } from "../lib/store.svelte";
   import { COLORS, SMART_COLOR } from "../lib/model";
+  import { parseSmart } from "../lib/smart";
   import Icon from "./Icon.svelte";
   import Search from "./Search.svelte";
   import TaskRow from "./TaskRow.svelte";
@@ -43,7 +44,8 @@
     if (!v || !targetId) return;
     const extra = smart === "today" ? { remind_date: store.today } : smart === "scheduled" ? { remind_date: addDays(store.today, 1) }
       : smart === "urgent" ? { urgent: true } : {};
-    store.addTask(targetId, v, extra);
+    const r = parseSmart(v, store.today);
+    store.addParsed(targetId, r.title, { ...extra, ...r.fields }, r.tags);
     title = "";
   }
   const month = (iso: string | null) => (iso ? fmt({ month: "long", year: "numeric" }, new Date(iso)) : "");
@@ -74,7 +76,7 @@
     <div class="tools">
       <label><input type="checkbox" bind:checked={store.showDone} /> {t("showDone")}</label>
       <button class="btn sm" onclick={() => (store.styleListId = list.id)}>{t("look")}</button>
-      <button class="btn sm" onclick={() => (store.shareListId = list.id)}>{store.sharedLists.has(list.id) ? t("sharedWith") : t("share")}</button>
+      <button class="btn sm" onclick={() => { store.selectedId = null; store.shareListId = store.shareListId === list.id ? null : list.id; }}>{store.sharedLists.has(list.id) ? t("sharedWith") : t("share")}</button>
       {#if store.isOwner(list.id)}<button class="btn sm danger" onclick={del}>{t("deleteList")}</button>{/if}
     </div>
   {:else if store.view.kind === "tag" && !store.searching}
@@ -100,7 +102,18 @@
       {#if smart === "today" && (i === 0 || isLate(r.task.remindDate) !== isLate(rows[i - 1]!.task.remindDate))}<h2 class="grp" class:late={isLate(r.task.remindDate)}>{isLate(r.task.remindDate) ? t("overdue") : t("today")}</h2>{/if}
       <TaskRow task={r.task} depth={r.depth} showList={store.flat} reorder={!store.flat} />
     {/each}
-    {#if rows.length === 0 && store.lists.length > 0}<p class="hint">{store.searching ? t("noResults") : t("empty")}</p>{/if}
+    {#if smart === "done"}
+      {#each store.archive as x (x.id)}
+        {#if month(x.completedAt) !== month((store.archive[store.archive.indexOf(x) - 1] ?? rows.at(-1)?.task)?.completedAt ?? null)}<h2 class="grp">{month(x.completedAt)}</h2>{/if}
+        <div class="old"><span class="chk"><Icon name="check" size={14} /></span>
+          <span class="otitle">{x.title}<span class="ometa">{store.lists.find((l) => l.id === x.listId)?.name ?? ""} · {t("doneOn", fmt({ day: "numeric", month: "numeric", year: "numeric" }, new Date(x.completedAt ?? 0)))}</span></span></div>
+      {/each}
+      {#if store.archiveMore}
+        <button class="btn more" onclick={() => void store.loadArchive()}>{t("olderDone")}</button>
+        <p class="hint">{t("olderHint")}</p>
+      {/if}
+    {/if}
+    {#if rows.length === 0 && store.archive.length === 0 && store.lists.length > 0}<p class="hint">{store.searching ? t("noResults") : t("empty")}</p>{/if}
   </div>
 
   {#if canAdd}
@@ -109,7 +122,7 @@
     {:else}
       <form class="quick" onsubmit={add}>
         <Icon name="plus" />
-        <input data-add bind:value={title} placeholder={t("addTask")} aria-label={t("addTask")} maxlength="1000" />
+        <input data-add bind:value={title} placeholder={t("addTaskHint")} aria-label={t("addTask")} maxlength="1000" />
         {#if smart}
           <select value={targetId} onchange={(e) => (target = e.currentTarget.value)} aria-label={t("chooseList")}>
             {#each store.lists as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
@@ -117,6 +130,7 @@
         {/if}
         <kbd aria-hidden="true">N</kbd>
       </form>
+      <p class="hint">{t("smartHint")}</p>
     {/if}
   {/if}
 </section>
@@ -140,6 +154,11 @@
   .swatch.sel{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--c)}
   .grp{font-size:13px;font-weight:700;color:var(--muted);margin:18px 0 4px;padding-bottom:6px;border-bottom:1px solid var(--line)}
   .grp.late{color:var(--red)}
+  .old{display:flex;gap:12px;align-items:flex-start;padding:10px 8px;border-bottom:1px solid var(--line);color:var(--muted)}
+  .old .chk{width:24px;height:24px;border-radius:50%;background:var(--muted);display:grid;place-items:center;color:#fff;flex:none;margin-top:1px;opacity:.6}
+  .otitle{display:grid;gap:3px;font-size:16px;text-decoration:line-through}
+  .ometa{font-size:13px;text-decoration:none}
+  .more{justify-self:start;margin-top:12px}
   .seg{display:inline-flex;gap:2px;background:var(--fill);border-radius:10px;padding:2px;align-self:flex-start;margin:8px 0}
   .seg button{padding:5px 12px;border-radius:8px;font-weight:600;font-size:13px}
   .seg .on{background:var(--bg);box-shadow:0 0 0 1px var(--line)}
@@ -149,4 +168,5 @@
   .quick select{border:0;background:var(--bg);font-size:13px;padding:4px 8px}
   .quick kbd{font:inherit;font-size:11px;background:var(--bg);border-radius:5px;padding:1px 6px;border:1px solid var(--line)}
   .quick input:focus ~ kbd{display:none}
+  @media (max-width:760px){.quick kbd{display:none}}
 </style>

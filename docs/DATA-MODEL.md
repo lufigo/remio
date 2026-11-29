@@ -81,13 +81,14 @@ Pozn.: e-mail se neukládá, dokud ho nepotřebuje funkce (pozvánky podle jmén
 
 Čas je schválně rozdělen na datum a čas bez pásma, aby „12:00 je vždy 12:00“ (D-009). Na zařízení se z toho skládá lokální okamžik.
 
-`repeat_rule` (návrh):
+`repeat_rule` (formát potvrzený webem, `web/src/lib/recurrence.ts`, vzor pro Swift a Kotlin):
 ```json
 { "freq": "day|week|month|year", "interval": 1, "weekdays": [1,3], "monthday": 30,
   "mode": "schedule|completion",
   "end": { "type": "never|date|count", "date": "2028-01-01", "count": 10 } }
 ```
-Alternativa: řetězec RRULE (RFC 5545) a `mode` zvlášť. Vlastní JSON je jednodušší na Swiftu a Kotlinu, RRULE by usnadnil export do kalendářů. Doporučuji JSON.
+Pravidla formátu: `weekdays` jsou ISO čísla (1 = pondělí až 7 = neděle) a smí být jen u `week`, `monthday` jen u `month`. `end.count` je počet výskytů, které ještě zbývají, včetně aktuálního (splněním posledního, `count` 1, úkol končí). `mode` `schedule` počítá další výskyt z původního termínu, `completion` od okamžiku splnění. Klient, který pravidlu nerozumí, úkol neposouvá a ukáže chybu.
+Alternativa RRULE (RFC 5545) byla zamítnuta: vlastní JSON je jednodušší na Swiftu a Kotlinu.
 
 ### `task_tags`
 `id`, `task_id`, `tag_id`, `list_id` + společná pole. Samostatný záznam s tombstonem, aby se přidání a odebrání značek slučovalo (viz SYNC.md). Unikátní (`task_id`, `tag_id`) mezi nesmazanými.
