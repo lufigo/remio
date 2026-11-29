@@ -348,3 +348,12 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Rozhodnutí:** Web rozpoznává z napsaného řádku datum (dnes, zítra, pozítří, dny v týdnu, `d.m.`, ISO, „za N dní“), čas (`v 12`, `12:30`, `5pm`), opakování (každý den až rok, „každé 2 týdny“, denně a spol.), `#značky` a priority `!` až `!!!`, česky i anglicky. Cokoli nerozpoznané zůstane v názvu. Den v týdnu znamená nejbližší po dnešku, `d.m.` v minulosti znamená příští rok.
 - **Alternativy:** Čekat na v1.1 se třemi implementacemi najednou.
 - **Důsledky:** `web/src/lib/smart.ts` a `web/test/smart.test.ts` jsou referenční implementace a sdílené testovací vektory pro Swift a Kotlin. Vyřízené starší než 90 dní jdou přes `GET /archive` (D-024), na webu jen ke čtení.
+
+## D-044 – Release image na ghcr.io, jen na tag a po souhlasu
+- **Datum:** 2026-11-29
+- **Stav:** Platné
+- **Kontext:** Repo je veřejné a patří organizaci, GitHub Actions a ghcr jsou pro veřejná repa zdarma. Dřívější rozhodnutí „žádné CI na GitHubu“ (commit `bfb493a`) platilo pro soukromé repo.
+- **Rozhodnutí:** Workflow `.github/workflows/image.yml` běží jen při pushi tagu `v*`. Nejdřív pustí typecheck a testy (včetně Postgres), potom postaví image `linux/amd64` a pushne ho do `ghcr.io/lufigo/remio` (tagy verze, `major.minor`, `latest`). `arm64` se staví ručně na Macu. Tag a tím nový build vznikne jen po výslovném souhlasu majitele, vždy se ptát.
+- **Alternativy:** Build při každém pushi na `main` (zavrženo, zbytečné buildy a riziko neúmyslného vydání), arm64 na hostovaném runneru.
+- **Důsledky:** Server nasazuje `docker compose pull && up -d` místo buildu ze zdrojáků. Nic placeného: žádné větší runnery, jen standardní `ubuntu-24.04`. `docker-compose.yml` má `image:` s `REMIO_TAG`, lokálně dál `up --build`.
+

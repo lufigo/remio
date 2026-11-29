@@ -45,7 +45,7 @@
 ### Důležité věci
 - Rozsah v1 je velký (sdílení, přiřazování, přirozený jazyk, widgety, share extension). Při plánování rozdělit na etapy.
 - iOS má limit 64 lokálních notifikací, klient plánuje jen okno nejbližších (server push jako záloha).
-- Repo je git (větev main), na GitHubu `lufigo/remio`. Design je exportovaný do `design/artifact/`. Testy a build se pouští jen lokálně v dockeru, žádné CI na GitHubu.
+- Repo je git (větev main), na GitHubu `lufigo/remio`. Design je exportovaný do `design/artifact/`. Lokálně se testy a build pouští v dockeru, na GitHubu jen release workflow na tag `v*` (testy a image `amd64` do ghcr.io, D-044). Tag nikdy nevytvářej bez výslovného souhlasu majitele.
 - Rizika: spolehlivost připomínek (iOS 64 slotů, tichý push, Android baterie), sync ve třech jazycích (sdílené testovací vektory), auto-založení účtů z PocketID a první přihlášený jako admin.
 - Import z Apple Reminders zatím mimo plán (rozhodnout později).
 - Design je v artefaktu [remio – návrh](https://claude.ai/artifact/G7u6CY93djfNkSDHm5bFKc) (stránky Android a Web, soubory v scratchpadu session, nejsou v repu). Soubor `design/index.html` je jen původní prototyp webu.
@@ -70,6 +70,7 @@
 - D-041 – Web: Svelte 5 + Vite + TypeScript
 - D-040 – iPad primární pro vzhled a rozložení, pořadí klientů dle D-019
 - D-037 – Plný resync nevzkřísí smazané záznamy
+- D-044 – Release image na ghcr.io jen na tag a po souhlasu
 - D-042 – Smazání jde přes koš (skutečná obnova), konečné až po 30 dnech
 - D-038 – NLP, widgety, share extension a přílohy do v1.1
 - D-039 – Požádat o Critical Alerts včas
