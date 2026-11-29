@@ -6,30 +6,30 @@ body{margin:0;font:0.9375rem/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",
 h1,h2,p{margin:0}
 button,input,select,textarea{font:inherit;color:inherit}
 button{background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
-input,select,textarea{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:var(--bg);min-width:0}
+input,select,textarea{border:1px solid var(--line);border-radius:9px;padding:0.5rem 0.625rem;background:var(--bg);min-width:0}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 input:focus-visible,textarea:focus-visible,select:focus-visible{outline:none} /* text fields show no focus ring, the caret is enough */
-.app{display:grid;grid-template-columns:280px minmax(0,1fr);height:100%}
-.app.withDetail{grid-template-columns:280px minmax(0,1fr) 380px}
-.toast{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:24px;background:rgba(28,28,30,.82);backdrop-filter:blur(20px) saturate(180%);color:#fff;border:1px solid rgba(255,255,255,.14);padding:10px 16px;border-radius:12px;max-width:min(520px,90vw);z-index:10;display:flex;align-items:center;gap:16px}
-.toast .undo{color:#4da3ff;font-weight:600;margin:-4px -8px -4px 0;padding:4px 8px;border-radius:8px}
+.app{display:grid;grid-template-columns:17.5rem minmax(0,1fr);height:100%}
+.app.withDetail{grid-template-columns:17.5rem minmax(0,1fr) 23.75rem}
+.toast{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:24px;background:rgba(28,28,30,.82);backdrop-filter:blur(20px) saturate(180%);color:#fff;border:1px solid rgba(255,255,255,.14);padding:0.625rem 1rem;border-radius:12px;max-width:min(32.5rem,90vw);z-index:10;display:flex;align-items:center;gap:1rem}
+.toast .undo{color:#4da3ff;font-weight:600;margin:-0.25rem -0.5rem -0.25rem 0;padding:0.25rem 0.5rem;border-radius:8px}
 .toast .undo:active{transform:scale(.96)}
-.banner{position:fixed;top:12px;left:0;right:0;margin:0 auto;width:fit-content;max-width:min(560px,92vw);z-index:9;background:var(--bg);border:1px solid var(--red);color:var(--red);padding:8px 8px 8px 16px;border-radius:12px;display:flex;align-items:center;gap:12px;font-weight:600}
-.btn{display:inline-block;padding:7px 13px;border-radius:9px;background:var(--fill);font-weight:600;white-space:nowrap}
+.banner{position:fixed;top:12px;left:0;right:0;margin:0 auto;width:fit-content;max-width:min(35rem,92vw);z-index:9;background:var(--bg);border:1px solid var(--red);color:var(--red);padding:0.5rem 0.5rem 0.5rem 1rem;border-radius:12px;display:flex;align-items:center;gap:0.75rem;font-weight:600}
+.btn{display:inline-block;padding:0.4375rem 0.8125rem;border-radius:9px;background:var(--fill);font-weight:600;white-space:nowrap}
 .btn.primary{background:var(--accent);color:#fff}
 .btn.danger{color:var(--red)}
-.btn.sm{padding:4px 12px;font-size:0.8125rem}
+.btn.sm{padding:0.25rem 0.75rem;font-size:0.8125rem}
 .logo{width:24px;height:24px;border-radius:7px;background:linear-gradient(145deg,#4da3ff,#0a6cff);display:inline-grid;place-items:center;color:#fff;flex:none}
 .logo .i{stroke-width:2.6}
 .av{width:28px;height:28px;border-radius:50%;background:var(--c,#d1d1d6);color:#fff;font-size:0.75rem;font-weight:700;display:inline-grid;place-items:center;flex:none}
 .av.sm{width:20px;height:20px;font-size:0.625rem}
-@media (max-width:1000px){.app.withDetail{grid-template-columns:240px minmax(0,1fr)}}
+@media (max-width:1000px){.app.withDetail{grid-template-columns:15rem minmax(0,1fr)}}
 .menu,.navback{display:none}
 @media (max-width:760px){
   .app,.app.withDetail{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr)}
   .menu{display:block;position:fixed;top:8px;left:8px;z-index:7;width:40px;height:40px;border-radius:10px;background:var(--fill);display:grid;place-items:center}
   .navback{display:block;position:fixed;inset:0;z-index:7;background:rgba(0,0,0,.4);transition:opacity 220ms var(--ease-out)}
-  .main{padding-top:56px!important}
+  .main{padding-top:3.5rem!important}
 }
 /* motion: entries use @starting-style (no JS), exits are instant; transitions retarget if triggered again */
 .btn{transition:background-color 140ms ease,transform 120ms var(--ease-out)}

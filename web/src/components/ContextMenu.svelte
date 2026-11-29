@@ -50,16 +50,16 @@
 
 <style>
   .ctx:focus{outline:none}
-  .ctx{position:fixed;z-index:30;min-width:220px;padding:6px;border-radius:14px;background:color-mix(in srgb,var(--bg) 80%,transparent);backdrop-filter:blur(20px) saturate(180%);border:1px solid var(--line);box-shadow:0 10px 32px rgba(0,0,0,.18),0 2px 6px rgba(0,0,0,.08);display:grid;gap:1px;
+  .ctx{position:fixed;z-index:30;min-width:13.75rem;padding:0.375rem;border-radius:14px;background:color-mix(in srgb,var(--bg) 80%,transparent);backdrop-filter:blur(20px) saturate(180%);border:1px solid var(--line);box-shadow:0 10px 32px rgba(0,0,0,.18),0 2px 6px rgba(0,0,0,.08);display:grid;gap:1px;
     transition:opacity 125ms var(--ease-out),transform 125ms var(--ease-out)}
   @starting-style{.ctx{opacity:0;transform:scale(.96)}}
-  button{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;font-size:0.875rem;text-align:left;width:100%}
+  button{display:flex;align-items:center;gap:0.625rem;padding:0.5rem 0.625rem;border-radius:9px;font-size:0.875rem;text-align:left;width:100%}
   button :global(.i){color:var(--muted)}
   button:disabled{opacity:.4;cursor:default}
   button.danger,button.danger :global(.i){color:var(--red)}
   @media (hover:hover) and (pointer:fine){button:not(:disabled):hover{background:var(--fill)}}
   button:focus-visible{background:var(--fill);outline:none}
-  hr{border:0;border-top:1px solid var(--line);margin:4px 6px}
+  hr{border:0;border-top:1px solid var(--line);margin:0.25rem 0.375rem}
   @media (prefers-reduced-motion:reduce){@starting-style{.ctx{transform:none}}}
   @media (prefers-reduced-transparency:reduce){.ctx{background:var(--bg);backdrop-filter:none}}
 </style>

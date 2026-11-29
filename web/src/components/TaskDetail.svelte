@@ -137,26 +137,26 @@
 </aside>
 
 <style>
-  .detail{border-left:1px solid var(--line);background:var(--side);padding:16px 16px 28px;display:flex;flex-direction:column;overflow:auto;min-height:0}
+  .detail{border-left:1px solid var(--line);background:var(--side);padding:1rem 1rem 1.75rem;display:flex;flex-direction:column;overflow:auto;min-height:0}
   .detail > :global(*){flex:none}
-  .top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;font-size:0.8125rem}
+  .top{display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.75rem;font-size:0.8125rem}
   .muted{color:var(--muted)}
-  .d-title{background:var(--bg);border-radius:18px;padding:14px 16px}
+  .d-title{background:var(--bg);border-radius:18px;padding:0.875rem 1rem}
   .d-title input,.d-title textarea{border:0;background:none;width:100%;padding:0;border-radius:0}
-  .t1{font-size:1.3125rem;font-weight:700;letter-spacing:-.02em;padding-bottom:10px!important;border-bottom:1px solid var(--line)!important}
-  .t2{font-size:0.875rem;margin-top:10px;color:var(--ink);resize:vertical}
-  .gl{font-size:0.75rem;font-weight:600;color:var(--muted);margin:16px 8px 6px}
+  .t1{font-size:1.3125rem;font-weight:700;letter-spacing:-.02em;padding-bottom:0.625rem!important;border-bottom:1px solid var(--line)!important}
+  .t2{font-size:0.875rem;margin-top:0.625rem;color:var(--ink);resize:vertical}
+  .gl{font-size:0.75rem;font-weight:600;color:var(--muted);margin:1rem 0.5rem 0.375rem}
   .grp{background:var(--bg);border-radius:18px;overflow:hidden}
-  .fld{display:flex;align-items:center;gap:12px;padding:11px 16px;min-height:50px;font-size:0.9375rem;width:100%}
+  .fld{display:flex;align-items:center;gap:0.75rem;padding:0.6875rem 1rem;min-height:50px;font-size:0.9375rem;width:100%}
   .fld+.fld,.grp > :global(* + .fld),.grp > :global(.rep + .fld){border-top:1px solid var(--line)}
   .fld :global(.i){color:var(--muted)}
   .l{display:flex;flex-direction:column}
   .s2{font-size:0.75rem;color:var(--accent);margin-top:1px}
-  .v{margin-left:auto;color:var(--muted);display:flex;align-items:center;gap:8px;font-size:0.875rem;text-align:right}
+  .v{margin-left:auto;color:var(--muted);display:flex;align-items:center;gap:0.5rem;font-size:0.875rem;text-align:right}
   .v.wrap{flex-wrap:wrap;justify-content:flex-end}
   select.v,.v input[type=date],.v input[type=time]{border:0;background:none;padding:0;color:var(--muted);font-size:0.875rem;text-align:right;width:auto;min-width:0;cursor:pointer}
   .dot{width:12px;height:12px;border-radius:50%;flex:none}
-  .note{font-size:0.75rem;color:var(--muted);margin:6px 10px 0;line-height:1.4}
+  .note{font-size:0.75rem;color:var(--muted);margin:0.375rem 0.625rem 0;line-height:1.4}
   /* switch: a real checkbox, so keyboard and screen readers keep working */
   .sw{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:99px;background:var(--fill);position:relative;flex:none;padding:0;border:0;cursor:pointer;transition:background-color 180ms var(--ease-out)}
   .sw::after{content:"";position:absolute;left:2px;top:2px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform 180ms var(--ease-out)}
@@ -166,8 +166,8 @@
   .tagsrow{align-items:flex-start}
   .tagsrow .v form{display:contents}
   .tagsrow input{border:0;background:none;padding:0;width:96px;font-size:0.875rem;text-align:right}
-  .chip{background:var(--fill);border-radius:99px;padding:2px 4px 2px 10px;font-size:0.8125rem;font-weight:600;color:var(--accent);display:inline-flex;gap:4px}
-  .sub-row{display:flex;align-items:center;gap:10px;padding:9px 16px;font-size:0.875rem}
+  .chip{background:var(--fill);border-radius:99px;padding:2px 0.25rem 2px 0.625rem;font-size:0.8125rem;font-weight:600;color:var(--accent);display:inline-flex;gap:0.25rem}
+  .sub-row{display:flex;align-items:center;gap:0.625rem;padding:0.5625rem 1rem;font-size:0.875rem}
   .sub-row+.sub-row{border-top:1px solid var(--line)}
   .sub-row input[type=checkbox]{padding:0}
   .sub-row .done{color:var(--muted);text-decoration:line-through}
@@ -176,10 +176,10 @@
   .fname{flex:1;min-width:0;overflow-wrap:anywhere;color:var(--accent);text-align:left}
   .fname i{color:var(--muted);font-style:normal}
   .size{color:var(--muted);font-size:0.8125rem}
-  .x{color:var(--muted);padding:0 4px}
+  .x{color:var(--muted);padding:0 0.25rem}
   .addfile{color:var(--accent);text-align:left}
   .addfile :global(.i){color:var(--accent)}
-  .del{align-self:flex-start;margin-top:20px}
+  .del{align-self:flex-start;margin-top:1.25rem}
   @media (prefers-reduced-motion:reduce){.sw,.sw::after{transition:none}}
   @media (max-width:760px){.detail{position:fixed;inset:0;z-index:5}}
 </style>

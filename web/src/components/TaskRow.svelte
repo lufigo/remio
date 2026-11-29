@@ -58,22 +58,22 @@
 </div>
 
 <style>
-  .row{display:flex;gap:12px;align-items:flex-start;padding:10px 8px;border-bottom:1px solid var(--line);border-radius:10px}
+  .row{display:flex;gap:0.75rem;align-items:flex-start;padding:0.625rem 0.5rem;border-bottom:1px solid var(--line);border-radius:10px}
   .row.dragging{opacity:.5}
   .row.over-top{box-shadow:0 -2px 0 var(--accent)}
   .row.over-bottom{box-shadow:0 2px 0 var(--accent)}
-  .row.sub{margin-left:30px}
+  .row.sub{margin-left:1.875rem}
   .row.sel{background:var(--sel)}
   @media (hover:hover) and (pointer:fine){.row:not(.sel):hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}}
   .check{width:24px;height:24px;border-radius:50%;border:1.8px solid var(--check);flex:none;margin-top:1px;display:grid;place-items:center;color:#fff;transition:background-color 140ms ease,border-color 140ms ease,transform 120ms var(--ease-out)}
   .done .check{background:var(--c);border-color:var(--c)}
   .check :global(.i){stroke-width:3}
-  .body{flex:1;min-width:0;display:grid;gap:3px}
+  .body{flex:1;min-width:0;display:grid;gap:0.1875rem}
   .title{font-size:1rem;line-height:1.3;overflow-wrap:anywhere;transition:color 160ms ease}
   .done .title{color:var(--muted);text-decoration:line-through}
-  .prio{color:var(--accent);margin-right:6px}
-  .meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:0.8125rem;color:var(--muted)}
-  .meta span{display:inline-flex;align-items:center;gap:4px}
+  .prio{color:var(--accent);margin-right:0.375rem}
+  .meta{display:flex;flex-wrap:wrap;align-items:center;gap:0.25rem 0.625rem;font-size:0.8125rem;color:var(--muted)}
+  .meta span{display:inline-flex;align-items:center;gap:0.25rem}
   .late{color:var(--red)}
   .urg{color:var(--pink);font-weight:600}
   .tag{color:var(--accent);font-weight:600}

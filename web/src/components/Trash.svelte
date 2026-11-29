@@ -37,12 +37,12 @@
 </section>
 
 <style>
-  .main{padding:26px 32px;overflow:auto;min-height:0;display:flex;flex-direction:column;gap:12px}
-  h1{font-size:2.125rem;font-weight:800;letter-spacing:-.03em;margin-top:8px}
-  h2{font-size:0.8125rem;font-weight:700;color:var(--muted);margin-top:12px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+  .main{padding:1.625rem 2rem;overflow:auto;min-height:0;display:flex;flex-direction:column;gap:0.75rem}
+  h1{font-size:2.125rem;font-weight:800;letter-spacing:-.03em;margin-top:0.5rem}
+  h2{font-size:0.8125rem;font-weight:700;color:var(--muted);margin-top:0.75rem;padding-bottom:0.375rem;border-bottom:1px solid var(--line)}
   .hint{color:var(--muted)}
   ul{list-style:none;margin:0;padding:0;display:grid}
-  li{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:10px 4px;border-bottom:1px solid var(--line)}
+  li{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:0.625rem 0.25rem;border-bottom:1px solid var(--line)}
   .what{display:grid;gap:2px;min-width:0}
   .title{overflow-wrap:anywhere}
   .meta{color:var(--muted);font-size:0.8125rem}

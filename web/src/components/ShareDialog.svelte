@@ -64,23 +64,23 @@
 {/if}
 
 <style>
-  .detail{border-left:1px solid var(--line);background:var(--side);padding:16px 16px 28px;display:flex;flex-direction:column;overflow:auto;min-height:0}
+  .detail{border-left:1px solid var(--line);background:var(--side);padding:1rem 1rem 1.75rem;display:flex;flex-direction:column;overflow:auto;min-height:0}
   .detail > :global(*){flex:none}
-  .top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;font-size:0.8125rem}
+  .top{display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.75rem;font-size:0.8125rem}
   .muted{color:var(--muted)}
-  .d-title{background:var(--bg);border-radius:18px;padding:14px 16px}
-  .t1{font-size:1.3125rem;font-weight:700;letter-spacing:-.02em;padding-bottom:10px;border-bottom:1px solid var(--line)}
-  .t2{font-size:0.875rem;margin-top:10px}
-  .gl{font-size:0.75rem;font-weight:600;color:var(--muted);margin:16px 8px 6px}
+  .d-title{background:var(--bg);border-radius:18px;padding:0.875rem 1rem}
+  .t1{font-size:1.3125rem;font-weight:700;letter-spacing:-.02em;padding-bottom:0.625rem;border-bottom:1px solid var(--line)}
+  .t2{font-size:0.875rem;margin-top:0.625rem}
+  .gl{font-size:0.75rem;font-weight:600;color:var(--muted);margin:1rem 0.5rem 0.375rem}
   .grp{background:var(--bg);border-radius:18px;overflow:hidden}
-  .fld{display:flex;align-items:center;gap:12px;padding:11px 16px;min-height:50px;font-size:0.9375rem}
+  .fld{display:flex;align-items:center;gap:0.75rem;padding:0.6875rem 1rem;min-height:50px;font-size:0.9375rem}
   .fld+.fld{border-top:1px solid var(--line)}
   .fld :global(.i){color:var(--muted)}
   .l{display:flex;flex-direction:column}
   .s2{font-size:0.75rem;color:var(--muted)}
   .v{margin-left:auto}
   .plain{border:0;background:none;padding:0;flex:1}
-  .note{font-size:0.75rem;color:var(--muted);margin:6px 10px 0;line-height:1.4}
-  .leave{align-self:flex-start;margin-top:20px}
+  .note{font-size:0.75rem;color:var(--muted);margin:0.375rem 0.625rem 0;line-height:1.4}
+  .leave{align-self:flex-start;margin-top:1.25rem}
   @media (max-width:760px){.detail{position:fixed;inset:0;z-index:5}}
 </style>
