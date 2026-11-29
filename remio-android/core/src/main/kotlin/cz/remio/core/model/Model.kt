@@ -13,6 +13,7 @@ data class Task(
     val id: String, val listId: String, val title: String, val notes: String,
     val remindDate: String?, val remindTime: String?, val urgent: Boolean, val flagged: Boolean, val priority: Int,
     val completedAt: String?, val position: String, val parentId: String?, val recurring: Boolean, val rule: RepeatRule?, val assigneeId: String?,
+    val createdBy: String? = null, val earlyOffsetMin: Int? = null,
 )
 
 enum class Smart { TODAY, SCHEDULED, ALL, URGENT, DONE }
@@ -28,7 +29,7 @@ fun Rec.toTask() = Task(
     urgent = (v("urgent") as? JsonPrimitive)?.booleanOrNull == true, flagged = (v("flagged") as? JsonPrimitive)?.booleanOrNull == true,
     priority = (v("priority") as? JsonPrimitive)?.intOrNull ?: 0,
     completedAt = str("completed_at"), position = str("position") ?: "", parentId = str("parent_id"),
-    recurring = v("repeat_rule") != null, rule = RepeatRule.parse(v("repeat_rule")), assigneeId = str("assignee_id"),
+    recurring = v("repeat_rule") != null, rule = RepeatRule.parse(v("repeat_rule")), assigneeId = str("assignee_id"), createdBy = str("created_by"), earlyOffsetMin = (v("early_offset_min") as? JsonPrimitive)?.intOrNull,
 )
 
 /** Smart lists are computed on the client from local data (DATA-MODEL.md). Subtasks are shown under their parent, not here. */

@@ -8,10 +8,10 @@ import cz.remio.android.auth.SessionManager
 import cz.remio.core.model.Smart
 import cz.remio.core.model.Task
 import cz.remio.core.model.TaskList
-import cz.remio.core.model.advance
 import cz.remio.core.model.inSmart
 import cz.remio.core.model.toList
 import cz.remio.core.model.toTask
+import cz.remio.core.model.toggleDoneEdits
 import cz.remio.core.sync.Edit
 import cz.remio.core.sync.Entities
 import cz.remio.core.sync.FractionalIndex
@@ -32,7 +32,6 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
-import java.time.Instant
 import java.time.LocalDate
 import javax.inject.Inject
 
@@ -40,7 +39,7 @@ data class Data(val lists: List<TaskList>, val tasks: List<Task>, val today: Str
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class MainViewModel @Inject constructor(private val session: SessionManager) : ViewModel() {
+class MainViewModel @Inject constructor(private val session: SessionManager, val scheduler: cz.remio.android.reminders.ReminderScheduler) : ViewModel() {
     val auth: StateFlow<Auth> = session.auth
 
     private val loggedIn = session.auth.map { it as? Auth.LoggedIn }
@@ -71,6 +70,10 @@ class MainViewModel @Inject constructor(private val session: SessionManager) : V
     }
     fun signOut() = viewModelScope.launch { session.signOut() }
     fun reLogin() = session.expire()
+
+    fun testReminder(urgent: Boolean) = scheduler.set(
+        cz.remio.core.model.Reminder("test:${System.currentTimeMillis()}", cz.remio.android.reminders.ReminderReceiver.TEST_TASK, cz.remio.core.model.ReminderKind.DUE, System.currentTimeMillis() + 10_000, urgent, "remio test"),
+    )
 
     // sync: on open, by hand and after edits
     fun sync() { (session.auth.value as? Auth.LoggedIn)?.let { a -> viewModelScope.launch { a.repo.sync() } } }
@@ -103,19 +106,9 @@ class MainViewModel @Inject constructor(private val session: SessionManager) : V
     fun setDate(t: Task, date: String?) = setFields(t, mapOf("remind_date" to str(date)) + if (date == null) mapOf("remind_time" to JsonNull) else emptyMap())
     fun setTime(t: Task, time: String?) = setFields(t, mapOf("remind_time" to str(time)))
 
-    /** SYNC.md: a recurring task gets a completion record for the occurrence plus the move to the next date, in one batch. */
     fun toggleDone(t: Task) {
         val d = data.value ?: return
-        if (t.completedAt != null) { setFields(t, mapOf("completed_at" to JsonNull, "completed_by" to JsonNull)); return }
-        val done = mapOf("completed_at" to JsonPrimitive(Instant.now().toString()), "completed_by" to JsonPrimitive(d.userId))
-        val rule = t.rule
-        if (t.recurring && rule != null) {
-            val next = advance(rule, t.remindDate, d.today)
-            edit(
-                Edit(Entities.COMPLETION, Uuid7.generate(), t.listId, mapOf("task_id" to JsonPrimitive(t.id), "occurrence_date" to JsonPrimitive(t.remindDate ?: d.today)) + done),
-                Edit(Entities.TASK, t.id, t.listId, if (next != null) mapOf("remind_date" to JsonPrimitive(next.date), "repeat_rule" to next.rule.toJson()) else done),
-            )
-        } else setFields(t, done)
+        edit(*toggleDoneEdits(t, d.userId, d.today).toTypedArray())
     }
 
     /** Deleting goes to the trash (D-042) together with subtasks; [restoreTasks] is the Undo. Returns the ids to restore. */

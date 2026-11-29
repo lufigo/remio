@@ -40,7 +40,9 @@ fun RemioApp(vm: MainViewModel = hiltViewModel()) {
 /** Destinations are strings ("home", "smart:today", "list:<id>", "task:<id>") so the back stack survives rotation without custom savers. */
 @Composable
 private fun MainNav(vm: MainViewModel) {
-    var stack by rememberSaveable { mutableStateOf("home") }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val ui = remember { ctx.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE) }
+    var stack by rememberSaveable { mutableStateOf(if (ui.getBoolean("onboarded", false)) "home" else "home|reminders:onboarding") }
     val dests = stack.split("|")
     fun go(d: String) { stack = "$stack|$d" }
     fun back() { stack = dests.dropLast(1).joinToString("|") }
@@ -65,6 +67,7 @@ private fun MainNav(vm: MainViewModel) {
             val arg = d.substringAfter(":", "")
             when (kind) {
                 "home" -> HomeScreen(vm, onOpen = ::go)
+                "reminders" -> RemindersScreen(vm, arg == "onboarding") { ui.edit().putBoolean("onboarded", true).apply(); back() }
                 "task" -> DetailScreen(vm, arg, onBack = ::back, notify = notify)
                 else -> TasksScreen(vm, kind, arg, onBack = ::back, onOpen = ::go, notify = notify)
             }

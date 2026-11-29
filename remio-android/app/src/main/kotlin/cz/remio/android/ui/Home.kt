@@ -67,6 +67,7 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
                     Box {
                         IconButton({ menu = true }) { Ic(ic.dots, description = stringResource(R.string.more)) }
                         DropdownMenu(menu, { menu = false }) {
+                            DropdownMenuItem({ Text(stringResource(R.string.reminders_menu)) }, { menu = false; onOpen("reminders:") }, leadingIcon = { Ic(ic.bell) })
                             DropdownMenuItem({ Text(stringResource(R.string.sign_out)) }, { menu = false; vm.signOut() }, leadingIcon = { Ic(ic.logout) })
                         }
                     }

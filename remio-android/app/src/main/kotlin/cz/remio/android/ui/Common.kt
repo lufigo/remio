@@ -21,5 +21,5 @@ object ic {
     val cal = R.drawable.ic_calendar; val alarm = R.drawable.ic_alarm; val inbox = R.drawable.ic_inbox; val flag = R.drawable.ic_flag
     val list = R.drawable.ic_list; val user = R.drawable.ic_user; val users = R.drawable.ic_users; val repeat = R.drawable.ic_repeat
     val refresh = R.drawable.ic_refresh; val x = R.drawable.ic_x; val trash = R.drawable.ic_trash; val checks = R.drawable.ic_checks
-    val circleCheck = R.drawable.ic_circle_check; val logout = R.drawable.ic_logout; val chevron = R.drawable.ic_chevron_right
+    val bell = R.drawable.ic_bell; val battery = R.drawable.ic_battery; val circleCheck = R.drawable.ic_circle_check; val logout = R.drawable.ic_logout; val chevron = R.drawable.ic_chevron_right
 }
