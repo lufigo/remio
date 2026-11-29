@@ -5,6 +5,7 @@
     <string name="login_intro">remio runs on your own server. Enter its address and sign in with PocketID.</string>
     <string name="server_address">Server address</string>
     <string name="server_check">Check server</string>
+    <string name="server_found_nover">Server found · sign-in with PocketID</string>
     <string name="server_found">Server found · version %1$s · sign-in with PocketID</string>
     <string name="login_button">Sign in with PocketID</string>
     <string name="login_hint">A system browser opens. remio never sees your password.</string>
@@ -190,4 +191,73 @@
     <string name="crash_title">remio crashed last time</string>
     <string name="crash_text">Copy this text and send it with the bug report. It stays on this phone until you do.</string>
     <string name="crash_copy">Copy</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="tomorrow">Tomorrow</string>
+    <string name="every_day">Every day</string>
+    <string name="every_week">Every week</string>
+    <string name="every_month">Every month</string>
+    <string name="every_year">Every year</string>
+    <string name="repeat_end_none">Never</string>
+    <plurals name="every_n_days"><item quantity="one">Every %d day</item><item quantity="other">Every %d days</item></plurals>
+    <plurals name="every_n_weeks"><item quantity="one">Every %d week</item><item quantity="other">Every %d weeks</item></plurals>
+    <plurals name="every_n_months"><item quantity="one">Every %d month</item><item quantity="other">Every %d months</item></plurals>
+    <plurals name="every_n_years"><item quantity="one">Every %d year</item><item quantity="other">Every %d years</item></plurals>
+    <string name="search_tasks">Search tasks</string>
+    <string name="quick_hint">e.g. call the dentist tomorrow at 9 #health !!</string>
+    <string name="recognized">Recognized</string>
+    <string name="add">Add</string>
+    <string name="attach_later">Add the attachment in the task detail.</string>
+    <string name="flagged">Flagged</string>
+    <string name="reopen">Mark as not done</string>
+    <string name="edit">Edit</string>
+    <string name="offline_banner">Offline · %1$d pending changes</string>
+    <string name="done_on">Done %1$s</string>
+    <string name="archive_note">Completed tasks older than 90 days sync only on request. They open read-only.</string>
+    <string name="details">Details</string>
+    <string name="finish">Done</string>
+    <string name="date_and_time">Date and time</string>
+    <string name="urgent_note">An urgent reminder rings like an alarm, even in silent mode, until you confirm it.</string>
+    <string name="list">List</string>
+    <string name="delete_task">Delete task</string>
+    <string name="repeat_unsupported_short">Set elsewhere</string>
+    <string name="sync_section">Synchronization</string>
+    <string name="sync_auto">Sync automatically</string>
+    <string name="sync_auto_text">In the background and when another device changes something</string>
+    <string name="urgent_alarms">Urgent alarms</string>
+    <string name="allowed_alarm">Allowed · they break through silent mode</string>
+    <string name="not_allowed">Not allowed yet, tap to set up</string>
+    <string name="notify_assigned">Notify about assigned tasks</string>
+    <string name="reminders_diagnostics">Reminder diagnostics</string>
+    <plurals name="warnings"><item quantity="one">%d warning</item><item quantity="other">%d warnings</item></plurals>
+    <string name="server">Server</string>
+    <string name="trash_summary">%1$d items · deleted after 30 days</string>
+    <string name="look_and_language">Look and language</string>
+    <string name="theme">Theme</string>
+    <string name="theme_system">Follow the system</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="language">Language</string>
+    <string name="clear">Clear</string>
+    <string name="not_done">Open</string>
+    <string name="tag_filter">#tag</string>
+    <string name="not_done_count">Open · %1$d</string>
+    <string name="done_count">Completed · %1$d</string>
+    <string name="search_archive">Search the older archive too</string>
+    <string name="archive_note_short">Completed tasks older than 90 days live only on the server and are fetched on request.</string>
+    <string name="login_note">Your server address comes from whoever runs the instance. The connection is always encrypted (HTTPS), an address without https:// is refused.</string>
+    <string name="lists_header">Lists</string>
+    <string name="tasks">Tasks</string>
+    <string name="share_list">List sharing</string>
+    <plurals name="shared_with_n"><item quantity="one">Shared with %d other user</item><item quantity="other">Shared with %d other users</item></plurals>
+    <string name="not_shared">Not shared</string>
+    <string name="members">Members</string>
+    <string name="member_can_edit">Member · can edit</string>
+    <string name="invite">Invite</string>
+    <string name="invite_button">Invite</string>
+    <string name="pocketid_account">PocketID account</string>
+    <string name="invite_note">You can invite only users who have an account on this server. All members can add, edit and complete tasks and assign them.</string>
+    <string name="list_tags">List tags</string>
+    <string name="stop_sharing">Stop sharing</string>
+    <string name="stop_sharing_title">Stop sharing \"%1$s\"?</string>
+    <string name="stop_sharing_text">Everyone else loses access to the list and its tasks. You keep them and can invite people again.</string>
 </resources>

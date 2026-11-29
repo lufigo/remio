@@ -56,26 +56,31 @@ fun RemindersScreen(vm: MainViewModel, onboarding: Boolean, onDone: () -> Unit) 
             IconButton(onDone) { Ic(ic.back, description = stringResource(R.string.back)) }
             Text(stringResource(R.string.reminders), style = MaterialTheme.typography.titleLarge)
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             if (onboarding) {
-                Text(stringResource(R.string.reminders_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 32.dp))
-                Text(stringResource(R.string.reminders_intro), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
+                Text(stringResource(R.string.reminders_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 32.dp))
+                Text(stringResource(R.string.reminders_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 24.dp))
             } else Text(
                 stringResource(if (st.allGranted) R.string.reminders_ok else R.string.reminders_problem), style = MaterialTheme.typography.titleMedium,
-                color = if (st.allGranted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 16.dp),
+                color = if (st.allGranted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
             )
+            Grp {
             PermRow(ic.bell, R.string.perm_notifications, R.string.perm_notifications_text, st.notifications, MaterialTheme.colorScheme.primary,
                 if (Build.VERSION.SDK_INT >= 33) R.string.allow else R.string.open_settings) {
                 if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) else ctx.startActivity(Permissions.notificationsIntent(ctx))
             }
+            GrpDivider()
             PermRow(ic.cal, R.string.perm_exact, R.string.perm_exact_text, st.exactAlarms, MaterialTheme.colorScheme.primary, R.string.open_settings) { ctx.startActivity(Permissions.exactAlarmsIntent(ctx)) }
+            GrpDivider()
             PermRow(ic.alarm, R.string.perm_fullscreen, R.string.perm_fullscreen_text, st.fullScreen, UrgentColor, R.string.open_settings) { if (Build.VERSION.SDK_INT >= 34) ctx.startActivity(Permissions.fullScreenIntent(ctx)) }
+            GrpDivider()
             PermRow(ic.battery, R.string.perm_battery, R.string.perm_battery_text, st.unrestrictedBattery, Color(0xFFC46F00), R.string.open_settings) { ctx.startActivity(Permissions.batteryIntent()) }
+            }
             if (!onboarding) {
-                Text(stringResource(R.string.scheduled_on_device), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 24.dp))
-                Text(stringResource(R.string.scheduled_count, scheduled), modifier = Modifier.padding(vertical = 8.dp))
-                FilledTonalButton({ vm.testReminder(false) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.send_test)) }
-                FilledTonalButton({ vm.testReminder(true) }, Modifier.fillMaxWidth().padding(top = 8.dp)) { Text(stringResource(R.string.send_test) + " · " + stringResource(R.string.urgent)) }
+                SectionLabel(stringResource(R.string.scheduled_on_device))
+                Text(stringResource(R.string.scheduled_count, scheduled), modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                FilledTonalButton({ vm.testReminder(false) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { Text(stringResource(R.string.send_test)) }
+                FilledTonalButton({ vm.testReminder(true) }, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp)) { Text(stringResource(R.string.send_test) + " · " + stringResource(R.string.urgent)) }
             }
         }
         if (onboarding) Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -88,7 +93,7 @@ fun RemindersScreen(vm: MainViewModel, onboarding: Boolean, onDone: () -> Unit) 
 
 @Composable
 private fun PermRow(icon: Int, title: Int, text: Int, granted: Boolean, color: Color, action: Int, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.Top) {
+    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.Top) {
         Box(Modifier.size(40.dp).clip(CircleShape).background(color), Alignment.Center) { Ic(icon, tint = Color.White, size = 20.dp) }
         Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
             Text(stringResource(title), style = MaterialTheme.typography.titleMedium)

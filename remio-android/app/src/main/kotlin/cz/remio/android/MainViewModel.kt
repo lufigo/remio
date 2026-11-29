@@ -93,19 +93,26 @@ class MainViewModel @Inject constructor(
     // login
     val probe = MutableStateFlow<Result<ServerProbe>?>(null)
     val loginError = MutableStateFlow<Int?>(null)
+    /** Technical reason shown under the login error so a failure can be reported. */
+    val loginDetail = MutableStateFlow<String?>(null)
     var pendingRequest: net.openid.appauth.AuthorizationRequest? = null
 
     fun checkServer(input: String) = viewModelScope.launch { probe.value = null; probe.value = session.probe(input) }
     fun prepareLogin(p: ServerProbe, then: (net.openid.appauth.AuthorizationRequest) -> Unit) = viewModelScope.launch {
-        loginError.value = null
-        runCatching { session.authRequest(p) }.onSuccess { pendingRequest = it; then(it) }.onFailure { loginError.value = R.string.err_unreachable }
+        loginError.value = null; loginDetail.value = null
+        runCatching { session.authRequest(p) }.onSuccess { pendingRequest = it; then(it) }.onFailure { loginError.value = R.string.err_unreachable; loginDetail.value = "discovery: " + it.toString() }
     }
     fun loginResult(serverUrl: String, code: String?, denied: Boolean) = viewModelScope.launch {
         val verifier = pendingRequest?.codeVerifier
-        if (code == null || verifier == null) { loginError.value = if (denied) R.string.err_denied else R.string.err_login; return@launch }
-        session.completeLogin(serverUrl, code, verifier).onFailure { loginError.value = R.string.err_login }.onSuccess { sync() }
+        if (code == null || verifier == null) { loginError.value = if (denied) R.string.err_denied else R.string.err_login; loginDetail.value = "code=" + (code != null) + " verifier=" + (verifier != null) + " denied=" + denied; return@launch }
+        session.completeLogin(serverUrl, code, verifier).onFailure { loginError.value = R.string.err_login; loginDetail.value = "exchange: " + it.toString().take(300) }.onSuccess { sync() }
     }
     /** The all-day time is also sent to the server so the other devices plan the same moment. */
+    fun setNotifyAssigned(on: Boolean) {
+        settings.setNotifyAssigned(on)
+        (session.auth.value as? Auth.LoggedIn)?.let { a -> viewModelScope.launch { runCatching { a.api.patchPrefs(cz.remio.core.net.Prefs(notifyAssigned = on)) } } }
+    }
+
     fun setAllDayTime(time: String) {
         settings.setAllDayTime(time)
         (session.auth.value as? Auth.LoggedIn)?.let { a -> viewModelScope.launch { runCatching { a.api.patchPrefs(cz.remio.core.net.Prefs(allDayTime = time)) } } }
@@ -114,6 +121,7 @@ class MainViewModel @Inject constructor(
     /** Foreground live sync: the server hints over SSE that something changed, then we pull (SYNC.md). */
     suspend fun liveSync() {
         val a = session.auth.value as? Auth.LoggedIn ?: return
+        if (!settings.autoSync.value) return
         cz.remio.core.net.runLiveSync(a.conn) { a.repo.sync(); refreshMembers(); uploadPending() }
     }
 
@@ -222,11 +230,11 @@ class MainViewModel @Inject constructor(
     fun completeAll(listId: String) { data.value?.tasks?.filter { it.listId == listId && it.completedAt == null && it.parentId == null }?.forEach(::toggleDone) }
 
     /** Smart entry (D-043): date, time, repeat, #tags and priority come out of the typed line; tags reuse the list's tag of the same name. */
-    fun addSmart(listId: String, text: String) {
+    fun addSmart(listId: String, text: String, extra: Map<String, JsonElement> = emptyMap()) {
         val d = data.value ?: return
         val p = parseSmart(text, d.today)
         val id = Uuid7.generate()
-        val edits = mutableListOf(Edit(Entities.TASK, id, listId, mapOf("title" to JsonPrimitive(p.title), "position" to JsonPrimitive(nextPosition(d.tasks, listId, null))) + p.fields))
+        val edits = mutableListOf(Edit(Entities.TASK, id, listId, mapOf("title" to JsonPrimitive(p.title), "position" to JsonPrimitive(nextPosition(d.tasks, listId, null))) + p.fields + extra))
         edits += tagEdits(d, listId, id, p.tags)
         edit(*edits.toTypedArray())
     }

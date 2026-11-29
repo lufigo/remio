@@ -102,7 +102,9 @@ class SessionManager @Inject constructor(@ApplicationContext private val ctx: Co
             }
         }.getOrThrow()
         return AuthorizationRequest.Builder(cfg, p.config.clientId, ResponseTypeValues.CODE, Uri.parse(REDIRECT))
-            .setScopes(p.config.scopes.ifEmpty { listOf("openid", "profile") }).build()
+            .setScopes(p.config.scopes.ifEmpty { listOf("openid", "profile") })
+            .setNonce(null) // AppAuth adds one by default; the server's code exchange does not check it and rejects an id_token carrying it
+            .build()
     }
 
     suspend fun completeLogin(serverUrl: String, code: String, verifier: String): Result<Unit> = runCatching {

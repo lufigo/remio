@@ -1,16 +1,20 @@
 package cz.remio.android.ui
 
-import androidx.compose.foundation.clickable
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -24,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -31,65 +36,114 @@ import cz.remio.android.BuildConfig
 import cz.remio.android.MainViewModel
 import cz.remio.android.R
 import cz.remio.android.auth.Auth
+import cz.remio.android.reminders.Permissions
+import cz.remio.core.sync.SyncState
+import java.util.Locale
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+/** A Tabler icon chosen by name, for rows whose icon is not one of the few bundled as drawables. */
+@Composable
+fun NamedIcon(name: String) {
+    val idx = rememberTabler()
+    val icon = idx?.get(name)
+    if (icon != null) TablerIcon(icon, tint = MaterialTheme.colorScheme.onSurfaceVariant) else androidx.compose.foundation.layout.Spacer(Modifier.padding(12.dp))
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
+    val ctx = LocalContext.current
     val auth by vm.auth.collectAsStateWithLifecycle()
     val dynamic by vm.settings.dynamicColors.collectAsStateWithLifecycle()
     val allDay by vm.settings.allDayTime.collectAsStateWithLifecycle()
+    val autoSync by vm.settings.autoSync.collectAsStateWithLifecycle()
+    val notifyAssigned by vm.settings.notifyAssigned.collectAsStateWithLifecycle()
+    val theme by vm.settings.theme.collectAsStateWithLifecycle()
+    val calendarOn by vm.settings.calendarEnabled.collectAsStateWithLifecycle()
+    val sync by vm.syncState.collectAsStateWithLifecycle()
+    val pending by vm.pending.collectAsStateWithLifecycle()
+    val data by vm.data.collectAsStateWithLifecycle()
     val a = auth as? Auth.LoggedIn
     var timeDialog by remember { mutableStateOf(false) }
-    val calendarOn by vm.settings.calendarEnabled.collectAsStateWithLifecycle()
+    var themeDialog by remember { mutableStateOf(false) }
     val askCalendar = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { r ->
         if (r.values.all { it }) vm.setCalendar(true) else vm.toast.value = R.string.cal_denied
     }
+    val perm = Permissions.state(ctx)
+    val warnings = listOf(perm.notifications, perm.exactAlarms, perm.fullScreen, perm.unrestrictedBattery).count { !it }
+    val trashCount = data?.trash?.size ?: 0
+    val onSv = MaterialTheme.colorScheme.onSurfaceVariant
 
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())) {
-        Text(stringResource(R.string.settings), Modifier.padding(16.dp), style = MaterialTheme.typography.headlineMedium)
-        Section(R.string.account)
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Avatar(a?.name?.ifBlank { "?" } ?: "?")
-            Column(Modifier.padding(start = 16.dp)) {
-                Text(a?.name.orEmpty(), style = MaterialTheme.typography.titleMedium)
-                Text(a?.serverUrl.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.settings), Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp), style = MaterialTheme.typography.headlineLarge)
+        Grp(Modifier.padding(top = 8.dp)) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Avatar(a?.name?.ifBlank { "?" } ?: "?", 40)
+                Column(Modifier.weight(1f)) {
+                    Text(a?.name.orEmpty(), style = MaterialTheme.typography.bodyLarge)
+                    Text("PocketID · " + a?.serverUrl.orEmpty().removePrefix("https://"), style = MaterialTheme.typography.bodyMedium, color = onSv)
+                }
+                TextButton({ vm.signOut() }) { Text(stringResource(R.string.sign_out), style = MaterialTheme.typography.labelLarge) }
             }
         }
-        Section(R.string.appearance)
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.dynamic_colors))
-                Text(stringResource(R.string.dynamic_colors_text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Switch(dynamic, { vm.settings.setDynamicColors(it) })
+
+        SectionLabel(stringResource(R.string.sync_section), height = 36.dp, bottom = 4.dp)
+        Grp {
+            Fr(ic.refresh, stringResource(R.string.sync_auto), stringResource(R.string.sync_auto_text), subColor = onSv) { Switch(autoSync, { vm.settings.setAutoSync(it) }) }
+            GrpDivider()
+            Fr(ic.refresh, stringResource(R.string.sync_now), when (sync) {
+                SyncState.Syncing -> stringResource(R.string.syncing)
+                SyncState.Offline -> stringResource(R.string.offline)
+                SyncState.AuthRequired -> stringResource(R.string.login_again_title)
+                is SyncState.Failed -> stringResource(R.string.sync_failed, (sync as SyncState.Failed).code)
+                SyncState.Idle -> if (pending > 0) stringResource(R.string.sync_pending, pending) else stringResource(R.string.synced)
+            }, subColor = onSv, onClick = { vm.sync() })
         }
-        Section(R.string.reminders)
-        Row(Modifier.fillMaxWidth().clickable { timeDialog = true }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.all_day_time))
-                Text(stringResource(R.string.all_day_time_text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Text(allDay, color = MaterialTheme.colorScheme.primary)
+
+        SectionLabel(stringResource(R.string.reminders), height = 36.dp, bottom = 4.dp)
+        Grp {
+            Fr(ic.clock, stringResource(R.string.all_day_time), onClick = { timeDialog = true }) { Value(allDay, chevron = false) }
+            GrpDivider()
+            Fr(ic.alarm, stringResource(R.string.urgent_alarms), stringResource(if (perm.fullScreen && perm.exactAlarms) R.string.allowed_alarm else R.string.not_allowed), onClick = { onOpen("reminders:") }) { Value("") }
+            GrpDivider()
+            Fr(ic.bell, stringResource(R.string.notify_assigned)) { Switch(notifyAssigned, { vm.setNotifyAssigned(it) }) }
+            GrpDivider()
+            Fr(ic.alert, stringResource(R.string.reminders_diagnostics), if (warnings > 0) ctx.resources.getQuantityString(R.plurals.warnings, warnings, warnings) else stringResource(R.string.reminders_ok), subColor = if (warnings > 0) MaterialTheme.colorScheme.tertiary else onSv, onClick = { onOpen("reminders:") }) { Value("") }
         }
-        Link(R.string.reminders_menu) { onOpen("reminders:") }
-        Section(R.string.cal_section)
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).padding(end = 16.dp)) {
-                Text(stringResource(R.string.cal_mirror))
-                Text(stringResource(R.string.cal_mirror_text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+        SectionLabel(stringResource(R.string.cal_section), height = 36.dp, bottom = 4.dp)
+        Grp {
+            Fr(ic.cal, stringResource(R.string.cal_mirror), stringResource(R.string.cal_mirror_text), subColor = onSv) {
+                Switch(calendarOn, { on ->
+                    if (!on) vm.setCalendar(false)
+                    else if (vm.calendar.hasPermission()) vm.setCalendar(true)
+                    else askCalendar.launch(arrayOf(android.Manifest.permission.READ_CALENDAR, android.Manifest.permission.WRITE_CALENDAR))
+                })
             }
-            Switch(calendarOn, { on ->
-                if (!on) vm.setCalendar(false)
-                else if (vm.calendar.hasPermission()) vm.setCalendar(true)
-                else askCalendar.launch(arrayOf(android.Manifest.permission.READ_CALENDAR, android.Manifest.permission.WRITE_CALENDAR))
-            })
         }
-        Section(R.string.data)
-        Link(R.string.tags) { onOpen("tags:") }
-        Link(R.string.trash) { onOpen("trash:") }
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        Link(R.string.sign_out, danger = true) { vm.signOut() }
-        Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+        SectionLabel(stringResource(R.string.data), height = 36.dp, bottom = 4.dp)
+        Grp {
+            Fr(R.drawable.ic_server, stringResource(R.string.server), a?.serverUrl.orEmpty().removePrefix("https://"), subColor = onSv)
+            GrpDivider()
+            Fr(R.drawable.ic_hash, stringResource(R.string.tags), onClick = { onOpen("tags:") }) { Value("") }
+            GrpDivider()
+            Fr(ic.trash, stringResource(R.string.trash), stringResource(R.string.trash_summary, trashCount), subColor = onSv, onClick = { onOpen("trash:") }) { Value("") }
+        }
+
+        SectionLabel(stringResource(R.string.look_and_language), height = 36.dp, bottom = 4.dp)
+        Grp {
+            Fr(null, stringResource(R.string.dynamic_colors), stringResource(R.string.dynamic_colors_text), subColor = onSv, leading = { NamedIcon("droplet") }) { Switch(dynamic, { vm.settings.setDynamicColors(it) }) }
+            GrpDivider()
+            Fr(null, stringResource(R.string.theme), onClick = { themeDialog = true }, leading = { androidx.compose.foundation.layout.Spacer(Modifier.padding(12.dp)) }) {
+                Value(stringResource(when (theme) { "light" -> R.string.theme_light; "dark" -> R.string.theme_dark; else -> R.string.theme_system }), chevron = false)
+            }
+            GrpDivider()
+            Fr(null, stringResource(R.string.language), onClick = if (Build.VERSION.SDK_INT >= 33) ({ ctx.startActivity(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, android.net.Uri.parse("package:${ctx.packageName}"))) }) else null, leading = { androidx.compose.foundation.layout.Spacer(Modifier.padding(12.dp)) }) {
+                Value(androidx.compose.ui.text.intl.Locale.current.platformLocale.displayLanguage.replaceFirstChar { it.titlecase() }, chevron = false)
+            }
+        }
+        Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = onSv)
+        androidx.compose.foundation.layout.Spacer(Modifier.height(16.dp))
     }
 
     if (timeDialog) {
@@ -101,11 +155,15 @@ fun SettingsScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
             dismissButton = { TextButton({ timeDialog = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+    if (themeDialog) AlertDialog(
+        { themeDialog = false }, title = { Text(stringResource(R.string.theme)) },
+        text = {
+            Column {
+                listOf("system" to R.string.theme_system, "light" to R.string.theme_light, "dark" to R.string.theme_dark).forEach { (k, l) ->
+                    TextButton({ vm.settings.setTheme(k); themeDialog = false }) { Text(stringResource(l), color = if (k == theme) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface) }
+                }
+            }
+        },
+        confirmButton = {}, dismissButton = { TextButton({ themeDialog = false }) { Text(stringResource(R.string.cancel)) } },
+    )
 }
-
-@Composable
-private fun Section(title: Int) = Text(stringResource(title), Modifier.padding(start = 16.dp, top = 20.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-
-@Composable
-private fun Link(title: Int, danger: Boolean = false, onClick: () -> Unit) =
-    Text(stringResource(title), Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp), color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)

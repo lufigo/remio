@@ -5,6 +5,7 @@
     <string name="login_intro">remio běží na tvém vlastním serveru. Zadej jeho adresu a přihlas se přes PocketID.</string>
     <string name="server_address">Adresa serveru</string>
     <string name="server_check">Ověřit server</string>
+    <string name="server_found_nover">Server nalezen · přihlášení přes PocketID</string>
     <string name="server_found">Server nalezen · verze %1$s · přihlášení přes PocketID</string>
     <string name="login_button">Přihlásit přes PocketID</string>
     <string name="login_hint">Otevře se systémový prohlížeč. remio nikdy nevidí tvoje heslo.</string>
@@ -190,4 +191,73 @@
     <string name="crash_title">remio minule spadl</string>
     <string name="crash_text">Zkopíruj tento text a pošli ho s hlášením chyby. Zůstává jen v tomto telefonu.</string>
     <string name="crash_copy">Kopírovat</string>
+    <string name="yesterday">Včera</string>
+    <string name="tomorrow">Zítra</string>
+    <string name="every_day">Každý den</string>
+    <string name="every_week">Každý týden</string>
+    <string name="every_month">Každý měsíc</string>
+    <string name="every_year">Každý rok</string>
+    <string name="repeat_end_none">Neukončovat</string>
+    <plurals name="every_n_days"><item quantity="one">Každý %d. den</item><item quantity="few">Každé %d dny</item><item quantity="many">Každých %d dní</item><item quantity="other">Každých %d dní</item></plurals>
+    <plurals name="every_n_weeks"><item quantity="one">Každý %d. týden</item><item quantity="few">Každé %d týdny</item><item quantity="many">Každých %d týdnů</item><item quantity="other">Každých %d týdnů</item></plurals>
+    <plurals name="every_n_months"><item quantity="one">Každý %d. měsíc</item><item quantity="few">Každé %d měsíce</item><item quantity="many">Každých %d měsíců</item><item quantity="other">Každých %d měsíců</item></plurals>
+    <plurals name="every_n_years"><item quantity="one">Každý %d. rok</item><item quantity="few">Každé %d roky</item><item quantity="many">Každých %d let</item><item quantity="other">Každých %d let</item></plurals>
+    <string name="search_tasks">Hledat úkoly</string>
+    <string name="quick_hint">např. zavolat zubaři zítra v 9 #zdraví !!</string>
+    <string name="recognized">Rozpoznáno</string>
+    <string name="add">Přidat</string>
+    <string name="attach_later">Přílohu přidáš v detailu úkolu.</string>
+    <string name="flagged">Označené</string>
+    <string name="reopen">Označit jako nedokončené</string>
+    <string name="edit">Upravit</string>
+    <string name="offline_banner">Offline · %1$d čekajících změn</string>
+    <string name="done_on">Splněno %1$s</string>
+    <string name="archive_note">Vyřízené starší než 90 dní se synchronizují jen na vyžádání. Otevřou se jen ke čtení.</string>
+    <string name="details">Podrobnosti</string>
+    <string name="finish">Hotovo</string>
+    <string name="date_and_time">Datum a čas</string>
+    <string name="urgent_note">Naléhavá připomínka zazní jako alarm i při tichém režimu, dokud ji nepotvrdíš.</string>
+    <string name="list">Seznam</string>
+    <string name="delete_task">Smazat úkol</string>
+    <string name="repeat_unsupported_short">Nastaveno jinde</string>
+    <string name="sync_section">Synchronizace</string>
+    <string name="sync_auto">Synchronizovat automaticky</string>
+    <string name="sync_auto_text">Na pozadí a při změně na jiném zařízení</string>
+    <string name="urgent_alarms">Naléhavé alarmy</string>
+    <string name="allowed_alarm">Povoleno · přerušují tichý režim</string>
+    <string name="not_allowed">Zatím nepovoleno, klepni pro nastavení</string>
+    <string name="notify_assigned">Oznámení přiřazených úkolů</string>
+    <string name="reminders_diagnostics">Diagnostika připomínek</string>
+    <plurals name="warnings"><item quantity="one">%d upozornění</item><item quantity="few">%d upozornění</item><item quantity="many">%d upozornění</item><item quantity="other">%d upozornění</item></plurals>
+    <string name="server">Server</string>
+    <string name="trash_summary">%1$d položek · mažou se po 30 dnech</string>
+    <string name="look_and_language">Vzhled a jazyk</string>
+    <string name="theme">Motiv</string>
+    <string name="theme_system">Podle systému</string>
+    <string name="theme_light">Světlý</string>
+    <string name="theme_dark">Tmavý</string>
+    <string name="language">Jazyk</string>
+    <string name="clear">Smazat</string>
+    <string name="not_done">Nevyřízené</string>
+    <string name="tag_filter">#značka</string>
+    <string name="not_done_count">Nevyřízené · %1$d</string>
+    <string name="done_count">Vyřízené · %1$d</string>
+    <string name="search_archive">Hledat i ve starším archivu</string>
+    <string name="archive_note_short">Vyřízené starší než 90 dní jsou jen na serveru a stahují se na vyžádání.</string>
+    <string name="login_note">Adresu ti dá správce instance. Spojení je vždy šifrované (HTTPS), adresa bez https:// se odmítne.</string>
+    <string name="lists_header">Seznamy</string>
+    <string name="tasks">Úkoly</string>
+    <string name="share_list">Sdílení seznamu</string>
+    <plurals name="shared_with_n"><item quantity="one">Sdíleno s %d dalším uživatelem</item><item quantity="few">Sdíleno s %d dalšími uživateli</item><item quantity="many">Sdíleno s %d dalšími uživateli</item><item quantity="other">Sdíleno s %d dalšími uživateli</item></plurals>
+    <string name="not_shared">Nesdíleno</string>
+    <string name="members">Členové</string>
+    <string name="member_can_edit">Člen · může upravovat</string>
+    <string name="invite">Pozvat</string>
+    <string name="invite_button">Pozvat</string>
+    <string name="pocketid_account">Účet z PocketID</string>
+    <string name="invite_note">Pozvat jde jen uživatele, kteří mají účet na tomto serveru. Všichni členové mohou přidávat, upravovat a plnit úkoly a přiřazovat je.</string>
+    <string name="list_tags">Značky seznamu</string>
+    <string name="stop_sharing">Přestat sdílet</string>
+    <string name="stop_sharing_title">Přestat sdílet „%1$s“?</string>
+    <string name="stop_sharing_text">Ostatní ztratí přístup k seznamu i jeho úkolům. Tobě zůstanou a můžeš lidi pozvat znovu.</string>
 </resources>

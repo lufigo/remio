@@ -23,7 +23,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val dynamic by settings.dynamicColors.collectAsStateWithLifecycle()
-            RemioTheme(dynamic) {
+            val mode by settings.theme.collectAsStateWithLifecycle()
+            RemioTheme(dynamic, mode) {
                 // without a Surface the text keeps the default black, unreadable on the dark background
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { RemioApp() }
             }

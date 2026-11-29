@@ -12,7 +12,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.border
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -58,91 +61,117 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
     val tabler = rememberTabler()
     val d = data ?: return
     val open = d.tasks.filter { it.parentId == null }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
 
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = 112.dp)) {
+        LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = 96.dp)) {
+            // .search: a pill that opens the search, with the menu on the left and the account on the right
             item {
-                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-                    IconButton({ vm.sync() }) { Ic(ic.refresh) }
+                Row(
+                    Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp).fillMaxWidth().height(56.dp).clip(RoundedCornerShape(28.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainer).clickable { onOpen("search:") }.padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Box {
-                        IconButton({ menu = true }) { Ic(ic.dots, description = stringResource(R.string.more)) }
+                        IconButton({ menu = true }) { Ic(ic.menu, tint = MaterialTheme.colorScheme.onSurfaceVariant, description = stringResource(R.string.more)) }
                         DropdownMenu(menu, { menu = false }) {
                             DropdownMenuItem({ Text(stringResource(R.string.trash)) }, { menu = false; onOpen("trash:") }, leadingIcon = { Ic(ic.trash) })
                             DropdownMenuItem({ Text(stringResource(R.string.reminders_menu)) }, { menu = false; onOpen("reminders:") }, leadingIcon = { Ic(ic.bell) })
-                            DropdownMenuItem({ Text(stringResource(R.string.sign_out)) }, { menu = false; vm.signOut() }, leadingIcon = { Ic(ic.logout) })
+                            DropdownMenuItem({ Text(stringResource(R.string.sync_now)) }, { menu = false; vm.sync() }, leadingIcon = { Ic(ic.refresh) })
                         }
                     }
+                    Text(stringResource(R.string.search_tasks), Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Box(Modifier.padding(horizontal = 8.dp).clickable { onOpen("settings:") }) { Avatar(d.myName.ifBlank { "?" }, 32) }
                 }
             }
             item {
-                val tiles = listOf(
-                    Triple(Smart.TODAY, R.string.today, ic.cal to MaterialTheme.colorScheme.primary),
-                    Triple(Smart.SCHEDULED, R.string.scheduled, ic.cal to ScheduledColor),
-                    Triple(Smart.ALL, R.string.all, ic.inbox to Color(0xFF44474E)),
-                    Triple(Smart.URGENT, R.string.urgent, ic.alarm to UrgentColor),
+                val counts = mapOf(
+                    Smart.TODAY to open.count { it.inSmart(Smart.TODAY, d.today) }, Smart.SCHEDULED to open.count { it.inSmart(Smart.SCHEDULED, d.today) },
+                    Smart.ALL to open.count { it.inSmart(Smart.ALL, d.today) }, Smart.URGENT to open.count { it.inSmart(Smart.URGENT, d.today) },
                 )
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    tiles.chunked(2).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            row.forEach { (smart, label, iconColor) -> Tile(Modifier.weight(1f), stringResource(label), iconColor.first, iconColor.second, open.count { it.inSmart(smart, d.today) }) { onOpen("smart:${smart.name.lowercase()}") } }
-                        }
+                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SmartTile(Modifier.weight(1f), "today", R.string.today, ic.cal, counts[Smart.TODAY] ?: 0) { onOpen("smart:today") }
+                        SmartTile(Modifier.weight(1f), "scheduled", R.string.scheduled, ic.cal, counts[Smart.SCHEDULED] ?: 0) { onOpen("smart:scheduled") }
                     }
-                    Tile(Modifier.fillMaxWidth(), stringResource(R.string.done), ic.check, Color(0xFF5B5F66), open.count { it.completedAt != null }, wide = true) { onOpen("smart:done") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SmartTile(Modifier.weight(1f), "all", R.string.all, ic.inbox, counts[Smart.ALL] ?: 0) { onOpen("smart:all") }
+                        SmartTile(Modifier.weight(1f), "urgent", R.string.urgent, ic.alarm, counts[Smart.URGENT] ?: 0) { onOpen("smart:urgent") }
+                    }
+                    SmartTile(Modifier.fillMaxWidth(), "done", R.string.done, ic.check, open.count { it.completedAt != null }, wide = true) { onOpen("smart:done") }
                 }
             }
             item {
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.my_lists), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-                    TextButton({ newList = true }) { Text(stringResource(R.string.new_list)) }
+                Row(Modifier.fillMaxWidth().height(44.dp).padding(start = 16.dp, end = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
+                    Text(stringResource(R.string.my_lists), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.new_list), Modifier.clickable { newList = true }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 }
             }
             items(d.lists, key = { it.id }) { l ->
-                Row(Modifier.fillMaxWidth().clickable { onOpen("list:${l.id}") }.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(40.dp).clip(CircleShape).background(parseColor(l.color, MaterialTheme.colorScheme.primary)), Alignment.Center) { ListIcon(tabler?.get(l.icon)) }
-                    Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                val others = vm.memberNames.collectAsStateWithLifecycle().value[l.id].orEmpty().filter { it.id != d.userId }
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { onOpen("list:${l.id}") }.padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ListCircle(parseColor(l.color, MaterialTheme.colorScheme.primary), tabler?.get(l.icon))
+                    Column(Modifier.weight(1f)) {
                         Text(l.name, style = MaterialTheme.typography.bodyLarge)
                         if (d.shared(l.id)) {
-                            val others = vm.memberNames.collectAsStateWithLifecycle().value[l.id].orEmpty().filter { it.id != d.userId }
-                            val ownerName = others.find { it.owner }?.name
-                            val sub = if (d.owned(l.id)) stringResource(R.string.shared_with, others.joinToString { it.name }.ifBlank { "…" }) else stringResource(R.string.shared_by, ownerName ?: "…")
+                            val sub = if (d.owned(l.id)) stringResource(R.string.shared_with, others.joinToString { it.name }.ifBlank { "…" })
+                            else stringResource(R.string.shared_by, others.find { it.owner }?.name ?: "…")
                             Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    if (d.shared(l.id)) Ic(ic.users, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 20.dp, modifier = Modifier.padding(end = 8.dp))
-                    Text(open.count { it.listId == l.id && it.completedAt == null }.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            if (d.tags.isNotEmpty()) {
-                item { Text(stringResource(R.string.tags), Modifier.padding(start = 16.dp, top = 12.dp, bottom = 8.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary) }
-                item {
-                    androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        d.tags.distinctBy { it.key }.sortedBy { it.key }.forEach { g ->
-                            androidx.compose.material3.AssistChip({ onOpen("tag:${g.key}") }, label = { Text("#" + g.name) })
-                        }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (d.shared(l.id)) Ic(ic.users, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 20.dp)
+                        Text(open.count { it.listId == l.id && it.completedAt == null }.toString(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
-            item { SyncLine(sync, pending) { vm.sync() } }
+            if (d.tags.isNotEmpty()) {
+                item { SectionLabel(stringResource(R.string.tags)) }
+                item {
+                    androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.height(32.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp)).clickable { onOpen("tags:") }.padding(horizontal = 12.dp), Alignment.Center) {
+                            Text(stringResource(R.string.all_tags), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        d.tags.distinctBy { it.key }.sortedBy { it.key }.forEach { g -> TagChip(g.name, g.color, modifier = Modifier.clickable { onOpen("tag:${g.key}") }) }
+                    }
+                }
+            }
+            item { Box(Modifier.padding(top = 16.dp)) { SyncLine(sync, pending) { vm.sync() } } }
         }
-        ExtendedFloatingActionButton({ newTask = true }, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp)) {
-            Ic(ic.plus); Text(stringResource(R.string.new_task), Modifier.padding(start = 12.dp))
+        ExtendedFloatingActionButton({ newTask = true }, Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
+            Ic(ic.plus); Text(stringResource(R.string.new_task), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.labelLarge)
         }
     }
 
     if (newList) NewListDialog({ newList = false }) { name, color -> vm.createList(name, color); newList = false }
-    if (newTask) NewTaskDialog(d.lists, { newTask = false }) { listId, title -> vm.addSmart(listId, title); newTask = false }
+    if (newTask) QuickAddSheet(vm, d, defaultListId = null, onDismiss = { newTask = false })
+    @Suppress("UNUSED_VARIABLE") val unused = ctx
 }
 
+/** `.tile`: a smart list with its count; the "done" one is a wide row. */
 @Composable
-private fun Tile(modifier: Modifier, label: String, icon: Int, color: Color, count: Int, wide: Boolean = false, onClick: () -> Unit) {
-    Row(
-        modifier.height(if (wide) 60.dp else 72.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onClick).padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun SmartTile(modifier: Modifier, kind: String, label: Int, icon: Int, count: Int, wide: Boolean = false, onClick: () -> Unit) {
+    val t = Tiles.of(kind)
+    val shape = RoundedCornerShape(20.dp)
+    if (wide) Row(
+        modifier.height(60.dp).clip(shape).background(t.bg).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(34.dp).clip(CircleShape).background(color), Alignment.Center) { Ic(icon, tint = Color.White, size = 20.dp) }
-        Text(label, Modifier.weight(1f).padding(start = 10.dp), style = MaterialTheme.typography.titleSmall, maxLines = 1)
-        Text(count.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium)
+        Box(Modifier.size(32.dp).clip(CircleShape).background(t.accent), Alignment.Center) { Ic(icon, tint = Color.White, size = 20.dp) }
+        Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = t.fg)
+        Text(count.toString(), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium), color = t.fg)
+    } else Column(
+        modifier.height(88.dp).clip(shape).background(t.bg).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(36.dp).clip(CircleShape).background(t.accent), Alignment.Center) { Ic(icon, tint = Color.White, size = 20.dp) }
+            Text(count.toString(), style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.Medium), color = t.fg)
+        }
+        Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = t.fg)
     }
 }
 
@@ -156,10 +185,10 @@ fun SyncLine(sync: SyncState, pending: Int, onSync: () -> Unit) {
         SyncState.Idle -> if (pending > 0) stringResource(R.string.sync_pending, pending) else stringResource(R.string.synced)
     }
     val ok = sync == SyncState.Idle && pending == 0
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(if (ok) Color(0xFF1B8A3D) else Color(0xFFC46F00)))
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(if (ok) OkColor else FlagColor))
         Text(text, Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        TextButton(onSync) { Text(stringResource(R.string.sync_now)) }
+        TextButton(onSync) { Text(stringResource(R.string.sync_now), style = MaterialTheme.typography.labelLarge) }
     }
 }
 
@@ -180,23 +209,6 @@ fun NewListDialog(onDismiss: () -> Unit, onCreate: (String, String) -> Unit) {
             }
         },
         confirmButton = { TextButton({ onCreate(name, color) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.create)) } },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
-}
-
-@Composable
-fun NewTaskDialog(lists: List<cz.remio.core.model.TaskList>, onDismiss: () -> Unit, onAdd: (String, String) -> Unit) {
-    var title by remember { mutableStateOf("") }
-    var listId by remember { mutableStateOf(lists.firstOrNull()?.id) }
-    AlertDialog(
-        onDismissRequest = onDismiss, title = { Text(stringResource(R.string.new_task)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(title, { title = it }, label = { Text(stringResource(R.string.task_hint_smart)) }, singleLine = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { lists.take(3).forEach { l -> FilterChip(listId == l.id, { listId = l.id }, label = { Text(l.name, maxLines = 1) }) } }
-            }
-        },
-        confirmButton = { TextButton({ listId?.let { onAdd(it, title) } }, enabled = title.isNotBlank() && listId != null) { Text(stringResource(R.string.create)) } },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

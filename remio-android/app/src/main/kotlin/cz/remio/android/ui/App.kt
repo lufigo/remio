@@ -116,7 +116,7 @@ private fun MainNav(vm: MainViewModel) {
                 val arg = d.substringAfter(":", "")
                 if (layout == Layout.COMPACT) when (kind) {
                     "home" -> HomeScreen(vm, onOpen = ::go)
-                    "search" -> SearchScreen(vm, onOpen = ::go)
+                    "search" -> SearchScreen(vm, onBack = { stack = "home" }, onOpen = ::go)
                     "settings" -> SettingsScreen(vm, onOpen = ::go)
                     "trash" -> TrashScreen(vm, onBack = ::back)
                     "tags" -> TagsScreen(vm, onBack = ::back, notify = notify)
@@ -127,7 +127,7 @@ private fun MainNav(vm: MainViewModel) {
                 } else {
                     val panes = Nav.panes(stack)
                     when (panes.overlay?.let(::kindOf)) {
-                        "search" -> SearchScreen(vm, onOpen = { t -> stack = "home|smart:today|$t" })
+                        "search" -> SearchScreen(vm, onBack = { stack = "home" }, onOpen = { t -> stack = "home|smart:today|$t" })
                         "settings" -> SettingsScreen(vm, onOpen = ::go)
                         "trash" -> TrashScreen(vm, onBack = ::back)
                         "tags" -> TagsScreen(vm, onBack = ::back, notify = notify)

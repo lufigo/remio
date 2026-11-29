@@ -218,7 +218,7 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Kontext:** Uživatel chce, aby si Android klient bral barvy ze systému.
 - **Rozhodnutí:** Na Androidu 12+ paleta z tapety (`dynamicLightColorScheme` / `dynamicDarkColorScheme`), výchozí modrá na starších zařízeních nebo při vypnutí. Všechny barvy jsou tokeny, barvy významu (Naplánované, Naléhavé, barvy seznamů) zůstávají pevné.
 - **Alternativy:** Pevná značková paleta.
-- **Důsledky:** Přepínač „Dynamické barvy“ v Nastavení (výchozí zapnuto); návrh v artefaktu Android (artboard Dynamické barvy).
+- **Důsledky:** Přepínač „Dynamické barvy“ v Nastavení (výchozí **vypnuto** od 2026-11-30, aby vzhled odpovídal návrhu; zapnout jde v Nastavení); návrh v artefaktu Android (artboard Dynamické barvy).
 
 ## D-028 – Časová značka změn: HLC
 - **Datum:** 2026-11-28
