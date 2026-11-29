@@ -187,4 +187,7 @@
     <string name="icon">Ikona</string>
     <string name="icon_search">Hledat ikony, třeba práce, domov, košík (anglicky)</string>
     <string name="icon_default">Výchozí</string>
+    <string name="crash_title">remio minule spadl</string>
+    <string name="crash_text">Zkopíruj tento text a pošli ho s hlášením chyby. Zůstává jen v tomto telefonu.</string>
+    <string name="crash_copy">Kopírovat</string>
 </resources>

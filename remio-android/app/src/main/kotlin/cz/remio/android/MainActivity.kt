@@ -6,7 +6,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import cz.remio.android.ui.RemioApp
 import cz.remio.android.ui.RemioTheme
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -19,7 +23,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val dynamic by settings.dynamicColors.collectAsStateWithLifecycle()
-            RemioTheme(dynamic) { RemioApp() }
+            RemioTheme(dynamic) {
+                // without a Surface the text keeps the default black, unreadable on the dark background
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { RemioApp() }
+            }
         }
     }
 }

@@ -13,6 +13,7 @@ class RemioApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        CrashLog.install(this)
         Channels.ensure(this)
         calendar.start()
         SyncWorker.schedule(this)

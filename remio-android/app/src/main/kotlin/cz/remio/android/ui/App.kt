@@ -3,6 +3,9 @@ package cz.remio.android.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.material3.NavigationBarItem
@@ -44,6 +47,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun RemioApp(vm: MainViewModel = hiltViewModel()) {
     val auth by vm.auth.collectAsStateWithLifecycle()
+    CrashReport()
     when (val a = auth) {
         Auth.Loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
         is Auth.LoggedOut -> LoginScreen(vm, a)
@@ -161,4 +165,31 @@ private fun WidePanes(vm: MainViewModel, layout: Layout, panes: Nav.Panes, onOpe
             else TasksScreen(vm, kind, arg, onBack = onViewGone, onOpen = onOpen, notify = notify, showBack = false)
         }
     }
+}
+
+/** After a crash the next start shows what went wrong, ready to copy into a bug report. */
+@Composable
+private fun CrashReport() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var text by remember { mutableStateOf(cz.remio.android.CrashLog.last(ctx)) }
+    val shown = text ?: return
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { cz.remio.android.CrashLog.clear(ctx); text = null },
+        title = { Text(stringResource(R.string.crash_title)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.crash_text), style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                androidx.compose.foundation.text.selection.SelectionContainer {
+                    Text(shown, Modifier.padding(top = 8.dp).height(220.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton({
+                val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("remio crash", shown))
+            }) { Text(stringResource(R.string.crash_copy)) }
+        },
+        dismissButton = { androidx.compose.material3.TextButton({ cz.remio.android.CrashLog.clear(ctx); text = null }) { Text(stringResource(R.string.close)) } },
+    )
 }

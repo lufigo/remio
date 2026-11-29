@@ -187,4 +187,7 @@
     <string name="icon">Icon</string>
     <string name="icon_search">Search icons, e.g. work, home, cart</string>
     <string name="icon_default">Default</string>
+    <string name="crash_title">remio crashed last time</string>
+    <string name="crash_text">Copy this text and send it with the bug report. It stays on this phone until you do.</string>
+    <string name="crash_copy">Copy</string>
 </resources>

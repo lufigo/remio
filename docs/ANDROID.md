@@ -25,6 +25,12 @@ Workflow `.github/workflows/android.yml` běží jen na tag `android-vX.Y.Z` (se
 - Ruleset `Release tags` pokrývá jen `v*`, je potřeba ho rozšířit i na `android-v*` (jen v UI GitHubu).
 - Bez klíče v prostředí (`REMIO_KEYSTORE_FILE`) se vytvoří nepodepsaný build, vhodný pro kontrolu.
 
+## Zkoušení v emulátoru
+- Emulátor `Medium_Phone_API_37.0` (Android 17, arm64) se mi podařilo spustit až po `emulator -avd Medium_Phone_API_37.0 -wipe-data -gpu swiftshader_indirect`. Starý stav emulátoru neuměl spouštět žádné aplikace (`am start` vracel „Activity class does not exist“).
+- Při zátěži hostitele (Gradle, kompilace) má emulátor CPU pressure kolem 100 % a aplikace dostane ANR „isn't responding“, to není chyba aplikace. Před testem nechat doběhnout buildy.
+- Přihlášení přes PocketID v emulátoru nejde projít bez přihlašovacích údajů. Zbytek (login výměna kódu, sync, seznamy, detail) se ověřil proti `tools/mock-server.mjs` s dočasným hákem, který není v repu.
+- Pád po návratu z PocketID jsem takto nereprodukoval. Aplikace nově ukládá stopu posledního pádu a při dalším spuštění ji ukáže ke zkopírování.
+
 ## Známá omezení
 - Minifikace R8 je vypnutá, dokud se aplikace neověří na zařízení (serializace a Room používají reflexi).
 - Ikona aplikace je zástupná (bílá fajfka na modré), do Play je potřeba adaptivní ikona.
