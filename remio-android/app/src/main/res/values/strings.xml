@@ -99,4 +99,20 @@
     <string name="reminders_ok">Everything needed is allowed</string>
     <string name="reminders_problem">Something may delay reminders</string>
     <string name="reminders_menu">Reminders and permissions</string>
+    <string name="err_generic">Something went wrong. Try again.</string>
+    <string name="share">Sharing</string>
+    <string name="shared_with">Shared with %1$s</string>
+    <string name="shared_by">Shared by %1$s</string>
+    <string name="owner">Owner</string>
+    <string name="member">Member</string>
+    <string name="add_people">Add people</string>
+    <string name="search_people">Search by name</string>
+    <string name="leave_list">Leave list</string>
+    <string name="leave_title">Leave list \"%1$s\"?</string>
+    <string name="leave_text">The list and its tasks disappear from this phone. The owner keeps it and can invite you again. Tasks assigned to you become unassigned.</string>
+    <string name="leave">Leave</string>
+    <string name="remove">Remove</string>
+    <string name="assignee">Assignee</string>
+    <string name="nobody">Nobody</string>
+    <string name="you">you</string>
 </resources>

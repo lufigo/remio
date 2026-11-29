@@ -63,6 +63,7 @@ fun TasksScreen(vm: MainViewModel, kind: String, arg: String, onBack: () -> Unit
     if (kind == "list" && list == null) { onBack(); return } // deleted meanwhile
     var showDone by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
+    var leave by remember { mutableStateOf(false) }
 
     val color = when (smart) {
         Smart.SCHEDULED -> ScheduledColor; Smart.URGENT -> UrgentColor; Smart.ALL, Smart.DONE -> Color(0xFF5B5F66)
@@ -78,8 +79,11 @@ fun TasksScreen(vm: MainViewModel, kind: String, arg: String, onBack: () -> Unit
     }.sortedWith(compareBy<Task> { it.completedAt != null }.thenBy { if (smart == Smart.TODAY) it.remindDate else "" }.thenBy { it.position }.thenBy { it.id })
     val doneCount = top.count { it.listId == arg && it.completedAt != null }
     val listNames = d.lists.associate { it.id to it.name }
+    val names by vm.memberNames.collectAsStateWithLifecycle()
     val taskDeleted = stringResource(R.string.task_deleted)
     val listDeleted = list?.let { stringResource(R.string.list_deleted, it.name) }.orEmpty()
+
+    if (leave && list != null) LeaveDialog(list.name, { leave = false }) { leave = false; vm.leaveList(list.id, d.userId) { onBack() } }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -90,10 +94,12 @@ fun TasksScreen(vm: MainViewModel, kind: String, arg: String, onBack: () -> Unit
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem({ Text(stringResource(R.string.show_done) + " ($doneCount)") }, { menu = false; showDone = !showDone }, leadingIcon = { Ic(ic.circleCheck) })
                     DropdownMenuItem({ Text(stringResource(R.string.mark_all_done)) }, { menu = false; vm.completeAll(list.id) }, enabled = shown.any { it.completedAt == null }, leadingIcon = { Ic(ic.checks) })
-                    DropdownMenuItem({ Text(stringResource(R.string.delete_list), color = MaterialTheme.colorScheme.error) }, {
+                    DropdownMenuItem({ Text(stringResource(R.string.share)) }, { menu = false; onOpen("share:${list.id}") }, leadingIcon = { Ic(ic.users) })
+                    if (d.owned(list.id)) DropdownMenuItem({ Text(stringResource(R.string.delete_list), color = MaterialTheme.colorScheme.error) }, {
                         menu = false; vm.deleteList(list); onBack()
                         notify(listDeleted) { vm.restoreList(list) }
                     }, leadingIcon = { Ic(ic.trash, tint = MaterialTheme.colorScheme.error) })
+                    else DropdownMenuItem({ Text(stringResource(R.string.leave_list), color = MaterialTheme.colorScheme.error) }, { menu = false; leave = true }, leadingIcon = { Ic(ic.logout, tint = MaterialTheme.colorScheme.error) })
                 }
             }
         }
@@ -119,7 +125,7 @@ fun TasksScreen(vm: MainViewModel, kind: String, arg: String, onBack: () -> Unit
                     var rowMenu by remember { mutableStateOf(false) }
                     Box {
                         TaskRow(t, d.tasks.filter { it.parentId == t.id }, if (smart != null && smart != Smart.ALL || kind != "list") listNames[t.listId] else null, color, d.today,
-                            onToggle = { vm.toggleDone(t) }, modifier = Modifier.combinedClickable(onClick = { onOpen("task:${t.id}") }, onLongClick = { rowMenu = true }))
+                            onToggle = { vm.toggleDone(t) }, assignee = assigneeName(t, d, names), modifier = Modifier.combinedClickable(onClick = { onOpen("task:${t.id}") }, onLongClick = { rowMenu = true }))
                         DropdownMenu(rowMenu, { rowMenu = false }) {
                             DropdownMenuItem({ Text(stringResource(if (t.completedAt != null) R.string.undo else R.string.done)) }, { rowMenu = false; vm.toggleDone(t) }, leadingIcon = { Ic(ic.circleCheck) })
                             DropdownMenuItem({ Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }, {
@@ -149,7 +155,7 @@ fun TasksScreen(vm: MainViewModel, kind: String, arg: String, onBack: () -> Unit
 }
 
 @Composable
-fun TaskRow(t: Task, subtasks: List<Task>, listName: String?, color: Color, today: String, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+fun TaskRow(t: Task, subtasks: List<Task>, listName: String?, color: Color, today: String, onToggle: () -> Unit, modifier: Modifier = Modifier, assignee: String? = null) {
     val done = t.completedAt != null
     Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Box(
@@ -174,7 +180,15 @@ fun TaskRow(t: Task, subtasks: List<Task>, listName: String?, color: Color, toda
                 if (t.recurring) Ic(ic.repeat, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 14.dp)
                 if (t.urgent) Row(verticalAlignment = Alignment.CenterVertically) { Ic(ic.alarm, tint = UrgentColor, size = 14.dp); Text(stringResource(R.string.urgent), style = MaterialTheme.typography.bodySmall, color = UrgentColor) }
                 if (t.flagged) Ic(ic.flag, tint = Color(0xFFC46F00), size = 14.dp)
+                assignee?.let { Avatar(it, 20) }
             }
         }
     }
+}
+
+/** Name of the assignee when it is somebody else, for the small avatar in a row. */
+fun assigneeName(t: Task, d: cz.remio.android.Data, names: Map<String, List<cz.remio.android.MemberUi>>): String? {
+    val a = t.assigneeId ?: return null
+    if (a == d.userId || !d.shared(t.listId)) return null
+    return names[t.listId]?.find { it.id == a }?.name?.ifBlank { null } ?: "?"
 }

@@ -99,4 +99,20 @@
     <string name="reminders_ok">Všechno potřebné je povoleno</string>
     <string name="reminders_problem">Něco může zpozdit připomínky</string>
     <string name="reminders_menu">Připomínky a oprávnění</string>
+    <string name="err_generic">Něco se nepovedlo. Zkus to znovu.</string>
+    <string name="share">Sdílení</string>
+    <string name="shared_with">Sdíleno s %1$s</string>
+    <string name="shared_by">Sdílí %1$s</string>
+    <string name="owner">Vlastník</string>
+    <string name="member">Člen</string>
+    <string name="add_people">Přidat lidi</string>
+    <string name="search_people">Hledat podle jména</string>
+    <string name="leave_list">Opustit seznam</string>
+    <string name="leave_title">Opustit seznam „%1$s“?</string>
+    <string name="leave_text">Seznam i jeho úkoly zmizí z tohoto telefonu. Vlastník ho zachová a může tě znovu pozvat. Úkoly přiřazené tobě se uvolní.</string>
+    <string name="leave">Opustit</string>
+    <string name="remove">Odebrat</string>
+    <string name="assignee">Řešitel</string>
+    <string name="nobody">Nikdo</string>
+    <string name="you">ty</string>
 </resources>

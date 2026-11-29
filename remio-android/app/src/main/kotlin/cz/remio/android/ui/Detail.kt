@@ -65,6 +65,9 @@ fun DetailScreen(vm: MainViewModel, taskId: String, onBack: () -> Unit, notify: 
     var datePicker by remember { mutableStateOf(false) }
     var timePicker by remember { mutableStateOf(false) }
     var newSub by remember { mutableStateOf("") }
+    var assignPicker by remember { mutableStateOf(false) }
+    val names by vm.memberNames.collectAsStateWithLifecycle()
+    val people = names[t.listId].orEmpty()
     val taskDeleted = stringResource(R.string.task_deleted)
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
@@ -90,6 +93,10 @@ fun DetailScreen(vm: MainViewModel, taskId: String, onBack: () -> Unit, notify: 
             }
             t.rule?.let { Row(verticalAlignment = Alignment.CenterVertically) { Ic(ic.repeat); Text(repeatLabel(it), Modifier.padding(start = 16.dp)) } }
                 ?: if (t.recurring) Row(verticalAlignment = Alignment.CenterVertically) { Ic(ic.repeat); Text(stringResource(R.string.repeat_unsupported), Modifier.padding(start = 16.dp)) } else Unit
+            if (d.shared(t.listId)) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Ic(ic.user); Text(stringResource(R.string.assignee), Modifier.weight(1f).padding(start = 16.dp))
+                OutlinedButton({ assignPicker = true }) { Text(people.find { it.id == t.assigneeId }?.name?.let { if (t.assigneeId == d.userId) "$it (${stringResource(R.string.you)})" else it } ?: stringResource(R.string.nobody)) }
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Ic(ic.alarm); Text(stringResource(R.string.urgent_alarm), Modifier.weight(1f).padding(start = 16.dp))
                 Switch(t.urgent, { vm.setFields(t, mapOf("urgent" to JsonPrimitive(it))) })
@@ -116,6 +123,16 @@ fun DetailScreen(vm: MainViewModel, taskId: String, onBack: () -> Unit, notify: 
         }
     }
 
+    if (assignPicker) AlertDialog(
+        { assignPicker = false }, title = { Text(stringResource(R.string.assignee)) },
+        text = {
+            Column {
+                TextButton({ vm.setAssignee(t, null); assignPicker = false }) { Text(stringResource(R.string.nobody)) }
+                people.forEach { m -> TextButton({ vm.setAssignee(t, m.id); assignPicker = false }) { Text(m.name + if (m.id == d.userId) " (${stringResource(R.string.you)})" else "") } }
+            }
+        },
+        confirmButton = {}, dismissButton = { TextButton({ assignPicker = false }) { Text(stringResource(R.string.cancel)) } },
+    )
     if (datePicker) {
         val st = rememberDatePickerState(initialSelectedDateMillis = t.remindDate?.let { java.time.LocalDate.parse(it).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli() })
         DatePickerDialog(

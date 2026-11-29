@@ -15,6 +15,8 @@ import okhttp3.Route
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import retrofit2.http.Body
+import retrofit2.http.DELETE
+import retrofit2.http.Path
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Query
@@ -43,6 +45,9 @@ import java.util.concurrent.TimeUnit
     @SerialName("next_cursor") val nextCursor: Long, @SerialName("has_more") val hasMore: Boolean = false,
     @SerialName("server_hlc") val serverHlc: String? = null,
 )
+@Serializable data class UserRef(val id: String, @SerialName("display_name") val displayName: String = "")
+@Serializable data class MemberDto(@SerialName("user_id") val userId: String, @SerialName("display_name") val displayName: String = "", val role: String = "member")
+@Serializable data class AddMember(@SerialName("user_id") val userId: String)
 @Serializable data class Health(val version: String? = null)
 
 interface RemioApi {
@@ -51,6 +56,10 @@ interface RemioApi {
     @POST("auth/token") suspend fun token(@Body b: TokenRequest): TokenResponse
     @POST("auth/logout") suspend fun logout()
     @GET("me") suspend fun me(): Me
+    @GET("users/search") suspend fun searchUsers(@Query("q") q: String): List<UserRef>
+    @GET("lists/{id}/members") suspend fun members(@Path("id") listId: String): List<MemberDto>
+    @POST("lists/{id}/members") suspend fun addMember(@Path("id") listId: String, @Body b: AddMember)
+    @DELETE("lists/{id}/members/{userId}") suspend fun removeMember(@Path("id") listId: String, @Path("userId") userId: String)
     @GET("sync/pull") suspend fun pull(@Query("cursor") cursor: Long, @Query("limit") limit: Int = 500): PullResponse
     @POST("sync/push") suspend fun push(@Body b: PushRequest): PushResponse
 }

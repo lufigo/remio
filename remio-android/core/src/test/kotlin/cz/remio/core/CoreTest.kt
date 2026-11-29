@@ -5,6 +5,8 @@ import cz.remio.core.sync.Field
 import cz.remio.core.sync.Hlc
 import cz.remio.core.sync.HlcClock
 import cz.remio.core.sync.Rec
+import cz.remio.core.model.isOwner
+import cz.remio.core.model.memberships
 import cz.remio.core.sync.Uuid7
 import cz.remio.core.sync.mergeRec
 import kotlinx.serialization.json.JsonPrimitive
@@ -104,5 +106,19 @@ class MergeTest {
         assertTrue(!rec().isDeleted)
         val m = mergeRec(rec(deleted = "200.0000.a"), rec(restored = "250.0000.b"))
         assertTrue(!m.isDeleted)
+    }
+}
+
+class MembershipTest {
+    private fun m(list: String, user: String, role: String, deleted: String? = null) =
+        Rec("list_member", "m-$list-$user", list, 1, mapOf("user_id" to Field(JsonPrimitive(user), "1.0000.s"), "role" to Field(JsonPrimitive(role), "1.0000.s")), deleted)
+
+    @Test fun groupsLiveMembersAndFindsTheOwner() {
+        val ms = listOf(m("l1", "jana", "owner"), m("l1", "me", "member"), m("l1", "gone", "member", deleted = "2.0000.s"), m("l2", "me", "owner")).memberships()
+        assertEquals(listOf("jana", "me"), ms["l1"]!!.map { it.userId })
+        assertTrue(!ms.isOwner("l1", "me"))
+        assertTrue(ms.isOwner("l1", "jana"))
+        assertTrue(ms.isOwner("l2", "me"))
+        assertTrue(!ms.isOwner("nope", "me"))
     }
 }

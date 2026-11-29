@@ -43,3 +43,13 @@ fun Task.inSmart(kind: Smart, today: String): Boolean = when {
 }
 
 val byPosition = Comparator<Pair<String, String>> { a, b -> if (a.first != b.first) a.first.compareTo(b.first) else a.second.compareTo(b.second) }
+
+data class Membership(val userId: String, val role: String)
+
+/** Live members per list straight from the synced `list_member` records (names come from the members endpoint). */
+fun List<Rec>.memberships(): Map<String, List<Membership>> =
+    filter { it.entity == "list_member" && !it.isDeleted }
+        .mapNotNull { r -> (r.fields["user_id"]?.v as? JsonPrimitive)?.takeIf { it.isString }?.content?.let { r.listId to Membership(it, (r.fields["role"]?.v as? JsonPrimitive)?.content ?: "member") } }
+        .groupBy({ it.first }, { it.second }).mapValues { (_, v) -> v.sortedBy { it.userId } }
+
+fun Map<String, List<Membership>>.isOwner(listId: String, userId: String) = this[listId]?.any { it.userId == userId && it.role == "owner" } == true

@@ -5,7 +5,10 @@ import androidx.lifecycle.viewModelScope
 import cz.remio.android.auth.Auth
 import cz.remio.android.auth.ServerProbe
 import cz.remio.android.auth.SessionManager
+import cz.remio.core.model.Membership
 import cz.remio.core.model.Smart
+import cz.remio.core.model.isOwner
+import cz.remio.core.model.memberships
 import cz.remio.core.model.Task
 import cz.remio.core.model.TaskList
 import cz.remio.core.model.inSmart
@@ -35,7 +38,15 @@ import kotlinx.serialization.json.JsonPrimitive
 import java.time.LocalDate
 import javax.inject.Inject
 
-data class Data(val lists: List<TaskList>, val tasks: List<Task>, val today: String, val userId: String)
+data class MemberUi(val id: String, val name: String, val owner: Boolean)
+
+data class Data(
+    val lists: List<TaskList>, val tasks: List<Task>, val today: String, val userId: String,
+    val members: Map<String, List<Membership>> = emptyMap(), val myName: String = "",
+) {
+    fun shared(listId: String) = (members[listId]?.size ?: 0) > 1
+    fun owned(listId: String) = members.isOwner(listId, userId)
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -45,7 +56,7 @@ class MainViewModel @Inject constructor(private val session: SessionManager, val
     private val loggedIn = session.auth.map { it as? Auth.LoggedIn }
 
     val data: StateFlow<Data?> = loggedIn.flatMapLatest { a ->
-        if (a == null) flowOf(null) else a.repo.records.map { recs -> build(recs, a.userId) }
+        if (a == null) flowOf(null) else a.repo.records.map { recs -> build(recs, a.userId, a.name) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val syncState: StateFlow<SyncState> = loggedIn.flatMapLatest { it?.repo?.state ?: emptyFlow() }
@@ -76,18 +87,53 @@ class MainViewModel @Inject constructor(private val session: SessionManager, val
     )
 
     // sync: on open, by hand and after edits
-    fun sync() { (session.auth.value as? Auth.LoggedIn)?.let { a -> viewModelScope.launch { a.repo.sync() } } }
+    fun sync() { (session.auth.value as? Auth.LoggedIn)?.let { a -> viewModelScope.launch { a.repo.sync(); refreshMembers() } } }
+
+    // sharing: names come from the members endpoint, fetched for shared lists whose membership changed
+    val memberNames = MutableStateFlow<Map<String, List<MemberUi>>>(emptyMap())
+    val toast = MutableStateFlow<Int?>(null)
+    private val memberSig = mutableMapOf<String, String>()
+
+    private suspend fun refreshMembers(force: String? = null) {
+        val a = session.auth.value as? Auth.LoggedIn ?: return
+        val d = data.value ?: return
+        for ((listId, ms) in d.members) {
+            val sig = ms.joinToString(",") { it.userId }
+            if (listId != force && (ms.size <= 1 || memberSig[listId] == sig)) continue
+            runCatching { a.api.members(listId) }.onSuccess { list ->
+                memberSig[listId] = sig
+                memberNames.value = memberNames.value + (listId to list.map { MemberUi(it.userId, it.displayName, it.role == "owner") })
+            }
+        }
+    }
+
+    fun loadMembers(listId: String) { viewModelScope.launch { refreshMembers(force = listId) } }
+    suspend fun searchUsers(q: String): List<cz.remio.core.net.UserRef> =
+        (session.auth.value as? Auth.LoggedIn)?.let { runCatching { it.api.searchUsers(q) }.getOrDefault(emptyList()) } ?: emptyList()
+
+    private fun shareCall(listId: String, call: suspend (cz.remio.core.net.RemioApi) -> Unit, after: () -> Unit = {}) {
+        val a = session.auth.value as? Auth.LoggedIn ?: return
+        viewModelScope.launch {
+            runCatching { call(a.api) }.onSuccess { a.repo.sync(); refreshMembers(force = listId); after() }.onFailure { toast.value = R.string.err_generic }
+        }
+    }
+    fun addMember(listId: String, userId: String) = shareCall(listId, { it.addMember(listId, cz.remio.core.net.AddMember(userId)) })
+    fun removeMember(listId: String, userId: String) = shareCall(listId, { it.removeMember(listId, userId) })
+    /** A member leaves: the list and its tasks disappear from this phone with the next pull (list_removed). */
+    fun leaveList(listId: String, userId: String, then: () -> Unit) = shareCall(listId, { it.removeMember(listId, userId) }, then)
+
+    fun setAssignee(t: Task, userId: String?) = setFields(t, mapOf("assignee_id" to str(userId)))
 
     private fun edit(vararg e: Edit) {
         val a = session.auth.value as? Auth.LoggedIn ?: return
-        viewModelScope.launch { a.repo.commit(e.toList()); a.repo.sync() }
+        viewModelScope.launch { a.repo.commit(e.toList()); a.repo.sync(); refreshMembers() }
     }
 
-    private fun build(recs: List<Rec>, userId: String): Data {
+    private fun build(recs: List<Rec>, userId: String, name: String): Data {
         val lists = recs.filter { it.entity == Entities.LIST && !it.isDeleted }.map { it.toList() }.sortedWith(compareBy({ it.position }, { it.id }))
         val live = lists.map { it.id }.toSet()
         val tasks = recs.filter { it.entity == Entities.TASK && !it.isDeleted && it.listId in live }.map { it.toTask() }
-        return Data(lists, tasks, LocalDate.now().toString(), userId)
+        return Data(lists, tasks, LocalDate.now().toString(), userId, recs.memberships(), name)
     }
 
     private fun str(s: String?): JsonElement = if (s == null) JsonNull else JsonPrimitive(s)

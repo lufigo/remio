@@ -98,7 +98,16 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
             items(d.lists, key = { it.id }) { l ->
                 Row(Modifier.fillMaxWidth().clickable { onOpen("list:${l.id}") }.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(40.dp).clip(CircleShape).background(parseColor(l.color, MaterialTheme.colorScheme.primary)), Alignment.Center) { Ic(ic.list, tint = Color.White, size = 20.dp) }
-                    Text(l.name, Modifier.weight(1f).padding(start = 16.dp), style = MaterialTheme.typography.bodyLarge)
+                    Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                        Text(l.name, style = MaterialTheme.typography.bodyLarge)
+                        if (d.shared(l.id)) {
+                            val others = vm.memberNames.collectAsStateWithLifecycle().value[l.id].orEmpty().filter { it.id != d.userId }
+                            val ownerName = others.find { it.owner }?.name
+                            val sub = if (d.owned(l.id)) stringResource(R.string.shared_with, others.joinToString { it.name }.ifBlank { "…" }) else stringResource(R.string.shared_by, ownerName ?: "…")
+                            Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    if (d.shared(l.id)) Ic(ic.users, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 20.dp, modifier = Modifier.padding(end = 8.dp))
                     Text(open.count { it.listId == l.id && it.completedAt == null }.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

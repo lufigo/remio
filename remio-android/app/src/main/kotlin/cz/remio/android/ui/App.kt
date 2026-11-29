@@ -60,6 +60,9 @@ private fun MainNav(vm: MainViewModel) {
         }
     }
 
+    val toast by vm.toast.collectAsStateWithLifecycle()
+    toast?.let { msg -> val text = stringResource(msg); LaunchedEffect(msg) { snack.showSnackbar(text); vm.toast.value = null } }
+
     Scaffold(snackbarHost = { SnackbarHost(snack) }, contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0)) { pad ->
         Box(Modifier.fillMaxSize().padding(pad)) {
             val d = dests.last()
@@ -67,6 +70,7 @@ private fun MainNav(vm: MainViewModel) {
             val arg = d.substringAfter(":", "")
             when (kind) {
                 "home" -> HomeScreen(vm, onOpen = ::go)
+                "share" -> ShareScreen(vm, arg, onBack = ::back)
                 "reminders" -> RemindersScreen(vm, arg == "onboarding") { ui.edit().putBoolean("onboarded", true).apply(); back() }
                 "task" -> DetailScreen(vm, arg, onBack = ::back, notify = notify)
                 else -> TasksScreen(vm, kind, arg, onBack = ::back, onOpen = ::go, notify = notify)
