@@ -248,6 +248,28 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    // tag management: tags belong to a list, the same name in several lists is one tag for the user, so changes go to all of them
+    fun renameTag(key: String, raw: String) {
+        val d = data.value ?: return
+        val name = raw.trim().take(100)
+        val mine = d.tags.filter { it.key == key }
+        if (name.isEmpty() || name == mine.firstOrNull()?.name) return
+        val nk = name.lowercase()
+        if (nk != key && d.tags.any { it.key == nk && mine.any { m -> m.listId == it.listId } }) { toast.value = R.string.err_tag_exists; return }
+        edit(*mine.map { Edit(Entities.TAG, it.id, it.listId, mapOf("name" to JsonPrimitive(name))) }.toTypedArray())
+    }
+    fun setTagColor(key: String, color: String) {
+        val mine = data.value?.tags?.filter { it.key == key } ?: return
+        edit(*mine.map { Edit(Entities.TAG, it.id, it.listId, mapOf("color" to JsonPrimitive(color))) }.toTypedArray())
+    }
+    /** Goes to the trash with the tag records; the tasks keep existing. Returns what [restoreTags] needs for Undo. */
+    fun deleteTag(key: String): List<Tag> {
+        val mine = data.value?.tags?.filter { it.key == key } ?: return emptyList()
+        edit(*mine.map { Edit(Entities.TAG, it.id, it.listId, delete = true) }.toTypedArray())
+        return mine
+    }
+    fun restoreTags(tags: List<Tag>) = edit(*tags.map { Edit(Entities.TAG, it.id, it.listId, restore = true) }.toTypedArray())
+
     // trash (D-042): a restore brings the same record back, so tags, members and subtasks come with it
     fun restoreItem(item: TrashItem) {
         val a = session.auth.value as? Auth.LoggedIn ?: return

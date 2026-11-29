@@ -28,5 +28,6 @@ Workflow `.github/workflows/android.yml` běží jen na tag `android-vX.Y.Z` (se
 ## Známá omezení
 - Minifikace R8 je vypnutá, dokud se aplikace neověří na zařízení (serializace a Room používají reflexi).
 - Ikona aplikace je zástupná (bílá fajfka na modré), do Play je potřeba adaptivní ikona.
-- Chybí FCM (záložní push, potřebuje projekt Firebase), výběr ikony seznamu z celé sady Tabler a správa značek.
+- Chybí FCM (záložní push, potřebuje projekt Firebase) a výběr ikony seznamu z celé sady Tabler (sadu je potřeba stáhnout z balíčku `@tabler/icons`).
+- Bez FCM drží data čerstvá `SyncWorker` (WorkManager, nejčastěji po 15 minutách a v Doze řidčeji, jen s připojením). Připomínky vzniklé změnou na jiném zařízení tedy mohou přijít s tímto zpožděním.
 - Aplikace ani alarmy nebyly ověřeny na zařízení, jen sestavením, lintem a testy.

@@ -86,7 +86,7 @@ private fun MainNav(vm: MainViewModel) {
     val icons = listOf(ic.list, ic.cal, R.drawable.ic_search, R.drawable.ic_adjustments)
     val current = topIndex(dests.last())
     val showBar = layout == Layout.COMPACT && current >= 0
-    val overlayShown = layout != Layout.COMPACT && Nav.panes(stack).overlay?.let { kindOf(it) in setOf("trash", "share", "reminders") } == true
+    val overlayShown = layout != Layout.COMPACT && Nav.panes(stack).overlay?.let { kindOf(it) in setOf("trash", "share", "reminders", "tags") } == true
 
     Scaffold(
         snackbarHost = { SnackbarHost(snack) }, contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0),
@@ -115,6 +115,7 @@ private fun MainNav(vm: MainViewModel) {
                     "search" -> SearchScreen(vm, onOpen = ::go)
                     "settings" -> SettingsScreen(vm, onOpen = ::go)
                     "trash" -> TrashScreen(vm, onBack = ::back)
+                    "tags" -> TagsScreen(vm, onBack = ::back, notify = notify)
                     "share" -> ShareScreen(vm, arg, onBack = ::back)
                     "reminders" -> RemindersScreen(vm, arg == "onboarding") { ui.edit().putBoolean("onboarded", true).apply(); back() }
                     "task" -> DetailScreen(vm, arg, onBack = ::back, notify = notify)
@@ -125,6 +126,7 @@ private fun MainNav(vm: MainViewModel) {
                         "search" -> SearchScreen(vm, onOpen = { t -> stack = "home|smart:today|$t" })
                         "settings" -> SettingsScreen(vm, onOpen = ::go)
                         "trash" -> TrashScreen(vm, onBack = ::back)
+                        "tags" -> TagsScreen(vm, onBack = ::back, notify = notify)
                         "share" -> ShareScreen(vm, panes.overlay!!.substringAfter(":"), onBack = ::back)
                         "reminders" -> RemindersScreen(vm, panes.overlay!!.substringAfter(":") == "onboarding") { ui.edit().putBoolean("onboarded", true).apply(); back() }
                         else -> WidePanes(vm, layout, panes, ::go, { stack = "home" }, { stack = Nav.back(stack) }, notify)

@@ -159,4 +159,7 @@
     <string name="cal_mirror">Zobrazit úkoly v kalendáři</string>
     <string name="cal_mirror_text">Úkoly s datem se ukážou v Google Kalendáři a dalších kalendářích, jeden kalendář na seznam. Úpravy tam změní úkol.</string>
     <string name="cal_denied">Přístup ke kalendáři nebyl povolen.</string>
+    <string name="err_tag_exists">Značka s tímto názvem už existuje.</string>
+    <string name="tag_deleted">Značka smazána</string>
+    <string name="tags_empty">Zatím žádné značky. Přidáš je zápisem #název u úkolu.</string>
 </resources>

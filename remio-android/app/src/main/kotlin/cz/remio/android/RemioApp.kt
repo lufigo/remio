@@ -15,6 +15,7 @@ class RemioApp : Application() {
         super.onCreate()
         Channels.ensure(this)
         calendar.start()
+        SyncWorker.schedule(this)
         engine.start() // also after a reboot: the process starts for the boot receiver and plans the alarms again
     }
 }

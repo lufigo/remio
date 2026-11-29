@@ -85,6 +85,7 @@ fun SettingsScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
             })
         }
         Section(R.string.data)
+        Link(R.string.tags) { onOpen("tags:") }
         Link(R.string.trash) { onOpen("trash:") }
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         Link(R.string.sign_out, danger = true) { vm.signOut() }

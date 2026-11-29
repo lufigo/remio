@@ -56,6 +56,7 @@ dependencies {
     implementation(libs.androidx.sqlite.bundled)
     implementation(libs.androidx.security.crypto)
     implementation(libs.appauth)
+    implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.okhttp)
     implementation(libs.retrofit2)

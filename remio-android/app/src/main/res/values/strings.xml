@@ -159,4 +159,7 @@
     <string name="cal_mirror">Show tasks in the calendar</string>
     <string name="cal_mirror_text">Tasks with a date appear in Google Calendar and other calendar apps, one calendar per list. Edits there change the task.</string>
     <string name="cal_denied">Calendar access was not allowed.</string>
+    <string name="err_tag_exists">A tag with that name already exists.</string>
+    <string name="tag_deleted">Tag deleted</string>
+    <string name="tags_empty">No tags yet. Add one with #name when you write a task.</string>
 </resources>

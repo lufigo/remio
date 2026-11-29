@@ -24,6 +24,7 @@
 6. Volitelně web: gesta na mobilu (tažení panelu, podržení řádku pro menu), testy komponent nebo e2e, PNG ikona pro iOS (`apple-touch-icon`), přechod na novější Node (image `node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-11-29 – Android etapa 9 (necommitnuto): synchronizace na pozadí (WorkManager po 15 min) jako náhrada za FCM a správa značek (přejmenování, barva, smazání s Vrátit); worker bez testu a bez ověření na zařízení
 - 2026-11-29 – Android etapa 8 (necommitnuto): úkoly v kalendáři zařízení (D-050), kalendář na seznam, úpravy z kalendáře zpět do úkolu, nová událost jako úkol, převod opakování (RRULE) s testy; poskytovatel kalendáře neověřen na zařízení
 - 2026-11-29 – Android etapa 7 (necommitnuto): příprava vydání, podpisová konfigurace z prostředí, release build (APK a AAB) ověřen i s testovacím klíčem, workflow `android.yml` na tag `android-v*` (SHA piny, schválení v `release`, secrets s klíčem), `docs/ANDROID.md`. Tag nevytvořen, secrets a ruleset na `android-v*` musí doplnit majitel v UI
 - 2026-11-29 – Android etapa 6 (necommitnuto): živý sync přes SSE na popředí (test s MockWebServer), obrazovka Hledat (bez diakritiky, poznámky, značky), Nastavení (dynamické barvy, čas celodenních připomínek se posílá i na server, účet, verze), úprava seznamu (název, barva), spodní lišta na telefonu a navigační rail na tabletu; 45 testů `core`, 5 `app`. Bez ověření na zařízení. Chybí ikona seznamu (celá sada Tabler), FCM a podepsané vydání
