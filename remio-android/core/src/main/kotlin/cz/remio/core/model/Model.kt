@@ -1,5 +1,6 @@
 package cz.remio.core.model
 
+import cz.remio.core.sync.Hlc
 import cz.remio.core.sync.Rec
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -53,3 +54,47 @@ fun List<Rec>.memberships(): Map<String, List<Membership>> =
         .groupBy({ it.first }, { it.second }).mapValues { (_, v) -> v.sortedBy { it.userId } }
 
 fun Map<String, List<Membership>>.isOwner(listId: String, userId: String) = this[listId]?.any { it.userId == userId && it.role == "owner" } == true
+
+data class Tag(val id: String, val listId: String, val name: String, val color: String?) { val key get() = name.lowercase() }
+data class Attachment(val id: String, val taskId: String, val filename: String, val mime: String, val size: Long, val uploaded: Boolean)
+
+fun Rec.toTag() = Tag(id, listId, str("name") ?: "", str("color"))
+fun Rec.toAttachment() = Attachment(
+    id, str("task_id") ?: "", str("filename") ?: "", str("mime") ?: "application/octet-stream",
+    (v("size_bytes") as? JsonPrimitive)?.content?.toLongOrNull() ?: 0, str("status") == "uploaded",
+)
+
+const val MAX_UPLOAD = 25L * 1024 * 1024 // D-008, the server enforces its own limit
+const val TRASH_DAYS = 30 // D-015
+
+data class TrashItem(val kind: String, val id: String, val title: String, val where: String, val deletedAtMs: Long, val daysLeft: Int, val subtasks: Int)
+
+/** Deleted tasks and lists younger than 30 days (D-015, D-042). Subtasks deleted together with their parent are shown under it. */
+fun trashItems(recs: List<Rec>, nowMs: Long): List<TrashItem> {
+    val lists = recs.filter { it.entity == "list" }
+    val liveLists = lists.filter { !it.isDeleted }.associateBy { it.id }
+    val tasks = recs.filter { it.entity == "task" }
+    val byId = tasks.associateBy { it.id }
+    fun wall(r: Rec) = r.deleted?.let { Hlc.parse(it)?.wall } ?: 0L
+    fun item(kind: String, r: Rec, title: String, where: String, subtasks: Int): TrashItem? {
+        val age = ((nowMs - wall(r)) / 86_400_000).toInt()
+        return if (age < TRASH_DAYS) TrashItem(kind, r.id, title, where, wall(r), TRASH_DAYS - age, subtasks) else null
+    }
+    val out = mutableListOf<TrashItem>()
+    for (l in lists.filter { it.isDeleted }) item("list", l, l.toList().name, "", tasks.count { !it.isDeleted && it.listId == l.id })?.let(out::add)
+    for (t in tasks.filter { it.isDeleted && it.listId in liveLists }) {
+        val parent = byId[(t.fields["parent_id"]?.v as? JsonPrimitive)?.content]
+        if (parent != null && parent.isDeleted) continue // listed under its parent
+        item("task", t, t.toTask().title, liveLists[t.listId]!!.toList().name, deletedKids(tasks, t).size)?.let(out::add)
+    }
+    return out.sortedByDescending { it.deletedAtMs }
+}
+
+/** Subtasks deleted together with their parent (within 5 s), restored with it. */
+fun deletedKids(tasks: List<Rec>, parent: Rec): List<Rec> {
+    val t0 = parent.deleted?.let { Hlc.parse(it)?.wall } ?: 0L
+    return tasks.filter { k ->
+        k.isDeleted && (k.fields["parent_id"]?.v as? JsonPrimitive)?.content == parent.id &&
+            kotlin.math.abs((k.deleted?.let { Hlc.parse(it)?.wall } ?: 0L) - t0) <= 5000
+    }
+}

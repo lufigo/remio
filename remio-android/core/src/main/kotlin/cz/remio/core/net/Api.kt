@@ -17,6 +17,8 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.Path
+import retrofit2.http.PUT
+import retrofit2.http.Streaming
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Query
@@ -48,6 +50,7 @@ import java.util.concurrent.TimeUnit
 @Serializable data class UserRef(val id: String, @SerialName("display_name") val displayName: String = "")
 @Serializable data class MemberDto(@SerialName("user_id") val userId: String, @SerialName("display_name") val displayName: String = "", val role: String = "member")
 @Serializable data class AddMember(@SerialName("user_id") val userId: String)
+@Serializable data class ArchivePage(val records: List<Rec> = emptyList(), @SerialName("has_more") val hasMore: Boolean = false)
 @Serializable data class Health(val version: String? = null)
 
 interface RemioApi {
@@ -60,6 +63,9 @@ interface RemioApi {
     @GET("lists/{id}/members") suspend fun members(@Path("id") listId: String): List<MemberDto>
     @POST("lists/{id}/members") suspend fun addMember(@Path("id") listId: String, @Body b: AddMember)
     @DELETE("lists/{id}/members/{userId}") suspend fun removeMember(@Path("id") listId: String, @Path("userId") userId: String)
+    @GET("archive") suspend fun archive(@Query("before") before: String?, @Query("limit") limit: Int = 50): ArchivePage
+    @PUT("attachments/{id}") suspend fun upload(@Path("id") id: String, @Body body: okhttp3.RequestBody)
+    @Streaming @GET("attachments/{id}") suspend fun download(@Path("id") id: String): okhttp3.ResponseBody
     @GET("sync/pull") suspend fun pull(@Query("cursor") cursor: Long, @Query("limit") limit: Int = 500): PullResponse
     @POST("sync/push") suspend fun push(@Body b: PushRequest): PushResponse
 }

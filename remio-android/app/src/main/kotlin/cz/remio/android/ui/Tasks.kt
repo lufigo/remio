@@ -59,6 +59,7 @@ fun TasksScreen(vm: MainViewModel, kind: String, arg: String, onBack: () -> Unit
     val pending by vm.pending.collectAsStateWithLifecycle()
     val d = data ?: return
     val smart = if (kind == "smart") smartOf(arg) else null
+    val archive by vm.archive.collectAsStateWithLifecycle()
     val list = if (kind == "list") d.lists.find { it.id == arg } else null
     if (kind == "list" && list == null) { onBack(); return } // deleted meanwhile
     var showDone by remember { mutableStateOf(false) }
@@ -70,11 +71,12 @@ fun TasksScreen(vm: MainViewModel, kind: String, arg: String, onBack: () -> Unit
         else -> list?.let { parseColor(it.color, MaterialTheme.colorScheme.primary) } ?: MaterialTheme.colorScheme.primary
     }
     val title = when (smart) { Smart.TODAY -> R.string.today; Smart.SCHEDULED -> R.string.scheduled; Smart.ALL -> R.string.all; Smart.URGENT -> R.string.urgent; Smart.DONE -> R.string.done; null -> null }
-        ?.let { stringResource(it) } ?: list?.name.orEmpty()
+        ?.let { stringResource(it) } ?: if (kind == "tag") "#" + (d.tags.find { it.key == arg }?.name ?: arg) else list?.name.orEmpty()
 
     val top = d.tasks.filter { it.parentId == null }
     val shown = when {
         smart != null -> top.filter { it.inSmart(smart, d.today) }
+        kind == "tag" -> top.filter { t -> t.completedAt == null && d.tagsOf[t.id]?.any { it.key == arg } == true }
         else -> top.filter { it.listId == arg && (showDone || it.completedAt == null) }
     }.sortedWith(compareBy<Task> { it.completedAt != null }.thenBy { if (smart == Smart.TODAY) it.remindDate else "" }.thenBy { it.position }.thenBy { it.id })
     val doneCount = top.count { it.listId == arg && it.completedAt != null }
@@ -115,6 +117,10 @@ fun TasksScreen(vm: MainViewModel, kind: String, arg: String, onBack: () -> Unit
                     if (smart == null) Text(stringResource(R.string.no_tasks_text), Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            if (smart == Smart.DONE) {
+                items(archive.tasks, key = { "a" + it.id }) { t -> TaskRow(t, emptyList(), listNames[t.listId], color, d.today, onToggle = {}, readOnly = true) }
+                if (archive.more) item("older") { TextButton({ vm.loadArchive() }, Modifier.padding(horizontal = 8.dp), enabled = !archive.busy) { Text(stringResource(R.string.load_older)) } }
+            }
             val groups = if (smart == Smart.TODAY) shown.groupBy { it.completedAt == null && (it.remindDate ?: "") < d.today } else mapOf(false to shown)
             groups.toSortedMap(compareByDescending { it }).forEach { (overdue, rows) ->
                 if (smart == Smart.TODAY) item("h$overdue") {
@@ -125,7 +131,7 @@ fun TasksScreen(vm: MainViewModel, kind: String, arg: String, onBack: () -> Unit
                     var rowMenu by remember { mutableStateOf(false) }
                     Box {
                         TaskRow(t, d.tasks.filter { it.parentId == t.id }, if (smart != null && smart != Smart.ALL || kind != "list") listNames[t.listId] else null, color, d.today,
-                            onToggle = { vm.toggleDone(t) }, assignee = assigneeName(t, d, names), modifier = Modifier.combinedClickable(onClick = { onOpen("task:${t.id}") }, onLongClick = { rowMenu = true }))
+                            onToggle = { vm.toggleDone(t) }, assignee = assigneeName(t, d, names), tags = d.tagsOf[t.id].orEmpty(), modifier = Modifier.combinedClickable(onClick = { onOpen("task:${t.id}") }, onLongClick = { rowMenu = true }))
                         DropdownMenu(rowMenu, { rowMenu = false }) {
                             DropdownMenuItem({ Text(stringResource(if (t.completedAt != null) R.string.undo else R.string.done)) }, { rowMenu = false; vm.toggleDone(t) }, leadingIcon = { Ic(ic.circleCheck) })
                             DropdownMenuItem({ Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }, {
@@ -139,14 +145,14 @@ fun TasksScreen(vm: MainViewModel, kind: String, arg: String, onBack: () -> Unit
             }
         }
         SyncLine(sync, pending) { vm.sync() }
-        if (smart != Smart.DONE) {
+        if (smart != Smart.DONE && kind != "tag") {
             val target = list?.id ?: d.lists.firstOrNull()?.id
             var text by remember { mutableStateOf("") }
             Surface(tonalElevation = 3.dp) {
                 OutlinedTextField(
                     text, { text = it }, Modifier.fillMaxWidth().padding(12.dp), singleLine = true, placeholder = { Text(stringResource(R.string.task_hint)) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { if (target != null && text.isNotBlank()) { vm.addTask(target, text); text = "" } }),
+                    keyboardActions = KeyboardActions(onDone = { if (target != null && text.isNotBlank()) { vm.addSmart(target, text); text = "" } }),
                     shape = CircleShape,
                 )
             }
@@ -155,11 +161,11 @@ fun TasksScreen(vm: MainViewModel, kind: String, arg: String, onBack: () -> Unit
 }
 
 @Composable
-fun TaskRow(t: Task, subtasks: List<Task>, listName: String?, color: Color, today: String, onToggle: () -> Unit, modifier: Modifier = Modifier, assignee: String? = null) {
+fun TaskRow(t: Task, subtasks: List<Task>, listName: String?, color: Color, today: String, onToggle: () -> Unit, modifier: Modifier = Modifier, assignee: String? = null, tags: List<cz.remio.core.model.Tag> = emptyList(), readOnly: Boolean = false) {
     val done = t.completedAt != null
     Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Box(
-            Modifier.size(24.dp).clip(CircleShape).then(if (done) Modifier.background(color) else Modifier.border(2.dp, color, CircleShape)).clickable(onClick = onToggle),
+            Modifier.size(24.dp).clip(CircleShape).then(if (done) Modifier.background(color) else Modifier.border(2.dp, color, CircleShape)).then(if (readOnly) Modifier else Modifier.clickable(onClick = onToggle)),
             Alignment.Center,
         ) { if (done) Ic(ic.check, tint = Color.White, size = 16.dp) }
         Column(Modifier.weight(1f)) {
@@ -173,10 +179,11 @@ fun TaskRow(t: Task, subtasks: List<Task>, listName: String?, color: Color, toda
                 if (subtasks.isNotEmpty()) add("${subtasks.count { it.completedAt != null }}/${subtasks.size}")
                 listName?.let(::add)
             }
-            if (meta.isNotEmpty() || t.urgent || t.recurring) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (meta.isNotEmpty() || t.urgent || t.recurring || tags.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 val rd = t.remindDate
                 val late = !done && rd != null && rd < today
                 meta.forEachIndexed { i, m -> Text(m, style = MaterialTheme.typography.bodySmall, color = if (i == 0 && late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
+                tags.forEach { g -> Text("#" + g.name, style = MaterialTheme.typography.bodySmall, color = parseColor(g.color, MaterialTheme.colorScheme.tertiary), fontWeight = FontWeight.Medium) }
                 if (t.recurring) Ic(ic.repeat, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 14.dp)
                 if (t.urgent) Row(verticalAlignment = Alignment.CenterVertically) { Ic(ic.alarm, tint = UrgentColor, size = 14.dp); Text(stringResource(R.string.urgent), style = MaterialTheme.typography.bodySmall, color = UrgentColor) }
                 if (t.flagged) Ic(ic.flag, tint = Color(0xFFC46F00), size = 14.dp)

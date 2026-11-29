@@ -67,6 +67,7 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
                     Box {
                         IconButton({ menu = true }) { Ic(ic.dots, description = stringResource(R.string.more)) }
                         DropdownMenu(menu, { menu = false }) {
+                            DropdownMenuItem({ Text(stringResource(R.string.trash)) }, { menu = false; onOpen("trash:") }, leadingIcon = { Ic(ic.trash) })
                             DropdownMenuItem({ Text(stringResource(R.string.reminders_menu)) }, { menu = false; onOpen("reminders:") }, leadingIcon = { Ic(ic.bell) })
                             DropdownMenuItem({ Text(stringResource(R.string.sign_out)) }, { menu = false; vm.signOut() }, leadingIcon = { Ic(ic.logout) })
                         }
@@ -111,6 +112,16 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
                     Text(open.count { it.listId == l.id && it.completedAt == null }.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            if (d.tags.isNotEmpty()) {
+                item { Text(stringResource(R.string.tags), Modifier.padding(start = 16.dp, top = 12.dp, bottom = 8.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary) }
+                item {
+                    androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        d.tags.distinctBy { it.key }.sortedBy { it.key }.forEach { g ->
+                            androidx.compose.material3.AssistChip({ onOpen("tag:${g.key}") }, label = { Text("#" + g.name) })
+                        }
+                    }
+                }
+            }
             item { SyncLine(sync, pending) { vm.sync() } }
         }
         ExtendedFloatingActionButton({ newTask = true }, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp)) {
@@ -119,7 +130,7 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
     }
 
     if (newList) NewListDialog({ newList = false }) { name, color -> vm.createList(name, color); newList = false }
-    if (newTask) NewTaskDialog(d.lists, { newTask = false }) { listId, title -> vm.addTask(listId, title); newTask = false }
+    if (newTask) NewTaskDialog(d.lists, { newTask = false }) { listId, title -> vm.addSmart(listId, title); newTask = false }
 }
 
 @Composable
@@ -180,7 +191,7 @@ fun NewTaskDialog(lists: List<cz.remio.core.model.TaskList>, onDismiss: () -> Un
         onDismissRequest = onDismiss, title = { Text(stringResource(R.string.new_task)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(title, { title = it }, label = { Text(stringResource(R.string.title)) }, singleLine = true)
+                OutlinedTextField(title, { title = it }, label = { Text(stringResource(R.string.task_hint_smart)) }, singleLine = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { lists.take(3).forEach { l -> FilterChip(listId == l.id, { listId = l.id }, label = { Text(l.name, maxLines = 1) }) } }
             }
         },

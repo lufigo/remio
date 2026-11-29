@@ -43,6 +43,8 @@ dependencies {
     implementation(libs.androidx.security.crypto)
     implementation(libs.appauth)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.okhttp)
+    implementation(libs.retrofit2)
 
     testImplementation(libs.junit)
 }

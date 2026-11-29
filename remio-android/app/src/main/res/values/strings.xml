@@ -115,4 +115,23 @@
     <string name="assignee">Assignee</string>
     <string name="nobody">Nobody</string>
     <string name="you">you</string>
+    <string name="err_too_large">The file is larger than 25 MB.</string>
+    <string name="err_empty_file">The file is empty.</string>
+    <string name="attachments">Attachments</string>
+    <string name="add_attachment">Add attachment</string>
+    <string name="att_uploaded">Uploaded</string>
+    <string name="att_waiting">Waiting for connection, it is sent after the next sync</string>
+    <string name="att_not_here">Not on this phone, tap to download</string>
+    <string name="tags">Tags</string>
+    <string name="all_tags">All tags</string>
+    <string name="add_tag">Add tag</string>
+    <string name="trash">Trash</string>
+    <string name="trash_empty">The trash is empty</string>
+    <string name="trash_info">Deleted items are removed for good after 30 days.</string>
+    <string name="trash_days_left">%1$d days left</string>
+    <string name="trash_subtasks">%1$d subtasks</string>
+    <string name="trash_tasks">%1$d tasks</string>
+    <string name="restore">Restore</string>
+    <string name="load_older">Load older completed</string>
+    <string name="task_hint_smart">Add a task, e.g. tomorrow at 9 call mum #family</string>
 </resources>

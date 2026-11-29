@@ -5,7 +5,15 @@ import androidx.lifecycle.viewModelScope
 import cz.remio.android.auth.Auth
 import cz.remio.android.auth.ServerProbe
 import cz.remio.android.auth.SessionManager
+import cz.remio.core.model.Attachment
 import cz.remio.core.model.Membership
+import cz.remio.core.model.Tag
+import cz.remio.core.model.TrashItem
+import cz.remio.core.model.parseSmart
+import cz.remio.core.model.toAttachment
+import cz.remio.core.model.toTag
+import cz.remio.core.model.trashItems
+import cz.remio.core.model.deletedKids
 import cz.remio.core.model.Smart
 import cz.remio.core.model.isOwner
 import cz.remio.core.model.memberships
@@ -28,6 +36,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -36,6 +45,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import java.time.LocalDate
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.asRequestBody
 import javax.inject.Inject
 
 data class MemberUi(val id: String, val name: String, val owner: Boolean)
@@ -43,6 +54,8 @@ data class MemberUi(val id: String, val name: String, val owner: Boolean)
 data class Data(
     val lists: List<TaskList>, val tasks: List<Task>, val today: String, val userId: String,
     val members: Map<String, List<Membership>> = emptyMap(), val myName: String = "",
+    val tags: List<Tag> = emptyList(), val tagsOf: Map<String, List<Tag>> = emptyMap(),
+    val attachments: Map<String, List<Attachment>> = emptyMap(), val trash: List<TrashItem> = emptyList(),
 ) {
     fun shared(listId: String) = (members[listId]?.size ?: 0) > 1
     fun owned(listId: String) = members.isOwner(listId, userId)
@@ -50,7 +63,10 @@ data class Data(
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class MainViewModel @Inject constructor(private val session: SessionManager, val scheduler: cz.remio.android.reminders.ReminderScheduler) : ViewModel() {
+class MainViewModel @Inject constructor(
+    private val session: SessionManager, val scheduler: cz.remio.android.reminders.ReminderScheduler,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val ctx: android.content.Context,
+) : ViewModel() {
     val auth: StateFlow<Auth> = session.auth
 
     private val loggedIn = session.auth.map { it as? Auth.LoggedIn }
@@ -87,7 +103,7 @@ class MainViewModel @Inject constructor(private val session: SessionManager, val
     )
 
     // sync: on open, by hand and after edits
-    fun sync() { (session.auth.value as? Auth.LoggedIn)?.let { a -> viewModelScope.launch { a.repo.sync(); refreshMembers() } } }
+    fun sync() { (session.auth.value as? Auth.LoggedIn)?.let { a -> viewModelScope.launch { a.repo.sync(); refreshMembers(); uploadPending() } } }
 
     // sharing: names come from the members endpoint, fetched for shared lists whose membership changed
     val memberNames = MutableStateFlow<Map<String, List<MemberUi>>>(emptyMap())
@@ -133,7 +149,13 @@ class MainViewModel @Inject constructor(private val session: SessionManager, val
         val lists = recs.filter { it.entity == Entities.LIST && !it.isDeleted }.map { it.toList() }.sortedWith(compareBy({ it.position }, { it.id }))
         val live = lists.map { it.id }.toSet()
         val tasks = recs.filter { it.entity == Entities.TASK && !it.isDeleted && it.listId in live }.map { it.toTask() }
-        return Data(lists, tasks, LocalDate.now().toString(), userId, recs.memberships(), name)
+        val tags = recs.filter { it.entity == Entities.TAG && !it.isDeleted && it.listId in live }.map { it.toTag() }
+        val byTag = tags.associateBy { it.id }
+        val tagsOf = recs.filter { it.entity == Entities.TASK_TAG && !it.isDeleted }
+            .mapNotNull { r -> (r.fields["task_id"]?.v as? JsonPrimitive)?.content?.let { t -> byTag[(r.fields["tag_id"]?.v as? JsonPrimitive)?.content]?.let { t to it } } }
+            .groupBy({ it.first }, { it.second }).mapValues { (_, v) -> v.sortedBy { it.key } }
+        val attachments = recs.filter { it.entity == Entities.ATTACHMENT && !it.isDeleted && it.listId in live }.map { it.toAttachment() }.groupBy { it.taskId }
+        return Data(lists, tasks, LocalDate.now().toString(), userId, recs.memberships(), name, tags, tagsOf, attachments, trashItems(recs, System.currentTimeMillis()))
     }
 
     private fun str(s: String?): JsonElement = if (s == null) JsonNull else JsonPrimitive(s)
@@ -173,6 +195,141 @@ class MainViewModel @Inject constructor(private val session: SessionManager, val
     fun deleteList(l: TaskList) = edit(Edit(Entities.LIST, l.id, l.id, delete = true))
     fun restoreList(l: TaskList) = edit(Edit(Entities.LIST, l.id, l.id, restore = true))
     fun completeAll(listId: String) { data.value?.tasks?.filter { it.listId == listId && it.completedAt == null && it.parentId == null }?.forEach(::toggleDone) }
+
+    /** Smart entry (D-043): date, time, repeat, #tags and priority come out of the typed line; tags reuse the list's tag of the same name. */
+    fun addSmart(listId: String, text: String) {
+        val d = data.value ?: return
+        val p = parseSmart(text, d.today)
+        val id = Uuid7.generate()
+        val edits = mutableListOf(Edit(Entities.TASK, id, listId, mapOf("title" to JsonPrimitive(p.title), "position" to JsonPrimitive(nextPosition(d.tasks, listId, null))) + p.fields))
+        edits += tagEdits(d, listId, id, p.tags)
+        edit(*edits.toTypedArray())
+    }
+
+    private fun tagEdits(d: Data, listId: String, taskId: String, names: List<String>): List<Edit> {
+        val out = mutableListOf<Edit>()
+        val made = mutableMapOf<String, String>()
+        for (name in names) {
+            val key = name.lowercase()
+            val tagId = d.tags.find { it.listId == listId && it.key == key }?.id ?: made[key] ?: Uuid7.generate().also { made[key] = it; out += Edit(Entities.TAG, it, listId, mapOf("name" to JsonPrimitive(name))) }
+            out += Edit(Entities.TASK_TAG, Uuid7.generate(), listId, mapOf("task_id" to JsonPrimitive(taskId), "tag_id" to JsonPrimitive(tagId)))
+        }
+        return out
+    }
+
+    fun addTag(t: Task, raw: String) {
+        val d = data.value ?: return
+        val name = raw.trim().removePrefix("#").take(100)
+        if (name.isEmpty() || d.tagsOf[t.id]?.any { it.key == name.lowercase() } == true) return
+        edit(*tagEdits(d, t.listId, t.id, listOf(name)).toTypedArray())
+    }
+
+    fun removeTag(t: Task, tagId: String) {
+        val a = session.auth.value as? Auth.LoggedIn ?: return
+        viewModelScope.launch {
+            val link = a.repo.records.first().find { r ->
+                r.entity == Entities.TASK_TAG && !r.isDeleted && (r.fields["task_id"]?.v as? JsonPrimitive)?.content == t.id && (r.fields["tag_id"]?.v as? JsonPrimitive)?.content == tagId
+            } ?: return@launch
+            a.repo.commit(Edit(Entities.TASK_TAG, link.id, link.listId, delete = true)); a.repo.sync()
+        }
+    }
+
+    // trash (D-042): a restore brings the same record back, so tags, members and subtasks come with it
+    fun restoreItem(item: TrashItem) {
+        val a = session.auth.value as? Auth.LoggedIn ?: return
+        viewModelScope.launch {
+            val recs = a.repo.records.first()
+            val r = recs.find { it.entity == (if (item.kind == "list") Entities.LIST else Entities.TASK) && it.id == item.id } ?: return@launch
+            val all = if (item.kind == "task") listOf(r) + deletedKids(recs.filter { it.entity == Entities.TASK }, r) else listOf(r)
+            a.repo.commit(all.map { Edit(it.entity, it.id, it.listId, restore = true) })
+            a.repo.sync()
+        }
+    }
+
+    // older completed tasks, read only (D-024)
+    data class ArchiveState(val tasks: List<Task> = emptyList(), val more: Boolean = true, val busy: Boolean = false)
+    val archive = MutableStateFlow(ArchiveState())
+
+    fun loadArchive() {
+        val a = session.auth.value as? Auth.LoggedIn ?: return
+        val cur = archive.value
+        if (cur.busy || !cur.more) return
+        archive.value = cur.copy(busy = true)
+        viewModelScope.launch {
+            runCatching { a.api.archive(cur.tasks.lastOrNull()?.completedAt, 50) }
+                .onSuccess { page ->
+                    val known = cur.tasks.map { it.id }.toSet()
+                    archive.value = ArchiveState(cur.tasks + page.records.map { it.toTask() }.filter { it.id !in known }, page.hasMore, false)
+                }
+                .onFailure { archive.value = cur.copy(busy = false); toast.value = R.string.err_generic }
+        }
+    }
+
+    // attachments: metadata through sync, the file through PUT (SYNC.md). The file waits in app storage until it is uploaded, so adding works offline.
+    private val outgoing = java.io.File(ctx.filesDir, "outgoing").apply { mkdirs() }
+
+    fun addAttachment(t: Task, uri: android.net.Uri) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val cr = ctx.contentResolver
+            val name = cr.query(uri, null, null, null, null)?.use { c -> if (c.moveToFirst()) c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 }?.let(c::getString) else null } ?: "file"
+            val id = Uuid7.generate()
+            val file = java.io.File(outgoing, id)
+            val md = java.security.MessageDigest.getInstance("SHA-256")
+            var size = 0L
+            runCatching {
+                cr.openInputStream(uri)!!.use { input -> file.outputStream().use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) { val n = input.read(buf); if (n < 0) break; size += n; if (size > cz.remio.core.model.MAX_UPLOAD) error("big"); md.update(buf, 0, n); out.write(buf, 0, n) }
+                } }
+            }.onFailure { file.delete(); toast.value = if (size > cz.remio.core.model.MAX_UPLOAD) R.string.err_too_large else R.string.err_generic; return@launch }
+            if (size == 0L) { file.delete(); toast.value = R.string.err_empty_file; return@launch }
+            val a = session.auth.value as? Auth.LoggedIn ?: return@launch
+            a.repo.commit(Edit(Entities.ATTACHMENT, id, t.listId, mapOf(
+                "task_id" to JsonPrimitive(t.id), "filename" to JsonPrimitive(name.take(255)), "mime" to JsonPrimitive((cr.getType(uri) ?: "application/octet-stream").take(127)),
+                "size_bytes" to JsonPrimitive(size), "sha256" to JsonPrimitive(md.digest().joinToString("") { "%02x".format(it) }),
+            )))
+            a.repo.sync()
+            uploadPending()
+        }
+    }
+
+    /** Sends files whose metadata the server already has but whose bytes it does not (status pending). */
+    suspend fun uploadPending() {
+        val a = session.auth.value as? Auth.LoggedIn ?: return
+        val pending = a.repo.records.first().filter { it.entity == Entities.ATTACHMENT && !it.isDeleted && (it.fields["status"]?.v as? JsonPrimitive)?.content != "uploaded" }
+        var sent = false
+        for (r in pending) {
+            val f = java.io.File(outgoing, r.id).takeIf { it.exists() } ?: continue
+            try {
+                a.api.upload(r.id, f.asRequestBody("application/octet-stream".toMediaType())); f.delete(); sent = true
+            } catch (e: retrofit2.HttpException) {
+                if (e.code() in listOf(413, 422, 507)) { f.delete(); a.repo.commit(Edit(Entities.ATTACHMENT, r.id, r.listId, delete = true)); toast.value = if (e.code() == 413) R.string.err_too_large else R.string.err_generic }
+            } catch (_: java.io.IOException) { /* offline, tried again after the next sync */ }
+        }
+        if (sent) a.repo.sync()
+    }
+
+    fun hasLocalFile(id: String) = java.io.File(outgoing, id).exists()
+
+    fun removeAttachment(a: Attachment, listId: String) {
+        java.io.File(outgoing, a.id).delete()
+        edit(Edit(Entities.ATTACHMENT, a.id, listId, delete = true))
+    }
+
+    /** Downloads on demand into the cache and hands the file to a viewer through the FileProvider. */
+    fun openAttachment(a: Attachment) {
+        val api = (session.auth.value as? Auth.LoggedIn)?.api ?: return
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val dir = java.io.File(ctx.cacheDir, "attachments").apply { mkdirs() }
+                val f = java.io.File(dir, a.id + "_" + a.filename.replace(Regex("[^\\w.-]"), "_"))
+                if (!f.exists()) api.download(a.id).use { body -> f.outputStream().use { body.byteStream().copyTo(it) } }
+                val uri = androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
+                ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(uri, a.mime).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.onFailure { toast.value = R.string.err_generic }
+        }
+    }
+
 }
 
 fun smartOf(key: String): Smart? = runCatching { Smart.valueOf(key.uppercase()) }.getOrNull()

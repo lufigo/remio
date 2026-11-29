@@ -70,6 +70,7 @@ private fun MainNav(vm: MainViewModel) {
             val arg = d.substringAfter(":", "")
             when (kind) {
                 "home" -> HomeScreen(vm, onOpen = ::go)
+                "trash" -> TrashScreen(vm, onBack = ::back)
                 "share" -> ShareScreen(vm, arg, onBack = ::back)
                 "reminders" -> RemindersScreen(vm, arg == "onboarding") { ui.edit().putBoolean("onboarded", true).apply(); back() }
                 "task" -> DetailScreen(vm, arg, onBack = ::back, notify = notify)

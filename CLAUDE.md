@@ -24,6 +24,7 @@
 6. Volitelně web: gesta na mobilu (tažení panelu, podržení řádku pro menu), testy komponent nebo e2e, PNG ikona pro iOS (`apple-touch-icon`), přechod na novější Node (image `node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-11-29 – Android etapa 4 (necommitnuto): chytré zadání (port `smart.ts`, 8 testů z webu), značky (v řádku, detail, pohled podle značky), přílohy (výběr souboru, nahrání po syncu i offline, stažení na vyžádání), koš s obnovou a starší vyřízené z archivu; 42 testů v `core`. Bez ověření na zařízení
 - 2026-11-29 – Android etapa 3 (necommitnuto): sdílení seznamů (členové, pozvání hledáním uživatelů, odebrání), Opustit seznam s potvrzením, řešitel úkolu, podtitulek „Sdíleno s“ a avatar řešitele; API členů a test členství. Bez ověření na zařízení
 - 2026-11-29 – Android etapa 2 (necommitnuto): lokální připomínky přes AlarmManager (přesné, floating time, předběžné), kanály, akce Splnit a Odložit, naléhavý alarm na celou obrazovku s opakováním po 2 min, přeplánování po změně dat, restartu a změně pásma, průvodce oprávněními a diagnostika; 7 testů plánovače. Bez FCM (chybí projekt Firebase) a bez ověření na zařízení
 - 2026-11-29 – Android etapa 1 (rozpracováno, necommitnuto): `remio-android/` s `core` (HLC, UUIDv7, fractional index, merge, opakování, Room, sync push/pull, 30 testů) a `app` (přihlášení AppAuth, seznamy, úkoly, detail, koš s Vrátit). Sestaví se a testy projdou, na zařízení neověřeno (emulátor Android 17 nešel spustit aplikaci)

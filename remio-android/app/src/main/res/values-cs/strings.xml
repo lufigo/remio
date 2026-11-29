@@ -115,4 +115,23 @@
     <string name="assignee">Řešitel</string>
     <string name="nobody">Nikdo</string>
     <string name="you">ty</string>
+    <string name="err_too_large">Soubor je větší než 25 MB.</string>
+    <string name="err_empty_file">Soubor je prázdný.</string>
+    <string name="attachments">Přílohy</string>
+    <string name="add_attachment">Přidat přílohu</string>
+    <string name="att_uploaded">Nahráno</string>
+    <string name="att_waiting">Čeká na připojení, odešle se po syncu</string>
+    <string name="att_not_here">Není v telefonu, klepnutím se stáhne</string>
+    <string name="tags">Značky</string>
+    <string name="all_tags">Všechny značky</string>
+    <string name="add_tag">Přidat značku</string>
+    <string name="trash">Koš</string>
+    <string name="trash_empty">Koš je prázdný</string>
+    <string name="trash_info">Smazané položky se po 30 dnech odstraní nadobro.</string>
+    <string name="trash_days_left">Zbývá %1$d dní</string>
+    <string name="trash_subtasks">%1$d podúkolů</string>
+    <string name="trash_tasks">%1$d úkolů</string>
+    <string name="restore">Obnovit</string>
+    <string name="load_older">Načíst starší vyřízené</string>
+    <string name="task_hint_smart">Přidat úkol, třeba zítra v 9 zavolat mámě #rodina</string>
 </resources>

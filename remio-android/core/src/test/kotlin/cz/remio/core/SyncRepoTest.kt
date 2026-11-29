@@ -70,6 +70,9 @@ class FakeApi : RemioApi {
     override suspend fun members(listId: String) = emptyList<cz.remio.core.net.MemberDto>()
     override suspend fun addMember(listId: String, b: cz.remio.core.net.AddMember) {}
     override suspend fun removeMember(listId: String, userId: String) {}
+    override suspend fun archive(before: String?, limit: Int) = cz.remio.core.net.ArchivePage()
+    override suspend fun upload(id: String, body: okhttp3.RequestBody) {}
+    override suspend fun download(id: String): okhttp3.ResponseBody = throw UnsupportedOperationException()
 }
 
 private fun page(vararg recs: Rec, next: Long = recs.maxOfOrNull { it.seq } ?: 0, more: Boolean = false, removed: List<ListRemoved> = emptyList()) =

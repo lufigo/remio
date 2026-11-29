@@ -6,6 +6,7 @@ import cz.remio.core.sync.Hlc
 import cz.remio.core.sync.HlcClock
 import cz.remio.core.sync.Rec
 import cz.remio.core.model.isOwner
+import cz.remio.core.model.trashItems
 import cz.remio.core.model.memberships
 import cz.remio.core.sync.Uuid7
 import cz.remio.core.sync.mergeRec
@@ -120,5 +121,35 @@ class MembershipTest {
         assertTrue(ms.isOwner("l1", "jana"))
         assertTrue(ms.isOwner("l2", "me"))
         assertTrue(!ms.isOwner("nope", "me"))
+    }
+}
+
+class TrashTest {
+    private val now = 100L * 86_400_000
+    private fun task(id: String, list: String = "l1", deleted: String? = null, parent: String? = null, title: String = "T$id") = Rec(
+        "task", id, list, 1,
+        buildMap { put("title", Field(JsonPrimitive(title), "1.0000.s")); parent?.let { put("parent_id", Field(JsonPrimitive(it), "1.0000.s")) } }, deleted,
+    )
+    private val list = Rec("list", "l1", "l1", 1, mapOf("name" to Field(JsonPrimitive("Práce"), "1.0000.s")))
+
+    @Test fun listsDeletedTasksWithTheirSubtasksAndAge() {
+        val d = "${now - 3L * 86_400_000}.0000.s"
+        val items = trashItems(listOf(list, task("a", deleted = d), task("k", deleted = d, parent = "a"), task("old", deleted = "${now - 40L * 86_400_000}.0000.s"), task("live")), now)
+        assertEquals(listOf("a"), items.map { it.id }) // the subtask hides under its parent, the 40-day-old one is gone for good
+        assertEquals(1, items[0].subtasks)
+        assertEquals(27, items[0].daysLeft)
+        assertEquals("Práce", items[0].where)
+    }
+
+    @Test fun deletedListShowsItsLiveTaskCount() {
+        val dl = list.copy(deleted = "${now - 86_400_000}.0000.s")
+        val items = trashItems(listOf(dl, task("a"), task("b")), now)
+        assertEquals("list", items[0].kind)
+        assertEquals(2, items[0].subtasks)
+    }
+
+    @Test fun restoredIsNotInTheTrash() {
+        val r = task("a", deleted = "${now - 86_400_000}.0000.s").copy(restored = "${now - 1000}.0000.s")
+        assertTrue(trashItems(listOf(list, r), now).isEmpty())
     }
 }

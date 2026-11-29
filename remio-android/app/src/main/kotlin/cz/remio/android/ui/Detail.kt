@@ -1,5 +1,6 @@
 package cz.remio.android.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -111,6 +112,36 @@ fun DetailScreen(vm: MainViewModel, taskId: String, onBack: () -> Unit, notify: 
                     FilterChip(t.priority == p, { vm.setFields(t, mapOf("priority" to JsonPrimitive(p))) }, label = { Text(stringResource(label), maxLines = 1) })
                 }
             }
+            // tags
+            val myTags = d.tagsOf[t.id].orEmpty()
+            Text(stringResource(R.string.tags), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                myTags.forEach { g -> androidx.compose.material3.InputChip(false, { vm.removeTag(t, g.id) }, label = { Text("#" + g.name) }, trailingIcon = { Ic(ic.x, size = 16.dp) }) }
+            }
+            var newTag by remember { mutableStateOf("") }
+            OutlinedTextField(
+                newTag, { newTag = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text(stringResource(R.string.add_tag)) },
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { vm.addTag(t, newTag); newTag = "" }),
+            )
+            // attachments
+            val files = d.attachments[t.id].orEmpty()
+            val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri -> uri?.let { vm.addAttachment(t, it) } }
+            Text(stringResource(R.string.attachments), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            files.forEach { f ->
+                Row(Modifier.fillMaxWidth().clickable(enabled = f.uploaded) { vm.openAttachment(f) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Ic(ic.clip, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                        Text(f.filename)
+                        Text(
+                            stringResource(if (f.uploaded) R.string.att_uploaded else R.string.att_waiting) + " · " + android.text.format.Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current, f.size),
+                            style = MaterialTheme.typography.bodySmall, color = if (f.uploaded) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.tertiary,
+                        )
+                    }
+                    IconButton({ vm.removeAttachment(f, t.listId) }) { Ic(ic.trash, size = 20.dp, description = stringResource(R.string.delete)) }
+                }
+            }
+            OutlinedButton({ pick.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth()) { Ic(ic.plus); Text(stringResource(R.string.add_attachment), Modifier.padding(start = 8.dp)) }
             if (t.parentId == null) {
                 Text(stringResource(R.string.subtasks), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 subtasks.forEach { s -> TaskRow(s, emptyList(), null, MaterialTheme.colorScheme.primary, d.today, onToggle = { vm.toggleDone(s) }) }
