@@ -67,19 +67,28 @@ class MainViewModel @Inject constructor(
     private val session: SessionManager, val scheduler: cz.remio.android.reminders.ReminderScheduler,
     @dagger.hilt.android.qualifiers.ApplicationContext private val ctx: android.content.Context,
     val settings: cz.remio.android.auth.SettingsStore,
+    val calendar: cz.remio.android.calendar.CalendarSync,
 ) : ViewModel() {
     val auth: StateFlow<Auth> = session.auth
 
     private val loggedIn = session.auth.map { it as? Auth.LoggedIn }
 
     val data: StateFlow<Data?> = loggedIn.flatMapLatest { a ->
-        if (a == null) flowOf(null) else a.repo.records.map { recs -> build(recs, a.userId, a.name) }
+        if (a == null) flowOf(null) else a.repo.records.map { recs -> buildData(recs, a.userId, a.name) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val syncState: StateFlow<SyncState> = loggedIn.flatMapLatest { it?.repo?.state ?: emptyFlow() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SyncState.Idle)
     val pending: StateFlow<Int> = loggedIn.flatMapLatest { it?.repo?.pending ?: flowOf(0) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    init { viewModelScope.launch { calendar.notice.collect { n -> if (n != null) { toast.value = n; calendar.notice.value = null } } } }
+
+    /** Calendar mirror on or off; off removes our calendars from the device. */
+    fun setCalendar(on: Boolean) {
+        settings.setCalendarEnabled(on)
+        viewModelScope.launch { if (on) calendar.nudge() else calendar.removeAll() }
+    }
 
     // login
     val probe = MutableStateFlow<Result<ServerProbe>?>(null)
@@ -161,19 +170,6 @@ class MainViewModel @Inject constructor(
     private fun edit(vararg e: Edit) {
         val a = session.auth.value as? Auth.LoggedIn ?: return
         viewModelScope.launch { a.repo.commit(e.toList()); a.repo.sync(); refreshMembers() }
-    }
-
-    private fun build(recs: List<Rec>, userId: String, name: String): Data {
-        val lists = recs.filter { it.entity == Entities.LIST && !it.isDeleted }.map { it.toList() }.sortedWith(compareBy({ it.position }, { it.id }))
-        val live = lists.map { it.id }.toSet()
-        val tasks = recs.filter { it.entity == Entities.TASK && !it.isDeleted && it.listId in live }.map { it.toTask() }
-        val tags = recs.filter { it.entity == Entities.TAG && !it.isDeleted && it.listId in live }.map { it.toTag() }
-        val byTag = tags.associateBy { it.id }
-        val tagsOf = recs.filter { it.entity == Entities.TASK_TAG && !it.isDeleted }
-            .mapNotNull { r -> (r.fields["task_id"]?.v as? JsonPrimitive)?.content?.let { t -> byTag[(r.fields["tag_id"]?.v as? JsonPrimitive)?.content]?.let { t to it } } }
-            .groupBy({ it.first }, { it.second }).mapValues { (_, v) -> v.sortedBy { it.key } }
-        val attachments = recs.filter { it.entity == Entities.ATTACHMENT && !it.isDeleted && it.listId in live }.map { it.toAttachment() }.groupBy { it.taskId }
-        return Data(lists, tasks, LocalDate.now().toString(), userId, recs.memberships(), name, tags, tagsOf, attachments, trashItems(recs, System.currentTimeMillis()))
     }
 
     private fun str(s: String?): JsonElement = if (s == null) JsonNull else JsonPrimitive(s)
@@ -349,5 +345,21 @@ class MainViewModel @Inject constructor(
     }
 
 }
+
+
+/** The local data as the screens and the calendar mirror see it: live lists and tasks, tags, attachments, members, trash. */
+fun buildData(recs: List<Rec>, userId: String, name: String): Data {
+    val lists = recs.filter { it.entity == Entities.LIST && !it.isDeleted }.map { it.toList() }.sortedWith(compareBy({ it.position }, { it.id }))
+    val live = lists.map { it.id }.toSet()
+    val tasks = recs.filter { it.entity == Entities.TASK && !it.isDeleted && it.listId in live }.map { it.toTask() }
+    val tags = recs.filter { it.entity == Entities.TAG && !it.isDeleted && it.listId in live }.map { it.toTag() }
+    val byTag = tags.associateBy { it.id }
+    val tagsOf = recs.filter { it.entity == Entities.TASK_TAG && !it.isDeleted }
+        .mapNotNull { r -> (r.fields["task_id"]?.v as? JsonPrimitive)?.content?.let { t -> byTag[(r.fields["tag_id"]?.v as? JsonPrimitive)?.content]?.let { t to it } } }
+        .groupBy({ it.first }, { it.second }).mapValues { (_, v) -> v.sortedBy { it.key } }
+    val attachments = recs.filter { it.entity == Entities.ATTACHMENT && !it.isDeleted && it.listId in live }.map { it.toAttachment() }.groupBy { it.taskId }
+    return Data(lists, tasks, LocalDate.now().toString(), userId, recs.memberships(), name, tags, tagsOf, attachments, trashItems(recs, System.currentTimeMillis()))
+}
+
 
 fun smartOf(key: String): Smart? = runCatching { Smart.valueOf(key.uppercase()) }.getOrNull()

@@ -9,10 +9,12 @@ import javax.inject.Inject
 @HiltAndroidApp
 class RemioApp : Application() {
     @Inject lateinit var engine: ReminderEngine
+    @Inject lateinit var calendar: cz.remio.android.calendar.CalendarSync
 
     override fun onCreate() {
         super.onCreate()
         Channels.ensure(this)
+        calendar.start()
         engine.start() // also after a reboot: the process starts for the boot receiver and plans the alarms again
     }
 }

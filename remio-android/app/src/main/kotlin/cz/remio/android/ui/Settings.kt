@@ -40,6 +40,10 @@ fun SettingsScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
     val allDay by vm.settings.allDayTime.collectAsStateWithLifecycle()
     val a = auth as? Auth.LoggedIn
     var timeDialog by remember { mutableStateOf(false) }
+    val calendarOn by vm.settings.calendarEnabled.collectAsStateWithLifecycle()
+    val askCalendar = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        if (r.values.all { it }) vm.setCalendar(true) else vm.toast.value = R.string.cal_denied
+    }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())) {
         Text(stringResource(R.string.settings), Modifier.padding(16.dp), style = MaterialTheme.typography.headlineMedium)
@@ -68,6 +72,18 @@ fun SettingsScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
             Text(allDay, color = MaterialTheme.colorScheme.primary)
         }
         Link(R.string.reminders_menu) { onOpen("reminders:") }
+        Section(R.string.cal_section)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 16.dp)) {
+                Text(stringResource(R.string.cal_mirror))
+                Text(stringResource(R.string.cal_mirror_text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(calendarOn, { on ->
+                if (!on) vm.setCalendar(false)
+                else if (vm.calendar.hasPermission()) vm.setCalendar(true)
+                else askCalendar.launch(arrayOf(android.Manifest.permission.READ_CALENDAR, android.Manifest.permission.WRITE_CALENDAR))
+            })
+        }
         Section(R.string.data)
         Link(R.string.trash) { onOpen("trash:") }
         HorizontalDivider(Modifier.padding(vertical = 8.dp))

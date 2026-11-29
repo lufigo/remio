@@ -400,3 +400,12 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Aktualizace 2026-11-29:** Kromě Google Play se vydává i podepsané APK jako příloha GitHub Release (stejný tag `v*` a schválení v environmentu `release`, D-044, D-045). Keystore jen jako secret environmentu `release`, nikdy v repu. Podpis APK a Play se musí shodovat, jinak nejde přeinstalovat jedno přes druhé: buď se Play App Signing nastaví na vlastní klíč, nebo APK dostane `applicationIdSuffix` (a jde instalovat vedle). Rozhodnuto: vlastní klíč pro Play App Signing, jeden klíč pro oba kanály.
 
 - **Aktualizace 2026-11-29 (D-047):** Android klient se staví podle skillu [claude-android-ninja](https://github.com/Drjacky/claude-android-ninja) (Apache-2.0, ověřeno na commitu `5d40f86`): version catalog, convention pluginy v `build-logic/`, Room 3 se `SQLiteDriver`, Navigation3, adaptivní layout, Detekt a Spotless. Při rozporu platí rozhodnutí remio (D-047 až D-049, `docs/SYNC.md`), skill dává vzory a pinované verze. Nejdřív se čte `settings.gradle.kts` a katalog, až potom se kopírují šablony z `assets/`.
+
+## D-050 – Android: úkoly v kalendáři zařízení, úpravy jdou zpět
+- **Datum:** 2026-11-29
+- **Stav:** Platné
+- **Kontext:** Uživatel chce vidět úkoly v Google Kalendáři a kalendářích výrobců a upravovat je přímo tam.
+- **Rozhodnutí:** Android zrcadlí úkoly s datem do Calendar Provideru, jeden kalendář na seznam (barva a viditelnost zvlášť). Úpravy v kalendáři (název, poznámky, datum a čas, celodenní, opakování, smazání) jdou zpět do úkolu, nová událost v kalendáři seznamu je nový úkol v něm. Dokončený úkol zůstane v kalendáři s předponou „Hotovo“ (kalendář nezná „splněno“). Opakování, které remio neumí (např. „druhé úterý“), se vrátí do původní podoby a ukáže se hláška. Při souběžné změně vyhrává úkol. Připomínky zůstávají na remiu, události mají vypnuté alarmy kalendáře.
+- **Alternativy:** Jeden společný kalendář remio, jen čtení, Google Tasks API (data by šla přes cloud Googlu, proti self-hostu).
+- **Důsledky:** Oprávnění `READ_CALENDAR` a `WRITE_CALENDAR`. Úpravy se do remia dostanou při dalším běhu aplikace (pozorovatel funguje jen za běhu procesu). Kalendář typu „na zařízení“ nemusí ukazovat každá verze Google Kalendáře, ověřit na zařízení, záloha je vlastní typ účtu se sync adaptérem. Smazání události v kalendáři smaže úkol do koše (D-042), proto je pojistka proti hromadnému zmizení událostí.
+

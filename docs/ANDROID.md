@@ -1,0 +1,32 @@
+# remio – Android
+
+Klient v `remio-android/` (D-047 až D-049): `core` (sync, síť, Room, logika s testy na JVM) a `app` (Hilt, AppAuth, Compose). Obrazovky jsou v designovém artefaktu, chování sjednocené s webem v [DESIGN.md](DESIGN.md).
+
+## Vývoj
+- Build a testy: `cd remio-android && JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew :core:testDebugUnitTest :app:testDebugUnitTest :app:lintDebug :app:assembleDebug`. Cestu k SDK drží `local.properties` (není v repu).
+- Přihlášení vyžaduje v PocketID povolený redirect `cz.remio.android:/oauth`. Server se zadává v aplikaci a musí být HTTPS.
+- Verze `compileSdk 37`, `minSdk 31`, AGP 9.3.1, Gradle 9.5.0. Kontrolní součet `gradle-wrapper.jar` je v `gradle/wrapper/gradle-wrapper.jar.sha256` a CI ho ověřuje.
+
+## Kalendář zařízení (D-050)
+`calendar/CalendarSync.kt` zrcadlí úkoly s datem do Calendar Provideru (účet `remio` typu `LOCAL`, kalendář na seznam), pravidla převodu jsou v `core/.../CalendarMapping.kt` s testy na JVM. Každá událost nese id úkolu (`_SYNC_ID`) a otisk toho, co jsme zapsali (`SYNC_DATA1`). Jiný otisk znamená úpravu v kalendáři.
+- Jen událost se změnila: úprava jde do úkolu. Změnil se i úkol: vyhrává úkol.
+- Úkol se zobrazí, jen když má datum a patří tobě (řešitel, jinak tvůrce, D-023).
+- Událost přesunutá do kalendáře jiného seznamu se vrátí zpět, nesmaže úkol. Když zmizí všechny události kalendáře najednou (3 a víc), bere se to jako vymazání systémem a události se založí znovu.
+- Zapnutí je v Nastavení, vypnutí odstraní kalendáře ze zařízení, úkoly zůstanou.
+- Neověřeno na zařízení, jen sestavením, lintem a testy převodu.
+
+## Vydání (návrh, čeká na souhlas majitele)
+Workflow `.github/workflows/android.yml` běží jen na tag `android-vX.Y.Z` (server má vlastní tag `v*`). Postup stejný jako u serveru (D-044): testy, schválení v environmentu `release`, podepsaný build, GitHub Release s `remio-X.Y.Z.apk`, `remio-X.Y.Z.aab` a `SHA256SUMS`. AAB se do Google Play nahrává ručně v Play Console (D-049).
+
+- **Tag nikdy nevytvářej bez výslovného souhlasu majitele.**
+- `versionName` je z tagu, `versionCode` je `X*10000 + Y*100 + Z`, takže roste s verzí.
+- **Podpisový klíč** (D-049, vlastní klíč pro Play App Signing): vytvoří majitel, nikdy ne v repu. Příklad: `keytool -genkeypair -v -keystore remio.jks -alias remio -keyalg RSA -keysize 4096 -validity 10000`. Zálohuj ho mimo repo, ztráta klíče znamená novou aplikaci v Play.
+- **Secrets v environmentu `release`** (Settings, Environments): `ANDROID_KEYSTORE_BASE64` (`base64 -i remio.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+- Ruleset `Release tags` pokrývá jen `v*`, je potřeba ho rozšířit i na `android-v*` (jen v UI GitHubu).
+- Bez klíče v prostředí (`REMIO_KEYSTORE_FILE`) se vytvoří nepodepsaný build, vhodný pro kontrolu.
+
+## Známá omezení
+- Minifikace R8 je vypnutá, dokud se aplikace neověří na zařízení (serializace a Room používají reflexi).
+- Ikona aplikace je zástupná (bílá fajfka na modré), do Play je potřeba adaptivní ikona.
+- Chybí FCM (záložní push, potřebuje projekt Firebase), výběr ikony seznamu z celé sady Tabler a správa značek.
+- Aplikace ani alarmy nebyly ověřeny na zařízení, jen sestavením, lintem a testy.

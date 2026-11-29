@@ -24,6 +24,8 @@
 6. Volitelně web: gesta na mobilu (tažení panelu, podržení řádku pro menu), testy komponent nebo e2e, PNG ikona pro iOS (`apple-touch-icon`), přechod na novější Node (image `node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-11-29 – Android etapa 8 (necommitnuto): úkoly v kalendáři zařízení (D-050), kalendář na seznam, úpravy z kalendáře zpět do úkolu, nová událost jako úkol, převod opakování (RRULE) s testy; poskytovatel kalendáře neověřen na zařízení
+- 2026-11-29 – Android etapa 7 (necommitnuto): příprava vydání, podpisová konfigurace z prostředí, release build (APK a AAB) ověřen i s testovacím klíčem, workflow `android.yml` na tag `android-v*` (SHA piny, schválení v `release`, secrets s klíčem), `docs/ANDROID.md`. Tag nevytvořen, secrets a ruleset na `android-v*` musí doplnit majitel v UI
 - 2026-11-29 – Android etapa 6 (necommitnuto): živý sync přes SSE na popředí (test s MockWebServer), obrazovka Hledat (bez diakritiky, poznámky, značky), Nastavení (dynamické barvy, čas celodenních připomínek se posílá i na server, účet, verze), úprava seznamu (název, barva), spodní lišta na telefonu a navigační rail na tabletu; 45 testů `core`, 5 `app`. Bez ověření na zařízení. Chybí ikona seznamu (celá sada Tabler), FCM a podepsané vydání
 - 2026-11-29 – Android etapa 5 (necommitnuto): adaptivní layout podle šířky okna: telefon beze změny, od 600 dp sidebar a seznam nebo detail, od 840 dp sidebar, seznam a detail vedle sebe; navigace nahrazuje pohled a úkol místo skládání, přehledy a sdílení překrývají panely; 4 testy navigace. Bez vizuální kontroly (emulátor nešel použít), chybí navigační rail, protože Hledat a Nastavení ještě nejsou
 - 2026-11-29 – Android etapa 4 (necommitnuto): chytré zadání (port `smart.ts`, 8 testů z webu), značky (v řádku, detail, pohled podle značky), přílohy (výběr souboru, nahrání po syncu i offline, stažení na vyžádání), koš s obnovou a starší vyřízené z archivu; 42 testů v `core`. Bez ověření na zařízení
@@ -76,6 +78,7 @@
 - D-047 – Android: Room, Retrofit, Hilt, minSdk 31, adaptivní layout, `remio-android/`
 - D-048 – Android: AppAuth přihlášení, přesné alarmy
 - D-049 – Android: distribuce přes Google Play
+- D-050 – Android: úkoly v kalendáři zařízení s úpravami zpět
 
 ## Údržba dokumentace
 

@@ -12,9 +12,23 @@ android {
         applicationId = "cz.remio.android"
         minSdk = 31
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 1
+        versionName = (findProperty("versionName") as String?) ?: "0.1.0"
         manifestPlaceholders["appAuthRedirectScheme"] = "cz.remio.android"
+    }
+    // The release key is never in the repo (D-045, D-049): CI decodes it from a secret and passes the paths in the environment.
+    val keystore = System.getenv("REMIO_KEYSTORE_FILE")
+    if (keystore != null) signingConfigs.create("release") {
+        storeFile = file(keystore)
+        storePassword = System.getenv("REMIO_KEYSTORE_PASSWORD")
+        keyAlias = System.getenv("REMIO_KEY_ALIAS")
+        keyPassword = System.getenv("REMIO_KEY_PASSWORD")
+    }
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.findByName("release") // null without the key: the build is then unsigned
+            isMinifyEnabled = false // R8 stays off until the app is checked on a device (serialization and Room use reflection)
+        }
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {

@@ -19,6 +19,10 @@ class SettingsStore @Inject constructor(@ApplicationContext ctx: Context) {
     val dynamicColors: StateFlow<Boolean> = _dynamic.asStateFlow()
     fun setDynamicColors(v: Boolean) { prefs.edit { putBoolean("dynamic", v) }; _dynamic.value = v }
 
+    private val _calendar = MutableStateFlow(prefs.getBoolean("calendar", false))
+    val calendarEnabled: StateFlow<Boolean> = _calendar.asStateFlow()
+    fun setCalendarEnabled(v: Boolean) { prefs.edit { putBoolean("calendar", v) }; _calendar.value = v }
+
     private val _allDay = MutableStateFlow(prefs.getString("allDay", "09:00") ?: "09:00")
     val allDayTime: StateFlow<String> = _allDay.asStateFlow()
     fun setAllDayTime(v: String, @Suppress("UNUSED_PARAMETER") push: Boolean = true) {

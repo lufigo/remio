@@ -151,4 +151,12 @@
     <string name="version">Verze %1$s</string>
     <string name="edit_list">Upravit seznam</string>
     <string name="save">Uložit</string>
+    <string name="cal_done">Hotovo</string>
+    <string name="cal_untitled">Bez názvu</string>
+    <string name="cal_list">Seznam: %1$s</string>
+    <string name="cal_repeat_unsupported">remio takové opakování neumí. Událost byla obnovena.</string>
+    <string name="cal_section">Kalendář</string>
+    <string name="cal_mirror">Zobrazit úkoly v kalendáři</string>
+    <string name="cal_mirror_text">Úkoly s datem se ukážou v Google Kalendáři a dalších kalendářích, jeden kalendář na seznam. Úpravy tam změní úkol.</string>
+    <string name="cal_denied">Přístup ke kalendáři nebyl povolen.</string>
 </resources>
