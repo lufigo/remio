@@ -184,4 +184,7 @@
     <string name="early_minutes">%1$d minutes before</string>
     <string name="early_hour">1 hour before</string>
     <string name="early_day">1 day before</string>
+    <string name="icon">Icon</string>
+    <string name="icon_search">Search icons, e.g. work, home, cart</string>
+    <string name="icon_default">Default</string>
 </resources>

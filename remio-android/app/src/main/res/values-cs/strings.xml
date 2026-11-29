@@ -184,4 +184,7 @@
     <string name="early_minutes">%1$d minut předem</string>
     <string name="early_hour">1 hodinu předem</string>
     <string name="early_day">1 den předem</string>
+    <string name="icon">Ikona</string>
+    <string name="icon_search">Hledat ikony, třeba práce, domov, košík (anglicky)</string>
+    <string name="icon_default">Výchozí</string>
 </resources>

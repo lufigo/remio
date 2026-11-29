@@ -86,7 +86,7 @@ fun TasksScreen(vm: MainViewModel, kind: String, arg: String, onBack: () -> Unit
     val taskDeleted = stringResource(R.string.task_deleted)
     val listDeleted = list?.let { stringResource(R.string.list_deleted, it.name) }.orEmpty()
 
-    if (editList && list != null) EditListDialog(list, { editList = false }) { n, c -> vm.updateList(list, n, c); editList = false }
+    if (editList && list != null) EditListDialog(list, { editList = false }) { n, c, i -> vm.updateList(list, n, c, i); editList = false }
     if (leave && list != null) LeaveDialog(list.name, { leave = false }) { leave = false; vm.leaveList(list.id, d.userId) { onBack() } }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {

@@ -55,6 +55,7 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var newList by remember { mutableStateOf(false) }
     var newTask by remember { mutableStateOf(false) }
+    val tabler = rememberTabler()
     val d = data ?: return
     val open = d.tasks.filter { it.parentId == null }
 
@@ -98,7 +99,7 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
             }
             items(d.lists, key = { it.id }) { l ->
                 Row(Modifier.fillMaxWidth().clickable { onOpen("list:${l.id}") }.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(40.dp).clip(CircleShape).background(parseColor(l.color, MaterialTheme.colorScheme.primary)), Alignment.Center) { Ic(ic.list, tint = Color.White, size = 20.dp) }
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(parseColor(l.color, MaterialTheme.colorScheme.primary)), Alignment.Center) { ListIcon(tabler?.get(l.icon)) }
                     Column(Modifier.weight(1f).padding(start = 16.dp)) {
                         Text(l.name, style = MaterialTheme.typography.bodyLarge)
                         if (d.shared(l.id)) {
@@ -201,9 +202,12 @@ fun NewTaskDialog(lists: List<cz.remio.core.model.TaskList>, onDismiss: () -> Un
 }
 
 @Composable
-fun EditListDialog(list: cz.remio.core.model.TaskList, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
+fun EditListDialog(list: cz.remio.core.model.TaskList, onDismiss: () -> Unit, onSave: (String, String, String?) -> Unit) {
     var name by remember { mutableStateOf(list.name) }
     var color by remember { mutableStateOf(list.color ?: ListColors[0]) }
+    var icon by remember { mutableStateOf(list.icon) }
+    var picker by remember { mutableStateOf(false) }
+    val tabler = rememberTabler()
     AlertDialog(
         onDismissRequest = onDismiss, title = { Text(stringResource(R.string.edit_list)) },
         text = {
@@ -212,9 +216,20 @@ fun EditListDialog(list: cz.remio.core.model.TaskList, onDismiss: () -> Unit, on
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ListColors.take(6).forEach { c -> Box(Modifier.size(32.dp).clip(CircleShape).background(parseColor(c, Color.Gray)).clickable { color = c }, Alignment.Center) { if (c == color) Ic(ic.check, tint = Color.White, size = 18.dp) } }
                 }
+                Row(Modifier.fillMaxWidth().clickable { picker = true }, verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(parseColor(color, Color.Gray)), Alignment.Center) { ListIcon(tabler?.get(icon), 22.dp) }
+                    Text(stringResource(R.string.icon), Modifier.weight(1f).padding(start = 16.dp)); Text(icon ?: stringResource(R.string.icon_default), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         },
-        confirmButton = { TextButton({ onSave(name, color) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.save)) } },
+        confirmButton = { TextButton({ onSave(name, color, icon) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.save)) } },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
+    if (picker) IconPickerDialog(icon, parseColor(color, Color.Gray), { picker = false }) { icon = it; picker = false }
+}
+
+/** The icon of a list in white on its colour: the chosen Tabler icon, or the default list icon. */
+@Composable
+fun ListIcon(icon: cz.remio.core.model.TablerIndex.Icon?, size: androidx.compose.ui.unit.Dp = 20.dp) {
+    if (icon != null) TablerIcon(icon, tint = Color.White, size = size) else Ic(ic.list, tint = Color.White, size = size)
 }

@@ -12,6 +12,7 @@ import cz.remio.core.sync.Uuid7
 import cz.remio.core.sync.mergeRec
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -168,5 +169,28 @@ class SearchTest {
         assertEquals(listOf("1"), ids("kav", cz.remio.core.model.SearchScope.OPEN))
         assertEquals(listOf("4"), ids("kav", cz.remio.core.model.SearchScope.DONE))
         assertTrue(ids("  ").isEmpty())
+    }
+}
+
+class TablerIndexTest {
+    private val idx = cz.remio.core.model.TablerIndex(
+        "alarm\talarm,alarm-clock,clock,reminder\tM5 13a7 7 0 1 0 14 0|M12 10l0 3l2 0\n" +
+            "briefcase\tbriefcase,work,job,business\tM3 7h18\n" +
+            "clock\tclock,time,watch\tM3 12a9 9 0 1 0 18 0|M12 7v5l3 3\n" +
+            "broken line without tabs\n",
+    )
+
+    @Test fun parsesIconsAndSplitsPaths() {
+        assertEquals(3, idx.icons.size)
+        assertEquals(listOf("M5 13a7 7 0 1 0 14 0", "M12 10l0 3l2 0"), idx["alarm"]!!.paths)
+        assertNull(idx["nope"]); assertNull(idx[null])
+    }
+
+    @Test fun searchMatchesNamesAndTagsAndRanksExactNamesFirst() {
+        assertEquals(listOf("briefcase"), idx.search("work").map { it.name })
+        assertEquals(listOf("clock", "alarm"), idx.search("clock").map { it.name }) // exact name before a tag match
+        assertEquals(listOf("alarm"), idx.search("alarm clock").map { it.name }) // every word must match
+        assertEquals(3, idx.search("  ").size)
+        assertEquals(1, idx.search("", limit = 1).size)
     }
 }

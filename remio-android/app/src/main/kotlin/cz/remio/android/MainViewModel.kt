@@ -117,9 +117,11 @@ class MainViewModel @Inject constructor(
         cz.remio.core.net.runLiveSync(a.conn) { a.repo.sync(); refreshMembers(); uploadPending() }
     }
 
-    fun updateList(l: TaskList, name: String, color: String) {
+    fun updateList(l: TaskList, name: String, color: String, icon: String?) {
         val n = name.trim()
-        if (n.isNotEmpty() && (n != l.name || color != l.color)) edit(Edit(Entities.LIST, l.id, l.id, mapOf("name" to JsonPrimitive(n), "color" to JsonPrimitive(color))))
+        if (n.isNotEmpty() && (n != l.name || color != l.color || icon != l.icon)) {
+            edit(Edit(Entities.LIST, l.id, l.id, mapOf("name" to JsonPrimitive(n), "color" to JsonPrimitive(color), "icon" to str(icon))))
+        }
     }
 
     fun signOut() = viewModelScope.launch { session.signOut() }
