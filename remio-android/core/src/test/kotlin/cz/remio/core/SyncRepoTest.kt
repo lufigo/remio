@@ -39,10 +39,11 @@ class MemStore : LocalStore {
     val recs = MutableStateFlow<Map<Pair<String, String>, Rec>>(emptyMap())
     val queue = mutableListOf<Change>()
     val meta = mutableMapOf<String, String>()
+    var puts = 0
     override fun observeRecords(): Flow<List<Rec>> = recs.map { it.values.toList() }
     override fun observeOutboxSize() = MutableStateFlow(queue.size)
     override suspend fun record(entity: String, id: String) = recs.value[entity to id]
-    override suspend fun putRecords(recs: List<Rec>) { this.recs.value = this.recs.value + recs.associateBy { it.entity to it.id } }
+    override suspend fun putRecords(recs: List<Rec>) { puts++; this.recs.value = this.recs.value + recs.associateBy { it.entity to it.id } }
     override suspend fun deleteList(listId: String) { recs.value = recs.value.filterValues { it.listId != listId } }
     override suspend fun deleteRecord(entity: String, id: String) { recs.value = recs.value - (entity to id) }
     override suspend fun clearRecords() { recs.value = emptyMap() }
@@ -165,5 +166,42 @@ class SyncRepoTest {
         repo.sync()
         assertEquals(listOf(0L, 1L), api.pullCursors)
         assertEquals("b", title("b"))
+    }
+
+    @Test fun anUnexpectedExceptionDoesNotLeaveTheStateOnSyncing() = runBlocking {
+        repo.commit(Edit("task", "t1", "l1", mapOf("title" to JsonPrimitive("x"))))
+        api.pushResult = { throw IllegalStateException("bad payload") }
+        repo.sync()
+        assertEquals(SyncState.Failed("IllegalStateException"), repo.state.value)
+        assertEquals(1, store.queue.size) // the edit is still queued
+    }
+
+    @Test fun aRejectedEditIsReportedNotJustDropped() = runBlocking {
+        repo.commit(Edit("task", "t1", "l1", mapOf("title" to JsonPrimitive("x"))))
+        api.pushResult = { r -> PushResponse(r.changes.map { ChangeResult(it.changeId, "rejected", ApiError("hlc_too_far_ahead")) }) }
+        api.pulls += { page() }
+        repo.sync()
+        assertEquals(SyncState.Failed("hlc_too_far_ahead"), repo.state.value)
+    }
+
+    @Test fun aClockStoredFarInTheFutureIsClampedOnOpen() = runBlocking {
+        store.meta[SyncRepo.META_HLC] = "9999999999999.7"
+        val r = SyncRepo.open(store, api, "dev", "u1", now = { 5_000 })
+        r.commit(Edit("task", "t1", "l1", mapOf("title" to JsonPrimitive("x"))))
+        assertTrue(store.recs.value["task" to "t1"]!!.fields["title"]!!.hlc.startsWith("5000."))
+    }
+
+    @Test fun whatWeLearnedFromTheServerClockIsPersisted() = runBlocking {
+        api.pulls += { page() }
+        repo.sync()
+        assertTrue(store.meta[SyncRepo.META_HLC]!!.startsWith("9000.")) // server_hlc of the fake is 9000.0000.srv
+    }
+
+    @Test fun aPullPageIsWrittenInOneBatch() = runBlocking {
+        api.pulls += { page(task("a", "l1", 1, "a", "1.0000.s"), task("b", "l1", 2, "b", "1.0000.s"), task("c", "l1", 3, "c", "1.0000.s")) }
+        val before = store.puts
+        repo.sync()
+        assertEquals(1, store.puts - before)
+        assertEquals("c", title("c"))
     }
 }

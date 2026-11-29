@@ -80,6 +80,9 @@ interface RemioApi {
 interface TokenStore {
     var access: String?
     var refresh: String?
+
+    /** Both at once: a rotated refresh token must never be stored without its access token or the other way round (a crash in between revokes the device). */
+    fun update(access: String?, refresh: String?) { this.access = access; this.refresh = refresh }
 }
 
 val RemioJson = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = true }
@@ -126,11 +129,11 @@ object ApiFactory {
             val body = RemioJson.encodeToString(RefreshRequest.serializer(), RefreshRequest(rt)).toRequestBody("application/json".toMediaType())
             val r = try { bare.newCall(Request.Builder().url("${base}auth/refresh").post(body).build()).execute() } catch (_: java.io.IOException) { return null }
             r.use {
-                if (it.code in 400..499) { tokens.access = null; tokens.refresh = null; onAuthLost(); return null }
+                // only a refusal of the token itself ends the session; a 429, a proxy error or a bad body just fails this request
+                if (it.code in setOf(400, 401, 403)) { tokens.update(null, null); onAuthLost(); return null }
                 if (!it.isSuccessful) return null
-                val t = RemioJson.decodeFromString(TokenResponse.serializer(), it.body.string())
-                tokens.access = t.accessToken
-                tokens.refresh = t.refreshToken
+                val t = runCatching { RemioJson.decodeFromString(TokenResponse.serializer(), it.body.string()) }.getOrNull() ?: return null
+                tokens.update(t.accessToken, t.refreshToken)
                 return resp.request.newBuilder().header("Authorization", "Bearer ${t.accessToken}").build()
             }
         }

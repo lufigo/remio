@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import cz.remio.android.auth.Auth
 import cz.remio.android.auth.SessionManager
+import cz.remio.android.buildData
 import cz.remio.core.model.Task
 import cz.remio.core.model.planReminders
 import cz.remio.core.model.toTask
@@ -38,8 +39,10 @@ class ReminderEngine @Inject constructor(private val session: SessionManager, pr
         started = true
         scope.launch {
             session.auth.flatMapLatest { a ->
-                if (a !is Auth.LoggedIn) emptyFlow()
-                else a.repo.records.debounce(1_000).map { recs -> recs.filter { it.entity == Entities.TASK && !it.isDeleted }.map { it.toTask() } to a.userId }
+                if (a !is Auth.LoggedIn) {
+                    if (a is Auth.LoggedOut && !a.expired) { last = null; scheduler.apply(emptyList()) } // signed out on purpose: no alarms of that account
+                    emptyFlow()
+                } else a.repo.records.debounce(1_000).map { recs -> buildData(recs, a.userId, a.name).tasks to a.userId } // live tasks of live lists only
             }.collect { last = it; replan() }
         }
         scope.launch { settings.allDayTime.collect { replan() } }

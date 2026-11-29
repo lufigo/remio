@@ -30,7 +30,9 @@ fun liveEvents(conn: Connection): Flow<Unit> = callbackFlow {
 /** Keeps a live connection while the caller is active: runs [onHint] for every event and reconnects after a pause. */
 suspend fun runLiveSync(conn: Connection, retryMs: Long = 5_000, onHint: suspend () -> Unit) {
     while (currentCoroutineContext().isActive) {
-        try { liveEvents(conn).collect { onHint() } } catch (_: IOException) { /* offline or refused, try again below */ }
+        try { liveEvents(conn).collect { onHint() } }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { /* offline, refused or a failed sync: try again below, the loop must not die */ }
         delay(retryMs)
     }
 }

@@ -22,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -61,12 +62,19 @@ class SessionManager @Inject constructor(@ApplicationContext private val ctx: Co
         override var refresh: String?
             get() = secure.getString("refresh", null)
             set(v) = secure.edit { if (v == null) remove("refresh") else putString("refresh", v) }
+        override fun update(access: String?, refresh: String?) = secure.edit {
+            if (access == null) remove("access") else putString("access", access)
+            if (refresh == null) remove("refresh") else putString("refresh", refresh)
+        }
     }
 
     private val _auth = MutableStateFlow<Auth>(Auth.Loading)
     val auth: StateFlow<Auth> = _auth.asStateFlow()
 
-    init { scope.launch { restore() } }
+    init { scope.launch { runCatching { restore() }.onFailure { _auth.value = Auth.LoggedOut() } } } // a broken keystore must not leave the app on Loading forever
+
+    /** Background work in a process that was just started waits here until the saved session is read. */
+    suspend fun awaitReady(): Auth = _auth.first { it !is Auth.Loading }
 
     private fun conn(url: String) = ApiFactory.connect(url, tokens, onAuthLost = { _auth.value = Auth.LoggedOut(expired = true, serverUrl = url) })
     private fun api(url: String) = conn(url).api
@@ -101,8 +109,7 @@ class SessionManager @Inject constructor(@ApplicationContext private val ctx: Co
         val c = conn(serverUrl)
         val api = c.api
         val t = api.token(TokenRequest(code, verifier, REDIRECT, DeviceInfo(Build.MODEL ?: "Android", appVersion = BuildConfig.VERSION_NAME)))
-        tokens.access = t.accessToken
-        tokens.refresh = t.refreshToken
+        tokens.update(t.accessToken, t.refreshToken)
         val me = api.me()
         val deviceId = t.deviceId ?: me.deviceId ?: error("no device id")
         if (prefs.getString("user", null) != me.id) store.clearAll() // another account: nothing of the old one may leak
@@ -116,7 +123,7 @@ class SessionManager @Inject constructor(@ApplicationContext private val ctx: Co
 
     suspend fun signOut() {
         (_auth.value as? Auth.LoggedIn)?.let { runCatching { it.api.logout() } }
-        tokens.access = null; tokens.refresh = null
+        tokens.update(null, null)
         store.clearAll()
         prefs.edit { clear() }
         _auth.value = Auth.LoggedOut()

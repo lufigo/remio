@@ -24,16 +24,20 @@ class ReminderScheduler @Inject constructor(@ApplicationContext private val ctx:
         .putExtra(ReminderReceiver.KEY, r.key).putExtra(ReminderReceiver.TASK_ID, r.taskId).putExtra(ReminderReceiver.TITLE, r.title)
         .putExtra(ReminderReceiver.URGENT, r.urgent).putExtra(ReminderReceiver.EARLY, r.kind == ReminderKind.EARLY).putExtra(ReminderReceiver.AT, r.atMillis)
 
-    private fun pending(r: Reminder, action: String = ReminderReceiver.FIRE) =
-        PendingIntent.getBroadcast(ctx, r.key.hashCode(), intent(r, action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    /** The repeat of an urgent alarm is a different PendingIntent from the first fire, so cancelling one never touches the other. */
+    private fun pending(r: Reminder, action: String = ReminderReceiver.FIRE) = PendingIntent.getBroadcast(
+        ctx, (if (action == ReminderReceiver.REPEAT) r.key + ":repeat" else r.key).hashCode(), intent(r, action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
 
-    fun set(r: Reminder, action: String = ReminderReceiver.FIRE) {
+    /** `triggerAt` is when it rings; the reminder keeps its own due time, the repeat needs it to check that the task is still due. */
+    fun set(r: Reminder, action: String = ReminderReceiver.FIRE, triggerAt: Long = r.atMillis) {
         val pi = pending(r, action)
-        if (am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, r.atMillis, pi)
-        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, r.atMillis, pi) // not exact, the diagnostics screen tells the user
+        if (am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi) // not exact, the diagnostics screen tells the user
     }
 
-    fun cancel(r: Reminder) = am.cancel(pending(r))
+    /** Stops the reminder and the repeat of an urgent alarm. */
+    fun cancel(r: Reminder) { am.cancel(pending(r)); am.cancel(pending(r, ReminderReceiver.REPEAT)) }
 
     /** Replaces everything planned before. Keys are remembered so removed or completed tasks lose their alarm. */
     fun apply(plan: List<Reminder>) {

@@ -3,6 +3,7 @@ package cz.remio.core.sync
 import cz.remio.core.net.PullResponse
 import cz.remio.core.net.PushRequest
 import cz.remio.core.net.RemioApi
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -39,7 +40,8 @@ class SyncRepo(
     private val clock: HlcClock = HlcClock(deviceId),
     private val newId: () -> String = Uuid7::generate,
 ) {
-    private val mutex = Mutex()
+    private val mutex = Mutex() // one sync at a time (holds across the network)
+    private val localLock = Mutex() // short: local record writes of commit, apply and resync never interleave
     private val _state = MutableStateFlow<SyncState>(SyncState.Idle)
     val state: StateFlow<SyncState> = _state.asStateFlow()
     val records: Flow<List<Rec>> = store.observeRecords()
@@ -56,38 +58,50 @@ class SyncRepo(
                 deleted = if (e.delete) hlc else null, restored = if (e.restore) hlc else null,
             )
         }
-        for (c in changes) store.putRecords(listOf(mergeRec(store.record(c.entity, c.id), c.asRec())))
-        store.enqueue(changes)
-        store.setMeta(META_HLC, "${clock.wall}.${clock.counter}")
+        localLock.withLock {
+            store.enqueue(changes) // queued first: if the process dies now the edit is still sent, the record catches up with the next pull
+            for (c in changes) store.putRecords(listOf(mergeRec(store.record(c.entity, c.id), c.asRec())))
+            persistClock()
+        }
     }
 
     suspend fun commit(edit: Edit) = commit(listOf(edit))
 
+    private suspend fun persistClock() = store.setMeta(META_HLC, "${clock.wall}.${clock.counter}")
+
     suspend fun sync() = mutex.withLock {
         _state.value = SyncState.Syncing
         try {
-            push()
+            val rejected = push()
             pull()
+            persistClock() // also what we learned from the server's clock, so a restart does not go back behind it
+            _state.value = if (rejected != null) SyncState.Failed(rejected) else SyncState.Idle
+        } catch (e: CancellationException) {
             _state.value = SyncState.Idle
+            throw e
         } catch (e: HttpException) {
             _state.value = if (e.code() == 401) SyncState.AuthRequired else SyncState.Failed(e.code().toString())
         } catch (_: IOException) {
             _state.value = SyncState.Offline
+        } catch (e: Exception) { // a bad payload or a storage error must not leave the state on Syncing or crash the caller
+            _state.value = SyncState.Failed(e::class.simpleName ?: "error")
         }
     }
 
-    private suspend fun push() {
+    /** Returns the error code of the first change the server rejected, so the UI can say that an edit was dropped. */
+    private suspend fun push(): String? {
+        var firstRejection: String? = null
         while (true) {
             val batch = store.outbox(BATCH)
-            if (batch.isEmpty()) return
+            if (batch.isEmpty()) return firstRejection
             val res = api.push(PushRequest(deviceId, batch))
             res.serverHlc?.let(clock::observe)
             var rejected = false
             batch.forEachIndexed { i, c ->
                 val r = res.results.getOrNull(i)
                 when {
-                    r?.error?.code == "duplicate" && c.entity == Entities.COMPLETION -> store.deleteRecord(c.entity, c.id) // another device already has it
-                    r?.status == "rejected" -> rejected = true
+                    r?.error?.code == "duplicate" && c.entity == Entities.COMPLETION -> localLock.withLock { store.deleteRecord(c.entity, c.id) } // another device already has it
+                    r?.status == "rejected" -> { rejected = true; if (firstRejection == null) firstRejection = r.error?.code ?: "rejected" }
                 }
             }
             store.removeOutbox(batch.map { it.changeId })
@@ -109,27 +123,36 @@ class SyncRepo(
         }
     }
 
-    private suspend fun apply(r: PullResponse) {
+    /** One write per page instead of one per record: every write re-emits the whole table to the screens, alarms and calendar. */
+    private suspend fun apply(r: PullResponse) = localLock.withLock {
         r.serverHlc?.let(clock::observe)
         // records and removals interleave by seq: a re-added list must not be wiped by an older removal
         val items = r.records.map { it.seq to it } + r.listRemoved.map { it.seq to it.listId }
+        val batch = LinkedHashMap<Pair<String, String>, Rec>()
+        suspend fun flush() { if (batch.isNotEmpty()) { store.putRecords(batch.values.toList()); batch.clear() } }
         for ((_, x) in items.sortedBy { it.first }) {
-            if (x is Rec) store.putRecords(listOf(mergeRec(store.record(x.entity, x.id), x))) else store.deleteList(x as String)
+            if (x is Rec) { val key = x.entity to x.id; batch[key] = mergeRec(batch[key] ?: store.record(x.entity, x.id), x) }
+            else { flush(); store.deleteList(x as String) }
         }
+        flush()
     }
 
     /** Forgets local records and the cursor, then lays still-queued edits back on top of what the server sends. */
-    private suspend fun resync() {
+    private suspend fun resync() = localLock.withLock {
         store.clearRecords()
         store.setMeta(META_CURSOR, "0")
-        for (c in store.outbox(Int.MAX_VALUE)) store.putRecords(listOf(mergeRec(store.record(c.entity, c.id), c.asRec())))
+        val queued = LinkedHashMap<Pair<String, String>, Rec>()
+        for (c in store.outbox(Int.MAX_VALUE)) { val key = c.entity to c.id; queued[key] = mergeRec(queued[key], c.asRec()) }
+        if (queued.isNotEmpty()) store.putRecords(queued.values.toList())
     }
 
     companion object {
         /** Restores the clock saved after the last local edit, so HLCs never go backwards across restarts. */
-        suspend fun open(store: LocalStore, api: RemioApi, deviceId: String, userId: String): SyncRepo {
+        suspend fun open(store: LocalStore, api: RemioApi, deviceId: String, userId: String, now: () -> Long = System::currentTimeMillis): SyncRepo {
             val (w, c) = (store.meta(META_HLC) ?: "0.0").split(".").map { it.toLongOrNull() ?: 0L }
-            return SyncRepo(store, api, deviceId, userId, HlcClock(deviceId, wall = w, counter = c.toInt()))
+            // a clock that was once set far ahead must not drag every later edit past the server's 5 minute limit (hlc_too_far_ahead)
+            val future = w > now() + 5 * 60_000
+            return SyncRepo(store, api, deviceId, userId, HlcClock(deviceId, now, wall = if (future) now() else w, counter = if (future) 0 else c.toInt()))
         }
 
         const val META_CURSOR = "cursor"

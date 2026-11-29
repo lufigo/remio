@@ -15,6 +15,7 @@ import cz.remio.android.auth.Auth
 import cz.remio.android.auth.SessionManager
 import cz.remio.core.model.Reminder
 import cz.remio.core.model.ReminderKind
+import cz.remio.core.model.planReminders
 import cz.remio.core.model.snoozeEdit
 import cz.remio.core.model.toTask
 import cz.remio.core.model.toggleDoneEdits
@@ -33,6 +34,7 @@ import javax.inject.Inject
 class ReminderReceiver : BroadcastReceiver() {
     @Inject lateinit var scheduler: ReminderScheduler
     @Inject lateinit var session: SessionManager
+    @Inject lateinit var settings: cz.remio.android.auth.SettingsStore
 
     override fun onReceive(ctx: Context, intent: Intent) {
         val r = Reminder(
@@ -41,7 +43,13 @@ class ReminderReceiver : BroadcastReceiver() {
             intent.getLongExtra(AT, 0), intent.getBooleanExtra(URGENT, false), intent.getStringExtra(TITLE).orEmpty(),
         )
         when (intent.action) {
-            FIRE, REPEAT -> fire(ctx, r)
+            FIRE -> fire(ctx, r)
+            REPEAT -> {
+                val pr = goAsync()
+                CoroutineScope(Dispatchers.Default).launch {
+                    try { if (stillDue(r)) fire(ctx, r) else stop(ctx, r) } finally { pr.finish() }
+                }
+            }
             DONE, SNOOZE -> {
                 val pr = goAsync()
                 CoroutineScope(Dispatchers.Default).launch {
@@ -70,19 +78,37 @@ class ReminderReceiver : BroadcastReceiver() {
             val full = PendingIntent.getActivity(ctx, r.key.hashCode(), AlarmActivity.intent(ctx, r), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             b.setFullScreenIntent(full, true).setOngoing(true)
             // the alarm comes back until the user completes or snoozes it
-            scheduler.set(r.copy(atMillis = System.currentTimeMillis() + REPEAT_MS), REPEAT)
+            scheduler.set(r, REPEAT, triggerAt = System.currentTimeMillis() + REPEAT_MS)
         }
         nm.notify(r.key.hashCode(), b.build())
     }
 
-    private suspend fun act(ctx: Context, r: Reminder, complete: Boolean) {
+    /** The repeat only rings while the task is still open and due at that moment: not after it was completed, deleted, moved or its owner signed out. */
+    private suspend fun stillDue(r: Reminder): Boolean {
+        if (r.taskId == TEST_TASK) return true
+        val a = session.awaitReady() as? Auth.LoggedIn ?: return false
+        val rec = a.repo.records.first().find { it.entity == Entities.TASK && it.id == r.taskId && !it.isDeleted } ?: return false
+        val allDay = runCatching { java.time.LocalTime.parse(settings.allDayTime.value) }.getOrDefault(java.time.LocalTime.of(9, 0))
+        return planReminders(listOf(rec.toTask()), a.userId, ZoneId.systemDefault(), r.atMillis - 1, allDayTime = allDay)
+            .any { it.key == r.key && kotlin.math.abs(it.atMillis - r.atMillis) < 60_000 }
+    }
+
+    private fun stop(ctx: Context, r: Reminder) {
         ctx.getSystemService(NotificationManager::class.java).cancel(r.key.hashCode())
-        scheduler.cancel(r) // stops the repeat of an urgent alarm
+        scheduler.cancel(r)
+    }
+
+    private suspend fun act(ctx: Context, r: Reminder, complete: Boolean) {
+        stop(ctx, r)
         if (r.taskId == TEST_TASK) return
-        val a = session.auth.value as? Auth.LoggedIn ?: return
+        val a = session.awaitReady() as? Auth.LoggedIn ?: return
         val rec = a.repo.records.first().find { it.entity == Entities.TASK && it.id == r.taskId && !it.isDeleted } ?: return
         val t = rec.toTask()
-        val edits = if (complete) toggleDoneEdits(t, a.userId, LocalDate.now().toString()) else listOf(snoozeEdit(t, SNOOZE_MIN, ZoneId.systemDefault()))
+        val edits = when {
+            complete -> if (t.completedAt != null) return else toggleDoneEdits(t, a.userId, LocalDate.now().toString()) // a stale notification must not reopen a task done elsewhere
+            r.kind == ReminderKind.EARLY -> return // snoozing the early reminder only dismisses it, the due time stays
+            else -> listOf(snoozeEdit(t, SNOOZE_MIN, ZoneId.systemDefault()))
+        }
         a.repo.commit(edits)
         a.repo.sync()
     }

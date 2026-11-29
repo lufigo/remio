@@ -94,7 +94,10 @@ class CalendarSync @Inject constructor(
         runCatching { ctx.contentResolver.registerContentObserver(Events.CONTENT_URI, true, object : ContentObserver(handler) { override fun onChange(selfChange: Boolean) { nudge.trySend(Unit) } }) }
         scope.launch {
             session.auth.flatMapLatest { a ->
-                if (a !is Auth.LoggedIn) emptyFlow()
+                if (a !is Auth.LoggedIn) {
+                    if (a is Auth.LoggedOut && !a.expired) runCatching { removeAll() } // signed out on purpose: no events of that account stay behind
+                    emptyFlow()
+                }
                 else merge(a.repo.records.map { Unit }, nudge.receiveAsFlow(), settings.calendarEnabled.map { Unit }).debounce(1_500).map { a }
             }.collect { a -> runCatching { reconcile(a) } }
         }
@@ -112,10 +115,11 @@ class CalendarSync @Inject constructor(
         if (!settings.calendarEnabled.value || !hasPermission()) return
         val data = buildData(a.repo.records.first(), a.userId, a.name)
         val zone = ZoneId.systemDefault()
-        val cr = ctx.contentResolver
-        val calendars = ensureCalendars(data.lists)
+        val created = mutableSetOf<String>()
+        val calendars = ensureCalendars(data.lists, created)
         val known = prefs.getStringSet(KNOWN, emptySet())!!.toMutableSet()
         val edits = mutableListOf<Edit>()
+        var createdTask = false
         val doneLabel = ctx.getString(R.string.cal_done)
         val untitled = ctx.getString(R.string.cal_untitled)
 
@@ -139,16 +143,18 @@ class CalendarSync @Inject constructor(
             val seen = everSeen
             // a calendar wiped by the system must not delete the tasks it mirrored
             val mirrored = known.filter { it in mine }
-            val wiped = mirrored.size >= 3 && mirrored.none { it in everSeen }
+            val wiped = list.id in created || (mirrored.size >= 3 && mirrored.none { it in everSeen })
 
             for (e in events) {
                 val id = e.syncId
                 if (id.isNullOrEmpty()) { // created in the calendar app: a new task in this list
                     val taskId = Uuid7.generate()
                     val pos = FractionalIndex.between(data.tasks.filter { it.listId == list.id && it.parentId == null }.maxOfOrNull { it.position }, null)
-                    edits += Edit(Entities.TASK, taskId, list.id, CalendarMapping.newTaskFields(e.event, zone, untitled) + ("position" to JsonPrimitive(pos)))
+                    // the task is stored before the event is tied to it: a crash in between must not leave an event pointing at nothing
+                    a.repo.commit(Edit(Entities.TASK, taskId, list.id, CalendarMapping.newTaskFields(e.event, zone, untitled) + ("position" to JsonPrimitive(pos))))
                     adopt(e.id, taskId)
                     known += taskId
+                    createdTask = true
                     continue
                 }
                 val task = mine[id]
@@ -169,12 +175,12 @@ class CalendarSync @Inject constructor(
                 if (id in seen) continue
                 if (id in known && !wiped) { edits += Edit(Entities.TASK, id, list.id, delete = true); known -= id; continue } // deleted in the calendar app
                 val expected = CalendarMapping.taskToEvent(task, zone, doneLabel, footer(task, data)) ?: continue
-                insert(calId, id, expected); known += id
+                if (insert(calId, id, expected)) known += id // only what really got an event can later count as deleted by the user
             }
         }
         prefs.edit { putStringSet(KNOWN, known) }
-        if (edits.isNotEmpty()) { a.repo.commit(edits); a.repo.sync() }
-        cr.notifyChange(Events.CONTENT_URI, null, false)
+        if (edits.isNotEmpty()) a.repo.commit(edits)
+        if (edits.isNotEmpty() || createdTask) a.repo.sync()
     }
 
     private fun ownedByMe(t: Task, me: String): Boolean { val owner = t.assigneeId ?: t.createdBy; return owner == null || owner == me } // D-023
@@ -190,7 +196,7 @@ class CalendarSync @Inject constructor(
 
     // ---- Calendar Provider ----
 
-    private fun ensureCalendars(lists: List<TaskList>): Map<String, Long> {
+    private fun ensureCalendars(lists: List<TaskList>, created: MutableSet<String>): Map<String, Long> {
         val cr = ctx.contentResolver
         val have = mutableMapOf<String, Long>()
         cr.query(Calendars.CONTENT_URI, arrayOf(Calendars._ID, Calendars.NAME), "${Calendars.ACCOUNT_NAME}=? AND ${Calendars.ACCOUNT_TYPE}=?", arrayOf(ACCOUNT, CalendarContract.ACCOUNT_TYPE_LOCAL), null)?.use { c ->
@@ -206,7 +212,7 @@ class CalendarSync @Inject constructor(
                 vals.put(Calendars.ACCOUNT_NAME, ACCOUNT); vals.put(Calendars.ACCOUNT_TYPE, CalendarContract.ACCOUNT_TYPE_LOCAL); vals.put(Calendars.NAME, l.id)
                 vals.put(Calendars.OWNER_ACCOUNT, ACCOUNT); vals.put(Calendars.CALENDAR_ACCESS_LEVEL, Calendars.CAL_ACCESS_OWNER)
                 vals.put(Calendars.VISIBLE, 1); vals.put(Calendars.SYNC_EVENTS, 1); vals.put(Calendars.CALENDAR_TIME_ZONE, ZoneId.systemDefault().id)
-                cr.insert(syncAdapter(Calendars.CONTENT_URI), vals)?.let { out[l.id] = ContentUris.parseId(it) }
+                cr.insert(syncAdapter(Calendars.CONTENT_URI), vals)?.let { out[l.id] = ContentUris.parseId(it); created += l.id }
             }
         }
         for ((listId, calId) in have) if (listId !in out) cr.delete(syncAdapter(ContentUris.withAppendedId(Calendars.CONTENT_URI, calId)), null, null) // the list is gone
@@ -220,7 +226,7 @@ class CalendarSync @Inject constructor(
         ctx.contentResolver.query(
             Events.CONTENT_URI,
             arrayOf(Events._ID, Events._SYNC_ID, Events.SYNC_DATA1, Events.TITLE, Events.DESCRIPTION, Events.ALL_DAY, Events.DTSTART, Events.DTEND, Events.DURATION, Events.EVENT_TIMEZONE, Events.RRULE),
-            "${Events.CALENDAR_ID}=?", arrayOf(calId.toString()), null,
+            "${Events.CALENDAR_ID}=? AND ${Events.ORIGINAL_ID} IS NULL AND ${Events.ORIGINAL_SYNC_ID} IS NULL AND ${Events.STATUS} IS NOT ${Events.STATUS_CANCELED}", arrayOf(calId.toString()), null,
         )?.use { c ->
             while (c.moveToNext()) {
                 val allDay = c.getInt(5) == 1
@@ -245,9 +251,8 @@ class CalendarSync @Inject constructor(
         put(Events.SYNC_DATA1, e.hash())
     }
 
-    private fun insert(calId: Long, taskId: String, e: CalEvent) {
-        ctx.contentResolver.insert(syncAdapter(Events.CONTENT_URI), values(e).apply { put(Events.CALENDAR_ID, calId); put(Events._SYNC_ID, taskId) })
-    }
+    private fun insert(calId: Long, taskId: String, e: CalEvent): Boolean =
+        ctx.contentResolver.insert(syncAdapter(Events.CONTENT_URI), values(e).apply { put(Events.CALENDAR_ID, calId); put(Events._SYNC_ID, taskId) }) != null
 
     private fun update(eventId: Long, e: CalEvent) {
         ctx.contentResolver.update(syncAdapter(ContentUris.withAppendedId(Events.CONTENT_URI, eventId)), values(e), null, null)
