@@ -1,18 +1,30 @@
 <script lang="ts">
   import { t } from "../lib/i18n.svelte";
+  import Icon from "./Icon.svelte";
 </script>
 
 <div class="wrap">
   <div class="card">
+    <span class="logo big"><Icon name="check" size={30} /></span>
     <h1>remio</h1>
-    <p>{t("loginHint")}</p>
-    <a class="btn primary" href="/api/v1/auth/web/login?return=/">{t("login")}</a>
+    <p class="tag">{t("tagline")}</p>
+    <a class="go" href="/api/v1/auth/web/login?return=/">{t("login")}</a>
+    <p class="note">{t("loginNote")}</p>
   </div>
 </div>
 
 <style>
-  .wrap{min-height:100%;display:grid;place-items:center;padding:20px}
-  .card{border:1px solid var(--line);border-radius:14px;padding:28px;max-width:380px;display:grid;gap:14px;text-align:center}
-  h1{font-size:26px;letter-spacing:-.02em}
-  p{color:var(--muted)}
+  .wrap{min-height:100%;display:grid;place-items:center;padding:24px;background:var(--fill)}
+  .card{width:100%;max-width:400px;background:var(--bg);border-radius:22px;padding:40px 32px;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.08)}
+  .big{width:56px;height:56px;border-radius:16px;margin:0 auto 20px}
+  .big :global(.i){stroke-width:2.6}
+  h1{font-size:26px;font-weight:800;letter-spacing:-.02em}
+  .tag{color:var(--muted);margin:6px 0 28px;font-size:15px}
+  .go{display:flex;align-items:center;justify-content:center;height:46px;border-radius:12px;background:var(--accent);color:#fff;font-size:16px;font-weight:600;text-decoration:none;transition:transform 140ms var(--ease-out),background-color 140ms ease}
+  .go:active{transform:scale(.97)}
+  .note{color:var(--muted);font-size:12px;margin-top:20px;line-height:1.5}
+  /* the card eases in once per visit; a keyboard-free, rare screen, so motion is fine here */
+  .card{transition:opacity 240ms var(--ease-out),transform 240ms var(--ease-out)}
+  @starting-style{.card{opacity:0;transform:translateY(8px)}}
+  @media (prefers-reduced-motion:reduce){.go:active{transform:none}@starting-style{.card{transform:none}}}
 </style>

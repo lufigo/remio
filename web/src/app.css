@@ -1,5 +1,5 @@
-:root{--ease-out:cubic-bezier(0.23,1,0.32,1);--ink:#1c1c1e;--muted:#5c5c61;--line:#e5e5ea;--fill:#f2f2f7;--accent:#0066cc;--red:#b3261e;--orange:#c46f00;--green:#1b8a3d;--bg:#fff;--side:#f6f6f9;--check:#c7c7cc;color-scheme:light}
-:root[data-theme=dark]{--ink:#f2f2f7;--muted:#a1a1a8;--line:#3a3a3c;--fill:#2c2c2e;--accent:#4da3ff;--red:#ff6961;--orange:#ffb340;--green:#30d158;--bg:#1c1c1e;--side:#252527;--check:#636366;color-scheme:dark}
+:root{--ease-out:cubic-bezier(0.23,1,0.32,1);--ink:#1c1c1e;--muted:#5c5c61;--line:#e5e5ea;--fill:#f2f2f7;--accent:#0066cc;--red:#b3261e;--orange:#c46f00;--green:#1b8a3d;--bg:#fff;--side:#f6f6f9;--check:#c7c7cc;--sel:#eaf3ff;--pink:#c0204a;color-scheme:light}
+:root[data-theme=dark]{--ink:#f2f2f7;--muted:#a1a1a8;--line:#3a3a3c;--fill:#2c2c2e;--accent:#4da3ff;--red:#ff6961;--orange:#ffb340;--green:#30d158;--bg:#1c1c1e;--side:#252527;--check:#636366;--sel:#1f2c3d;--pink:#ff6b8b;color-scheme:dark}
 *{box-sizing:border-box}
 html,body,#app{height:100%}
 body{margin:0;font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
@@ -15,6 +15,11 @@ input,select,textarea{border:1px solid var(--line);border-radius:9px;padding:8px
 .btn{display:inline-block;padding:7px 13px;border-radius:9px;background:var(--fill);font-weight:600;white-space:nowrap}
 .btn.primary{background:var(--accent);color:#fff}
 .btn.danger{color:var(--red)}
+.btn.sm{padding:4px 12px;font-size:13px}
+.logo{width:24px;height:24px;border-radius:7px;background:linear-gradient(145deg,#4da3ff,#0a6cff);display:inline-grid;place-items:center;color:#fff;flex:none}
+.logo .i{stroke-width:2.6}
+.av{width:28px;height:28px;border-radius:50%;background:var(--c,#d1d1d6);color:#fff;font-size:12px;font-weight:700;display:inline-grid;place-items:center;flex:none}
+.av.sm{width:20px;height:20px;font-size:10px}
 @media (max-width:1000px){.app.withDetail{grid-template-columns:240px minmax(0,1fr)}}
 .menu,.navback{display:none}
 @media (max-width:760px){

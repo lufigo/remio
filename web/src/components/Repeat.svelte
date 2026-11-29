@@ -3,6 +3,7 @@
   import type { Task } from "../lib/model";
   import type { RepeatRule } from "../lib/recurrence";
   import { store } from "../lib/store.svelte";
+  import Icon from "./Icon.svelte";
 
   let { task }: { task: Task } = $props();
   const rule = $derived(task.rule);
@@ -39,12 +40,15 @@
   }
 </script>
 
-<div class="field">{t("repeat")}
-  <select value={preset} onchange={(e) => choose(e.currentTarget.value)} aria-label={t("repeat")}>
-    {#each ["none", "day", "week", "biweek", "month", "year", "custom"] as v (v)}<option value={v}>{t(`rep_${v}` as never)}</option>{/each}
-  </select>
+<div class="rep">
+  <div class="r1"><Icon name="repeat" /><span class="lbl">{t("repeat")}</span>
+    <select class="pick" value={preset} onchange={(e) => choose(e.currentTarget.value)} aria-label={t("repeat")}>
+      {#each ["none", "day", "week", "biweek", "month", "year", "custom"] as v (v)}<option value={v}>{t(`rep_${v}` as never)}</option>{/each}
+    </select>
+  </div>
 
   {#if rule}
+   <div class="more">
     {#if preset === "custom"}
       <div class="line">{t("every")}
         <input type="number" min="1" max="999" value={rule.interval} aria-label={t("every")}
@@ -82,18 +86,23 @@
           onchange={(e) => { const n = Math.round(Number(e.currentTarget.value)); if (n >= 1 && n <= 9999) patch({ end: { type: "count", count: n } }); }} />
       {/if}
     </div>
+   </div>
   {:else if task.recurring}
     <span class="warn">{t("errRecurring")}</span>
   {/if}
 </div>
 
 <style>
-  .field{display:grid;gap:6px;font-size:13px;color:var(--muted);font-weight:600}
-  .field select,.field input{font-weight:400;color:var(--ink);font-size:15px}
-  .line{display:flex;align-items:center;gap:8px;font-weight:400}
+  .rep{display:grid;border-bottom:1px solid var(--line)}
+  .r1{display:flex;align-items:center;gap:12px;padding:11px 16px;min-height:50px;font-size:15px}
+  .r1 :global(.i){color:var(--muted)}
+  .pick{margin-left:auto;border:0;background:none;padding:0;color:var(--muted);font-size:14px;text-align:right;cursor:pointer}
+  .more{display:grid;gap:8px;padding:0 16px 12px 48px;font-size:14px}
+  .more select,.more input{font-size:14px}
+  .line{display:flex;align-items:center;gap:8px}
   .line input[type=number]{width:80px}
   .days{display:flex;gap:4px;flex-wrap:wrap}
   .day{min-width:36px;padding:6px 8px;border-radius:9px;background:var(--fill);color:var(--ink);font-weight:600;text-align:center}
   .day.on{background:var(--accent);color:var(--bg)}
-  .warn{color:var(--orange);font-weight:400}
+  .warn{color:var(--orange);padding:0 16px 12px 48px;font-size:14px}
 </style>

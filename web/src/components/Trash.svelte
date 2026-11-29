@@ -2,6 +2,7 @@
   import { t } from "../lib/i18n.svelte";
   import type { TrashItem } from "../lib/store.svelte";
   import { store } from "../lib/store.svelte";
+  import Search from "./Search.svelte";
 
   const lists = $derived(store.trash.filter((x) => x.kind === "list"));
   const tasks = $derived(store.trash.filter((x) => x.kind === "task"));
@@ -13,6 +14,7 @@
 </script>
 
 <section class="main">
+  <Search />
   <h1>{t("trash")}</h1>
   <p class="hint">{t("trashHint")}</p>
   {#each [[t("trashLists"), lists], [t("trashTasks"), tasks]] as [label, items] (label)}
@@ -35,9 +37,9 @@
 </section>
 
 <style>
-  .main{padding:24px 28px;overflow:auto;min-height:0;display:flex;flex-direction:column;gap:12px}
-  h1{font-size:28px;font-weight:700;letter-spacing:-.02em}
-  h2{font-size:12px;font-weight:600;color:var(--muted);margin-top:8px;text-transform:uppercase;letter-spacing:.04em}
+  .main{padding:26px 32px;overflow:auto;min-height:0;display:flex;flex-direction:column;gap:12px}
+  h1{font-size:34px;font-weight:800;letter-spacing:-.03em;margin-top:8px}
+  h2{font-size:13px;font-weight:700;color:var(--muted);margin-top:12px;padding-bottom:6px;border-bottom:1px solid var(--line)}
   .hint{color:var(--muted)}
   ul{list-style:none;margin:0;padding:0;display:grid}
   li{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:10px 4px;border-bottom:1px solid var(--line)}

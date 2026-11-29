@@ -30,6 +30,11 @@
 
 <svelte:window onkeydown={(e) => {
   if (e.key === "Escape") store.selectedId = null;
+  const el = e.target as HTMLElement | null;
+  if (e.key === "n" && !e.metaKey && !e.ctrlKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(el?.tagName ?? "") && !el?.isContentEditable) {
+    const add = document.querySelector<HTMLInputElement>("input[data-add]");
+    if (add) { e.preventDefault(); add.focus(); }
+  }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); document.querySelector<HTMLInputElement>("input[data-search]")?.focus(); }
 }} />
 

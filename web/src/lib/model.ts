@@ -15,6 +15,7 @@ export const COLORS = ["#0a84ff", "#34c759", "#ff9f0a", "#ff375f", "#af52de", "#
 export const ICONS = ["🏠", "🛒", "💼", "🎬", "✈️", "🎁", "📚", "💡", "🧺", "🍳", "🐾", "🏃"];
 export type Smart = "today" | "scheduled" | "all" | "urgent" | "done";
 export const SMART: Smart[] = ["today", "scheduled", "all", "urgent", "done"];
+export const SMART_COLOR: Record<Smart, string> = { today: "#0071e3", scheduled: "#b3261e", all: "#3a3a3c", urgent: "#d92b50", done: "#6b7785" };
 
 const v = (r: Rec, n: string) => r.fields[n]?.v;
 const str = (r: Rec, n: string) => (typeof v(r, n) === "string" ? (v(r, n) as string) : null);

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from "../lib/i18n.svelte";
+  import Icon from "./Icon.svelte";
   import Repeat from "./Repeat.svelte";
   import { fmtSize, type Task } from "../lib/model";
   import { store } from "../lib/store.svelte";
@@ -21,7 +22,9 @@
   let picker: HTMLInputElement | undefined = $state();
   let tagDraft = $state("");
   let subDraft = $state("");
-  const listName = $derived(store.lists.find((l) => l.id === task.listId)?.name ?? "");
+  const list = $derived(store.lists.find((l) => l.id === task.listId));
+  const listName = $derived(list?.name ?? "");
+  const dayLabel = $derived(task.remindDate === store.today ? t("today") : (task.remindDate ?? ""));
 
   function del() {
     if (confirm(t("confirmDeleteTask", task.title))) store.deleteTask(task);
@@ -31,87 +34,97 @@
 <aside class="detail" aria-label={t("detail")}>
   <div class="top">
     <span class="muted">{listName}</span>
-    {#if parent}<button class="btn" onclick={() => (store.selectedId = parent.id)}>↑ {t("parentTask")}: {parent.title}</button>{/if}
-    <button class="btn" onclick={() => (store.selectedId = null)}>{t("close")}</button>
+    {#if parent}<button class="btn sm" onclick={() => (store.selectedId = parent.id)}>↑ {t("parentTask")}: {parent.title}</button>{/if}
+    <button class="btn sm" onclick={() => (store.selectedId = null)}>{t("close")}</button>
   </div>
 
-  <label class="field">{t("title")}
-    <input bind:value={title} maxlength="1000"
+  <div class="d-title">
+    <input class="t1" aria-label={t("title")} bind:value={title} maxlength="1000"
       onblur={() => { const v = title.trim(); if (v && v !== task.title) set({ title: v }); else title = task.title; }}
       onkeydown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
-  </label>
-
-  <label class="check"><input type="checkbox" checked={!!task.completedAt} onchange={() => store.toggleDone(task)} /> {t("completed")}</label>
-
-  <label class="field">{t("notes")}
-    <textarea rows="5" bind:value={notes} maxlength="20000" onblur={() => { if (notes !== task.notes) set({ notes }); }}></textarea>
-  </label>
-
-  <div class="two">
-    <label class="field">{t("date")}
-      <input type="date" value={task.remindDate ?? ""} onchange={(e) => {
-        const v = e.currentTarget.value || null;
-        set(v ? { remind_date: v } : { remind_date: null, remind_time: null });
-      }} />
-    </label>
-    <label class="field">{t("time")}
-      <input type="time" value={task.remindTime ?? ""} disabled={!task.remindDate} onchange={(e) => set({ remind_time: e.currentTarget.value || null })} />
-    </label>
+    <textarea class="t2" rows="3" aria-label={t("notes")} placeholder={t("notes")} bind:value={notes} maxlength="20000" onblur={() => { if (notes !== task.notes) set({ notes }); }}></textarea>
   </div>
 
-  <label class="field">{t("early")}
-    <select value={String(task.earlyOffset ?? "")} disabled={!task.remindDate} onchange={(e) => set({ early_offset_min: e.currentTarget.value ? Number(e.currentTarget.value) : null })}>
-      {#each [["", t("early_none")], ["5", t("early_5")], ["10", t("early_10")], ["15", t("early_15")], ["30", t("early_30")], ["60", t("early_60")], ["120", t("early_120")], ["1440", t("early_1440")]] as [v, label] (v)}<option value={v}>{label}</option>{/each}
-    </select>
-  </label>
+  <div class="gl">{t("dateTime")}</div>
+  <div class="grp">
+    <div class="fld"><Icon name="cal" /><span class="l">{t("date")}{#if task.remindDate}<span class="s2">{dayLabel}</span>{/if}</span>
+      <span class="v">
+        {#if task.remindDate}<input type="date" aria-label={t("date")} value={task.remindDate} onchange={(e) => {
+          const v = e.currentTarget.value || null;
+          set(v ? { remind_date: v } : { remind_date: null, remind_time: null });
+        }} />{/if}
+        <input class="sw" type="checkbox" role="switch" aria-label={t("date")} checked={!!task.remindDate}
+          onchange={(e) => set(e.currentTarget.checked ? { remind_date: store.today } : { remind_date: null, remind_time: null })} />
+      </span></div>
+    <div class="fld"><Icon name="clock" /><span class="l">{t("time")}{#if task.remindTime}<span class="s2">{task.remindTime}</span>{/if}</span>
+      <span class="v">
+        {#if task.remindTime}<input type="time" aria-label={t("time")} value={task.remindTime} onchange={(e) => set({ remind_time: e.currentTarget.value || null })} />{/if}
+        <input class="sw" type="checkbox" role="switch" aria-label={t("time")} disabled={!task.remindDate} checked={!!task.remindTime}
+          onchange={(e) => set({ remind_time: e.currentTarget.checked ? "09:00" : null })} />
+      </span></div>
+    <div class="fld"><Icon name="alarm" /><span class="l">{t("urgent")}</span>
+      <span class="v"><input class="sw" type="checkbox" role="switch" aria-label={t("urgent")} checked={task.urgent} onchange={(e) => set({ urgent: e.currentTarget.checked })} /></span></div>
+  </div>
+  <p class="note">{t("urgentNote")}</p>
 
-  <Repeat {task} />
+  <div class="gl">{t("repeatLabel")}</div>
+  <div class="grp">
+    <Repeat {task} />
+    <div class="fld"><Icon name="bell" /><span class="l">{t("early")}</span>
+      <select class="v" value={String(task.earlyOffset ?? "")} aria-label={t("early")} disabled={!task.remindDate} onchange={(e) => set({ early_offset_min: e.currentTarget.value ? Number(e.currentTarget.value) : null })}>
+        {#each [["", t("early_none")], ["5", t("early_5")], ["10", t("early_10")], ["15", t("early_15")], ["30", t("early_30")], ["60", t("early_60")], ["120", t("early_120")], ["1440", t("early_1440")]] as [v, label] (v)}<option value={v}>{label}</option>{/each}
+      </select></div>
+  </div>
 
-  <label class="check"><input type="checkbox" checked={task.urgent} onchange={(e) => set({ urgent: e.currentTarget.checked })} /> {t("urgent")}</label>
-  <label class="check"><input type="checkbox" checked={task.flagged} onchange={(e) => set({ flagged: e.currentTarget.checked })} /> {t("flagged")}</label>
-
-  <label class="field">{t("priority")}
-    <select value={String(task.priority)} onchange={(e) => set({ priority: Number(e.currentTarget.value) })}>
-      {#each [0, 1, 2, 3] as p (p)}<option value={String(p)}>{t(`prio_${p}` as never)}</option>{/each}
-    </select>
-  </label>
-
-  {#if shared && people.length}
-    <label class="field">{t("assignee")}
-      <select value={task.assigneeId ?? ""} onchange={(e) => set({ assignee_id: e.currentTarget.value || null })}>
-        <option value="">{t("unassigned")}</option>
-        {#each people as p (p.user_id)}<option value={p.user_id}>{p.display_name}</option>{/each}
-      </select>
-    </label>
-  {/if}
-
-  <div class="field">{t("tags")}
-    <div class="chips">
-      {#each tags as g (g.id)}<span class="chip">#{g.name}<button aria-label={`${t("removeTag")} ${g.name}`} onclick={() => store.removeTag(task, g.id)}>×</button></span>{/each}
-    </div>
-    <form onsubmit={(e) => { e.preventDefault(); store.addTag(task, tagDraft); tagDraft = ""; }}>
-      <input bind:value={tagDraft} list="tags-{task.id}" placeholder={t("tagPh")} aria-label={t("tagPh")} maxlength="100" />
-      <datalist id="tags-{task.id}">{#each known as g (g.id)}<option value={g.name}></option>{/each}</datalist>
-    </form>
+  <div class="gl">{t("organisation")}</div>
+  <div class="grp">
+    <div class="fld"><Icon name="list" /><span class="l">{t("list")}</span><span class="v"><i class="dot" style:background={list?.color ?? "var(--accent)"}></i>{listName}</span></div>
+    <div class="fld tagsrow"><Icon name="hash" /><span class="l">{t("tags")}</span>
+      <span class="v wrap">
+        {#each tags as g (g.id)}<span class="chip">#{g.name}<button aria-label={`${t("removeTag")} ${g.name}`} onclick={() => store.removeTag(task, g.id)}>×</button></span>{/each}
+        <form onsubmit={(e) => { e.preventDefault(); store.addTag(task, tagDraft); tagDraft = ""; }}>
+          <input bind:value={tagDraft} list="tags-{task.id}" placeholder={t("tagPh")} aria-label={t("tagPh")} maxlength="100" />
+          <datalist id="tags-{task.id}">{#each known as g (g.id)}<option value={g.name}></option>{/each}</datalist>
+        </form>
+      </span></div>
+    <div class="fld"><Icon name="flag" /><span class="l">{t("flagged")}</span>
+      <span class="v"><input class="sw" type="checkbox" role="switch" aria-label={t("flagged")} checked={task.flagged} onchange={(e) => set({ flagged: e.currentTarget.checked })} /></span></div>
+    <div class="fld"><Icon name="exclam" /><span class="l">{t("priority")}</span>
+      <select class="v" value={String(task.priority)} aria-label={t("priority")} onchange={(e) => set({ priority: Number(e.currentTarget.value) })}>
+        {#each [0, 1, 2, 3] as p (p)}<option value={String(p)}>{t(`prio_${p}` as never)}</option>{/each}
+      </select></div>
+    {#if shared && people.length}
+      <div class="fld"><Icon name="person" /><span class="l">{t("assignee")}</span>
+        <select class="v" value={task.assigneeId ?? ""} aria-label={t("assignee")} onchange={(e) => set({ assignee_id: e.currentTarget.value || null })}>
+          <option value="">{t("unassigned")}</option>
+          {#each people as p (p.user_id)}<option value={p.user_id}>{p.display_name}</option>{/each}
+        </select></div>
+    {/if}
+    <div class="fld"><Icon name="check" /><span class="l">{t("completed")}</span>
+      <span class="v"><input class="sw" type="checkbox" role="switch" aria-label={t("completed")} checked={!!task.completedAt} onchange={() => store.toggleDone(task)} /></span></div>
   </div>
 
   {#if !task.parentId}
-    <div class="field">{t("subtasks")}
+    <div class="gl">{t("subtasks")}</div>
+    <div class="grp">
       {#each kids as k (k.id)}
-        <div class="sub">
+        <div class="sub-row">
           <input type="checkbox" checked={!!k.completedAt} aria-label={t("completed")} onchange={() => store.toggleDone(k)} />
           <button class:done={!!k.completedAt} onclick={() => (store.selectedId = k.id)}>{k.title}</button>
         </div>
       {/each}
-      <form onsubmit={(e) => { e.preventDefault(); const v = subDraft.trim(); if (v) store.addSubtask(task, v); subDraft = ""; }}>
-        <input bind:value={subDraft} placeholder={t("addSubtask")} aria-label={t("addSubtask")} maxlength="1000" />
+      <form class="sub-row" onsubmit={(e) => { e.preventDefault(); const v = subDraft.trim(); if (v) store.addSubtask(task, v); subDraft = ""; }}>
+        <Icon name="plus" size={16} />
+        <input class="plain" bind:value={subDraft} placeholder={t("addSubtask")} aria-label={t("addSubtask")} maxlength="1000" />
       </form>
     </div>
   {/if}
 
-  <div class="field">{t("attachments")}
+  <div class="gl">{t("attachments")}</div>
+  <div class="grp">
     {#each files as a (a.id)}
-      <div class="file">
+      <div class="fld file">
+        <Icon name="clip" size={18} />
         {#if a.uploaded}<button class="fname" title={t("download")} onclick={() => void store.download(a)}>{a.filename}</button>
         {:else}<span class="fname">{a.filename} <i>{t("uploading")}</i></span>{/if}
         <span class="size">{fmtSize(a.size)}</span>
@@ -119,34 +132,56 @@
       </div>
     {/each}
     <input type="file" hidden bind:this={picker} onchange={(e) => { const f = e.currentTarget.files?.[0]; if (f) void store.upload(task, f); e.currentTarget.value = ""; }} />
-    <button class="btn add" onclick={() => picker?.click()}>+ {t("addFile")}</button>
+    <button class="fld addfile" onclick={() => picker?.click()}><Icon name="image" />{t("addAttachment")}</button>
   </div>
 
   <button class="btn danger del" onclick={del}>{t("delete")}</button>
 </aside>
 
 <style>
-  .detail{border-left:1px solid var(--line);padding:18px 20px;display:flex;flex-direction:column;gap:14px;overflow:auto;min-height:0;background:var(--bg)}
-  .top{display:flex;justify-content:space-between;align-items:center}
+  .detail{border-left:1px solid var(--line);background:var(--side);padding:16px 16px 28px;display:flex;flex-direction:column;overflow:auto;min-height:0}
+  .detail > :global(*){flex:none}
+  .top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;font-size:13px}
   .muted{color:var(--muted)}
-  .field{display:grid;gap:4px;font-size:13px;color:var(--muted);font-weight:600}
-  .field input,.field textarea,.field select{font-weight:400;color:var(--ink);font-size:15px}
-  textarea{resize:vertical}
-  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .check{display:flex;align-items:center;gap:8px}
-  .check input{padding:0}
-  .chips{display:flex;flex-wrap:wrap;gap:6px}
-  .chip{background:var(--fill);border-radius:999px;padding:2px 4px 2px 10px;font-weight:400;color:var(--accent);display:inline-flex;gap:4px}
-  .sub{display:flex;align-items:center;gap:8px;font-weight:400;color:var(--ink);font-size:15px}
-  .sub input{padding:0}
-  .sub .done{color:var(--muted);text-decoration:line-through}
-  .top{gap:8px}
-  .file{display:flex;align-items:center;gap:8px;font-weight:400;color:var(--ink);font-size:15px}
-  .fname{flex:1;min-width:0;overflow-wrap:anywhere;color:var(--accent)}
+  .d-title{background:var(--bg);border-radius:18px;padding:14px 16px}
+  .d-title input,.d-title textarea{border:0;background:none;width:100%;padding:0;border-radius:0}
+  .t1{font-size:21px;font-weight:700;letter-spacing:-.02em;padding-bottom:10px!important;border-bottom:1px solid var(--line)!important}
+  .t2{font-size:14px;margin-top:10px;color:var(--ink);resize:vertical}
+  .gl{font-size:12px;font-weight:600;color:var(--muted);margin:16px 8px 6px}
+  .grp{background:var(--bg);border-radius:18px;overflow:hidden}
+  .fld{display:flex;align-items:center;gap:12px;padding:11px 16px;min-height:50px;font-size:15px;width:100%}
+  .fld+.fld,.grp > :global(* + .fld),.grp > :global(.rep + .fld){border-top:1px solid var(--line)}
+  .fld :global(.i){color:var(--muted)}
+  .l{display:flex;flex-direction:column}
+  .s2{font-size:12px;color:var(--accent);margin-top:1px}
+  .v{margin-left:auto;color:var(--muted);display:flex;align-items:center;gap:8px;font-size:14px;text-align:right}
+  .v.wrap{flex-wrap:wrap;justify-content:flex-end}
+  select.v,.v input[type=date],.v input[type=time]{border:0;background:none;padding:0;color:var(--muted);font-size:14px;text-align:right;width:auto;min-width:0;cursor:pointer}
+  .dot{width:12px;height:12px;border-radius:50%;flex:none}
+  .note{font-size:12px;color:var(--muted);margin:6px 10px 0;line-height:1.4}
+  /* switch: a real checkbox, so keyboard and screen readers keep working */
+  .sw{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:99px;background:var(--fill);position:relative;flex:none;padding:0;border:0;cursor:pointer;transition:background-color 180ms var(--ease-out)}
+  .sw::after{content:"";position:absolute;left:2px;top:2px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform 180ms var(--ease-out)}
+  .sw:checked{background:var(--accent)}
+  .sw:checked::after{transform:translateX(18px)}
+  .sw:disabled{opacity:.4;cursor:default}
+  .tagsrow{align-items:flex-start}
+  .tagsrow .v form{display:contents}
+  .tagsrow input{border:0;background:none;padding:0;width:96px;font-size:14px;text-align:right}
+  .chip{background:var(--fill);border-radius:99px;padding:2px 4px 2px 10px;font-size:13px;font-weight:600;color:var(--accent);display:inline-flex;gap:4px}
+  .sub-row{display:flex;align-items:center;gap:10px;padding:9px 16px;font-size:14px}
+  .sub-row+.sub-row{border-top:1px solid var(--line)}
+  .sub-row input[type=checkbox]{padding:0}
+  .sub-row .done{color:var(--muted);text-decoration:line-through}
+  .plain{border:0;background:none;padding:0;flex:1}
+  .file{font-size:14px}
+  .fname{flex:1;min-width:0;overflow-wrap:anywhere;color:var(--accent);text-align:left}
   .fname i{color:var(--muted);font-style:normal}
   .size{color:var(--muted);font-size:13px}
   .x{color:var(--muted);padding:0 4px}
-  .add{justify-self:start}
-  .del{align-self:flex-start;margin-top:auto}
+  .addfile{color:var(--accent);text-align:left}
+  .addfile :global(.i){color:var(--accent)}
+  .del{align-self:flex-start;margin-top:20px}
+  @media (prefers-reduced-motion:reduce){.sw,.sw::after{transition:none}}
   @media (max-width:760px){.detail{position:fixed;inset:0;z-index:5}}
 </style>

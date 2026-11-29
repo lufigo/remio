@@ -23,7 +23,7 @@
     <tbody>
       {#each rows as d (d.id)}
         <tr>
-          <td>{d.name} · {d.platform}</td><td>{d.user_display_name}</td><td>{d.push_provider === "none" ? ta("noPush") : d.push_provider.toUpperCase()}</td>
+          <td><b>{d.name}</b><br><span class="muted2">{d.platform}</span></td><td>{d.user_display_name}</td><td><span class="tag" class:ok={d.push_provider !== "none"}>{d.push_provider === "none" ? ta("noPush") : d.push_provider.toUpperCase()}</span></td>
           <td>{d.app_version ?? ta("none")}</td><td>{rel(d.last_sync_at)}</td>
           <td><button class="btn danger" onclick={() => out(d)}>{ta("logout")}</button></td>
         </tr>
@@ -31,3 +31,7 @@
     </tbody>
   </table>
 {:else if !error}<p class="muted" role="status">{ta("loading")}</p>{/if}
+
+<style>
+  .muted2{color:var(--muted);font-size:12px}
+</style>

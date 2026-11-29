@@ -1,19 +1,41 @@
 <script lang="ts">
-  import { addDays } from "../lib/dates";
+  import { addDays, dateStr } from "../lib/dates";
   import { i18n, t } from "../lib/i18n.svelte";
   import { store } from "../lib/store.svelte";
-  import { COLORS } from "../lib/model";
+  import { COLORS, SMART_COLOR } from "../lib/model";
+  import Icon from "./Icon.svelte";
+  import Search from "./Search.svelte";
   import TaskRow from "./TaskRow.svelte";
 
   let title = $state("");
   let target = $state("");
   const list = $derived(store.currentList);
   const smart = $derived(store.view.kind === "smart" ? store.view.smart : null);
-  const tag = $derived(store.view.kind === "tag" ? store.tagGroups.find((g) => g.key === (store.view as { key: string }).key)?.name ?? (store.view as { key: string }).key : null);
+  const tagKey = $derived(store.view.kind === "tag" ? store.view.key : null);
+  const tagGroup = $derived(tagKey ? store.tagGroups.find((g) => g.key === tagKey) : undefined);
+  const tag = $derived(tagKey !== null ? (tagGroup?.name ?? tagKey) : null);
   const heading = $derived(store.searching ? `${t("search")}: ${store.query.trim()}` : tag !== null ? `#${tag}` : smart ? t(`smart_${smart}` as never) : (list?.name ?? ""));
+  const color = $derived(store.searching ? "var(--ink)" : smart ? SMART_COLOR[smart] : tag !== null ? (tagGroup?.color ?? "var(--accent)") : (list?.color ?? "var(--accent)"));
+  const count = $derived(store.searching ? store.rows.length : smart ? store.counts[smart] : list ? (store.listCounts[list.id] ?? 0) : tagGroup?.count ?? 0);
   // quick entry from a smart list goes to the chosen list, by default the first one (open question in CLAUDE.md)
   const targetId = $derived(list?.id ?? store.lists.find((l) => l.id === target)?.id ?? store.lists[0]?.id);
   const canAdd = $derived(!store.searching && store.view.kind !== "tag" && smart !== "done" && (smart !== null || list !== null));
+  const fmt = (o: Intl.DateTimeFormatOptions, d: Date) => new Intl.DateTimeFormat(i18n.lang, o).format(d);
+  const sub = $derived.by(() => {
+    if (store.searching) return "";
+    if (smart === "today") {
+      const n = store.tasks.filter((x) => x.completedAt && dateStr(new Date(x.completedAt)) === store.today).length;
+      return `${t("doneCount", String(n))} · ${fmt({ weekday: "long", day: "numeric", month: "long" }, new Date(`${store.today}T12:00:00`))}`;
+    }
+    if (list && store.sharedLists.has(list.id)) {
+      const others = store.membersOf(list.id).filter((m) => m.user_id !== store.me?.id).map((m) => m.display_name);
+      return others.length ? t("sharedWithNames", others.join(", ")) : t("sharedWith");
+    }
+    return "";
+  });
+  // today: overdue first under its own heading, then today
+  const rows = $derived(smart === "today" ? [...store.rows.filter((r) => isLate(r.task.remindDate)), ...store.rows.filter((r) => !isLate(r.task.remindDate))] : store.rows);
+  function isLate(d: string | null) { return d != null && d < store.today; }
 
   function add(e: SubmitEvent) {
     e.preventDefault();
@@ -24,51 +46,44 @@
     store.addTask(targetId, v, extra);
     title = "";
   }
-  const month = (iso: string | null) => (iso ? new Intl.DateTimeFormat(i18n.lang, { month: "long", year: "numeric" }).format(new Date(iso)) : "");
+  const month = (iso: string | null) => (iso ? fmt({ month: "long", year: "numeric" }, new Date(iso)) : "");
   function del() {
     if (list && confirm(t("confirmDeleteList", list.name))) store.deleteList(list);
   }
 </script>
 
 <section class="main" aria-live="polite">
+  <Search />
   <header>
     {#if list && !store.searching}
-      <input class="h1" value={list.name} aria-label={t("renameList")} maxlength="200"
+      <input class="h1" style:color value={list.name} aria-label={t("renameList")} maxlength="200"
         onblur={(e) => store.renameList(list, e.currentTarget.value.trim())}
         onkeydown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
-      <div class="tools">
-        <label><input type="checkbox" bind:checked={store.showDone} /> {t("showDone")}</label>
-        <button class="btn" onclick={() => (store.styleListId = list.id)}>{t("look")}</button>
-        <button class="btn" onclick={() => (store.shareListId = list.id)}>{store.sharedLists.has(list.id) ? t("sharedWith") : t("share")}</button>
-        {#if store.isOwner(list.id)}<button class="btn danger" onclick={del}>{t("deleteList")}</button>{/if}
-      </div>
     {:else if store.view.kind === "tag" && !store.searching}
-      <input class="h1" value={tag ?? ""} aria-label={t("renameTag")} maxlength="100"
+      <input class="h1" style:color value={tag ?? ""} aria-label={t("renameTag")} maxlength="100"
         onblur={(e) => store.renameTag((store.view as { key: string }).key, e.currentTarget.value)}
         onkeydown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
-      <div class="tools">
-        <div class="sw" role="group" aria-label={t("color")}>
-          {#each COLORS as c (c)}<button class="swatch" class:sel={store.tagGroups.find((g) => g.key === (store.view as { key: string }).key)?.color === c} style:--c={c} aria-label={c} onclick={() => store.setTagColor((store.view as { key: string }).key, c)}></button>{/each}
-        </div>
-        <button class="btn danger" onclick={() => { if (confirm(t("confirmDeleteTag", tag ?? ""))) store.deleteTag((store.view as { key: string }).key); }}>{t("deleteTag")}</button></div>
     {:else}
-      <h1>{heading}</h1>
+      <h1 style:color>{heading}</h1>
     {/if}
+    <span class="count" style:color>{count}</span>
   </header>
+  {#if sub}<p class="sub">{sub}</p>{/if}
 
-  {#if canAdd}
-    {#if store.lists.length === 0}
-      <p class="hint">{t("noLists")}</p>
-    {:else}
-      <form onsubmit={add}>
-        <input bind:value={title} placeholder={t("addTask")} aria-label={t("addTask")} maxlength="1000" />
-        {#if smart}
-          <select value={targetId} onchange={(e) => (target = e.currentTarget.value)} aria-label={t("chooseList")}>
-            {#each store.lists as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
-          </select>
-        {/if}
-      </form>
-    {/if}
+  {#if list && !store.searching}
+    <div class="tools">
+      <label><input type="checkbox" bind:checked={store.showDone} /> {t("showDone")}</label>
+      <button class="btn sm" onclick={() => (store.styleListId = list.id)}>{t("look")}</button>
+      <button class="btn sm" onclick={() => (store.shareListId = list.id)}>{store.sharedLists.has(list.id) ? t("sharedWith") : t("share")}</button>
+      {#if store.isOwner(list.id)}<button class="btn sm danger" onclick={del}>{t("deleteList")}</button>{/if}
+    </div>
+  {:else if store.view.kind === "tag" && !store.searching}
+    <div class="tools">
+      <div class="sw" role="group" aria-label={t("color")}>
+        {#each COLORS as c (c)}<button class="swatch" class:sel={tagGroup?.color === c} style:--c={c} aria-label={c} onclick={() => store.setTagColor((store.view as { key: string }).key, c)}></button>{/each}
+      </div>
+      <button class="btn sm danger" onclick={() => { if (confirm(t("confirmDeleteTag", tag ?? ""))) store.deleteTag((store.view as { key: string }).key); }}>{t("deleteTag")}</button>
+    </div>
   {/if}
 
   {#if store.searching}
@@ -80,32 +95,58 @@
   {/if}
 
   <div class="rows">
-    {#each store.rows as r, i (r.task.id)}
-      {#if smart === "done" && (i === 0 || month(r.task.completedAt) !== month(store.rows[i - 1]!.task.completedAt))}<h2 class="grp">{month(r.task.completedAt)}</h2>{/if}
+    {#each rows as r, i (r.task.id)}
+      {#if smart === "done" && (i === 0 || month(r.task.completedAt) !== month(rows[i - 1]!.task.completedAt))}<h2 class="grp">{month(r.task.completedAt)}</h2>{/if}
+      {#if smart === "today" && (i === 0 || isLate(r.task.remindDate) !== isLate(rows[i - 1]!.task.remindDate))}<h2 class="grp" class:late={isLate(r.task.remindDate)}>{isLate(r.task.remindDate) ? t("overdue") : t("today")}</h2>{/if}
       <TaskRow task={r.task} depth={r.depth} showList={store.flat} reorder={!store.flat} />
     {/each}
-    {#if store.rows.length === 0 && store.lists.length > 0}<p class="hint">{store.searching ? t("noResults") : t("empty")}</p>{/if}
+    {#if rows.length === 0 && store.lists.length > 0}<p class="hint">{store.searching ? t("noResults") : t("empty")}</p>{/if}
   </div>
+
+  {#if canAdd}
+    {#if store.lists.length === 0}
+      <p class="hint">{t("noLists")}</p>
+    {:else}
+      <form class="quick" onsubmit={add}>
+        <Icon name="plus" />
+        <input data-add bind:value={title} placeholder={t("addTask")} aria-label={t("addTask")} maxlength="1000" />
+        {#if smart}
+          <select value={targetId} onchange={(e) => (target = e.currentTarget.value)} aria-label={t("chooseList")}>
+            {#each store.lists as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
+          </select>
+        {/if}
+        <kbd aria-hidden="true">N</kbd>
+      </form>
+    {/if}
+  {/if}
 </section>
 
 <style>
-  .main{padding:24px 28px;overflow:auto;min-height:0;display:flex;flex-direction:column;gap:14px}
-  header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
-  h1,.h1{font-size:28px;font-weight:700;letter-spacing:-.02em;margin:0}
-  .h1{border:1px solid transparent;background:none;padding:2px 6px;margin-left:-6px;min-width:0;flex:1}
+  .main{padding:26px 32px;overflow:auto;min-height:0;display:flex;flex-direction:column;gap:0}
+  header{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-top:8px}
+  h1,.h1{font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1.15;margin:0}
+  .h1{border:1px solid transparent;background:none;padding:0 6px;margin-left:-7px;min-width:0;flex:1;border-radius:9px}
   .h1:hover,.h1:focus{border-color:var(--line)}
-  .tools{display:flex;align-items:center;gap:14px;color:var(--muted);font-size:14px}
-  .tools label{display:flex;align-items:center;gap:6px}
+  .count{font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1.15;font-variant-numeric:tabular-nums}
+  .sub{color:var(--muted);font-size:13px;margin:2px 0 16px}
+  .tools{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;margin:8px 0 6px;flex-wrap:wrap}
+  .tools label{display:flex;align-items:center;gap:6px;margin-right:6px}
   .tools input{padding:0}
-  form{display:flex;gap:8px}
-  form input{flex:1}
-  .rows{display:grid;gap:2px}
-  .hint{color:var(--muted)}
+  .rows{display:grid;margin-top:4px}
+  .hint{color:var(--muted);font-size:12px;margin:8px 4px 0}
+  .rows .hint{font-size:15px}
   .sw{display:flex;gap:6px}
   .swatch{width:22px;height:22px;border-radius:50%;background:var(--c)}
   .swatch.sel{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--c)}
-  .grp{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:12px 10px 4px}
-  .seg{display:inline-flex;gap:2px;background:var(--fill);border-radius:10px;padding:2px;align-self:flex-start}
+  .grp{font-size:13px;font-weight:700;color:var(--muted);margin:18px 0 4px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+  .grp.late{color:var(--red)}
+  .seg{display:inline-flex;gap:2px;background:var(--fill);border-radius:10px;padding:2px;align-self:flex-start;margin:8px 0}
   .seg button{padding:5px 12px;border-radius:8px;font-weight:600;font-size:13px}
   .seg .on{background:var(--bg);box-shadow:0 0 0 1px var(--line)}
+  .quick{margin-top:20px;background:var(--fill);border-radius:12px;padding:3px 14px;color:var(--muted);display:flex;align-items:center;gap:10px}
+  .quick input{flex:1;border:0;background:none;padding:8px 0;outline:none;color:var(--ink)}
+  .quick:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+  .quick select{border:0;background:var(--bg);font-size:13px;padding:4px 8px}
+  .quick kbd{font:inherit;font-size:11px;background:var(--bg);border-radius:5px;padding:1px 6px;border:1px solid var(--line)}
+  .quick input:focus ~ kbd{display:none}
 </style>

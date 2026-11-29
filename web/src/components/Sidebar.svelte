@@ -1,9 +1,10 @@
 <script lang="ts">
   import { t } from "../lib/i18n.svelte";
-  import { COLORS, SMART } from "../lib/model";
+  import { COLORS, SMART, SMART_COLOR as TILE } from "../lib/model";
   import { store } from "../lib/store.svelte";
+  import Icon from "./Icon.svelte";
 
-  const TILE = { today: "#0a84ff", scheduled: "#ff375f", all: "#3a3a3c", urgent: "#ff9f0a", done: "#8e8e93" };
+  const TILE_ICON = { today: "cal", scheduled: "cal", all: "tray", urgent: "alarm", done: "check" } as const;
   let adding = $state(false);
   let name = $state("");
   let color = $state(COLORS[0]!);
@@ -16,17 +17,16 @@
     name = ""; adding = false;
   }
   const sync = $derived(store.syncState === "syncing" ? t("syncing") : store.syncState === "error" ? t("syncErr") : t("syncOk"));
+  const initial = $derived((store.me?.display_name ?? "?").trim().charAt(0).toUpperCase());
 </script>
 
 <nav class="side" aria-label={t("sidebar")}>
-  <div class="brand">remio</div>
-  <input class="q" data-search type="search" bind:value={store.query} placeholder={t("searchPh")} aria-label={t("search")} maxlength="200"
-    onkeydown={(e) => { if (e.key === "Escape") store.query = ""; }} />
+  <div class="brand"><span class="logo"><Icon name="check" size={14} /></span>remio</div>
   <div class="tiles">
     {#each SMART as k (k)}
-      <button class="tile" class:cur={store.view.kind === "smart" && store.view.smart === k} style:--c={TILE[k]}
+      <button class="tile" class:span={k === "done"} class:cur={store.view.kind === "smart" && store.view.smart === k} style:--c={TILE[k]}
         onclick={() => store.go({ kind: "smart", smart: k })}>
-        <span class="n">{store.counts[k]}</span><span class="t">{t(`smart_${k}` as never)}</span>
+        <span class="top"><Icon name={TILE_ICON[k]} /><span class="n">{store.counts[k]}</span></span><span class="t">{t(`smart_${k}` as never)}</span>
       </button>
     {/each}
   </div>
@@ -35,27 +35,18 @@
   <ul>
     {#each store.lists as l (l.id)}
       <li>
-        <button class="row" class:cur={store.view.kind === "list" && store.view.id === l.id} onclick={() => store.go({ kind: "list", id: l.id })}>
-          {#if l.icon}<span class="ico" aria-hidden="true">{l.icon}</span>{:else}<i class="dot" style:--c={l.color ?? "#8e8e93"}></i>{/if}<span class="name">{l.name}</span>
-          {#if store.sharedLists.has(l.id)}<svg class="sh" viewBox="0 0 16 16" role="img" aria-label={t("sharedWith")}><circle cx="6" cy="5" r="2.5" /><circle cx="11.5" cy="6" r="2" /><path d="M1.5 13c0-2.5 2-4 4.5-4s4.5 1.500 4.500 4M10.500 9.200c2.500-.5 4 .8 4 3.800" /></svg>{/if}
-          <span class="cnt">{store.listCounts[l.id] ?? ""}</span>
+        <button class="si" class:cur={store.view.kind === "list" && store.view.id === l.id} onclick={() => store.go({ kind: "list", id: l.id })}>
+          <i class="badge" style:background={l.color ?? "#8e8e93"}>{#if l.icon}<span class="emoji" aria-hidden="true">{l.icon}</span>{:else}<Icon name="list" size={14} />{/if}</i>
+          <span class="name">{l.name}</span>
+          <span class="c">{#if store.sharedLists.has(l.id)}<span role="img" aria-label={t("sharedWith")}><Icon name="group" size={16} /></span>{/if}{store.listCounts[l.id] ?? ""}</span>
         </button>
       </li>
     {/each}
   </ul>
 
-  <button class="row trash" class:cur={store.view.kind === "trash"} onclick={() => store.go({ kind: "trash" })}>
-    <span class="name">{t("trash")}</span><span class="cnt">{store.trash.length || ""}</span>
+  <button class="si trash" class:cur={store.view.kind === "trash"} onclick={() => store.go({ kind: "trash" })}>
+    <Icon name="trash" size={18} /><span class="name">{t("trash")}</span><span class="c">{store.trash.length || ""}</span>
   </button>
-
-  {#if store.tagGroups.length}
-    <h2>{t("tags")}</h2>
-    <div class="tags">
-      {#each store.tagGroups as g (g.key)}
-        <button class="chip" class:cur={store.view.kind === "tag" && store.view.key === g.key} onclick={() => store.go({ kind: "tag", key: g.key })}>{#if g.color}<i class="dot sm" style:--c={g.color}></i>{/if}#{g.name}{#if g.count}<span>{g.count}</span>{/if}</button>
-      {/each}
-    </div>
-  {/if}
 
   {#if adding}
     <form onsubmit={create}>
@@ -71,58 +62,73 @@
     <button class="add" onclick={() => (adding = true)}>+ {t("newList")}</button>
   {/if}
 
-  <div class="foot">
-    <div class="who"><span>{store.me?.display_name}</span>
-      <button class="sync" class:err={store.syncState === "error"} title={t("syncNow")} onclick={() => void store.sync()}><i></i>{sync}</button></div>
-    <div class="links">
-      {#if store.me?.role === "admin"}<a href="#/admin/overview">{t("admin")}</a>{/if}
-      <button onclick={() => (store.settingsOpen = true)}>{t("settings")}</button>
-      <button onclick={() => store.logout()}>{t("logout")}</button>
+  {#if store.tagGroups.length}
+    <h2>{t("tags")}</h2>
+    <div class="chips">
+      {#each store.tagGroups as g (g.key)}
+        <button class="chip" class:cur={store.view.kind === "tag" && store.view.key === g.key} style:--tc={g.color ?? undefined}
+          onclick={() => store.go({ kind: "tag", key: g.key })}>#{g.name}{#if g.count}<span>{g.count}</span>{/if}</button>
+      {/each}
     </div>
+  {/if}
+
+  <div class="sync" class:err={store.syncState === "error"}><i class="led"></i>{sync}<button title={t("syncNow")} onclick={() => void store.sync()}>{t("syncShort")}</button></div>
+  <div class="user">
+    <span class="av" style:--c="var(--accent)">{initial}</span><span class="me">{store.me?.display_name}</span>
+    {#if store.me?.role === "admin"}<a class="btn sm" href="#/admin/overview">{t("admin")}</a>{/if}
+  </div>
+  <div class="links">
+    <button onclick={() => (store.settingsOpen = true)}>{t("settings")}</button>
+    <button onclick={() => store.logout()}>{t("logout")}</button>
   </div>
 </nav>
 
 <style>
-  .side{background:var(--side);border-right:1px solid var(--line);padding:16px 14px;display:flex;flex-direction:column;gap:8px;overflow:auto;min-height:0}
-  .q{width:100%}
-  .trash{margin-top:4px}
-  .tags{display:flex;flex-wrap:wrap;gap:6px}
-  .dot.sm{width:8px;height:8px;align-self:center}
-  .chip{padding:3px 10px;border-radius:999px;background:var(--fill);font-size:13px;display:inline-flex;gap:6px}
-  .chip.cur{background:var(--accent);color:var(--bg)}
-  .chip span{opacity:.7}
-  .brand{font-weight:700;font-size:17px;letter-spacing:-.02em;margin:2px 4px 8px}
+  .side{background:var(--side);border-right:1px solid var(--line);padding:16px 14px;display:flex;flex-direction:column;overflow:auto;min-height:0}
+  .brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px;letter-spacing:-.02em;margin:2px 4px 14px}
+  .brand .logo :global(.i){stroke-width:2.6}
   .tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .tile{border-radius:12px;padding:10px 12px;color:#fff;background:var(--c);display:flex;flex-direction:column;gap:10px;min-height:68px}
-  .tile:last-child:nth-child(odd){grid-column:span 2}
+  .tile{border-radius:12px;padding:10px 12px;color:#fff;background:var(--c);display:flex;flex-direction:column;gap:14px;min-height:74px}
+  .tile.span{grid-column:span 2;min-height:0;flex-direction:row;align-items:center;justify-content:space-between;gap:10px}
+  .tile.span .top{order:2;gap:10px;flex-direction:row-reverse}
+  .tile.span .top .n{font-size:20px}
   .tile.cur{box-shadow:0 0 0 2px var(--side),0 0 0 4px var(--c)}
-  .n{font-size:22px;font-weight:700;letter-spacing:-.02em}
+  .top{display:flex;justify-content:space-between;align-items:center}
+  .n{font-size:24px;font-weight:700;letter-spacing:-.02em}
   .t{font-size:13px;font-weight:600}
-  h2{font-size:12px;font-weight:600;color:var(--muted);margin:12px 4px 0;text-transform:uppercase;letter-spacing:.04em}
+  h2{font-size:12px;font-weight:600;color:var(--muted);margin:20px 6px 6px}
   ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
-  .row{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border-radius:9px}
-  .row.cur{background:var(--bg);box-shadow:0 0 0 1px var(--line);font-weight:600}
-  .ico{width:12px;font-size:14px;line-height:1;flex:none;text-align:center;overflow:visible}
-  .dot{width:12px;height:12px;border-radius:50%;background:var(--c);flex:none}
-  .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .cnt{color:var(--muted)}
-  .sh{width:14px;height:14px;fill:none;stroke:var(--muted);stroke-width:1.4;stroke-linecap:round;flex:none}
-  .add{padding:8px 10px;color:var(--accent);font-weight:600}
-  form{display:grid;gap:8px;padding:8px;background:var(--bg);border-radius:12px;border:1px solid var(--line)}
+  .si{display:flex;align-items:center;gap:10px;width:100%;padding:7px 8px;border-radius:9px;font-size:14px;font-weight:500;transition:background-color 140ms ease,transform 140ms var(--ease-out)}
+  .si:active{transform:scale(.98)}
+  .si.cur{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+  @media (hover:hover) and (pointer:fine){.si:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}}
+  .trash{margin-top:4px;color:var(--muted)}
+  .badge{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none;font-style:normal}
+  .emoji{font-size:14px;line-height:1}
+  .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+  .c{margin-left:auto;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;display:flex;gap:6px;align-items:center}
+  .add{padding:7px 8px;color:var(--accent);font-weight:600;font-size:14px}
+  form{display:grid;gap:8px;padding:8px;background:var(--bg);border-radius:12px;border:1px solid var(--line);margin-top:4px}
   .sw{display:flex;gap:6px;flex-wrap:wrap}
   .swatch{width:22px;height:22px;border-radius:50%;background:var(--c)}
   .swatch.sel{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--c)}
   .acts{display:flex;gap:6px}
-  .foot{margin-top:auto;padding-top:12px;border-top:1px solid var(--line);display:grid;gap:6px;font-size:13px}
-  .who{display:flex;justify-content:space-between;gap:8px}
-  .sync{color:var(--muted);display:inline-flex;align-items:center;gap:6px}
-  .sync i{width:8px;height:8px;border-radius:50%;background:var(--green)}
-  .sync.err i{background:var(--red)}
-  .links{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--accent)}
-  .links a{color:inherit;text-decoration:none}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 4px}
+  .chip{background:color-mix(in srgb,var(--tc,var(--muted)) 16%,var(--bg));color:var(--tc,var(--ink));font-size:13px;font-weight:600;padding:5px 11px;border-radius:99px;display:inline-flex;gap:6px}
+  .chip.cur{background:var(--tc,var(--accent));color:#fff}
+  .chip span{opacity:.7}
+  .sync{display:flex;align-items:center;gap:8px;margin-top:auto;padding:18px 6px 0;font-size:12px;color:var(--muted)}
+  .led{width:7px;height:7px;border-radius:50%;background:var(--green)}
+  .sync.err .led{background:var(--red)}
+  .sync button{margin-left:auto;white-space:nowrap;color:var(--accent);font-weight:600;font-size:12px;padding:3px 6px;border-radius:6px}
+  .user{display:flex;align-items:center;gap:10px;margin:14px 4px 0;padding-top:14px;border-top:1px solid var(--line);font-size:13px}
+  .me{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .user a{text-decoration:none;color:var(--ink)}
+  .links{display:flex;gap:12px;margin:8px 4px 0;font-size:12px;color:var(--muted)}
   @media (max-width:760px){
     .side{position:fixed;inset:0 18% 0 0;z-index:8;max-height:none;transform:translateX(-102%);transition:transform 220ms var(--ease-out);box-shadow:4px 0 24px rgba(0,0,0,.25)}
     :global(.app.navopen) .side{transform:none}
   }
   @media (max-width:760px) and (prefers-reduced-motion:reduce){.side{transition:none}}
+  @media (prefers-reduced-motion:reduce){.si:active{transform:none}}
 </style>

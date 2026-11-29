@@ -3,6 +3,7 @@
   import { api, raw } from "../../lib/api";
   import { rel, ta, type AdminUser, type Stats } from "../../lib/admin";
   import { store } from "../../lib/store.svelte";
+  import Icon from "../Icon.svelte";
 
   let s = $state<Stats | null>(null);
   let people = $state<AdminUser[]>([]);
@@ -29,13 +30,15 @@
 
 <h1>{ta("backup")}</h1>
 <p class="muted">{ta("backupHint")}</p>
+<div class="grid2">
 <div class="card"><h3>{ta("exportAll")}</h3><p class="muted">{ta("exportAllHint")}</p>
-  <p><button class="btn" onclick={() => download("/admin/export", "remio-export.zip")}>{ta("download")}</button></p></div>
+  <p><button class="btn primary" onclick={() => download("/admin/export", "remio-export.zip")}><Icon name="download" size={16} /> {ta("download")}</button></p></div>
 <div class="card"><h3>{ta("exportUser")}</h3><p class="muted">{ta("exportUserHint")}</p>
   <div class="actions">
     <select bind:value={pick} aria-label={ta("exportUser")}>{#each people as u (u.id)}<option value={u.id}>{u.display_name}</option>{/each}</select>
     <button class="btn" disabled={!pick} onclick={() => download(`/admin/export?user_id=${encodeURIComponent(pick)}`, "remio-export-user.zip")}>{ta("download")}</button>
   </div></div>
+</div>
 <div class="card"><h3>{ta("cleanup")}</h3><p class="muted">{ta("cleanupHint")}</p>
   {#if s}<p>{ta("purgeDue")}: {s.pending_purge}</p>{/if}
   <div class="actions"><button class="btn" onclick={cleanup}>{ta("cleanup")}</button></div>
