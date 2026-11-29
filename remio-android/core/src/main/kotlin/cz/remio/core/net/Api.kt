@@ -1,0 +1,110 @@
+package cz.remio.core.net
+
+import cz.remio.core.sync.Change
+import cz.remio.core.sync.Rec
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import okhttp3.Authenticator
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import okhttp3.Route
+import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.POST
+import retrofit2.http.Query
+import java.util.concurrent.TimeUnit
+
+@Serializable data class AuthConfig(val issuer: String, @SerialName("client_id") val clientId: String, val scopes: List<String> = emptyList())
+@Serializable data class DeviceInfo(val name: String, val platform: String = "android", @SerialName("app_version") val appVersion: String)
+@Serializable data class TokenRequest(
+    val code: String, @SerialName("code_verifier") val codeVerifier: String,
+    @SerialName("redirect_uri") val redirectUri: String, val device: DeviceInfo,
+)
+@Serializable data class RefreshRequest(@SerialName("refresh_token") val refreshToken: String)
+@Serializable data class TokenResponse(
+    @SerialName("access_token") val accessToken: String, @SerialName("refresh_token") val refreshToken: String,
+    @SerialName("expires_in") val expiresIn: Int = 0, @SerialName("device_id") val deviceId: String? = null,
+    @SerialName("server_hlc") val serverHlc: String? = null,
+)
+@Serializable data class Me(val id: String, @SerialName("display_name") val displayName: String = "", val role: String = "user", @SerialName("device_id") val deviceId: String? = null)
+@Serializable data class PushRequest(@SerialName("device_id") val deviceId: String, val changes: List<Change>)
+@Serializable data class ApiError(val code: String = "error")
+@Serializable data class ChangeResult(@SerialName("change_id") val changeId: String, val status: String, val error: ApiError? = null)
+@Serializable data class PushResponse(val results: List<ChangeResult> = emptyList(), @SerialName("server_hlc") val serverHlc: String? = null)
+@Serializable data class ListRemoved(@SerialName("list_id") val listId: String, val seq: Long = 0)
+@Serializable data class PullResponse(
+    val records: List<Rec> = emptyList(), @SerialName("list_removed") val listRemoved: List<ListRemoved> = emptyList(),
+    @SerialName("next_cursor") val nextCursor: Long, @SerialName("has_more") val hasMore: Boolean = false,
+    @SerialName("server_hlc") val serverHlc: String? = null,
+)
+@Serializable data class Health(val version: String? = null)
+
+interface RemioApi {
+    @GET("health") suspend fun health(): Health
+    @GET("auth/config") suspend fun config(): AuthConfig
+    @POST("auth/token") suspend fun token(@Body b: TokenRequest): TokenResponse
+    @POST("auth/logout") suspend fun logout()
+    @GET("me") suspend fun me(): Me
+    @GET("sync/pull") suspend fun pull(@Query("cursor") cursor: Long, @Query("limit") limit: Int = 500): PullResponse
+    @POST("sync/push") suspend fun push(@Body b: PushRequest): PushResponse
+}
+
+interface TokenStore {
+    var access: String?
+    var refresh: String?
+}
+
+val RemioJson = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = true }
+
+/** Only HTTPS is allowed (D-022). The base is the server address plus `/api/v1/`. */
+fun normalizeServerUrl(input: String): String? {
+    val s = input.trim().trimEnd('/')
+    return if (s.startsWith("https://") && s.length > "https://".length && !s.contains(' ')) s else null
+}
+
+object ApiFactory {
+    fun create(serverUrl: String, tokens: TokenStore, onAuthLost: () -> Unit, extra: OkHttpClient.Builder.() -> Unit = {}): RemioApi {
+        val base = "$serverUrl/api/v1/"
+        val media = "application/json".toMediaType()
+        val bare = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).apply(extra).build()
+        val auth = Authenticator { _: Route?, resp: Response -> refreshOrNull(resp, bare, base, tokens, onAuthLost) }
+        val client = bare.newBuilder()
+            .addInterceptor { chain ->
+                val t = tokens.access
+                chain.proceed(if (t == null) chain.request() else chain.request().newBuilder().header("Authorization", "Bearer $t").build())
+            }
+            .authenticator(auth)
+            .build()
+        return Retrofit.Builder().baseUrl(base).client(client).addConverterFactory(RemioJson.asConverterFactory(media)).build().create(RemioApi::class.java)
+    }
+
+    private val lock = Any()
+
+    /** One refresh at a time: a second use of the rotated refresh token would revoke the device (SERVER.md). */
+    private fun refreshOrNull(resp: Response, bare: OkHttpClient, base: String, tokens: TokenStore, onAuthLost: () -> Unit): Request? {
+        if (resp.request.url.encodedPath.contains("/auth/")) return null
+        if (resp.priorResponse != null) return null // already retried once
+        synchronized(lock) {
+            val sent = resp.request.header("Authorization")?.removePrefix("Bearer ")
+            val current = tokens.access
+            if (current != null && current != sent) return resp.request.newBuilder().header("Authorization", "Bearer $current").build()
+            val rt = tokens.refresh ?: run { onAuthLost(); return null }
+            val body = RemioJson.encodeToString(RefreshRequest.serializer(), RefreshRequest(rt)).toRequestBody("application/json".toMediaType())
+            val r = try { bare.newCall(Request.Builder().url("${base}auth/refresh").post(body).build()).execute() } catch (_: java.io.IOException) { return null }
+            r.use {
+                if (it.code in 400..499) { tokens.access = null; tokens.refresh = null; onAuthLost(); return null }
+                if (!it.isSuccessful) return null
+                val t = RemioJson.decodeFromString(TokenResponse.serializer(), it.body.string())
+                tokens.access = t.accessToken
+                tokens.refresh = t.refreshToken
+                return resp.request.newBuilder().header("Authorization", "Bearer ${t.accessToken}").build()
+            }
+        }
+    }
+}

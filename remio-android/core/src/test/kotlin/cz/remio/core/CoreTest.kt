@@ -1,0 +1,108 @@
+package cz.remio.core
+
+import cz.remio.core.sync.FractionalIndex
+import cz.remio.core.sync.Field
+import cz.remio.core.sync.Hlc
+import cz.remio.core.sync.HlcClock
+import cz.remio.core.sync.Rec
+import cz.remio.core.sync.Uuid7
+import cz.remio.core.sync.mergeRec
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HlcTest {
+    @Test fun ordersByWallThenCounterThenTag() {
+        assertTrue(Hlc.compare("100.0000.a", "200.0000.a") < 0)
+        assertTrue(Hlc.compare("100.0002.a", "100.0001.z") > 0) // counter compared as a number
+        assertTrue(Hlc.compare("100.0001.a", "100.0001.b") < 0)
+        assertEquals(0, Hlc.compare("100.0001.a", "100.0001.a"))
+    }
+
+    @Test fun unparsableSortsLowest() {
+        assertTrue(Hlc.compare("garbage", "1.0000.a") < 0)
+    }
+
+    @Test fun tickIsMonotonicWithinOneMillisecondAndObserveJumpsAhead() {
+        var t = 1000L
+        val c = HlcClock("dev", now = { t })
+        assertEquals("1000.0000.dev", c.tick())
+        assertEquals("1000.0001.dev", c.tick()) // same ms: the counter moves
+        t = 999 // the wall clock went backwards
+        assertEquals("1000.0002.dev", c.tick())
+        c.observe("5000.0007.srv")
+        assertEquals("5000.0008.dev", c.tick())
+    }
+}
+
+class Uuid7Test {
+    @Test fun hasVersionVariantAndTimestamp() {
+        val id = Uuid7.generate(now = 0x018f_1234_5678L, rand = { ByteArray(it) { 0xff.toByte() } })
+        assertEquals("018f1234-5678-7fff-bfff-ffffffffffff", id)
+        assertTrue(Regex("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$").matches(Uuid7.generate()))
+    }
+
+    @Test fun sortsByCreationTime() {
+        assertTrue(Uuid7.generate(now = 1_000) < Uuid7.generate(now = 2_000))
+        assertNotEquals(Uuid7.generate(), Uuid7.generate())
+    }
+}
+
+/** Vectors from the `fractional-indexing` package tests, so Android and web order tasks identically. */
+class FractionalIndexTest {
+    private fun k(a: String?, b: String?) = FractionalIndex.between(a, b)
+
+    @Test fun vectors() {
+        assertEquals("a0", k(null, null))
+        assertEquals("a1", k("a0", null))
+        assertEquals("a2", k("a1", null))
+        assertEquals("Zz", k(null, "a0"))
+        assertEquals("a0V", k("a0", "a1"))
+        assertEquals("a0l", k("a0V", "a1"))
+        assertEquals("ZzV", k("Zz", "a0"))
+        assertEquals("a0", k("Zz", "a1"))
+        assertEquals("b00", k("az", null))
+        assertEquals("a0", k(null, "a0V"))
+        assertEquals("b98", k(null, "b99")) // integer part cannot go lower, so it is decremented
+        assertEquals("a0G", k("a0", "a0V"))
+    }
+
+    @Test fun keysStayOrderedWhenInsertedRepeatedly() {
+        var hi = "a1"
+        val keys = mutableListOf("a0", hi)
+        repeat(40) { hi = k("a0", hi); keys.add(1, hi) } // always insert right after a0
+        assertEquals(keys.sorted(), keys)
+    }
+
+    @Test fun rejectsUnorderedOrInvalid() {
+        assertThrows(IllegalArgumentException::class.java) { k("a1", "a0") }
+        assertThrows(IllegalArgumentException::class.java) { k("a1", "a1") }
+        assertThrows(IllegalArgumentException::class.java) { k("a10", null) } // trailing zero
+    }
+}
+
+class MergeTest {
+    private fun rec(vararg f: Pair<String, Pair<String, String>>, deleted: String? = null, restored: String? = null, seq: Long = 0) =
+        Rec("task", "t1", "l1", seq, f.associate { (n, v) -> n to Field(JsonPrimitive(v.first), v.second) }, deleted, restored)
+
+    @Test fun higherHlcWinsPerField() {
+        val a = rec("title" to ("old" to "100.0000.a"), "notes" to ("n1" to "300.0000.a"))
+        val b = rec("title" to ("new" to "200.0000.b"), "notes" to ("n0" to "100.0000.b"), seq = 5)
+        val m = mergeRec(a, b)
+        assertEquals(JsonPrimitive("new"), m.fields["title"]!!.v)
+        assertEquals(JsonPrimitive("n1"), m.fields["notes"]!!.v)
+        assertEquals(5, m.seq)
+    }
+
+    @Test fun trashFollowsNewestOfDeleteAndRestore() {
+        assertTrue(rec(deleted = "200.0000.a").isDeleted)
+        assertTrue(!rec(deleted = "200.0000.a", restored = "300.0000.a").isDeleted)
+        assertTrue(rec(deleted = "400.0000.a", restored = "300.0000.a").isDeleted)
+        assertTrue(!rec().isDeleted)
+        val m = mergeRec(rec(deleted = "200.0000.a"), rec(restored = "250.0000.b"))
+        assertTrue(!m.isDeleted)
+    }
+}

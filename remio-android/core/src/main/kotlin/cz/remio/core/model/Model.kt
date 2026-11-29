@@ -1,0 +1,44 @@
+package cz.remio.core.model
+
+import cz.remio.core.sync.Rec
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.intOrNull
+
+data class TaskList(val id: String, val name: String, val color: String?, val icon: String?, val position: String)
+
+data class Task(
+    val id: String, val listId: String, val title: String, val notes: String,
+    val remindDate: String?, val remindTime: String?, val urgent: Boolean, val flagged: Boolean, val priority: Int,
+    val completedAt: String?, val position: String, val parentId: String?, val recurring: Boolean, val rule: RepeatRule?, val assigneeId: String?,
+)
+
+enum class Smart { TODAY, SCHEDULED, ALL, URGENT, DONE }
+
+private fun Rec.v(name: String): JsonElement? = fields[name]?.v?.takeIf { it !is JsonNull }
+private fun Rec.str(name: String): String? = (v(name) as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+fun Rec.toList() = TaskList(id, str("name") ?: "", str("color"), str("icon"), str("position") ?: "")
+
+fun Rec.toTask() = Task(
+    id = id, listId = listId, title = str("title") ?: "", notes = str("notes") ?: "",
+    remindDate = str("remind_date"), remindTime = str("remind_time"),
+    urgent = (v("urgent") as? JsonPrimitive)?.booleanOrNull == true, flagged = (v("flagged") as? JsonPrimitive)?.booleanOrNull == true,
+    priority = (v("priority") as? JsonPrimitive)?.intOrNull ?: 0,
+    completedAt = str("completed_at"), position = str("position") ?: "", parentId = str("parent_id"),
+    recurring = v("repeat_rule") != null, rule = RepeatRule.parse(v("repeat_rule")), assigneeId = str("assignee_id"),
+)
+
+/** Smart lists are computed on the client from local data (DATA-MODEL.md). Subtasks are shown under their parent, not here. */
+fun Task.inSmart(kind: Smart, today: String): Boolean = when {
+    kind == Smart.DONE -> completedAt != null
+    completedAt != null -> false
+    kind == Smart.TODAY -> remindDate != null && remindDate <= today
+    kind == Smart.SCHEDULED -> remindDate != null
+    kind == Smart.URGENT -> urgent
+    else -> true
+}
+
+val byPosition = Comparator<Pair<String, String>> { a, b -> if (a.first != b.first) a.first.compareTo(b.first) else a.second.compareTo(b.second) }

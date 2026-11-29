@@ -24,6 +24,7 @@
 6. Volitelně web: gesta na mobilu (tažení panelu, podržení řádku pro menu), testy komponent nebo e2e, PNG ikona pro iOS (`apple-touch-icon`), přechod na novější Node (image `node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-11-29 – Android etapa 1 (rozpracováno, necommitnuto): `remio-android/` s `core` (HLC, UUIDv7, fractional index, merge, opakování, Room, sync push/pull, 30 testů) a `app` (přihlášení AppAuth, seznamy, úkoly, detail, koš s Vrátit). Sestaví se a testy projdou, na zařízení neověřeno (emulátor Android 17 nešel spustit aplikaci)
 - 2026-11-29 – Android: rozhodnutí D-047 až D-049 (Room, Retrofit, Hilt, minSdk 31, Play + APK s vlastním klíčem, skill claude-android-ninja); design artefakt doplněn o 18 Android obrazovek, tablet a foldable, web a admin převedeny na ikony Tabler
 - 2026-11-29 – Design artefakt dorovnán na web pro Android a iPad: menu úkolu a seznamu (dlouhé podržení), smazání s Vrátit bez potvrzení, výběr ikony s filtrem, starší vyřízené na vyžádání jen ke čtení, koš bez ručního vysypání, chip Všechny značky, ikony Tabler v 25 obrazovkách; 8 nových obrazovek
 - 2026-11-29 – Release na ghcr.io (D-044, D-045): workflow na tag `v*` (testy, schválení v environmentu `release`, nativní build amd64 a arm64 a spojení do jednoho tagu), zabezpečení repa (omezené Actions, SHA piny, rulesety, secret scanning, Dependabot), override esbuildu, tagy `v0.1.0` a `v0.1.1`

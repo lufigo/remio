@@ -37,6 +37,8 @@ Vše běží v dockeru, lokální Node ani pnpm není potřeba.
 - Commity: _(doplnit)_
 
 ## Android
+- Build lokálně přes JBR z Android Studia (Docker image s Android SDK zatím není): `cd remio-android && JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew :core:testDebugUnitTest :app:assembleDebug`. SDK cestu drží `local.properties` (v `.gitignore`).
+- `core` je sync, síť a Room (testy na JVM, `MemStore` + `FakeApi`), `app` je Hilt, AppAuth a Compose. Přihlášení vyžaduje v PocketID povolený redirect `cz.remio.android:/oauth`.
 - Staví se podle skillu claude-android-ninja (https://github.com/Drjacky/claude-android-ninja, D-047). Rozhodnutí remio mají přednost před skillem. Po změně modulů, DI, navigace, Room schématu nebo verzí AGP/Kotlin/KSP: `./gradlew help` a `:app:assembleDebug`.
 
 ## Testování

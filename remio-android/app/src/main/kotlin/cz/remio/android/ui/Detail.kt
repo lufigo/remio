@@ -1,0 +1,144 @@
+package cz.remio.android.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cz.remio.android.MainViewModel
+import cz.remio.android.R
+import cz.remio.core.model.RepeatRule
+import kotlinx.serialization.json.JsonPrimitive
+import java.time.Instant
+import java.time.ZoneOffset
+
+/** Text is saved when the field loses focus, not on every key, so one edit is one change in the queue. */
+@Composable
+private fun BlurField(value: String, label: String, singleLine: Boolean, onCommit: (String) -> Unit) {
+    var text by remember(value) { mutableStateOf(value) }
+    OutlinedTextField(
+        text, { text = it }, Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused && text != value) onCommit(text) },
+        label = { Text(label) }, singleLine = singleLine, minLines = if (singleLine) 1 else 3,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DetailScreen(vm: MainViewModel, taskId: String, onBack: () -> Unit, notify: (String, () -> Unit) -> Unit) {
+    val data by vm.data.collectAsStateWithLifecycle()
+    val d = data ?: return
+    val t = d.tasks.find { it.id == taskId }
+    if (t == null) { onBack(); return } // deleted on another device
+    val subtasks = d.tasks.filter { it.parentId == t.id }.sortedBy { it.position }
+    var datePicker by remember { mutableStateOf(false) }
+    var timePicker by remember { mutableStateOf(false) }
+    var newSub by remember { mutableStateOf("") }
+    val taskDeleted = stringResource(R.string.task_deleted)
+
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onBack) { Ic(ic.back, description = stringResource(R.string.back)) }
+            Text(d.lists.find { it.id == t.listId }?.name.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            IconButton({ vm.toggleDone(t) }) { Ic(ic.circleCheck, tint = if (t.completedAt != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
+            IconButton({ val gone = vm.deleteTask(t); onBack(); notify(taskDeleted) { vm.restoreTasks(gone) } }) { Ic(ic.trash, tint = MaterialTheme.colorScheme.error, description = stringResource(R.string.delete)) }
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            BlurField(t.title, stringResource(R.string.title), true) { if (it.isNotBlank()) vm.setFields(t, mapOf("title" to JsonPrimitive(it.trim()))) }
+            BlurField(t.notes, stringResource(R.string.notes), false) { vm.setFields(t, mapOf("notes" to JsonPrimitive(it))) }
+
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Ic(ic.cal); Text(stringResource(R.string.date), Modifier.weight(1f).padding(start = 16.dp))
+                OutlinedButton({ datePicker = true }) { Text(t.remindDate ?: stringResource(R.string.none)) }
+                if (t.remindDate != null) IconButton({ vm.setDate(t, null) }) { Ic(ic.x, size = 18.dp) }
+            }
+            if (t.remindDate != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Ic(ic.refresh, tint = androidx.compose.ui.graphics.Color.Transparent); Text(stringResource(R.string.time), Modifier.weight(1f).padding(start = 16.dp))
+                OutlinedButton({ timePicker = true }) { Text(t.remindTime ?: stringResource(R.string.none)) }
+                if (t.remindTime != null) IconButton({ vm.setTime(t, null) }) { Ic(ic.x, size = 18.dp) }
+            }
+            t.rule?.let { Row(verticalAlignment = Alignment.CenterVertically) { Ic(ic.repeat); Text(repeatLabel(it), Modifier.padding(start = 16.dp)) } }
+                ?: if (t.recurring) Row(verticalAlignment = Alignment.CenterVertically) { Ic(ic.repeat); Text(stringResource(R.string.repeat_unsupported), Modifier.padding(start = 16.dp)) } else Unit
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Ic(ic.alarm); Text(stringResource(R.string.urgent_alarm), Modifier.weight(1f).padding(start = 16.dp))
+                Switch(t.urgent, { vm.setFields(t, mapOf("urgent" to JsonPrimitive(it))) })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Ic(ic.flag); Text(stringResource(R.string.flag), Modifier.weight(1f).padding(start = 16.dp))
+                Switch(t.flagged, { vm.setFields(t, mapOf("flagged" to JsonPrimitive(it))) })
+            }
+            Text(stringResource(R.string.priority), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(R.string.none, R.string.priority_low, R.string.priority_medium, R.string.priority_high).forEachIndexed { p, label ->
+                    FilterChip(t.priority == p, { vm.setFields(t, mapOf("priority" to JsonPrimitive(p))) }, label = { Text(stringResource(label), maxLines = 1) })
+                }
+            }
+            if (t.parentId == null) {
+                Text(stringResource(R.string.subtasks), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                subtasks.forEach { s -> TaskRow(s, emptyList(), null, MaterialTheme.colorScheme.primary, d.today, onToggle = { vm.toggleDone(s) }) }
+                OutlinedTextField(
+                    newSub, { newSub = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text(stringResource(R.string.add_subtask)) },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (newSub.isNotBlank()) { vm.addTask(t.listId, newSub, parentId = t.id); newSub = "" } }),
+                )
+            }
+        }
+    }
+
+    if (datePicker) {
+        val st = rememberDatePickerState(initialSelectedDateMillis = t.remindDate?.let { java.time.LocalDate.parse(it).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli() })
+        DatePickerDialog(
+            { datePicker = false },
+            confirmButton = { TextButton({ st.selectedDateMillis?.let { vm.setDate(t, Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString()) }; datePicker = false }) { Text(stringResource(R.string.ok)) } },
+            dismissButton = { TextButton({ datePicker = false }) { Text(stringResource(R.string.cancel)) } },
+        ) { DatePicker(st) }
+    }
+    if (timePicker) {
+        val (h, m) = (t.remindTime ?: "09:00").split(":").map { it.toIntOrNull() ?: 0 }
+        val st = rememberTimePickerState(h, m, is24Hour = true)
+        AlertDialog(
+            { timePicker = false }, text = { TimePicker(st) },
+            confirmButton = { TextButton({ vm.setTime(t, "%02d:%02d".format(st.hour, st.minute)); timePicker = false }) { Text(stringResource(R.string.ok)) } },
+            dismissButton = { TextButton({ timePicker = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+}
+
+@Composable
+private fun repeatLabel(r: RepeatRule): String = when (r.freq) {
+    "day" -> stringResource(R.string.repeat_day, r.interval)
+    "week" -> stringResource(R.string.repeat_week, r.interval)
+    "month" -> stringResource(R.string.repeat_month, r.interval)
+    else -> stringResource(R.string.repeat_year, r.interval)
+}
