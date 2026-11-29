@@ -39,8 +39,7 @@ Stav klíčů ukazuje přehled v administraci. Bez klíčů fungují SSE a loká
 - Logy: `docker compose logs -f server`. Neobsahují obsah úkolů, tokeny ani query stringy.
 - Aktualizace ze zdrojáků: `git pull && docker compose up -d --build`. Migrace se spustí při startu, před větší aktualizací udělej zálohu.
 - Aktualizace z image (D-044): `docker compose pull && docker compose up -d`. Verzi lze připnout proměnnou `REMIO_TAG` v `.env` (např. `REMIO_TAG=1.2.3`), výchozí je `latest`.
-- Vydání: na tag `v1.2.3` postaví GitHub Actions image `amd64` a pushne ho do `ghcr.io/lufigo/remio`. Tag vzniká jen po souhlasu majitele a job `image` čeká na schválení v environmentu `release` (Actions, tlačítko Review deployments). Environment musí existovat se schvalovatelem dřív než první tag, jinak ho GitHub vytvoří bez ochrany. Balíček je veřejný (repo je veřejné), `docker login` není potřeba. První balíček po prvním buildu zkontroluj v nastavení balíčku, že je veřejný a propojený s repem.
-- `arm64` na Macu: `docker login ghcr.io` (token `write:packages`), potom `docker buildx build --platform linux/arm64 -t ghcr.io/lufigo/remio:1.2.3-arm64 --push .`
+- Vydání: na tag `v1.2.3` proběhnou testy, potom job `gate` počká na schválení v environmentu `release` (Actions, Review deployments). Po schválení se image postaví nativně pro `linux/amd64` i `linux/arm64` (hostované runnery zdarma pro veřejná repa) a jedním tagem (`1.2.3`, `1.2`, `latest`) se pushne do `ghcr.io/lufigo/remio`. Tag vzniká jen po souhlasu majitele. Environment musí existovat se schvalovatelem dřív než první tag, jinak ho GitHub vytvoří bez ochrany. Balíček musí být veřejný (nastavení balíčku, v organizaci musí být povolená veřejná viditelnost), potom nepotřebuje `docker login`.
 - Zablokování uživatele a odhlášení zařízení: administrace (web, `#/admin`). Platí okamžitě, otevřené SSE se zavře.
 - Přehled v administraci: počty, přílohy a disk, stav služeb, údržba, poslední záloha.
 

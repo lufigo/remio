@@ -353,7 +353,7 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Datum:** 2026-11-29
 - **Stav:** Platné
 - **Kontext:** Repo je veřejné a patří organizaci, GitHub Actions a ghcr jsou pro veřejná repa zdarma. Dřívější rozhodnutí „žádné CI na GitHubu“ (commit `bfb493a`) platilo pro soukromé repo.
-- **Rozhodnutí:** Workflow `.github/workflows/image.yml` běží jen při pushi tagu `v*`. Nejdřív pustí typecheck a testy (včetně Postgres), potom postaví image `linux/amd64` a pushne ho do `ghcr.io/lufigo/remio` (tagy verze, `major.minor`, `latest`). `arm64` se staví ručně na Macu. Tag a tím nový build vznikne jen po výslovném souhlasu majitele, vždy se ptát.
+- **Rozhodnutí:** Workflow `.github/workflows/image.yml` běží jen při pushi tagu `v*`. Nejdřív pustí typecheck a testy (včetně Postgres), potom postaví image `linux/amd64` a `linux/arm64` a pushne ho do `ghcr.io/lufigo/remio` (tagy verze, `major.minor`, `latest`). `arm64` se staví nativně na hostovaném ARM runneru (zdarma pro veřejná repa) a obě architektury se spojí do jednoho tagu. Schválení je jedno, na jobu `gate`. Tag a tím nový build vznikne jen po výslovném souhlasu majitele, vždy se ptát.
 - **Alternativy:** Build při každém pushi na `main` (zavrženo, zbytečné buildy a riziko neúmyslného vydání), arm64 na hostovaném runneru.
 - **Důsledky:** Server nasazuje `docker compose pull && up -d` místo buildu ze zdrojáků. Nic placeného: žádné větší runnery, jen standardní `ubuntu-24.04`. `docker-compose.yml` má `image:` s `REMIO_TAG`, lokálně dál `up --build`.
 
