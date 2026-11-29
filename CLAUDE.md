@@ -7,48 +7,37 @@
 ## Stav projektu
 
 **Aktualizováno:** 2026-11-29
-**Fáze:** Server (etapy 1 až 7) a web hotové, čeká na nasazení a ověření naostro
-**Cíl fáze:** Dokončit web, ověřit server proti skutečnému PocketID a push službám, pak Android, Mac a iPad.
+**Fáze:** Server (etapy 1 až 7) a web hotové a nasazené na weby-de, vydání image na ghcr.io rozběhnuté
+**Cíl fáze:** Dokončit vydání a ověřit server naostro (push APNs a FCM, obnova ze zálohy), pak Android, Mac a iPad.
 
 ### Rozpracováno
-- [ ] Server etapy 1 až 7 jsou napsané a otestované (85 testů serveru, 10 webu), ale chybí ověření proti skutečnému PocketID, APNs a FCM a nasazení za Caddy s pravou doménou.
-- [ ] Web je funkčně hotový (včetně opakování, sdílení, příloh, koše a administrace), ale neověřený na skutečné doméně s PocketID. Po nasazení projít „Zkušební prohlídku webu“ v `docs/OPERATIONS.md`.
+- [ ] Vydání `v0.1.1` (amd64 a arm64): po testech čeká job `gate` na schválení v environmentu `release`. Pak ověřit multi-arch index a přepnout balíček v ghcr na veřejný (v organizaci je veřejná viditelnost zakázaná, povolit v nastavení Packages organizace). `v0.1.0` je jen amd64. Stav ověř v Actions.
+- [ ] Organizace `lufigo` (jen UI): 2FA, rozpočet 0 $ pro Actions a Packages, seznam povolených akcí (GitHub a `docker/*`).
+- [ ] Ověření naostro: push APNs a FCM, zkušební obnova ze zálohy, „Zkušební prohlídka webu“ v `docs/OPERATIONS.md`, SSE přes NPM.
 
 ### Další kroky
-1. Ověřit server naostro: PocketID klient (web i nativní redirect), první přihlášení jako admin, push klíče APNs a FCM, Caddy s doménou, zkušební obnova ze zálohy (`docs/OPERATIONS.md`).
-2. Web: hotový. Záměrně chybí ruční vysypání koše před 30 dny (kolidovalo by s D-015 a invalidovalo kurzory ostatních zařízení). Ověřit naostro po nasazení.
-3. Doladit detaily: pravidla předběžné připomínky u opakování, úrovně priority. Formát `repeat_rule` je zapsaný v DATA-MODEL.md, parser chytrého zadání je vzor pro nativní klienty.
-4. Pak Android, Mac a iPad (D-019), Apple UI tablet-first (D-040). Před nimi rozhodnout lokální DB klientů a knihovny HLC, UUIDv7 a fractional index pro Swift a Kotlin.
+1. Na weby-de přejít z buildu ze zdrojáků na `docker compose pull && up -d` z ghcr.io (D-044, `docs/OPERATIONS.md`).
+2. Ověřit server naostro: push klíče APNs a FCM, nativní redirect PocketID, zkušební obnova ze zálohy.
+3. Design artefakt dorovnat na web: ikony Tabler, pravý klik menu, hláška Vrátit, výběr ikon, panel sdílení, iPhone varianta Apple, správa značek.
+4. Pak Android, Mac a iPad (D-019), Apple UI tablet-first (D-040). Před nimi rozhodnout lokální DB klientů a knihovny HLC, UUIDv7 a fractional index pro Swift a Kotlin. Parser chytrého zadání (`web/src/lib/smart.ts`) a formát `repeat_rule` jsou vzor.
 5. Rozhodnout otevřené: politika přijímání nových uživatelů, výchozí seznam při rychlém zadání, server push pro floating time, rotace podpisového klíče tokenů.
-6. Design doplnit: iPhone varianta Apple, správa značek, tmavé varianty (viz milník o designu).
+6. Volitelně web: gesta na mobilu (tažení panelu, podržení řádku pro menu), testy komponent nebo e2e, PNG ikona pro iOS (`apple-touch-icon`), přechod na novější Node (image `node:26` nemá corepack).
 
 ### Poslední milníky
-- 2026-11-29 – Web přepsán podle designu (přihlášení, postranní panel, seznam, detail, administrace, panel sdílení), archiv vyřízených starších než 90 dní (`GET /archive`) a chytré zadání (D-043); server nasazen na weby-de za NPM, čeká na PocketID a doménu
-- 2026-11-28 – Web dokončen pro v1 (kromě archivu starších než 90 dní a vysypání koše): priority a předběžná připomínka, počty podúkolů, vyřízené po měsících, hledání s filtrem, vzhled seznamu (barva, ikona) a barvy značek, přesouvání úkolů (tažení i Alt+šipky), nastavení s exportem, indikace chyby synchronizace, mobilní nabídka, administrace přepsaná do Svelte (`#/admin`), 42 testů webu
-- 2026-11-28 – Web, čtvrtý řez: opakování úkolů (výpočet dalšího výskytu, splnění s `completion`, editor), správa značek a koš s obnovou; sync rozšířen o obnovu z koše (`restored`, D-042), server 91 testů, web 38
-- 2026-11-28 – Web, třetí řez: sdílení seznamů (dialog členů, hledání uživatelů, odebrání a opuštění), přiřazení řešitele, přílohy (nahrání se SHA-256, stažení, smazání); server doplněn o `GET /lists/{id}/members`, 18 testů webu a 86 serveru
-- 2026-11-28 – Web, druhý řez: značky (přidání k úkolu, filtr v postranním panelu), podúkoly v detailu, hledání přes seznamy, nastavení (jazyk, čas celodenních připomínek, oznámení), tmavý režim, 16 testů webu
-- 2026-11-28 – Web: skeleton při úvodním načtení (zpožděný, bez bliknutí při rychlém načtení) a jemné animace (vstup řádku, detailu, dialogu a toastu přes `@starting-style`, stisk tlačítek); výstupy jsou okamžité, respektuje `prefers-reduced-motion`
-- 2026-11-28 – Etapa 7 (provoz): úklid po 30 dnech, exporty (ZIP), zálohy a obnova ověřené round-tripem, Caddy profil `tls`, `docs/OPERATIONS.md`
-- 2026-11-28 – Etapa 6: `/admin/*`, cookie přihlášení webu, stránky administrace a první řez webového klienta (Svelte 5 + Vite, D-041): přihlášení, seznamy, chytré seznamy, úkoly, detail, živé aktualizace přes SSE. Zbývá značky, členové, přílohy, opakování, podúkoly, hledání, koš, nastavení
-- 2026-11-28 – Etapa 5 serveru (okamžitost) napsaná: SSE `/sync/events`, tichý push APNs/FCM s throttlingem, upozornění na přiřazení, plánovač; push proti skutečným službám neověřen
-- 2026-11-28 – Etapa 4 serveru (sdílení a přílohy) napsaná: členové seznamů, hledání uživatelů, přílohy na disk s kontrolou SHA-256, 41 testů
-- 2026-11-28 – Etapa 3 serveru (sync jádro) napsaná: push/pull, HLC po polích, tombstony, idempotence, simulátor klientů s orákulem (31 testů)
-- 2026-11-28 – Etapa 2 serveru (auth) napsaná: OIDC PKCE přes openid-client, HS256 access token 15 min, otáčený refresh token s detekcí opakování, zařízení, `/me*`; proti skutečnému PocketID zatím neověřeno
-- 2026-11-28 – Etapa 1 serveru hotová: pnpm monorepo, Fastify, config, Drizzle schéma + migrace, `/health`, Docker Compose (server + postgres)
-- 2026-11-28 – Design doplněn o chybějící obrazovky Android a iPad layout (artefakt, export v `design/artifact/`)
-- 2026-11-28 – Revize projektu (rizika, UX), zapsány D-035, D-037 až D-040
-- 2026-11-28 – Zapsána specifikace syncu, datový model schválen (D-028 až D-031), OpenAPI a server navrženy (D-032 až D-034)
-- 2026-11-28 – Hotový návrh designu: web, administrace a Android v artefaktu, původní HTML v `design/index.html`
-- 2026-11-28 – Dohodnut funkční a technický rámec (D-001 až D-027)
+- 2026-11-29 – Release na ghcr.io (D-044, D-045): workflow na tag `v*` (testy, schválení v environmentu `release`, nativní build amd64 a arm64 a spojení do jednoho tagu), zabezpečení repa (omezené Actions, SHA piny, rulesety, secret scanning, Dependabot), override esbuildu, tagy `v0.1.0` a `v0.1.1`
+- 2026-11-29 – Web nasazen na weby-de za NPM, přihlášení přes PocketID funguje: přepis podle designu, Tabler ikony a výběr ikon (D-046), pravý klik menu, animace a Vrátit místo potvrzování, průchod podle Apple principů, písmo i rozestupy v rem, favicona, archiv starších vyřízených (`GET /archive`), chytré zadání (D-043), panel sdílení; server 91 testů, web 50
+- 2026-11-28 – Server (etapy 1 až 7) a web v1 napsané a otestované, rozhodnutí D-001 až D-042; podrobnosti v `docs/history.md`
 
 ### Důležité věci
-- Rozsah v1 je velký (sdílení, přiřazování, přirozený jazyk, widgety, share extension). Při plánování rozdělit na etapy.
+- Rozsah v1 je velký (sdílení, přiřazování, widgety, share extension). Při plánování rozdělit na etapy.
 - iOS má limit 64 lokálních notifikací, klient plánuje jen okno nejbližších (server push jako záloha).
-- Repo je git (větev main), na GitHubu `lufigo/remio`. Design je exportovaný do `design/artifact/`. Lokálně se testy a build pouští v dockeru, na GitHubu jen release workflow na tag `v*` (testy a image `amd64` do ghcr.io, D-044). Tag nikdy nevytvářej bez výslovného souhlasu majitele.
+- Repo `lufigo/remio` je veřejné a patří organizaci. Lokálně se testy a build pouští v dockeru, na GitHubu jen release workflow na tag `v*` (D-044). **Tag nikdy nevytvářej bez výslovného souhlasu majitele**, schválení buildu dělá majitel sám.
+- Zabezpečení repa (D-045): Actions jen vybrané akce se SHA pinem, token `read`, rulesety na tagy `v*` a `main`, secret scanning, Dependabot (akce a Docker; major Node ručně, `node:26` nemá corepack). Nové akce přidávej připnuté na celý commit SHA. `pnpm-workspace.yaml` obsahuje override `esbuild@<0.25.0`.
+- Nasazení: ssh `weby-de`, `/opt/remio`, server na `10.10.10.163:8092`, TLS řeší NPM na jiném stroji (`TRUST_PROXY=true`), veřejná adresa `https://remio.bitori.cz`, OIDC přes PocketID. Tajemství jen v `/opt/remio/.env` a `/opt/remio/secrets`, nikdy v repu.
+- Ikony jsou jen z Tabler Icons (D-046), žádné emoji. Písmo a rozestupy jsou v `rem`. Smazání úkolu a seznamu jde do koše a ukáže hlášku Vrátit, bez potvrzení.
 - Rizika: spolehlivost připomínek (iOS 64 slotů, tichý push, Android baterie), sync ve třech jazycích (sdílené testovací vektory), auto-založení účtů z PocketID a první přihlášený jako admin.
-- Import z Apple Reminders zatím mimo plán (rozhodnout později).
-- Design je v artefaktu [remio – návrh](https://claude.ai/artifact/G7u6CY93djfNkSDHm5bFKc) (stránky Android a Web, soubory v scratchpadu session, nejsou v repu). Soubor `design/index.html` je jen původní prototyp webu.
+- Import z Apple Reminders zatím mimo plán (rozhodnout později). Ruční vysypání koše před 30 dny záměrně chybí (kolidovalo by s D-015).
+- Design je v artefaktu [remio – návrh](https://claude.ai/artifact/G7u6CY93djfNkSDHm5bFKc) (stránky Android, Web a iPad, soubory v scratchpadu session, nejsou v repu) a je pozadu za webem, viz další kroky. Soubor `design/index.html` je jen původní prototyp webu.
 - Nepotvrzené návrhy v SERVER.md: access token 15 min a otáčený refresh token, členové do seznamu bez potvrzení, web přes cookie.
 - Místní účty a registrace přijdou později, tlačítko v administraci je zatím vypnuté se štítkem Brzy.
 
@@ -67,13 +56,16 @@
 - D-031 – Datový model Postgres
 - D-032 až D-034 – Fastify, Drizzle, Node.js + pnpm
 - D-035 – Jediné datum úkolu, bez termínu
-- D-041 – Web: Svelte 5 + Vite + TypeScript
-- D-040 – iPad primární pro vzhled a rozložení, pořadí klientů dle D-019
 - D-037 – Plný resync nevzkřísí smazané záznamy
-- D-044 – Release image na ghcr.io jen na tag a po souhlasu
-- D-042 – Smazání jde přes koš (skutečná obnova), konečné až po 30 dnech
-- D-038 – NLP, widgety, share extension a přílohy do v1.1
+- D-038 – NLP, widgety, share extension a přílohy do v1.1 (web má NLP a přílohy už teď)
 - D-039 – Požádat o Critical Alerts včas
+- D-040 – iPad primární pro vzhled a rozložení, pořadí klientů dle D-019
+- D-041 – Web: Svelte 5 + Vite + TypeScript
+- D-042 – Smazání jde přes koš (skutečná obnova), konečné až po 30 dnech
+- D-043 – Chytré zadání na webu, parser je vzor pro nativní klienty
+- D-044 – Release image na ghcr.io jen na tag, nativní amd64 a arm64, po souhlasu
+- D-045 – Zabezpečení repa a vydání
+- D-046 – Ikony jen z Tabler Icons
 
 ## Údržba dokumentace
 

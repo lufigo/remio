@@ -67,6 +67,9 @@ Tajemství se nikdy nedávají do repa (AGENTS.md).
 - Integrační testy proti reálnému Postgresu (Testcontainers) pro auth, sync a oprávnění.
 - **Simulátor syncu**: několik virtuálních klientů s řízenými hodinami a pořadím doručení, ověřuje konvergenci, idempotenci, tombstony a `cursor_expired` (AGENTS.md vyžaduje test u každé změny syncu).
 
+## Archiv (D-024)
+`GET /archive?list_id=&before=&limit=` vrací vyřízené úkoly starší než 90 dní z členských seznamů, od nejnovějšího, mimo kurzor syncu (jen ke čtení). Web je ukazuje ve Vyřízených po „Načíst starší vyřízené“, viz [SYNC.md](SYNC.md).
+
 ## Administrace (etapa 6)
 `/admin/*` smí jen role `admin` (kontrola z databáze při každém požadavku, změna role platí hned). `GET /admin/stats` (počty, přílohy, disk, stav služeb api/database/idp/apns/fcm, úklid k provedení, poslední sync), `GET`/`PATCH /admin/users` (role, blokace; nikdy nelze odebrat posledního aktivního admina, `409 last_admin`; blokace zavře otevřené SSE), `GET /admin/devices`, `DELETE /admin/devices/{id}`. `POST /admin/cleanup` spustí úklid hned (202), `GET /lists/{id}/members` vrací členy se jmény (jen člen), `GET /admin/export` je úplný export, `GET /me/export` export vlastních dat (ZIP s `data.json` a přílohami). Stránky administrace jsou na `/admin/`, CSP bez inline kódu, texty cs/en.
 

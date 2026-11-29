@@ -3,9 +3,9 @@
 Pravidla pro AI agenty i lidi pracující v tomto repozitáři. Stav projektu je v `CLAUDE.md`, účel v `docs/PROJECT.md`, architektura v `docs/DESIGN.md`.
 
 ## Přehled
-remio – aplikace na úkoly a připomínky ve stylu Apple Reminders. Server (API + administrace) v TypeScriptu, offline-first nativní klienty (Swift, Kotlin). Repo je zatím prázdné, začíná se serverem.
+remio – aplikace na úkoly a připomínky ve stylu Apple Reminders. Server (API + administrace) v TypeScriptu, offline-first nativní klienty (Swift, Kotlin). Server a web jsou hotové a nasazené, nativní klienty zatím nezačaly.
 
-## Struktura repa (plánovaná, monorepo)
+## Struktura repa (monorepo)
 ```
 server/    – API (Fastify), sync, auth, Postgres migrace (Drizzle)
 web/       – webový klient a administrace
@@ -13,6 +13,9 @@ api/       – OpenAPI spec (zdroj pravdy) a generované klienty
 apple/     – SwiftUI klient (iPad, iPhone, Mac)
 android/   – Kotlin/Compose klient
 docs/      – projektová dokumentace
+ops/       – zálohy, obnova, Caddy
+design/    – export návrhu
+.github/   – release workflow (image na ghcr.io) a Dependabot
 ```
 
 ## Příkazy
@@ -23,18 +26,23 @@ Vše běží v dockeru, lokální Node ani pnpm není potřeba.
 - Integrační testy auth potřebují Postgres: `docker compose up -d postgres`, jednou `docker compose exec postgres psql -U remio -c 'create database remio_test'`, pak do příkazu výše přidej `--network remio_default -e TEST_DATABASE_URL=postgres://remio:<heslo>@postgres:5432/remio_test` (bez proměnné se přeskočí)
 - Web (`web/`, Svelte 5 + Vite, D-041) se staví v Docker image (`pnpm --filter @remio/web build`) a servíruje ho server z `WEB_DIR`; statická administrace je v `web/public/admin`. Dev: `pnpm --filter @remio/web exec vite` s proxy na server na :3000
 - Zálohy: `./ops/backup.sh`, obnova `./ops/restore.sh <db> <data> --yes`, TLS `docker compose --profile tls up -d`; vše v `docs/OPERATIONS.md`
+- Vydání: tag `vX.Y.Z` spustí workflow (testy, schválení v environmentu `release`, image amd64 a arm64 do ghcr.io). Tag vytvářej jen po výslovném souhlasu majitele. Na serveru `docker compose pull && docker compose up -d`, viz `docs/OPERATIONS.md`
 - Nová migrace po změně `server/src/db/schema.ts`: stejný kontejner s `pnpm --filter @remio/server db:generate`
 
 ## Konvence
 - Kód, identifikátory a komentáře anglicky; dokumentace česky; UI česky a anglicky (i18n klíče od začátku).
 - API kontrakt vzniká v OpenAPI (Zod schémata na serveru), klienty se generují, nepíšou ručně.
 - Čas připomínky je floating (místní čas bez pásma), viz D-009.
+- Web: ikony jen z Tabler Icons (D-046), žádné emoji. Velikosti písma i rozestupy v `rem`. Třídy komponent nesmí kolidovat s globálními z `app.css` (např. `.menu`). Smazání jde do koše a nabízí Vrátit, potvrzení jen u nevratných akcí.
 - Commity: _(doplnit)_
 
 ## Testování
 - Sync a opakování (recurrence) jsou netriviální logika, každá změna musí mít test.
 
 ## Nedělat
+- Nevytvářet tag ani nespouštět release build bez výslovného souhlasu majitele (D-044).
+- GitHub Actions přidávat jen připnuté na celý commit SHA, nepoužívat `pull_request_target` s kódem z PR, nedávat do workflow širší oprávnění než nutné (D-045).
+- Nezvyšovat major verzi Node v Dockerfile bez úpravy instalace pnpm (`node:26` nemá corepack).
 - Neukládat tajemství do repa (použij `.env`, který je v `.gitignore`). Patří sem klíče APNs/FCM a OIDC secret.
 - Nepřipouštět nešifrované spojení klient–server (jen HTTPS/TLS, viz D-022).
 - Nemazat tombstony před 30 dny ani přílohy mimo pravidla z D-015.

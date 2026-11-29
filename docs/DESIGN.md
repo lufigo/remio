@@ -23,7 +23,7 @@ flowchart LR
 | Komponenta | Odpovědnost | Technologie |
 |---|---|---|
 | server | API, sync, auth, push, úklid | TypeScript, Node.js LTS, Fastify, Zod, Drizzle, OpenAPI (viz [SERVER.md](SERVER.md)) |
-| web | Plný klient a administrace | Svelte 5 + Vite + TypeScript (D-041); administrace je zatím prostý JS (`web/public/admin`) |
+| web | Plný klient a administrace | Svelte 5 + Vite + TypeScript (D-041); administrace je součást webu (`#/admin`), ikony jen Tabler (D-046), písmo a rozestupy v `rem` |
 | apple | iPad, iPhone, Mac, widgety, share extension | SwiftUI, lokální DB _(doplnit)_ |
 | android | Android klient | Kotlin, Compose, Room? |
 | api | OpenAPI spec a generované klienty | OpenAPI |
@@ -80,3 +80,8 @@ Podrobný návrh tabulek je v [DATA-MODEL.md](DATA-MODEL.md), protokol syncu v [
 - Výchozí seznam a chování značek při rychlém zadání.
 - Server push pro floating time (pásmo zařízení) a plánovač připomínek.
 - Import z Apple Reminders (aspoň jednorázový EventKit/CSV).
+
+## Vydání a nasazení (D-044, D-045)
+- Vydání jede z tagu `v*` ve workflow `.github/workflows/image.yml`: testy, schválení majitelem v environmentu `release`, nativní build `linux/amd64` a `linux/arm64`, spojení do jednoho tagu v `ghcr.io/lufigo/remio` (`X.Y.Z`, `X.Y`, `latest`).
+- Server se nasazuje `docker compose pull && up -d` (verzi lze připnout `REMIO_TAG`), TLS řeší reverzní proxy mimo stack. Postup a zálohy v [OPERATIONS.md](OPERATIONS.md).
+

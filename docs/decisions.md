@@ -357,3 +357,19 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Alternativy:** Build při každém pushi na `main` (zavrženo, zbytečné buildy a riziko neúmyslného vydání), arm64 na hostovaném runneru.
 - **Důsledky:** Server nasazuje `docker compose pull && up -d` místo buildu ze zdrojáků. Nic placeného: žádné větší runnery, jen standardní `ubuntu-24.04`. `docker-compose.yml` má `image:` s `REMIO_TAG`, lokálně dál `up --build`.
 
+## D-045 – Zabezpečení repa a vydání
+- **Datum:** 2026-11-29
+- **Stav:** Platné
+- **Kontext:** Repo je veřejné a patří organizaci, GitHub Actions spouštějí kód a mají přístup k zápisu do registru.
+- **Rozhodnutí:** Actions jen pro vybrané akce (od GitHubu a `docker/*`) s povinným připínáním na celý commit SHA, výchozí token `read`, Actions nesmí schvalovat pull requesty, workflow od všech externích přispěvatelů se schvalují. Vydání jede jen z tagů `v*` přes environment `release` se schválením majitele. Ruleset `Release tags` omezuje vytvoření, změnu a smazání tagů `v*` a force push, ruleset `main` zakazuje smazání a force push. Zapnuté jsou secret scanning, push protection, Dependabot (alerts, security updates, týdně akce a Docker) a private vulnerability reporting. V organizaci 2FA a rozpočet 0 $ pro Actions a Packages.
+- **Alternativy:** Povinné pull requesty na `main` (zbytečné pro jednoho vývojáře), build bez schvalování (zavrženo, D-044).
+- **Důsledky:** Nové akce se přidávají připnuté na SHA a Dependabot je aktualizuje. Major verze Node v Dockerfile se mění ručně (`node:26` nemá corepack). Vytvoření tagu vyžaduje bypass správce. `pnpm-workspace.yaml` má override `esbuild@<0.25.0` kvůli upozornění na zranitelnost přes `drizzle-kit`.
+
+## D-046 – Ikony jen z Tabler Icons
+- **Datum:** 2026-11-29
+- **Stav:** Platné
+- **Kontext:** Web používal emoji a vlastní SVG, vzhled byl nejednotný.
+- **Rozhodnutí:** Ikony webu jsou výhradně z Tabler Icons (outline), emoji se nepoužívají. Malá sada pro rozhraní se přibaluje přes Vite plugin (`virtual:tabler-ui`, mapování v `web/src/lib/ui-icons.json`), celá sada (5 509 ikon) se načítá líně jen pro výběr ikony seznamu a pro seznamy s ikonou. Výběr ikony je filtrovatelný seznam všech ikon, v bílé barvě na barvě seznamu.
+- **Alternativy:** Emoji (původní stav), SF Symbols jen pro Apple.
+- **Důsledky:** Pole `icon` seznamu drží název ikony Tabler (např. `briefcase`), starší emoji zobrazí výchozí ikonu. Nativní klienty musí názvy namapovat na vlastní sadu nebo přibalit Tabler. Design artefakt je potřeba dorovnat.
+

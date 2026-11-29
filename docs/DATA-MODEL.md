@@ -51,7 +51,7 @@ Pozn.: e-mail se neukládá, dokud ho nepotřebuje funkce (pozvánky podle jmén
 `id`, `user_id`, `name`, `platform` (`ios`/`android`/`macos`/`web`), `app_version`, `push_provider` (`apns`/`fcm`/null), `push_token`, `refresh_token_hash`, `last_sync_at`, `last_seq` (poslední doručený kurzor, pro správu zařízení v administraci), `revoked_at`. Odhlášení zařízení nastaví `revoked_at`.
 
 ### `lists`
-`id`, `owner_id`, `name`, `color`, `icon`, `position` (pořadí v bočním panelu, řetězec pro fractional index, osobní pořadí řeší tabulka `list_members`) + společná pole.
+`id`, `owner_id`, `name`, `color`, `icon` (název ikony Tabler, např. `briefcase`, D-046), `position` (pořadí v bočním panelu, řetězec pro fractional index, osobní pořadí řeší tabulka `list_members`) + společná pole.
 
 ### `list_members`
 `id`, `list_id`, `user_id`, `role` (`owner`/`member`, D-004), `position` (osobní pořadí seznamu u člena), `joined_at` + společná pole. Unikátní (`list_id`, `user_id`) mezi neprůběžně smazanými záznamy. Vlastník je i člen, aby oprávnění šla vždy přes jednu tabulku.
