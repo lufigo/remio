@@ -3,6 +3,7 @@ package cz.remio.core
 import cz.remio.core.net.AuthConfig
 import cz.remio.core.net.ChangeResult
 import cz.remio.core.net.Health
+import cz.remio.core.net.PushToken
 import cz.remio.core.net.ApiError
 import cz.remio.core.net.ListRemoved
 import cz.remio.core.net.Me
@@ -67,6 +68,7 @@ class FakeApi : RemioApi {
     override suspend fun token(b: TokenRequest) = TokenResponse("a", "r")
     override suspend fun logout() {}
     override suspend fun me() = Me("u1")
+    override suspend fun pushToken(deviceId: String, b: PushToken) {}
     override suspend fun patchPrefs(p: cz.remio.core.net.Prefs) = Me("u1")
     override suspend fun searchUsers(q: String) = emptyList<cz.remio.core.net.UserRef>()
     override suspend fun members(listId: String) = emptyList<cz.remio.core.net.MemberDto>()

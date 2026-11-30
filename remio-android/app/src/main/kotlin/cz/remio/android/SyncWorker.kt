@@ -26,7 +26,7 @@ interface SyncDeps {
 }
 
 /**
- * Pulls changes while the app is closed. Without a server push (FCM is not set up yet) this is what keeps the planned
+ * Pulls changes while the app is closed. Without a server push (FCM, or a build without google-services.json) this is what keeps the planned
  * reminders and the calendar mirror fresh: the sync updates the records, and the reminder engine and the calendar
  * mirror in the app process re-plan from them.
  */

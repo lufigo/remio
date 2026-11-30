@@ -34,7 +34,7 @@ Workflow `.github/workflows/android.yml` běží jen na tag `android-vX.Y.Z` (se
 ## Známá omezení
 - Minifikace R8 je vypnutá, dokud se aplikace neověří na zařízení (serializace a Room používají reflexi).
 - Ikona aplikace je zástupná (bílá fajfka na modré), do Play je potřeba adaptivní ikona.
-- Chybí FCM (záložní push, potřebuje projekt Firebase).
+- FCM: projekt Firebase `remio-f5567`, klient registruje token na serveru (`PUT /me/devices/{id}/push-token`), tichý push spustí sync. Soubor `remio-android/app/google-services.json` není v repu (`.gitignore`), bez něj se sestaví aplikace bez pushe. Pro release přidej secret `ANDROID_GOOGLE_SERVICES_JSON` (celý obsah souboru). Na serveru je klíč servisního účtu v `/opt/remio/secrets/fcm.json`.
 - Ikony seznamů jsou celá sada Tabler (D-046) z `app/src/main/assets/tabler.tsv` (5 525 ikon, ~1,5 MB, v APK asi 360 kB). Soubor se generuje `node tools/gen-tabler.mjs <rozbalený @tabler/icons>` (balíček je MIT, licence je vedle v `TABLER-LICENSE.txt`). Název ikony je stejný jako na webu a ostatní klienti ho čtou ze stejného pole `icon`. Hledání v pickeru funguje podle anglických názvů a štítků.
-- Bez FCM drží data čerstvá `SyncWorker` (WorkManager, nejčastěji po 15 minutách a v Doze řidčeji, jen s připojením). Připomínky vzniklé změnou na jiném zařízení tedy mohou přijít s tímto zpožděním.
+- Bez pushe (build bez `google-services.json`, odepřený token) drží data čerstvá `SyncWorker` (WorkManager, nejčastěji po 15 minutách a v Doze řidčeji, jen s připojením). Připomínky vzniklé změnou na jiném zařízení tedy mohou přijít s tímto zpožděním.
 - Aplikace ani alarmy nebyly ověřeny na zařízení, jen sestavením, lintem a testy.

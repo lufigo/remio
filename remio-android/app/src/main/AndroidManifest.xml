@@ -52,6 +52,9 @@
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
+        <service android:name=".push.RemioMessagingService" android:exported="false">
+            <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
+        </service>
         <!-- AppAuth's receiver is an AppCompatActivity and crashes on the non-AppCompat app theme -->
         <activity android:name="net.openid.appauth.RedirectUriReceiverActivity" android:theme="@style/Theme.Remio.Redirect" tools:node="merge" />
     </application>

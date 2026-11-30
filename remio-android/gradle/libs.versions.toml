@@ -1,5 +1,7 @@
 # Verze podle assets/libs.versions.toml.template ze skillu claude-android-ninja (D-047), AppAuth navíc.
 [versions]
+firebaseBom = "35.2.0"
+googleServices = "4.6.0"
 activityCompose = "1.13.0"
 agp = "9.3.1"
 androidxHilt = "1.4.0"
@@ -22,6 +24,8 @@ sqlite = "2.7.0"
 work = "2.11.2"
 
 [libraries]
+firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
+firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
 androidx-compose-material3 = { module = "androidx.compose.material3:material3", version.ref = "material3" }
@@ -51,6 +55,7 @@ room3-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room
 room3-runtime = { module = "androidx.room3:room3-runtime", version.ref = "room3" }
 
 [plugins]
+google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 androidx-room3 = { id = "androidx.room3", version.ref = "room3" }

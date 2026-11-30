@@ -43,6 +43,7 @@ import java.util.concurrent.TimeUnit
     val id: String, @SerialName("display_name") val displayName: String = "", val role: String = "user",
     @SerialName("device_id") val deviceId: String? = null, val prefs: Prefs? = null,
 )
+@Serializable data class PushToken(val provider: String = "fcm", val token: String)
 @Serializable data class PushRequest(@SerialName("device_id") val deviceId: String, val changes: List<Change>)
 @Serializable data class ApiError(val code: String = "error")
 @Serializable data class ChangeResult(@SerialName("change_id") val changeId: String, val status: String, val error: ApiError? = null)
@@ -65,6 +66,7 @@ interface RemioApi {
     @POST("auth/token") suspend fun token(@Body b: TokenRequest): TokenResponse
     @POST("auth/logout") suspend fun logout()
     @GET("me") suspend fun me(): Me
+    @PUT("me/devices/{id}/push-token") suspend fun pushToken(@Path("id") deviceId: String, @Body b: PushToken)
     @retrofit2.http.PATCH("me") suspend fun patchPrefs(@Body p: Prefs): Me
     @GET("users/search") suspend fun searchUsers(@Query("q") q: String): List<UserRef>
     @GET("lists/{id}/members") suspend fun members(@Path("id") listId: String): List<MemberDto>

@@ -5,6 +5,9 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// google-services.json is not in the repo (public): without it the app builds without push and falls back to the background sync
+if (file("google-services.json").exists()) pluginManager.apply("com.google.gms.google-services")
+
 android {
     namespace = "cz.remio.android"
     compileSdk = 37
@@ -58,6 +61,8 @@ dependencies {
     implementation(libs.appauth)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
     implementation(libs.okhttp)
     implementation(libs.retrofit2)
 

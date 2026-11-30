@@ -69,6 +69,7 @@
     <string name="repeat_year">Každý %1$d. rok</string>
     <string name="repeat_unsupported">Opakuje se (nastaveno na jiném zařízení)</string>
     <string name="channel_reminders">Připomínky</string>
+    <string name="channel_assigned">Přiřazeno tobě</string>
     <string name="channel_urgent">Naléhavé alarmy</string>
     <string name="channel_urgent_desc">Hlasitý alarm u naléhavých úkolů, zazní i v tichém režimu</string>
     <string name="notification_due">Připomínka</string>

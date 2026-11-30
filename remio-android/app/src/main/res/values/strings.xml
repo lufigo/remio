@@ -69,6 +69,7 @@
     <string name="repeat_year">Every %1$d year(s)</string>
     <string name="repeat_unsupported">Repeats (set on another device)</string>
     <string name="channel_reminders">Reminders</string>
+    <string name="channel_assigned">Assigned to you</string>
     <string name="channel_urgent">Urgent alarms</string>
     <string name="channel_urgent_desc">Loud alarm for urgent tasks, sounds even in silent mode</string>
     <string name="notification_due">Reminder</string>

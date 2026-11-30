@@ -120,6 +120,8 @@ class SessionManager @Inject constructor(@ApplicationContext private val ctx: Co
         _auth.value = Auth.LoggedIn(serverUrl, me.id, me.displayName, SyncRepo.open(store, api, deviceId, me.id), c)
     }
 
+    fun deviceId(): String? = prefs.getString("device", null)
+
     /** Session ended (refresh failed or the user asked): local data and queued edits stay for the next sign-in. */
     fun expire() { (_auth.value as? Auth.LoggedIn)?.let { _auth.value = Auth.LoggedOut(expired = true, serverUrl = it.serverUrl) } }
 

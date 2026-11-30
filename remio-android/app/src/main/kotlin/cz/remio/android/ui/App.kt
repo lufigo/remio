@@ -90,6 +90,7 @@ private fun MainNav(vm: MainViewModel) {
         }
     }
     LaunchedEffect(Unit) { vm.sync() }
+    LaunchedEffect(Unit) { runCatching { cz.remio.android.push.Push.register(ctx) } } // a failure just means the background sync covers this device
     // live sync while the app is visible: a hint from the server pulls at once (the server also covers other devices)
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.liveSync() } }

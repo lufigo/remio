@@ -57,6 +57,12 @@ jobs:
           umask 077
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/remio.jks"
           echo "REMIO_KEYSTORE_FILE=$RUNNER_TEMP/remio.jks" >> "$GITHUB_ENV"
+      - name: Write google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
+        run: |
+          umask 077
+          printf '%s' "$GOOGLE_SERVICES_JSON" > remio-android/app/google-services.json
       - name: Build the signed APK and AAB
         env:
           REMIO_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
