@@ -47,11 +47,13 @@ fun TrashScreen(vm: MainViewModel, onBack: () -> Unit) {
         val color = MaterialTheme.colorScheme.primary
         LazyColumn(Modifier.weight(1f)) {
             if (lists.isNotEmpty()) item("hl") { GroupHeader(stringResource(R.string.lists)) }
-            items(lists, key = { "l" + it.id }) { item -> TrashRow(item, vm, color, listIcon = true) }
+            items(lists, key = { "l" + it.id }) { item -> androidx.compose.foundation.layout.Box(rowMotion()) { TrashRow(item, vm, color, listIcon = true) } }
             if (tasks.isNotEmpty()) item("ht") { GroupHeader(stringResource(R.string.tasks)) }
             items(tasks, key = { "t" + it.id }) { item ->
+                Column(rowMotion()) {
                 TrashRow(item, vm, color, listIcon = false)
                 if (item.id != tasks.last().id) HorizontalDivider(Modifier.padding(start = 56.dp, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
+                }
             }
         }
     }

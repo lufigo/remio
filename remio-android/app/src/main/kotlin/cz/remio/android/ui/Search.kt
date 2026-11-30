@@ -112,11 +112,11 @@ fun SearchScreen(vm: MainViewModel, onBack: () -> Unit, onOpen: (String) -> Unit
         LazyColumn(Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 16.dp)) {
             if (open.isNotEmpty()) {
                 item("o") { GroupHeader(stringResource(R.string.not_done_count, open.size)) }
-                items(open, key = { it.id }) { t -> SearchRow(vm, d, t, query, listById, onOpen, readOnly = false, last = t.id == open.last().id) }
+                items(open, key = { it.id }) { t -> androidx.compose.foundation.layout.Box(rowMotion()) { SearchRow(vm, d, t, query, listById, onOpen, readOnly = false, last = t.id == open.last().id) } }
             }
             if (done.isNotEmpty()) {
                 item("d") { GroupHeader(stringResource(R.string.done_count, done.size)) }
-                items(done, key = { it.id }) { t -> SearchRow(vm, d, t, query, listById, onOpen, readOnly = t.id in archived, last = t.id == done.last().id) }
+                items(done, key = { it.id }) { t -> androidx.compose.foundation.layout.Box(rowMotion()) { SearchRow(vm, d, t, query, listById, onOpen, readOnly = t.id in archived, last = t.id == done.last().id) } }
             }
             item("a") {
                 Column(Modifier.padding(16.dp)) {

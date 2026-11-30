@@ -35,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -145,17 +146,21 @@ fun TasksScreen(vm: MainViewModel, kind: String, arg: String, onBack: () -> Unit
                 } else Box(Modifier.size(48.dp))
             }
             // offline banner (design: Stav synchronizace)
-            if (sync == SyncState.Offline || sync is SyncState.Failed) Row(
+            androidx.compose.animation.AnimatedVisibility(
+                sync == SyncState.Offline || sync is SyncState.Failed,
+                enter = androidx.compose.animation.expandVertically(tween(Motion.BASE, easing = Motion.EaseOut)) + androidx.compose.animation.fadeIn(tween(Motion.BASE, easing = Motion.EaseOut)),
+                exit = androidx.compose.animation.shrinkVertically(tween(Motion.FAST, easing = Motion.EaseOut)) + androidx.compose.animation.fadeOut(tween(Motion.FAST)),
+            ) { Row(
                 Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp).fillMaxWidth().height(40.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
                 Ic(ic.alert, tint = MaterialTheme.colorScheme.onErrorContainer, size = 16.dp)
                 Text(stringResource(R.string.offline_banner, pending), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
-            }
+            } }
             // .lg: the big coloured title with the count
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Medium), color = accent, maxLines = 1)
-                Text(openCount.toString(), style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Medium), color = accent)
+                CountText(openCount, MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Medium), accent)
             }
             // filters
             if (smart != Smart.DONE) Row(Modifier.horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -186,6 +191,7 @@ fun TasksScreen(vm: MainViewModel, kind: String, arg: String, onBack: () -> Unit
                         var rowMenu by remember { mutableStateOf(false) }
                         val color = parseColor(listById[t.listId]?.color, MaterialTheme.colorScheme.primary)
                         val inArchive = archive.tasks.any { it.id == t.id }
+                        Column(rowMotion()) {
                         Box {
                             TaskRow(
                                 t, d.tasks.filter { it.parentId == t.id }, if (list == null) listById[t.listId]?.name else null, color, d.today,
@@ -204,6 +210,7 @@ fun TasksScreen(vm: MainViewModel, kind: String, arg: String, onBack: () -> Unit
                             }
                         }
                         if (t.id != rows.last().id) HorizontalDivider(Modifier.padding(start = 56.dp, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
+                        }
                     }
                 }
                 if (smart == Smart.DONE) item("older") {
@@ -237,10 +244,17 @@ fun TaskRow(
     val done = t.completedAt != null
     val onSv = MaterialTheme.colorScheme.onSurfaceVariant
     Row(modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        val fill by androidx.compose.animation.animateColorAsState(if (done) color else Color.Transparent, tween(Motion.BASE, easing = Motion.EaseOut), label = "fill")
+        val titleColor by androidx.compose.animation.animateColorAsState(if (done) onSv else MaterialTheme.colorScheme.onSurface, tween(Motion.BASE, easing = Motion.EaseOut), label = "title")
         Box(
-            Modifier.size(24.dp).clip(CircleShape).then(if (done) Modifier.background(color) else Modifier.border(2.dp, color, CircleShape)).then(if (readOnly) Modifier else Modifier.clickable(onClick = onToggle)),
+            Modifier.size(24.dp).clip(CircleShape).background(fill).border(2.dp, color, CircleShape).then(if (readOnly) Modifier else Modifier.clickable(onClick = onToggle)),
             Alignment.Center,
-        ) { if (done) Ic(ic.check, tint = Color.White, size = 16.dp) }
+        ) {
+            androidx.compose.animation.AnimatedVisibility(
+                done, enter = androidx.compose.animation.scaleIn(tween(160, easing = Motion.EaseOut), initialScale = 0.6f) + androidx.compose.animation.fadeIn(tween(160)),
+                exit = androidx.compose.animation.fadeOut(tween(Motion.FAST)),
+            ) { Ic(ic.check, tint = Color.White, size = 16.dp) }
+        }
         Column(Modifier.weight(1f)) {
             Text(
                 buildAnnotatedString {
@@ -248,7 +262,7 @@ fun TaskRow(
                     append(highlighted(t.title, highlight, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer))
                 },
                 style = MaterialTheme.typography.bodyLarge, textDecoration = if (done) TextDecoration.LineThrough else null,
-                color = if (done) onSv else MaterialTheme.colorScheme.onSurface,
+                color = titleColor,
             )
             val date = if (done) t.completedAt?.let { doneLabel(ctx, it) } else dateTimeLabel(ctx, t.remindDate, t.remindTime, today)
             val late = !done && t.remindDate?.let { it < today } == true

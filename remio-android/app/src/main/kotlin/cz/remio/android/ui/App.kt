@@ -36,6 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -66,12 +67,34 @@ private fun MainNav(vm: MainViewModel) {
     fun go(d: String) { stack = Nav.open(stack, d, layout) }
     fun back() { stack = Nav.back(stack) }
     fun top(i: Int) { stack = if (i == 0) "home" else "home|${TOP[i]}" }
-    BackHandler(dests.size > 1) { back() }
+    BackHandler(dests.size > 1 && layout != Layout.COMPACT) { back() }
+    val backProgress = remember { androidx.compose.animation.core.Animatable(0f) }
+    var peek by remember { mutableStateOf(false) }
+    var backFromRight by remember { mutableStateOf(false) }
+    var skipTransition by remember { mutableStateOf(false) } // the drag already animated the pop, the usual slide-out would play it twice
+    androidx.activity.compose.PredictiveBackHandler(dests.size > 1 && layout == Layout.COMPACT) { events ->
+        peek = true
+        try {
+            events.collect { e -> backFromRight = e.swipeEdge == androidx.activity.BackEventCompat.EDGE_RIGHT; backProgress.snapTo(e.progress) }
+            skipTransition = true
+            backProgress.animateTo(1f, androidx.compose.animation.core.tween(Motion.FAST, easing = Motion.EaseOut))
+            back()
+            backProgress.snapTo(0f)
+            peek = false
+            androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { }
+            skipTransition = false
+        } catch (c: kotlinx.coroutines.CancellationException) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { backProgress.animateTo(0f, androidx.compose.animation.core.tween(Motion.BASE, easing = Motion.EaseOut)) }
+            peek = false
+            throw c
+        }
+    }
     LaunchedEffect(Unit) { vm.sync() }
     // live sync while the app is visible: a hint from the server pulls at once (the server also covers other devices)
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.liveSync() } }
 
+    val motionOn = remember { android.provider.Settings.Global.getFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val undoLabel = stringResource(R.string.undo)
@@ -89,14 +112,23 @@ private fun MainNav(vm: MainViewModel) {
     val labels = listOf(R.string.lists, R.string.today, R.string.search, R.string.settings)
     val icons = listOf(ic.list, ic.cal, R.drawable.ic_search, R.drawable.ic_adjustments)
     val current = topIndex(dests.last())
-    val showBar = layout == Layout.COMPACT && current >= 0
+    // while the back gesture is dragged, the bar of the screen underneath is already shown, so nothing resizes at the end
+    val barDest = if (peek) Nav.back(stack).split("|").last() else dests.last()
+    val showBar = layout == Layout.COMPACT && topIndex(barDest) >= 0
     val overlayShown = layout != Layout.COMPACT && Nav.panes(stack).overlay?.let { kindOf(it) in setOf("trash", "share", "reminders", "tags") } == true
 
+    androidx.compose.runtime.CompositionLocalProvider(LocalMotionOn provides motionOn) {
     Scaffold(
         snackbarHost = { SnackbarHost(snack) }, contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0),
         bottomBar = {
-            if (showBar) androidx.compose.material3.NavigationBar {
-                labels.forEachIndexed { i, l -> NavigationBarItem(current == i, { top(i) }, icon = { Ic(icons[i]) }, label = { Text(stringResource(l)) }) }
+            androidx.compose.animation.AnimatedVisibility(
+                showBar,
+                enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(Motion.BASE, easing = Motion.EaseOut)) + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.BASE)),
+                exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(Motion.FAST, easing = Motion.EaseOut)) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Motion.FAST)),
+            ) {
+                androidx.compose.material3.NavigationBar {
+                    labels.forEachIndexed { i, l -> NavigationBarItem(current == i, { top(i) }, icon = { Ic(icons[i]) }, label = { Text(stringResource(l)) }) }
+                }
             }
         },
     ) { pad ->
@@ -112,18 +144,45 @@ private fun MainNav(vm: MainViewModel) {
             }
             Box(Modifier.weight(1f).fillMaxHeight().then(if (showBar) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) {
                 val d = dests.last()
-                val kind = kindOf(d)
-                val arg = d.substringAfter(":", "")
-                if (layout == Layout.COMPACT) when (kind) {
-                    "home" -> HomeScreen(vm, onOpen = ::go)
-                    "search" -> SearchScreen(vm, onBack = { stack = "home" }, onOpen = ::go)
-                    "settings" -> SettingsScreen(vm, onOpen = ::go)
-                    "trash" -> TrashScreen(vm, onBack = ::back)
-                    "tags" -> TagsScreen(vm, onBack = ::back, notify = notify)
-                    "share" -> ShareScreen(vm, arg, onBack = ::back)
-                    "reminders" -> RemindersScreen(vm, arg == "onboarding") { ui.edit().putBoolean("onboarded", true).apply(); back() }
-                    "task" -> DetailScreen(vm, arg, onBack = ::back, notify = notify)
-                    else -> TasksScreen(vm, kind, arg, onBack = ::back, onOpen = ::go, notify = notify)
+                if (layout == Layout.COMPACT) {
+                    val bg = androidx.compose.material3.MaterialTheme.colorScheme
+                    val screen: @Composable (String) -> Unit = { dd ->
+                        val kind = kindOf(dd)
+                        val arg = dd.substringAfter(":", "")
+                        // opaque, so the screen below does not shine through while two screens overlap
+                        Box(Modifier.fillMaxSize().background(bg.background)) { when (kind) {
+                            "home" -> HomeScreen(vm, onOpen = ::go)
+                            "search" -> SearchScreen(vm, onBack = { stack = "home" }, onOpen = ::go)
+                            "settings" -> SettingsScreen(vm, onOpen = ::go)
+                            "trash" -> TrashScreen(vm, onBack = ::back)
+                            "tags" -> TagsScreen(vm, onBack = ::back, notify = notify)
+                            "share" -> ShareScreen(vm, arg, onBack = ::back)
+                            "reminders" -> RemindersScreen(vm, arg == "onboarding") { ui.edit().putBoolean("onboarded", true).apply(); back() }
+                            "task" -> DetailScreen(vm, arg, onBack = ::back, notify = notify)
+                            else -> TasksScreen(vm, kind, arg, onBack = ::back, onOpen = ::go, notify = notify)
+                        } }
+                    }
+                    val density = androidx.compose.ui.platform.LocalDensity.current
+                    // predictive back (like the system settings): the screen shrinks into a rounded card and the previous one shows underneath
+                    Box(Modifier.fillMaxSize().background(bg.surfaceContainerHigh)) {
+                        if (peek) Box(Modifier.fillMaxSize().graphicsLayer { val sc = 0.94f + 0.06f * backProgress.value; scaleX = sc; scaleY = sc }) {
+                            screen(Nav.back(stack).split("|").last())
+                        }
+                        Box(
+                            Modifier.fillMaxSize().graphicsLayer {
+                                val p = backProgress.value
+                                val sc = 1f - 0.1f * p
+                                scaleX = sc; scaleY = sc
+                                translationX = (if (backFromRight) -1f else 1f) * p * with(density) { 24.dp.toPx() }
+                                alpha = if (p > 0.6f) 1f - (p - 0.6f) / 0.4f else 1f
+                                if (p > 0f) { shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp); clip = true }
+                            },
+                        ) {
+                            androidx.compose.animation.AnimatedContent(
+                                d, Modifier.fillMaxSize(), transitionSpec = { screenTransition(initialState, targetState, motionOn && !skipTransition) }, label = "screen",
+                            ) { dd -> screen(dd) }
+                        }
+                    }
                 } else {
                     val panes = Nav.panes(stack)
                     when (panes.overlay?.let(::kindOf)) {
@@ -138,6 +197,7 @@ private fun MainNav(vm: MainViewModel) {
                 }
             }
         }
+    }
     }
 }
 

@@ -110,7 +110,7 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
             items(d.lists, key = { it.id }) { l ->
                 val others = vm.memberNames.collectAsStateWithLifecycle().value[l.id].orEmpty().filter { it.id != d.userId }
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { onOpen("list:${l.id}") }.padding(horizontal = 16.dp, vertical = 8.dp),
+                    rowMotion().fillMaxWidth().heightIn(min = 56.dp).clickable { onOpen("list:${l.id}") }.padding(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
                     ListCircle(parseColor(l.color, MaterialTheme.colorScheme.primary), tabler?.get(l.icon))
@@ -156,20 +156,21 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
 private fun SmartTile(modifier: Modifier, kind: String, label: Int, icon: Int, count: Int, wide: Boolean = false, onClick: () -> Unit) {
     val t = Tiles.of(kind)
     val shape = RoundedCornerShape(20.dp)
+    val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     if (wide) Row(
-        modifier.height(60.dp).clip(shape).background(t.bg).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier.pressScale(src).height(60.dp).clip(shape).background(t.bg).clickable(src, androidx.compose.material3.ripple(), onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(32.dp).clip(CircleShape).background(t.accent), Alignment.Center) { Ic(icon, tint = Color.White, size = 20.dp) }
         Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = t.fg)
-        Text(count.toString(), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium), color = t.fg)
+        CountText(count, MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium), t.fg)
     } else Column(
-        modifier.height(88.dp).clip(shape).background(t.bg).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier.pressScale(src).height(88.dp).clip(shape).background(t.bg).clickable(src, androidx.compose.material3.ripple(), onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(36.dp).clip(CircleShape).background(t.accent), Alignment.Center) { Ic(icon, tint = Color.White, size = 20.dp) }
-            Text(count.toString(), style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.Medium), color = t.fg)
+            CountText(count, MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.Medium), t.fg)
         }
         Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = t.fg)
     }
