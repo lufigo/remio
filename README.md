@@ -1,6 +1,6 @@
 # remio
 
-Self-hosted aplikace na úkoly a připomínky ve stylu Apple Reminders. Vlastní server ukládá data a synchronizuje je mezi zařízeními, klienty fungují offline-first.
+Self-hosted multiplatformní aplikace na úkoly a připomínky ve stylu Apple Reminders. Vlastní server ukládá data a synchronizuje je mezi zařízeními, klienty fungují offline-first. Cílové platformy: web, Android, iPhone, iPad, Mac, Windows a Linux. Projekt je v aktivním vývoji.
 
 ## Co umí
 
@@ -17,13 +17,15 @@ Self-hosted aplikace na úkoly a připomínky ve stylu Apple Reminders. Vlastní
 |---|---|
 | Server (`server/`) | hotový, otestovaný, čeká na ověření proti skutečnému PocketID a push službám |
 | Web (`web/`) | funkčně hotový pro v1 |
-| Apple (iPad, iPhone, Mac) a Android | zatím nezačato |
+| Android (`remio-android/`) | rozpracovaný, běží na zařízení (sync, připomínky, kalendář, push), zatím bez veřejného vydání |
+| Apple (iPad, iPhone, Mac) | zatím nezačato |
+| Windows a Linux | plánováno (D-052), technologie se teprve rozhodne |
 
 Podrobně v [CLAUDE.md](CLAUDE.md).
 
 ## Technologie
 
-TypeScript, Fastify, Drizzle a Postgres na serveru, Svelte 5 a Vite na webu, pnpm monorepo. Připravované klienty: SwiftUI a Kotlin/Compose.
+TypeScript, Fastify, Drizzle a Postgres na serveru, Svelte 5 a Vite na webu, pnpm monorepo. Klienty: Kotlin/Compose (Android, rozpracovaný), SwiftUI (Apple, připravuje se), Windows a Linux (plánováno).
 
 ## Rychlý start
 
@@ -49,6 +51,7 @@ Zálohy, obnova, TLS a zkušební prohlídka webu jsou v [docs/OPERATIONS.md](do
 
 ```
 server/    API, sync, auth, migrace
+remio-android/  klient pro Android (Kotlin, Compose)
 web/       webový klient a administrace
 api/       OpenAPI spec
 design/    export návrhu

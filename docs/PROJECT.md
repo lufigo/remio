@@ -4,7 +4,7 @@
 Jednoduchá a hezká aplikace na úkoly a připomínky ve stylu Apple Reminders, s vlastním serverem, který data ukládá a synchronizuje mezi všemi zařízeními.
 
 ## Pro koho
-- Autor (Filip) – iPad je primární pro vzhled a rozložení (D-040), dále Android, Mac, později Windows.
+- Autor (Filip) – iPad je primární pro vzhled a rozložení (D-040), dále Android, Mac, později Windows a Linux (D-052).
 - Malý okruh lidí (rodina, tým) na jedné self-hosted instanci, se sdílenými seznamy.
 
 ## Rozsah

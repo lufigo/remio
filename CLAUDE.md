@@ -19,11 +19,12 @@
 1. Na weby-de přejít z buildu ze zdrojáků na `docker compose pull && up -d` z ghcr.io (D-044, `docs/OPERATIONS.md`).
 2. Ověřit server naostro: push klíče APNs a FCM, nativní redirect PocketID, zkušební obnova ze zálohy.
 3. Design artefakt: Android má i oprávnění, chyby přihlášení, přílohy, členské menu, prázdné stavy, značky, chytré zadání, podúkoly, English a tablet/foldable; web a administrace mají ikony Tabler. Zbývá iPhone varianta Apple a ověřit nové obrazovky vizuálně.
-4. Pak Android, Mac a iPad (D-019), Apple UI tablet-first (D-040). Před nimi rozhodnout lokální DB klientů a knihovny HLC, UUIDv7 a fractional index pro Swift a Kotlin. Parser chytrého zadání (`web/src/lib/smart.ts`) a formát `repeat_rule` jsou vzor.
+4. Pak Android, Mac a iPad (D-019), později Windows a Linux (D-052, technologie se rozhodne před zahájením), Apple UI tablet-first (D-040). Před nimi rozhodnout lokální DB klientů a knihovny HLC, UUIDv7 a fractional index pro Swift a Kotlin. Parser chytrého zadání (`web/src/lib/smart.ts`) a formát `repeat_rule` jsou vzor.
 5. Rozhodnout otevřené: politika přijímání nových uživatelů, výchozí seznam při rychlém zadání, server push pro floating time, rotace podpisového klíče tokenů.
 6. Volitelně web: gesta na mobilu (tažení panelu, podržení řádku pro menu), testy komponent nebo e2e, PNG ikona pro iOS (`apple-touch-icon`), přechod na novější Node (image `node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-12-01 – Dokumentace: záměr udělat i klienty pro Windows a Linux (D-052, technologie otevřená), README a popis repa jako multiplatformní projekt v aktivním vývoji
 - 2026-11-30 – Vydání: jediný workflow `release.yml` místo `image.yml` a `android.yml` (D-051): jedno schválení, server i podepsaný Android do jednoho GitHub Release, podpisové secrets v environmentu `release` (schvalují se spolu s `gate` jedním kliknutím); opraven chybný zápis `google-services.json` v Android workflow. Necommitnuto, zatím nespuštěno (tag čeká na souhlas)
 - 2026-11-30 – Android: push přes FCM (projekt Firebase `remio-f5567`): registrace tokenu na serveru, tichý push spustí sync, kanál pro přiřazené úkoly; `google-services.json` mimo repo, pro release secret `ANDROID_GOOGLE_SERVICES_JSON`. Na serveru musí složka `/opt/remio/secrets` patřit uid 1000 (`node`), jinak server nepřečte `fcm.json` a padá. Push zatím neověřen na zařízení
 - 2026-11-30 – Android: animace (přechody obrazovek, vkládání a mazání řádků, splnění úkolu, počty, spodní lišta), predictive back jako v systémovém nastavení (zmenšení do zaoblené karty s náhledem předchozí obrazovky), oprava přihlášení (AppCompat téma přijímače, bez `nonce`); tokeny pohybu v `ui/Motion.kt`. Ověřeno jen buildem, testy a lintem, pohyb na zařízení posuzuje majitel
@@ -89,6 +90,7 @@
 - D-049 – Android: distribuce přes Google Play
 - D-050 – Android: úkoly v kalendáři zařízení s úpravami zpět
 - D-051 – Jeden release workflow: tag `v*` vydá vše, `server-v*` jen server, `android-v*` jen Android
+- D-052 – Klienty pro Windows a Linux (záměr, technologie otevřená)
 
 ## Údržba dokumentace
 

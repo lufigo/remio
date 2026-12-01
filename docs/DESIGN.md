@@ -5,7 +5,7 @@ Server drží zdroj pravdy v Postgresu a vystavuje REST API + SSE. Každý klien
 
 ```mermaid
 flowchart LR
-  A[Apple / Android / Windows klient<br/>lokální DB] <-->|HTTPS pull/push, SSE| B[Server TypeScript]
+  A[Apple / Android / Windows / Linux klient<br/>lokální DB] <-->|HTTPS pull/push, SSE| B[Server TypeScript]
   W[Web klient + admin<br/>online s cache] <-->|HTTPS| B
   B --> C[(Postgres)]
   B --> F[(Disk: přílohy)]
@@ -60,7 +60,7 @@ Podrobný návrh tabulek je v [DATA-MODEL.md](DATA-MODEL.md), protokol syncu v [
 
 ## Tech stack
 - Server: TypeScript, Node.js LTS, pnpm, Fastify, Postgres, Drizzle, Zod, OpenAPI.
-- Klienti: nativně Swift (SwiftUI) a Kotlin (Compose), Windows později.
+- Klienti: nativně Swift (SwiftUI) a Kotlin (Compose), Windows a Linux později (D-052, technologie se teprve rozhodne).
 
 ## Nasazení a provoz
 - Self-hosted Docker, reverse proxy (např. Caddy) s Let's Encrypt, HTTP→HTTPS a HSTS.
