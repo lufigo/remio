@@ -15,7 +15,7 @@ Self-hosted multiplatformní aplikace na úkoly a připomínky ve stylu Apple Re
 
 | Část | Stav |
 |---|---|
-| Server (`server/`) | hotový, otestovaný, čeká na ověření proti skutečnému PocketID a push službám |
+| Server (`server/`) | hotový a nasazený, přihlášení přes PocketID funguje, push (FCM a APNs) čeká na ověření |
 | Web (`web/`) | funkčně hotový pro v1 |
 | Android (`remio-android/`) | rozpracovaný, běží na zařízení (sync, připomínky, kalendář, push), zatím bez veřejného vydání |
 | Apple (iPad, iPhone, Mac) | zatím nezačato |
