@@ -26,7 +26,7 @@ Vše běží v dockeru, lokální Node ani pnpm není potřeba.
 - Integrační testy auth potřebují Postgres: `docker compose up -d postgres`, jednou `docker compose exec postgres psql -U remio -c 'create database remio_test'`, pak do příkazu výše přidej `--network remio_default -e TEST_DATABASE_URL=postgres://remio:<heslo>@postgres:5432/remio_test` (bez proměnné se přeskočí)
 - Web (`web/`, Svelte 5 + Vite, D-041) se staví v Docker image (`pnpm --filter @remio/web build`) a servíruje ho server z `WEB_DIR`; statická administrace je v `web/public/admin`. Dev: `pnpm --filter @remio/web exec vite` s proxy na server na :3000
 - Zálohy: `./ops/backup.sh`, obnova `./ops/restore.sh <db> <data> --yes`, TLS `docker compose --profile tls up -d`; vše v `docs/OPERATIONS.md`
-- Vydání: tag `vX.Y.Z` spustí jediný workflow `release.yml` (testy, jedno schválení v environmentu `release`, image amd64 a arm64 do ghcr.io, podepsané Android APK a AAB, jeden GitHub Release, D-051). Tag vytvářej jen po výslovném souhlasu majitele. Na serveru `docker compose pull && docker compose up -d`, viz `docs/OPERATIONS.md`
+- Vydání: tag `vX.Y.Z` (všechno), `server-vX.Y.Z` (jen server) nebo `android-vX.Y.Z` (jen aplikace) spustí jediný workflow `release.yml` (testy, jedno schválení v environmentu `release`, image amd64 a arm64 do ghcr.io, podepsané Android APK a AAB, jeden GitHub Release, D-051). Tag vytvářej jen po výslovném souhlasu majitele. Na serveru `docker compose pull && docker compose up -d`, viz `docs/OPERATIONS.md`
 - Nová migrace po změně `server/src/db/schema.ts`: stejný kontejner s `pnpm --filter @remio/server db:generate`
 
 ## Konvence
@@ -38,7 +38,7 @@ Vše běží v dockeru, lokální Node ani pnpm není potřeba.
 
 ## Android
 - Build lokálně přes JBR z Android Studia (Docker image s Android SDK zatím není): `cd remio-android && JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew :core:testDebugUnitTest :app:assembleDebug`. SDK cestu drží `local.properties` (v `.gitignore`).
-- Vydání Androidu jede společně se serverem tagem `vX.Y.Z` (D-051), secrets jsou v environmentu `release`, postup v `docs/ANDROID.md`. Tag vytvářej jen po výslovném souhlasu majitele.
+- Vydání Androidu: tag `vX.Y.Z` společně se serverem, nebo `android-vX.Y.Z` jen aplikace (D-051), secrets jsou v environmentu `release`, postup v `docs/ANDROID.md`. Tag vytvářej jen po výslovném souhlasu majitele.
 - `core` je sync, síť a Room (testy na JVM, `MemStore` + `FakeApi`), `app` je Hilt, AppAuth a Compose. Přihlášení vyžaduje v PocketID povolený redirect `cz.remio.android:/oauth`.
 - Staví se podle skillu claude-android-ninja (https://github.com/Drjacky/claude-android-ninja, D-047). Rozhodnutí remio mají přednost před skillem. Po změně modulů, DI, navigace, Room schématu nebo verzí AGP/Kotlin/KSP: `./gradlew help` a `:app:assembleDebug`.
 
@@ -46,7 +46,7 @@ Vše běží v dockeru, lokální Node ani pnpm není potřeba.
 - Sync a opakování (recurrence) jsou netriviální logika, každá změna musí mít test.
 
 ## Nedělat
-- Nevytvářet tag `v*` ani nespouštět release build bez výslovného souhlasu majitele (D-044).
+- Nevytvářet tag `v*`, `server-v*` ani `android-v*` ani nespouštět release build bez výslovného souhlasu majitele (D-044).
 - GitHub Actions přidávat jen připnuté na celý commit SHA, nepoužívat `pull_request_target` s kódem z PR, nedávat do workflow širší oprávnění než nutné (D-045).
 - Nezvyšovat major verzi Node v Dockerfile bez úpravy instalace pnpm (`node:26` nemá corepack).
 - Neukládat tajemství do repa (použij `.env`, který je v `.gitignore`). Patří sem klíče APNs/FCM a OIDC secret.

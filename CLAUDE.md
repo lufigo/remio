@@ -88,7 +88,7 @@
 - D-048 – Android: AppAuth přihlášení, přesné alarmy
 - D-049 – Android: distribuce přes Google Play
 - D-050 – Android: úkoly v kalendáři zařízení s úpravami zpět
-- D-051 – Jedno vydání (tag `v*`) pro server a všechny klienty
+- D-051 – Jeden release workflow: tag `v*` vydá vše, `server-v*` jen server, `android-v*` jen Android
 
 ## Údržba dokumentace
 

@@ -1,16 +1,18 @@
-# One release for everything (D-044, D-051): a version tag vX.Y.Z tests the server and the Android app, waits for the
-# owner's single approval, then builds the server image (ghcr.io, amd64 + arm64) and the signed Android APK and AAB,
-# and attaches the Android files to one GitHub Release. Tags are created only after the owner agrees.
+# One release workflow (D-044, D-051). A tag vX.Y.Z releases everything: it tests the server and the Android app, waits
+# for the owner's single approval, then builds the server image (ghcr.io, amd64 + arm64) and the signed Android APK and
+# AAB, and attaches the Android files to one GitHub Release. server-vX.Y.Z releases only the server, android-vX.Y.Z only
+# the app, for a change that does not touch the other. Tags are created only after the owner agrees.
 # Apple (Mac, iPad, iPhone) and Windows jobs join here later: each builds its file as an artifact, `publish` attaches it.
 name: release
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*", "server-v*", "android-v*"]
 permissions:
   contents: read
 
 jobs:
   test:
+    if: ${{ !startsWith(github.ref_name, 'android-') }} # no server tests for an Android-only tag
     runs-on: ubuntu-24.04
     services:
       postgres:
@@ -33,6 +35,7 @@ jobs:
 
   # One approval for the whole release: the owner approves this job, the build and merge jobs follow (D-044).
   test-android:
+    if: ${{ !startsWith(github.ref_name, 'server-') }}
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -47,6 +50,7 @@ jobs:
 
   gate:
     needs: [test, test-android]
+    if: ${{ !failure() && !cancelled() }} # one of the test jobs is skipped for a single-part tag
     runs-on: ubuntu-24.04
     environment: release # requires the owner's approval (Settings > Environments)
     steps:
@@ -54,12 +58,13 @@ jobs:
         env:
           REF: ${{ github.ref_name }}
         run: |
-          [[ "$REF" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "bad tag: $REF"; exit 1; }
+          [[ "$REF" =~ ^((android|server)-)?v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "bad tag: $REF"; exit 1; }
           echo "release approved for $REF"
 
   # Each architecture builds natively (free arm64 runners for public repos) and pushes by digest, the merge job tags them.
   build:
     needs: gate
+    if: ${{ !startsWith(github.ref_name, 'android-') }}
     permissions:
       contents: read
       packages: write
@@ -115,13 +120,18 @@ jobs:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - name: Version without the server- prefix
+        id: ver
+        env:
+          TAG: ${{ github.ref_name }}
+        run: echo "v=${TAG#server-}" >> "$GITHUB_OUTPUT"
       - id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{version}},value=${{ steps.ver.outputs.v }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ steps.ver.outputs.v }}
             type=raw,value=latest
       - name: One tag, both architectures
         working-directory: ${{ runner.temp }}/digests
@@ -134,6 +144,7 @@ jobs:
   # Signed APK and AAB. The AAB is uploaded to Google Play by hand (D-049).
   android:
     needs: [test, test-android] # not after the gate: both wait for the owner at the same time and one click approves them
+    if: ${{ !failure() && !cancelled() && !startsWith(github.ref_name, 'server-') }}
     runs-on: ubuntu-24.04
     environment: release # holds the signing secrets, so the owner's approval guards them
     defaults:
@@ -146,9 +157,9 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          [[ "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || { echo "bad tag: $TAG"; exit 1; }
-          echo "name=${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}" >> "$GITHUB_OUTPUT"
-          echo "code=$(( BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3] ))" >> "$GITHUB_OUTPUT"
+          [[ "$TAG" =~ ^(android-)?v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || { echo "bad tag: $TAG"; exit 1; }
+          echo "name=${BASH_REMATCH[2]}.${BASH_REMATCH[3]}.${BASH_REMATCH[4]}" >> "$GITHUB_OUTPUT"
+          echo "code=$(( BASH_REMATCH[2] * 10000 + BASH_REMATCH[3] * 100 + BASH_REMATCH[4] ))" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: "17", cache: gradle }
       - name: Decode the keystore
@@ -186,12 +197,14 @@ jobs:
   # One GitHub Release with the files of every platform. If one platform fails, re-run the failed jobs: this job then follows.
   publish:
     needs: [merge, android]
+    if: ${{ !failure() && !cancelled() }} # `merge` is skipped for an Android-only tag
     runs-on: ubuntu-24.04
     permissions:
       contents: write # only this job creates the release
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ !startsWith(github.ref_name, 'server-') }} # a server-only release has no files
         with:
           path: ${{ runner.temp }}/files
           pattern: files-*
@@ -201,7 +214,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          cd "$RUNNER_TEMP/files" && sha256sum * > SHA256SUMS
-          cd "$GITHUB_WORKSPACE"
-          gh release create "$TAG" "$RUNNER_TEMP"/files/* --title "remio ${TAG#v}" --verify-tag --generate-notes \
-            --notes "Server: \`docker pull ghcr.io/${{ github.repository }}:${TAG#v}\`. Android: the APK installs directly, the AAB is for Google Play."
+          image="ghcr.io/${{ github.repository }}"
+          case "$TAG" in
+            server-v*)
+              gh release create "$TAG" --title "remio server ${TAG#server-v}" --verify-tag --generate-notes \
+                --notes "Server only: \`docker pull $image:${TAG#server-v}\`. The apps are unchanged." ;;
+            android-v*)
+              (cd "$RUNNER_TEMP/files" && sha256sum * > SHA256SUMS)
+              gh release create "$TAG" "$RUNNER_TEMP"/files/* --title "remio Android ${TAG#android-v}" --verify-tag --generate-notes \
+                --notes "Android only: the APK installs directly, the AAB is for Google Play. The server is unchanged." ;;
+            *)
+              (cd "$RUNNER_TEMP/files" && sha256sum * > SHA256SUMS)
+              gh release create "$TAG" "$RUNNER_TEMP"/files/* --title "remio ${TAG#v}" --verify-tag --generate-notes \
+                --notes "Server: \`docker pull $image:${TAG#v}\`. Android: the APK installs directly, the AAB is for Google Play." ;;
+          esac
