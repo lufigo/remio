@@ -82,7 +82,7 @@ Podrobný návrh tabulek je v [DATA-MODEL.md](DATA-MODEL.md), protokol syncu v [
 - Import z Apple Reminders (aspoň jednorázový EventKit/CSV).
 
 ## Vydání a nasazení (D-044, D-045)
-- Vydání jede z tagu `v*` ve workflow `.github/workflows/image.yml`: testy, schválení majitelem v environmentu `release`, nativní build `linux/amd64` a `linux/arm64`, spojení do jednoho tagu v `ghcr.io/lufigo/remio` (`X.Y.Z`, `X.Y`, `latest`).
+- Vydání jede z tagu `v*` ve workflow `.github/workflows/release.yml` (D-051): testy serveru a Androidu, schválení majitelem v environmentu `release`, nativní build `linux/amd64` a `linux/arm64` spojený do jednoho tagu v `ghcr.io/lufigo/remio` (`X.Y.Z`, `X.Y`, `latest`), podepsané APK a AAB a jeden GitHub Release se soubory všech platforem.
 - Server se nasazuje `docker compose pull && up -d` (verzi lze připnout `REMIO_TAG`), TLS řeší reverzní proxy mimo stack. Postup a zálohy v [OPERATIONS.md](OPERATIONS.md).
 
 ## Chování klientů sjednocené s webem

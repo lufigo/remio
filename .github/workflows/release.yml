@@ -1,0 +1,207 @@
+# One release for everything (D-044, D-051): a version tag vX.Y.Z tests the server and the Android app, waits for the
+# owner's single approval, then builds the server image (ghcr.io, amd64 + arm64) and the signed Android APK and AAB,
+# and attaches the Android files to one GitHub Release. Tags are created only after the owner agrees.
+# Apple (Mac, iPad, iPhone) and Windows jobs join here later: each builds its file as an artifact, `publish` attaches it.
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: remio, POSTGRES_PASSWORD: ci, POSTGRES_DB: remio_test }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U remio" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://remio:ci@localhost:5432/remio_test
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: corepack enable
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -r typecheck
+      - run: pnpm --filter @remio/web check
+      - run: pnpm -r test
+
+  # One approval for the whole release: the owner approves this job, the build and merge jobs follow (D-044).
+  test-android:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: remio-android
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Check the Gradle wrapper jar against the committed checksum
+        run: sha256sum -c gradle/wrapper/gradle-wrapper.jar.sha256
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: "17", cache: gradle }
+      - run: ./gradlew :core:testDebugUnitTest :app:testDebugUnitTest :app:lintDebug --no-daemon
+
+  gate:
+    needs: [test, test-android]
+    runs-on: ubuntu-24.04
+    environment: release # requires the owner's approval (Settings > Environments)
+    steps:
+      - name: Only plain versions
+        env:
+          REF: ${{ github.ref_name }}
+        run: |
+          [[ "$REF" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "bad tag: $REF"; exit 1; }
+          echo "release approved for $REF"
+
+  # Each architecture builds natively (free arm64 runners for public repos) and pushes by digest, the merge job tags them.
+  build:
+    needs: gate
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { platform: linux/amd64, runner: ubuntu-24.04, pair: linux-amd64 }
+          - { platform: linux/arm64, runner: ubuntu-24.04-arm, pair: linux-arm64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository }}
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: false
+          outputs: type=image,name=ghcr.io/${{ github.repository }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=${{ matrix.pair }}
+          cache-to: type=gha,scope=${{ matrix.pair }},mode=max
+      - run: |
+          mkdir -p "${{ runner.temp }}/digests"
+          digest="${{ steps.build.outputs.digest }}"
+          touch "${{ runner.temp }}/digests/${digest#sha256:}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digests-${{ matrix.pair }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  merge:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digests-*
+          merge-multiple: true
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest
+      - name: One tag, both architectures
+        working-directory: ${{ runner.temp }}/digests
+        run: |
+          # shellcheck disable=SC2046 # the tag and digest lists must split into separate arguments
+          docker buildx imagetools create $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
+            $(printf 'ghcr.io/${{ github.repository }}@sha256:%s ' *)
+      - run: docker buildx imagetools inspect ghcr.io/${{ github.repository }}:${{ steps.meta.outputs.version }}
+
+  # Signed APK and AAB. The AAB is uploaded to Google Play by hand (D-049).
+  android:
+    needs: [test, test-android] # not after the gate: both wait for the owner at the same time and one click approves them
+    runs-on: ubuntu-24.04
+    environment: release # holds the signing secrets, so the owner's approval guards them
+    defaults:
+      run:
+        working-directory: remio-android
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Version from the tag
+        id: v
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          [[ "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || { echo "bad tag: $TAG"; exit 1; }
+          echo "name=${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}" >> "$GITHUB_OUTPUT"
+          echo "code=$(( BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3] ))" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: "17", cache: gradle }
+      - name: Decode the keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          umask 077
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/remio.jks"
+          echo "REMIO_KEYSTORE_FILE=$RUNNER_TEMP/remio.jks" >> "$GITHUB_ENV"
+      - name: Write google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
+        run: |
+          umask 077
+          printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+      - name: Build the signed APK and AAB
+        env:
+          REMIO_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          REMIO_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          REMIO_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew :app:assembleRelease :app:bundleRelease -PversionName=${{ steps.v.outputs.name }} -PversionCode=${{ steps.v.outputs.code }} --no-daemon
+      - name: Collect the files
+        run: |
+          mkdir -p "$RUNNER_TEMP/dist"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/dist/remio-${{ steps.v.outputs.name }}.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/dist/remio-${{ steps.v.outputs.name }}.aab"
+          rm -f "$RUNNER_TEMP/remio.jks" app/google-services.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: files-android
+          path: ${{ runner.temp }}/dist/*
+          if-no-files-found: error
+          retention-days: 1
+
+  # One GitHub Release with the files of every platform. If one platform fails, re-run the failed jobs: this job then follows.
+  publish:
+    needs: [merge, android]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # only this job creates the release
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/files
+          pattern: files-*
+          merge-multiple: true
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd "$RUNNER_TEMP/files" && sha256sum * > SHA256SUMS
+          cd "$GITHUB_WORKSPACE"
+          gh release create "$TAG" "$RUNNER_TEMP"/files/* --title "remio ${TAG#v}" --verify-tag --generate-notes \
+            --notes "Server: \`docker pull ghcr.io/${{ github.repository }}:${TAG#v}\`. Android: the APK installs directly, the AAB is for Google Play."

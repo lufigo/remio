@@ -15,14 +15,15 @@ Klient v `remio-android/` (D-047 až D-049): `core` (sync, síť, Room, logika s
 - Zapnutí je v Nastavení, vypnutí odstraní kalendáře ze zařízení, úkoly zůstanou.
 - Neověřeno na zařízení, jen sestavením, lintem a testy převodu.
 
-## Vydání (návrh, čeká na souhlas majitele)
-Workflow `.github/workflows/android.yml` běží jen na tag `android-vX.Y.Z` (server má vlastní tag `v*`). Postup stejný jako u serveru (D-044): testy, schválení v environmentu `release`, podepsaný build, GitHub Release s `remio-X.Y.Z.apk`, `remio-X.Y.Z.aab` a `SHA256SUMS`. AAB se do Google Play nahrává ručně v Play Console (D-049).
+## Vydání (čeká na souhlas majitele)
+Android se vydává společně se serverem jedním tagem `vX.Y.Z` ve workflow `.github/workflows/release.yml` (D-051): testy serveru a Androidu, jedno schválení v environmentu `release`, pak paralelně image serveru a podepsané APK a AAB, nakonec jeden GitHub Release s `remio-X.Y.Z.apk`, `remio-X.Y.Z.aab` a `SHA256SUMS`. AAB se do Google Play nahrává ručně v Play Console (D-049).
 
 - **Tag nikdy nevytvářej bez výslovného souhlasu majitele.**
 - `versionName` je z tagu, `versionCode` je `X*10000 + Y*100 + Z`, takže roste s verzí.
 - **Podpisový klíč** (D-049, vlastní klíč pro Play App Signing): vytvoří majitel, nikdy ne v repu. Příklad: `keytool -genkeypair -v -keystore remio.jks -alias remio -keyalg RSA -keysize 4096 -validity 10000`. Zálohuj ho mimo repo, ztráta klíče znamená novou aplikaci v Play.
-- **Secrets v environmentu `release`** (Settings, Environments): `ANDROID_KEYSTORE_BASE64` (`base64 -i remio.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
-- Ruleset `Release tags` pokrývá jen `v*`, je potřeba ho rozšířit i na `android-v*` (jen v UI GitHubu).
+- **Environment `release`** (Settings, Environments): schvalovatel je majitel, v „Deployment branches and tags“ jen tag `v*`. `gate` i job `android` čekají na schválení současně, takže se schvaluje jedním kliknutím. Secrets patří do `release`: `ANDROID_KEYSTORE_BASE64` (`base64 -i remio.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` a `ANDROID_GOOGLE_SERVICES_JSON` (celý obsah `google-services.json`).
+- Ruleset `Release tags` pokrývá `v*`, nic dalšího není potřeba (tag `android-v*` už neexistuje).
+- Selže-li jedna platforma, v Actions „Re-run failed jobs“: publikace Release pak naváže.
 - Bez klíče v prostředí (`REMIO_KEYSTORE_FILE`) se vytvoří nepodepsaný build, vhodný pro kontrolu.
 
 ## Zkoušení v emulátoru
