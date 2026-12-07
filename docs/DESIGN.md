@@ -28,6 +28,8 @@ flowchart LR
 | android | Android klient (`remio-android/`, D-047) | Kotlin, Compose, Room, Retrofit/OkHttp, Hilt, WorkManager, FCM |
 | api | OpenAPI spec a generované klienty | OpenAPI |
 
+**Android: rozložení podle šířky okna** (D-053, `ui/Layout.kt`): pod 600 dp telefon se spodní lištou (i vnější displej skládacího telefonu); 600–839 dp boční lišta a seznam, detail jako panel zprava; 840–1099 dp boční lišta, seznam a detail; od 1100 dp navíc stálý sloupec seznamů. V rozloženích s lištou jsou „Nový úkol“ a hledání jen v liště, pod 1100 dp se seznamy vysouvají z lišty.
+
 ## Datový model (první náčrt)
 Podrobný návrh tabulek je v [DATA-MODEL.md](DATA-MODEL.md), protokol syncu v [SYNC.md](SYNC.md).
 

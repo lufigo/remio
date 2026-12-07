@@ -3,7 +3,7 @@
 Pravidla pro AI agenty i lidi pracující v tomto repozitáři. Stav projektu je v `CLAUDE.md`, účel v `docs/PROJECT.md`, architektura v `docs/DESIGN.md`.
 
 ## Přehled
-remio – aplikace na úkoly a připomínky ve stylu Apple Reminders. Server (API + administrace) v TypeScriptu, offline-first nativní klienty (Swift, Kotlin). Server a web jsou hotové a nasazené, nativní klienty zatím nezačaly.
+remio – aplikace na úkoly a připomínky ve stylu Apple Reminders. Server (API + administrace) v TypeScriptu, offline-first nativní klienty (Swift, Kotlin). Server a web jsou hotové a nasazené, Android klient je funkční, Apple, Windows a Linux zatím nezačaly.
 
 ## Struktura repa (monorepo)
 ```

@@ -7,59 +7,40 @@
 ## Stav projektu
 
 **Aktualizováno:** 2026-12-07
-**Fáze:** Server (etapy 1 až 7) a web hotové a nasazené na weby-de, vydání image na ghcr.io rozběhnuté
-**Cíl fáze:** Dokončit vydání a ověřit server naostro (push APNs a FCM, obnova ze zálohy), pak Android, Mac a iPad.
+**Fáze:** Server a web nasazené, Android klient funguje (včetně skládacího telefonu), zatím bez veřejného vydání
+**Cíl fáze:** Ověřit Android na skutečných zařízeních, opravit nastavení vydání na GitHubu a vydat první verzi, pak Apple klienty.
 
 ### Rozpracováno
-- [ ] Vydání `v0.1.1` je hotové (2026-11-29): image `ghcr.io/lufigo/remio` je veřejný a má `linux/amd64` i `linux/arm64`, tagy `0.1.1`, `0.1` a `latest` (`0.1.0` je jen amd64). Zbývá přepnout weby-de na `docker compose pull`.
+- [ ] GitHub, jen v UI (zjištěno 2026-12-07): ruleset `Release tags` má `v-*` místo `v*`, takže tagy `vX.Y.Z` nejsou chráněné; v environmentu `release` je `v*` zapsané jako větev, ne jako tag, takže vydání tagem `v…` neprojde.
+- [ ] Ověření na zařízení: push FCM, připomínky a naléhavý alarm, kalendář, skládací rozložení na Z Fold (tmavý režim, plynulost).
+- [ ] Ověření serveru naostro: push APNs a FCM, zkušební obnova ze zálohy, „Zkušební prohlídka webu“ v `docs/OPERATIONS.md`, SSE přes NPM.
 - [ ] Organizace `lufigo` (jen UI): 2FA, rozpočet 0 $ pro Actions a Packages, seznam povolených akcí (GitHub a `docker/*`).
-- [ ] Ověření naostro: push APNs a FCM, zkušební obnova ze zálohy, „Zkušební prohlídka webu“ v `docs/OPERATIONS.md`, SSE přes NPM.
 
 ### Další kroky
-1. Na weby-de přejít z buildu ze zdrojáků na `docker compose pull && up -d` z ghcr.io (D-044, `docs/OPERATIONS.md`).
-2. Ověřit server naostro: push klíče APNs a FCM, nativní redirect PocketID, zkušební obnova ze zálohy.
-3. Design artefakt: Android má i oprávnění, chyby přihlášení, přílohy, členské menu, prázdné stavy, značky, chytré zadání, podúkoly, English a tablet/foldable; web a administrace mají ikony Tabler. Zbývá iPhone varianta Apple a ověřit nové obrazovky vizuálně.
-4. Pak Android, Mac a iPad (D-019), později Windows a Linux (D-052, technologie se rozhodne před zahájením), Apple UI tablet-first (D-040). Před nimi rozhodnout lokální DB klientů a knihovny HLC, UUIDv7 a fractional index pro Swift a Kotlin. Parser chytrého zadání (`web/src/lib/smart.ts`) a formát `repeat_rule` jsou vzor.
+1. První vydání z `release.yml` (D-051, ještě nikdy neběžel). Tag jen po výslovném souhlasu majitele.
+2. Na weby-de přejít z buildu ze zdrojáků na `docker compose pull && up -d` z ghcr.io (D-044), pokud se tak ještě nestalo (?).
+3. Dependabot upozornění č. 2 (`minimatch`, nízká závažnost).
+4. Apple klienty (iPad, iPhone, Mac; D-019, D-040), předtím rozhodnout lokální DB a knihovny HLC, UUIDv7 a fractional index pro Swift. Později Windows a Linux (D-052).
 5. Rozhodnout otevřené: politika přijímání nových uživatelů, výchozí seznam při rychlém zadání, server push pro floating time, rotace podpisového klíče tokenů.
-6. Volitelně web: gesta na mobilu (tažení panelu, podržení řádku pro menu), testy komponent nebo e2e, PNG ikona pro iOS (`apple-touch-icon`), přechod na novější Node (image `node:26` nemá corepack).
+6. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
 
 ### Poslední milníky
-- 2026-12-07 – Android: rozložení pro skládací telefon (D-053): uvnitř na šířku seznam a detail, na výšku detail jako panel zprava, seznamy se vysouvají z lišty, venku jako telefon; ověřeno na emulátoru, desky v designovém artefaktu
-- 2026-12-01 – Dokumentace: záměr udělat i klienty pro Windows a Linux (D-052, technologie otevřená), README a popis repa jako multiplatformní projekt v aktivním vývoji
-- 2026-11-30 – Vydání: jediný workflow `release.yml` místo `image.yml` a `android.yml` (D-051): jedno schválení, server i podepsaný Android do jednoho GitHub Release, podpisové secrets v environmentu `release` (schvalují se spolu s `gate` jedním kliknutím); opraven chybný zápis `google-services.json` v Android workflow. Necommitnuto, zatím nespuštěno (tag čeká na souhlas)
-- 2026-11-30 – Android: push přes FCM (projekt Firebase `remio-f5567`): registrace tokenu na serveru, tichý push spustí sync, kanál pro přiřazené úkoly; `google-services.json` mimo repo, pro release secret `ANDROID_GOOGLE_SERVICES_JSON`. Na serveru musí složka `/opt/remio/secrets` patřit uid 1000 (`node`), jinak server nepřečte `fcm.json` a padá. Push zatím neověřen na zařízení
-- 2026-11-30 – Android: animace (přechody obrazovek, vkládání a mazání řádků, splnění úkolu, počty, spodní lišta), predictive back jako v systémovém nastavení (zmenšení do zaoblené karty s náhledem předchozí obrazovky), oprava přihlášení (AppCompat téma přijímače, bez `nonce`); tokeny pohybu v `ui/Motion.kt`. Ověřeno jen buildem, testy a lintem, pohyb na zařízení posuzuje majitel
-- 2026-11-30 – Android: vzhled předělán podle návrhu (necommitnuto): tokeny z m3.css, světlé i tmavé schéma, domů s dlaždicemi, úkoly se skupinami a filtry, detail, nastavení, hledání, rychlé zadání; dynamické barvy ve výchozím stavu vypnuté. Ověřeno na emulátoru proti vykresleným deskám návrhu (Domů, Dnes, Detail, Nastavení, tmavý režim); testy a lint čisté, debug hook odstraněn
-- 2026-11-30 – Android: první běh na emulátoru po `-wipe-data`: aplikace běží, proti mocku projde výměna kódu, sync, seznamy, ikony Tabler, detail. Opraveno: nečitelný text v tmavém režimu (chybějící Surface), zdvojený záhlaví (systémový ActionBar), nevzhledná ikona (nová adaptivní). Přidán záznam posledního pádu. Pád po PocketID nereprodukován (nešlo se přihlásit), čeká na stopu z telefonu
-- 2026-11-29 – Android etapa 12 (necommitnuto): výběr ikony seznamu z celé sady Tabler (5 525 ikon z balíčku `@tabler/icons` 3.54.0, vykreslení z cest SVG, filtr podle názvu a štítků) a doplnění designového artefaktu (Nastavení s kalendářem a značkami, kalendář zařízení, výběr předběžné připomínky); `TablerIndex` s testem (core 60)
-- 2026-11-29 – Android etapa 11 (necommitnuto): editor opakování v detailu úkolu (denně až ročně, interval, dny v týdnu, od splnění, konec datem nebo počtem) a předběžná připomínka; pravidlo staví `buildRule` s testem (core 58). Bez vizuální kontroly
-- 2026-11-29 – Android etapa 10 (necommitnuto): nezávislý audit kódu bez zařízení a opravy 13 nálezů: nekonečná smyčka kalendáře, nezrušitelné opakování naléhavého alarmu, práce v čerstvě spuštěném procesu před načtením relace, odhlášení při 429 z refresh, alarmy a události po odhlášení, výjimky v kalendáři opakování, zásah akcí notifikace do termínu, hodiny HLC v budoucnosti, zaseknutý stav sync, dávkový zápis stránky, alarmy smazaného seznamu; +12 testů (core 57)
-- 2026-11-29 – Android etapa 9 (necommitnuto): synchronizace na pozadí (WorkManager po 15 min) jako náhrada za FCM a správa značek (přejmenování, barva, smazání s Vrátit); worker bez testu a bez ověření na zařízení
-- 2026-11-29 – Android etapa 8 (necommitnuto): úkoly v kalendáři zařízení (D-050), kalendář na seznam, úpravy z kalendáře zpět do úkolu, nová událost jako úkol, převod opakování (RRULE) s testy; poskytovatel kalendáře neověřen na zařízení
-- 2026-11-29 – Android etapa 7 (necommitnuto): příprava vydání, podpisová konfigurace z prostředí, release build (APK a AAB) ověřen i s testovacím klíčem, workflow `android.yml` na tag `android-v*` (SHA piny, schválení v `release`, secrets s klíčem), `docs/ANDROID.md`. Tag nevytvořen, secrets a ruleset na `android-v*` musí doplnit majitel v UI
-- 2026-11-29 – Android etapa 6 (necommitnuto): živý sync přes SSE na popředí (test s MockWebServer), obrazovka Hledat (bez diakritiky, poznámky, značky), Nastavení (dynamické barvy, čas celodenních připomínek se posílá i na server, účet, verze), úprava seznamu (název, barva), spodní lišta na telefonu a navigační rail na tabletu; 45 testů `core`, 5 `app`. Bez ověření na zařízení. Chybí ikona seznamu (celá sada Tabler), FCM a podepsané vydání
-- 2026-11-29 – Android etapa 5 (necommitnuto): adaptivní layout podle šířky okna: telefon beze změny, od 600 dp sidebar a seznam nebo detail, od 840 dp sidebar, seznam a detail vedle sebe; navigace nahrazuje pohled a úkol místo skládání, přehledy a sdílení překrývají panely; 4 testy navigace. Bez vizuální kontroly (emulátor nešel použít), chybí navigační rail, protože Hledat a Nastavení ještě nejsou
-- 2026-11-29 – Android etapa 4 (necommitnuto): chytré zadání (port `smart.ts`, 8 testů z webu), značky (v řádku, detail, pohled podle značky), přílohy (výběr souboru, nahrání po syncu i offline, stažení na vyžádání), koš s obnovou a starší vyřízené z archivu; 42 testů v `core`. Bez ověření na zařízení
-- 2026-11-29 – Android etapa 3 (necommitnuto): sdílení seznamů (členové, pozvání hledáním uživatelů, odebrání), Opustit seznam s potvrzením, řešitel úkolu, podtitulek „Sdíleno s“ a avatar řešitele; API členů a test členství. Bez ověření na zařízení
-- 2026-11-29 – Android etapa 2 (necommitnuto): lokální připomínky přes AlarmManager (přesné, floating time, předběžné), kanály, akce Splnit a Odložit, naléhavý alarm na celou obrazovku s opakováním po 2 min, přeplánování po změně dat, restartu a změně pásma, průvodce oprávněními a diagnostika; 7 testů plánovače. Bez FCM (chybí projekt Firebase) a bez ověření na zařízení
-- 2026-11-29 – Android etapa 1 (rozpracováno, necommitnuto): `remio-android/` s `core` (HLC, UUIDv7, fractional index, merge, opakování, Room, sync push/pull, 30 testů) a `app` (přihlášení AppAuth, seznamy, úkoly, detail, koš s Vrátit). Sestaví se a testy projdou, na zařízení neověřeno (emulátor Android 17 nešel spustit aplikaci)
-- 2026-11-29 – Android: rozhodnutí D-047 až D-049 (Room, Retrofit, Hilt, minSdk 31, Play + APK s vlastním klíčem, skill claude-android-ninja); design artefakt doplněn o 18 Android obrazovek, tablet a foldable, web a admin převedeny na ikony Tabler
-- 2026-11-29 – Design artefakt dorovnán na web pro Android a iPad: menu úkolu a seznamu (dlouhé podržení), smazání s Vrátit bez potvrzení, výběr ikony s filtrem, starší vyřízené na vyžádání jen ke čtení, koš bez ručního vysypání, chip Všechny značky, ikony Tabler v 25 obrazovkách; 8 nových obrazovek
-- 2026-11-29 – Release na ghcr.io (D-044, D-045): workflow na tag `v*` (testy, schválení v environmentu `release`, nativní build amd64 a arm64 a spojení do jednoho tagu), zabezpečení repa (omezené Actions, SHA piny, rulesety, secret scanning, Dependabot), override esbuildu, tagy `v0.1.0` a `v0.1.1`
-- 2026-11-29 – Web nasazen na weby-de za NPM, přihlášení přes PocketID funguje: přepis podle designu, Tabler ikony a výběr ikon (D-046), pravý klik menu, animace a Vrátit místo potvrzování, průchod podle Apple principů, písmo i rozestupy v rem, favicona, archiv starších vyřízených (`GET /archive`), chytré zadání (D-043), panel sdílení; server 91 testů, web 50
+- 2026-12-07 – Android 0.1.2: skládací telefon (D-053), ověřeno na emulátoru, 7 desek v designovém artefaktu
+- 2026-12-01 – Jeden release workflow s tagy `v*`, `server-v*`, `android-v*` (D-051), klienty pro Windows a Linux v plánu (D-052), README
+- 2026-11-30 – Android: přihlášení přes PocketID a sync na telefonu, vzhled podle návrhu, animace a predictive back, push FCM
 
 ### Důležité věci
-- Rozsah v1 je velký (sdílení, přiřazování, widgety, share extension). Při plánování rozdělit na etapy.
-- iOS má limit 64 lokálních notifikací, klient plánuje jen okno nejbližších (server push jako záloha).
-- Repo `lufigo/remio` je veřejné a patří organizaci. Lokálně se testy a build pouští v dockeru, na GitHubu jen release workflow na tag `v*` (D-044). **Tag nikdy nevytvářej bez výslovného souhlasu majitele**, schválení buildu dělá majitel sám.
-- Zabezpečení repa (D-045): Actions jen vybrané akce se SHA pinem, token `read`, rulesety na tagy `v*` a `main`, secret scanning, Dependabot (akce a Docker; major Node ručně, `node:26` nemá corepack). Nové akce přidávej připnuté na celý commit SHA. `pnpm-workspace.yaml` obsahuje override `esbuild@<0.25.0`.
-- Nasazení: ssh `weby-de`, `/opt/remio`, server na `10.10.10.163:8092`, TLS řeší NPM na jiném stroji (`TRUST_PROXY=true`), veřejná adresa `https://remio.bitori.cz`, OIDC přes PocketID. Tajemství jen v `/opt/remio/.env` a `/opt/remio/secrets`, nikdy v repu.
-- Ikony jsou jen z Tabler Icons (D-046), žádné emoji. Písmo a rozestupy jsou v `rem`. Smazání úkolu a seznamu jde do koše a ukáže hlášku Vrátit, bez potvrzení.
+- Repo `lufigo/remio` je veřejné a patří organizaci. Testy a build serveru se lokálně pouští v dockeru, na GitHubu běží jen release workflow. **Tag nikdy nevytvářej bez výslovného souhlasu majitele**, schválení buildu dělá majitel sám.
+- Zabezpečení repa (D-045): Actions jen vybrané akce se SHA pinem, token `read`, rulesety na tagy a `main`, secret scanning, Dependabot. `pnpm-workspace.yaml` obsahuje override `esbuild@<0.25.0`.
+- Nasazení: ssh `weby-de`, `/opt/remio`, `https://remio.bitori.cz` za NPM (`TRUST_PROXY=true`), OIDC přes PocketID. Tajemství jen v `/opt/remio/.env` a `/opt/remio/secrets`; složka `secrets` musí patřit uid 1000, jinak server padá.
+- `google-services.json` a podpisový keystore nikdy v repu ani v chatu.
+- Ikony jen z Tabler Icons (D-046), žádné emoji. Smazání úkolu a seznamu jde do koše s hláškou Vrátit, bez potvrzení.
 - Rizika: spolehlivost připomínek (iOS 64 slotů, tichý push, Android baterie), sync ve třech jazycích (sdílené testovací vektory), auto-založení účtů z PocketID a první přihlášený jako admin.
-- Import z Apple Reminders zatím mimo plán (rozhodnout později). Ruční vysypání koše před 30 dny záměrně chybí (kolidovalo by s D-015).
-- Design je v artefaktu [remio – návrh](https://claude.ai/artifact/G7u6CY93djfNkSDHm5bFKc) (stránky Android, Web a iPad, soubory v scratchpadu session, nejsou v repu) je dorovnaný na web v Androidu a iPadu (2026-11-29), webové a administrační obrazovky v něm mají ještě staré ikony. Chování pro nativní klienty je v `docs/DESIGN.md`. Soubor `design/index.html` je jen původní prototyp webu.
+- iOS má limit 64 lokálních notifikací, klient plánuje jen okno nejbližších.
+- Import z Apple Reminders zatím mimo plán. Ruční vysypání koše před 30 dny záměrně chybí (D-015).
+- Design: artefakt [remio – návrh](https://claude.ai/artifact/G7u6CY93djfNkSDHm5bFKc) (Android, Web, iPad), není v repu. Zbývá iPhone varianta Apple. Chování pro nativní klienty je v `docs/DESIGN.md`.
 - Nepotvrzené návrhy v SERVER.md: access token 15 min a otáčený refresh token, členové do seznamu bez potvrzení, web přes cookie.
-- Místní účty a registrace přijdou později, tlačítko v administraci je zatím vypnuté se štítkem Brzy.
+- Místní účty a registrace přijdou později, tlačítko v administraci je vypnuté se štítkem Brzy.
 
 ### Klíčová platná rozhodnutí
 - D-001 – Offline-first klienty

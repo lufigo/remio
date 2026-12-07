@@ -21,13 +21,14 @@ Workflow `.github/workflows/release.yml` (D-051) má tři tagy. `vX.Y.Z` vydá s
 - **Tag nikdy nevytvářej bez výslovného souhlasu majitele.**
 - `versionName` je z tagu, `versionCode` je `X*10000 + Y*100 + Z`, takže roste s verzí.
 - **Podpisový klíč** (D-049, vlastní klíč pro Play App Signing): vytvoří majitel, nikdy ne v repu. Příklad: `keytool -genkeypair -v -keystore remio.jks -alias remio -keyalg RSA -keysize 4096 -validity 10000`. Zálohuj ho mimo repo, ztráta klíče znamená novou aplikaci v Play.
-- **Environment `release`** (Settings, Environments): schvalovatel je majitel, v „Deployment branches and tags“ jen tag `v*`. `gate` i job `android` čekají na schválení současně, takže se schvaluje jedním kliknutím. Secrets patří do `release`: `ANDROID_KEYSTORE_BASE64` (`base64 -i remio.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` a `ANDROID_GOOGLE_SERVICES_JSON` (celý obsah `google-services.json`).
+- **Environment `release`** (Settings, Environments): schvalovatel je majitel, v „Deployment branches and tags“ jen tagy `v*`, `server-v*` a `android-v*` (všechny typu Tag, ne Branch). `gate` i job `android` čekají na schválení současně, takže se schvaluje jedním kliknutím. Secrets patří do `release`: `ANDROID_KEYSTORE_BASE64` (`base64 -i remio.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` a `ANDROID_GOOGLE_SERVICES_JSON` (celý obsah `google-services.json`).
 - Ruleset `Release tags` musí pokrývat `v*`, `android-v*` i `server-v*` (jen v UI GitHubu).
 - Selže-li jedna platforma, v Actions „Re-run failed jobs“: publikace Release pak naváže.
 - Bez klíče v prostředí (`REMIO_KEYSTORE_FILE`) se vytvoří nepodepsaný build, vhodný pro kontrolu.
 
 ## Zkoušení v emulátoru
 - Emulátor `Medium_Phone_API_37.0` (Android 17, arm64) se mi podařilo spustit až po `emulator -avd Medium_Phone_API_37.0 -wipe-data -gpu swiftshader_indirect`. Starý stav emulátoru neuměl spouštět žádné aplikace (`am start` vracel „Activity class does not exist“).
+- Když zůstane uživatel `RUNNING_LOCKED` (`adb shell am get-started-user-state 0`), nejde aplikaci spustit. Bez mazání vlastního emulátoru pomůže kopie `config.ini` a `.ini` do dočasné složky a spuštění s `ANDROID_AVD_HOME`. Rozměry Foldu: `adb shell wm density 320` a `wm size 1860x1300` (na šířku) nebo `1300x1860` (na výšku), po zkoušce `reset`.
 - Při zátěži hostitele (Gradle, kompilace) má emulátor CPU pressure kolem 100 % a aplikace dostane ANR „isn't responding“, to není chyba aplikace. Před testem nechat doběhnout buildy.
 - Přihlášení přes PocketID v emulátoru nejde projít bez přihlašovacích údajů. Zbytek (login výměna kódu, sync, seznamy, detail) se ověřil proti `tools/mock-server.mjs` s dočasným hákem, který není v repu.
 - Pád po návratu z PocketID jsem takto nereprodukoval. Aplikace nově ukládá stopu posledního pádu a při dalším spuštění ji ukáže ke zkopírování.
