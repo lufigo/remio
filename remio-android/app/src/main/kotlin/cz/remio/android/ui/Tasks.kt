@@ -71,7 +71,7 @@ import java.util.Locale
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
-fun TasksScreen(vm: MainViewModel, kind: String, arg: String, onBack: () -> Unit, onOpen: (String) -> Unit, notify: (String, () -> Unit) -> Unit, showBack: Boolean = true) {
+fun TasksScreen(vm: MainViewModel, kind: String, arg: String, onBack: () -> Unit, onOpen: (String) -> Unit, notify: (String, () -> Unit) -> Unit, rail: Boolean = false) {
     val data by vm.data.collectAsStateWithLifecycle()
     val sync by vm.syncState.collectAsStateWithLifecycle()
     val pending by vm.pending.collectAsStateWithLifecycle()
@@ -125,11 +125,11 @@ fun TasksScreen(vm: MainViewModel, kind: String, arg: String, onBack: () -> Unit
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            // .bar
-            Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (showBack) IconButton(onBack) { Ic(ic.back, tint = MaterialTheme.colorScheme.onSurfaceVariant, description = stringResource(R.string.back)) } else Box(Modifier.size(48.dp))
+            // .bar; next to the rail a smart view has nothing to put there, so the title moves up
+            if (rail && list == null) Box(Modifier.height(16.dp)) else Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (!rail) IconButton(onBack) { Ic(ic.back, tint = MaterialTheme.colorScheme.onSurfaceVariant, description = stringResource(R.string.back)) } else Box(Modifier.size(48.dp))
                 Box(Modifier.weight(1f))
-                IconButton({ onOpen("search:") }) { Ic(ic.search, tint = MaterialTheme.colorScheme.onSurfaceVariant, description = stringResource(R.string.search)) }
+                if (!rail) IconButton({ onOpen("search:") }) { Ic(ic.search, tint = MaterialTheme.colorScheme.onSurfaceVariant, description = stringResource(R.string.search)) }
                 if (list != null) Box {
                     IconButton({ menu = true }) { Ic(ic.dots, tint = MaterialTheme.colorScheme.onSurfaceVariant, description = stringResource(R.string.more)) }
                     DropdownMenu(menu, { menu = false }) {
@@ -221,7 +221,7 @@ fun TasksScreen(vm: MainViewModel, kind: String, arg: String, onBack: () -> Unit
                 }
             }
         }
-        if (smart != Smart.DONE) ExtendedFloatingActionButton({ addTask = true }, Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
+        if (smart != Smart.DONE && !rail) ExtendedFloatingActionButton({ addTask = true }, Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
             Ic(ic.plus); Text(stringResource(R.string.new_task), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.labelLarge)
         }
     }

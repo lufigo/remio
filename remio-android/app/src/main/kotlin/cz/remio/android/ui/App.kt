@@ -2,6 +2,7 @@ package cz.remio.android.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.height
@@ -13,7 +14,6 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
@@ -116,6 +116,11 @@ private fun MainNav(vm: MainViewModel) {
     // while the back gesture is dragged, the bar of the screen underneath is already shown, so nothing resizes at the end
     val barDest = if (peek) Nav.back(stack).split("|").last() else dests.last()
     val showBar = layout == Layout.COMPACT && topIndex(barDest) >= 0
+    // rail layouts: the lists slide out over the panes (below LARGE) and the only "new task" button sits in the rail (D-053)
+    var drawer by rememberSaveable { mutableStateOf(false) }
+    var newTask by rememberSaveable { mutableStateOf(false) }
+    val drawerOpen = drawer && (layout == Layout.MEDIUM || layout == Layout.EXPANDED)
+    BackHandler(drawerOpen) { drawer = false }
     val overlayShown = layout != Layout.COMPACT && Nav.panes(stack).overlay?.let { kindOf(it) in setOf("trash", "share", "reminders", "tags") } == true
 
     androidx.compose.runtime.CompositionLocalProvider(LocalMotionOn provides motionOn) {
@@ -137,10 +142,18 @@ private fun MainNav(vm: MainViewModel) {
             if (layout != Layout.COMPACT) {
                 val panes = Nav.panes(stack)
                 val sel = when (panes.overlay) { "search" -> 2; "settings" -> 3; else -> if (panes.view == "smart:today") 1 else 0 }
-                androidx.compose.material3.NavigationRail(Modifier.fillMaxHeight()) {
-                    Spacer(Modifier.weight(1f))
-                    labels.forEachIndexed { i, l -> NavigationRailItem(sel == i, { stack = if (i == 0) "home" else if (i == 1) "home|smart:today" else "home|${TOP[i]}" }, icon = { Ic(icons[i]) }, label = { Text(stringResource(l)) }) }
-                    Spacer(Modifier.weight(1f))
+                androidx.compose.material3.NavigationRail(
+                    Modifier.fillMaxHeight(),
+                    header = {
+                        androidx.compose.material3.FloatingActionButton({ drawer = false; newTask = true }) { Ic(ic.plus, description = stringResource(R.string.new_task)) }
+                    },
+                ) {
+                    labels.forEachIndexed { i, l ->
+                        NavigationRailItem(if (drawerOpen) i == 0 else sel == i, {
+                            if (i == 0 && layout != Layout.LARGE) drawer = !drawer
+                            else { drawer = false; stack = if (i == 0) "home" else if (i == 1) "home|smart:today" else "home|${TOP[i]}" }
+                        }, icon = { Ic(icons[i]) }, label = { Text(stringResource(l)) })
+                    }
                 }
             }
             Box(Modifier.weight(1f).fillMaxHeight().then(if (showBar) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) {
@@ -195,35 +208,84 @@ private fun MainNav(vm: MainViewModel) {
                         "reminders" -> RemindersScreen(vm, panes.overlay!!.substringAfter(":") == "onboarding") { ui.edit().putBoolean("onboarded", true).apply(); back() }
                         else -> WidePanes(vm, layout, panes, ::go, { stack = "home" }, { stack = Nav.back(stack) }, notify)
                     }
+                    ListsDrawer(vm, drawerOpen, onClose = { drawer = false }, onOpen = { drawer = false; go(it) })
                 }
             }
         }
     }
     }
+    val data by vm.data.collectAsStateWithLifecycle()
+    val d = data
+    if (newTask && layout != Layout.COMPACT && d != null) {
+        QuickAddSheet(vm, d, defaultListId = Nav.panes(stack).view.takeIf { kindOf(it) == "list" }?.substringAfter(":"), onDismiss = { newTask = false })
+    }
 }
 
-/** Sidebar, task list and detail side by side (design: Android tablet and unfolded foldable). */
+/** The lists sliding out from the rail over the panes. */
+@Composable
+private fun ListsDrawer(vm: MainViewModel, open: Boolean, onClose: () -> Unit, onOpen: (String) -> Unit) {
+    val scheme = androidx.compose.material3.MaterialTheme.colorScheme
+    Scrim(open, onClose)
+    androidx.compose.animation.AnimatedVisibility(
+        open,
+        enter = androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(Motion.SLOW, easing = Motion.EaseOut)) { -it },
+        exit = androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(Motion.BASE, easing = Motion.EaseOut)) { -it },
+    ) {
+        androidx.compose.material3.Surface(
+            Modifier.width(340.dp).fillMaxHeight(), color = scheme.surfaceContainerLow, shadowElevation = 8.dp,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
+        ) { HomeScreen(vm, onOpen = onOpen, rail = true) }
+    }
+}
+
+@Composable
+private fun Scrim(visible: Boolean, onClick: () -> Unit) {
+    androidx.compose.animation.AnimatedVisibility(visible, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
+        Box(Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.scrim.copy(alpha = .32f)).clickable(onClickLabel = stringResource(R.string.close), onClick = onClick))
+    }
+}
+
+/** Task list and detail of the rail layouts (D-053); a large tablet also keeps the lists on the left. */
 @Composable
 private fun WidePanes(vm: MainViewModel, layout: Layout, panes: Nav.Panes, onOpen: (String) -> Unit, onViewGone: () -> Unit, onCloseTask: () -> Unit, notify: (String, () -> Unit) -> Unit) {
-    val divider = androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant
+    val scheme = androidx.compose.material3.MaterialTheme.colorScheme
     val kind = kindOf(panes.view)
     val arg = panes.view.substringAfter(":", "")
-    androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
-        Box(Modifier.width(if (layout == Layout.EXPANDED) 300.dp else 260.dp)) { HomeScreen(vm, onOpen = onOpen) }
-        Box(Modifier.width(1.dp).fillMaxHeight().background(divider))
-        if (layout == Layout.EXPANDED) {
-            Box(Modifier.width(400.dp)) { TasksScreen(vm, kind, arg, onBack = onViewGone, onOpen = onOpen, notify = notify, showBack = false) }
-            Box(Modifier.width(1.dp).fillMaxHeight().background(divider))
-            Box(Modifier.weight(1f)) {
-                if (panes.task != null) DetailScreen(vm, panes.task, onBack = onCloseTask, notify = notify, showBack = false)
-                else Box(Modifier.fillMaxSize(), Alignment.Center) {
-                    Text(stringResource(R.string.select_task), color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+    val tasks: @Composable () -> Unit = { TasksScreen(vm, kind, arg, onBack = onViewGone, onOpen = onOpen, notify = notify, rail = true) }
+    if (layout == Layout.MEDIUM) {
+        // one pane: the detail slides in from the right over a part of the list
+        var shown by remember { mutableStateOf(panes.task) }
+        if (panes.task != null) shown = panes.task
+        Box(Modifier.fillMaxSize()) {
+            tasks()
+            Scrim(panes.task != null, onCloseTask)
+            androidx.compose.animation.AnimatedVisibility(
+                panes.task != null, Modifier.align(Alignment.CenterEnd),
+                enter = androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(Motion.SLOW, easing = Motion.EaseOut)) { it },
+                exit = androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(Motion.BASE, easing = Motion.EaseOut)) { it },
+            ) {
+                androidx.compose.material3.Surface(
+                    Modifier.width(420.dp).fillMaxHeight(), shadowElevation = 8.dp,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp),
+                ) {
+                    // while sliding out the detail of a deleted task asks to close again, which must not pop the view too
+                    shown?.let { id -> DetailScreen(vm, id, onBack = { if (panes.task != null) onCloseTask() }, notify = notify) }
                 }
             }
-        } else Box(Modifier.weight(1f)) {
-            // two panes: the detail takes the place of the list, with a back button
+        }
+        return
+    }
+    val line: @Composable () -> Unit = { Box(Modifier.width(1.dp).fillMaxHeight().background(scheme.outlineVariant)) }
+    Row(Modifier.fillMaxSize()) {
+        if (layout == Layout.LARGE) {
+            Box(Modifier.width(300.dp)) { HomeScreen(vm, onOpen = onOpen, rail = true) }
+            line()
+        }
+        Box(Modifier.width(400.dp)) { tasks() }
+        line()
+        Box(Modifier.weight(1f)) {
             if (panes.task != null) DetailScreen(vm, panes.task, onBack = onCloseTask, notify = notify)
-            else TasksScreen(vm, kind, arg, onBack = onViewGone, onOpen = onOpen, notify = notify, showBack = false)
+            else Box(Modifier.fillMaxSize(), Alignment.Center) { Text(stringResource(R.string.select_task), color = scheme.onSurfaceVariant) }
         }
     }
 }

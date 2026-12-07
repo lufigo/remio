@@ -12,6 +12,8 @@ class NavTest {
         assertEquals(Layout.MEDIUM, layoutFor(600))
         assertEquals(Layout.MEDIUM, layoutFor(839))
         assertEquals(Layout.EXPANDED, layoutFor(840))
+        assertEquals(Layout.EXPANDED, layoutFor(930)) // unfolded Z Fold sideways has no room for three panes (D-053)
+        assertEquals(Layout.LARGE, layoutFor(1100))
     }
 
     @Test fun phoneStacksEveryDestination() {

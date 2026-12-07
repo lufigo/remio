@@ -75,7 +75,7 @@ private fun PlainField(value: String, placeholder: String, style: androidx.compo
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun DetailScreen(vm: MainViewModel, taskId: String, onBack: () -> Unit, notify: (String, () -> Unit) -> Unit, showBack: Boolean = true) {
+fun DetailScreen(vm: MainViewModel, taskId: String, onBack: () -> Unit, notify: (String, () -> Unit) -> Unit) {
     val data by vm.data.collectAsStateWithLifecycle()
     val names by vm.memberNames.collectAsStateWithLifecycle()
     val ctx = LocalContext.current

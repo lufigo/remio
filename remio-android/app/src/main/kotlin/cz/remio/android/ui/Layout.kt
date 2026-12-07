@@ -1,9 +1,13 @@
 package cz.remio.android.ui
 
-/** Window width classes of Material 3 (D-047): phone, unfolded foldable or small tablet, tablet. */
-enum class Layout { COMPACT, MEDIUM, EXPANDED }
+/**
+ * Window width classes (D-047, D-053): phone and the outer display of a foldable, unfolded foldable held upright, unfolded foldable
+ * sideways (list and detail), large tablet (lists, list and detail).
+ */
+enum class Layout { COMPACT, MEDIUM, EXPANDED, LARGE }
 
 fun layoutFor(widthDp: Int) = when {
+    widthDp >= 1100 -> Layout.LARGE
     widthDp >= 840 -> Layout.EXPANDED
     widthDp >= 600 -> Layout.MEDIUM
     else -> Layout.COMPACT

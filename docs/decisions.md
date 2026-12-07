@@ -424,3 +424,11 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Rozhodnutí:** Vznikne klient pro Windows a klient pro Linux, offline-first stejně jako ostatní (lokální DB, sync podle D-014, připomínky přes systémová oznámení). Pořadí upřesní majitel, po Androidu a Apple klientech. Technologie se **nerozhodla**: kandidáti jsou Tauri (sdílený webový kód), Compose Multiplatform Desktop (sdílený Kotlin z Androidu) a nativní .NET. Rozhodne se před zahájením, spolu s lokální DB a knihovnami HLC, UUIDv7 a fractional index pro danou platformu.
 - **Alternativy:** Jen web a nainstalovaná webová aplikace (PWA) na desktopu, což už funguje, ale bez spolehlivých připomínek při zavřeném prohlížeči.
 - **Důsledky:** Do vydání (D-051) přibudou tagy `windows-v*` a `linux-v*` a joby na Windows a Linux runnerech, podepisování pro Windows je samostatné téma. Připomínky při vypnuté aplikaci a systémový push jsou na desktopu hlavní riziko (D-006), ověřit jako první.
+
+## D-053 – Android: rozložení na skládacím telefonu
+- **Datum:** 2026-12-07
+- **Stav:** Platné, v aplikaci provedeno 2026-12-07 (ověřeno na emulátoru, ne na skutečném Foldu)
+- **Kontext:** Na vnitřním displeji Z Fold (asi 930 × 650 dp) dostává aplikace tři panely a na detail zbývá asi 150 dp, tlačítko „Nový úkol“ je tam dvakrát.
+- **Rozhodnutí:** Vnější displej se chová jako běžný telefon. Vnitřní na šířku: boční lišta, seznam úkolů a detail; seznamy se vysouvají z lišty přes obsah. Vnitřní na výšku: lišta a jeden panel, detail jako panel zprava. Jediné „Nový úkol“ je nahoře v liště, hledání jen v liště.
+- **Alternativy:** Seznamy a úkoly vedle sebe, tři úzké panely, na výšku spodní lišta jako na telefonu.
+- **Důsledky:** Hranice tří panelů v `Layout.kt` se posunula na 1100 dp; od 1100 dp zůstávají tři panely. Napůl otevřená poloha se neřeší.

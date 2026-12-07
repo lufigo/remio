@@ -15,8 +15,10 @@ android {
         applicationId = "cz.remio.android"
         minSdk = 31
         targetSdk = 37
-        versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 1
-        versionName = (findProperty("versionName") as String?) ?: "0.1.0"
+        // bumped with every APK handed out; a release overrides both from its tag
+        val local = "0.1.2"
+        versionName = (findProperty("versionName") as String?) ?: local
+        versionCode = (findProperty("versionCode") as String?)?.toInt() ?: local.split(".").fold(0) { code, part -> code * 100 + part.toInt() }
         manifestPlaceholders["appAuthRedirectScheme"] = "cz.remio.android"
     }
     // The release key is never in the repo (D-045, D-049): CI decodes it from a secret and passes the paths in the environment.

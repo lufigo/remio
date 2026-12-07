@@ -38,6 +38,7 @@ Vše běží v dockeru, lokální Node ani pnpm není potřeba.
 
 ## Android
 - Build lokálně přes JBR z Android Studia (Docker image s Android SDK zatím není): `cd remio-android && JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew :core:testDebugUnitTest :app:assembleDebug`. SDK cestu drží `local.properties` (v `.gitignore`).
+- Před každým APK předaným majiteli zvyš `local` verzi v `remio-android/app/build.gradle.kts` (poslední číslo o 1), `versionCode` se z ní počítá.
 - Vydání Androidu: tag `vX.Y.Z` společně se serverem, nebo `android-vX.Y.Z` jen aplikace (D-051), secrets jsou v environmentu `release`, postup v `docs/ANDROID.md`. Tag vytvářej jen po výslovném souhlasu majitele.
 - `core` je sync, síť a Room (testy na JVM, `MemStore` + `FakeApi`), `app` je Hilt, AppAuth a Compose. Přihlášení vyžaduje v PocketID povolený redirect `cz.remio.android:/oauth`.
 - Staví se podle skillu claude-android-ninja (https://github.com/Drjacky/claude-android-ninja, D-047). Rozhodnutí remio mají přednost před skillem. Po změně modulů, DI, navigace, Room schématu nebo verzí AGP/Kotlin/KSP: `./gradlew help` a `:app:assembleDebug`.

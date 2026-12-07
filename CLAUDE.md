@@ -6,7 +6,7 @@
 
 ## Stav projektu
 
-**Aktualizováno:** 2026-11-29
+**Aktualizováno:** 2026-12-07
 **Fáze:** Server (etapy 1 až 7) a web hotové a nasazené na weby-de, vydání image na ghcr.io rozběhnuté
 **Cíl fáze:** Dokončit vydání a ověřit server naostro (push APNs a FCM, obnova ze zálohy), pak Android, Mac a iPad.
 
@@ -24,6 +24,7 @@
 6. Volitelně web: gesta na mobilu (tažení panelu, podržení řádku pro menu), testy komponent nebo e2e, PNG ikona pro iOS (`apple-touch-icon`), přechod na novější Node (image `node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-12-07 – Android: rozložení pro skládací telefon (D-053): uvnitř na šířku seznam a detail, na výšku detail jako panel zprava, seznamy se vysouvají z lišty, venku jako telefon; ověřeno na emulátoru, desky v designovém artefaktu
 - 2026-12-01 – Dokumentace: záměr udělat i klienty pro Windows a Linux (D-052, technologie otevřená), README a popis repa jako multiplatformní projekt v aktivním vývoji
 - 2026-11-30 – Vydání: jediný workflow `release.yml` místo `image.yml` a `android.yml` (D-051): jedno schválení, server i podepsaný Android do jednoho GitHub Release, podpisové secrets v environmentu `release` (schvalují se spolu s `gate` jedním kliknutím); opraven chybný zápis `google-services.json` v Android workflow. Necommitnuto, zatím nespuštěno (tag čeká na souhlas)
 - 2026-11-30 – Android: push přes FCM (projekt Firebase `remio-f5567`): registrace tokenu na serveru, tichý push spustí sync, kanál pro přiřazené úkoly; `google-services.json` mimo repo, pro release secret `ANDROID_GOOGLE_SERVICES_JSON`. Na serveru musí složka `/opt/remio/secrets` patřit uid 1000 (`node`), jinak server nepřečte `fcm.json` a padá. Push zatím neověřen na zařízení
@@ -91,6 +92,7 @@
 - D-050 – Android: úkoly v kalendáři zařízení s úpravami zpět
 - D-051 – Jeden release workflow: tag `v*` vydá vše, `server-v*` jen server, `android-v*` jen Android
 - D-052 – Klienty pro Windows a Linux (záměr, technologie otevřená)
+- D-053 – Android: skládací telefon, uvnitř dva panely, venku jako telefon
 
 ## Údržba dokumentace
 

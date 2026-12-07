@@ -50,8 +50,9 @@ import cz.remio.core.model.Smart
 import cz.remio.core.model.inSmart
 import cz.remio.core.sync.SyncState
 
+/** [rail]: shown next to the navigation rail, which already has search and "new task". */
 @Composable
-fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
+fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit, rail: Boolean = false) {
     val data by vm.data.collectAsStateWithLifecycle()
     val sync by vm.syncState.collectAsStateWithLifecycle()
     val pending by vm.pending.collectAsStateWithLifecycle()
@@ -69,7 +70,7 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
             item {
                 Row(
                     Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp).fillMaxWidth().height(56.dp).clip(RoundedCornerShape(28.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainer).clickable { onOpen("search:") }.padding(horizontal = 4.dp),
+                        .then(if (rail) Modifier else Modifier.background(MaterialTheme.colorScheme.surfaceContainer).clickable { onOpen("search:") }).padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box {
@@ -80,7 +81,8 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
                             DropdownMenuItem({ Text(stringResource(R.string.sync_now)) }, { menu = false; vm.sync() }, leadingIcon = { Ic(ic.refresh) })
                         }
                     }
-                    Text(stringResource(R.string.search_tasks), Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (rail) Text(stringResource(R.string.lists), Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.titleLarge)
+                    else Text(stringResource(R.string.search_tasks), Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Box(Modifier.padding(horizontal = 8.dp).clickable { onOpen("settings:") }) { Avatar(d.myName.ifBlank { "?" }, 32) }
                 }
             }
@@ -141,7 +143,7 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
             }
             item { Box(Modifier.padding(top = 16.dp)) { SyncLine(sync, pending) { vm.sync() } } }
         }
-        ExtendedFloatingActionButton({ newTask = true }, Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
+        if (!rail) ExtendedFloatingActionButton({ newTask = true }, Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
             Ic(ic.plus); Text(stringResource(R.string.new_task), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.labelLarge)
         }
     }
