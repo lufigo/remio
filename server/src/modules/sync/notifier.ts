@@ -21,7 +21,7 @@ const MAX_STREAMS_PER_USER = 10;
  * to the rest, and one generic alert to a new assignee. Never carries data, clients always pull (D-014).
  */
 export class Notifier {
-  private subs = new Map<string, Map<string, Sub>>();
+  private subs = new Map<string, Set<Sub>>(); // by user; tabs of one browser share a deviceId
   private gate = new Map<string, { last: number; timer?: NodeJS.Timeout }>();
 
   constructor(
@@ -30,24 +30,23 @@ export class Notifier {
   ) {}
 
   subscribe(userId: string, sub: Sub) {
-    const m = this.subs.get(userId) ?? new Map<string, Sub>();
+    const m = this.subs.get(userId) ?? new Set<Sub>();
     this.subs.set(userId, m);
-    m.get(sub.deviceId)?.close(); // a reconnect replaces the stale stream of the same device
-    while (m.size >= MAX_STREAMS_PER_USER) m.values().next().value!.close();
-    m.set(sub.deviceId, sub);
+    while (m.size >= MAX_STREAMS_PER_USER) m.values().next().value!.close(); // also bounds stale streams
+    m.add(sub);
     return () => {
-      if (m.get(sub.deviceId) === sub) m.delete(sub.deviceId);
+      m.delete(sub);
       if (!m.size && this.subs.get(userId) === m) this.subs.delete(userId);
     };
   }
 
   closeDevice(deviceId: string) {
-    for (const m of this.subs.values()) m.get(deviceId)?.close();
+    for (const m of [...this.subs.values()]) for (const s of [...m]) if (s.deviceId === deviceId) s.close();
   }
 
   close() {
     for (const g of this.gate.values()) clearTimeout(g.timer);
-    for (const m of [...this.subs.values()]) for (const s of [...m.values()]) s.close();
+    for (const m of [...this.subs.values()]) for (const s of [...m]) s.close();
   }
 
   async currentSeq() {
@@ -67,7 +66,8 @@ export class Notifier {
 
     const seq = await this.currentSeq();
     const connected = new Set<string>();
-    for (const u of ids) for (const [d, s] of this.subs.get(u) ?? []) { connected.add(d); if (d !== e.origin) s.send(seq); }
+    // the origin device gets the hint too: another tab of the same browser has not seen the change yet
+    for (const u of ids) for (const s of this.subs.get(u) ?? []) { connected.add(s.deviceId); s.send(seq); }
     if (!this.pusher) return;
 
     const devs = await this.db.select({ id: devices.id, provider: devices.pushProvider, token: devices.pushToken }).from(devices)

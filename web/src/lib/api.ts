@@ -4,10 +4,15 @@ export class ApiError extends Error {
 }
 
 let refreshing: Promise<boolean> | null = null;
-/** Cookie session refresh. One at a time: a second concurrent use of the rotated token would revoke the session. */
+const post = () =>
+  fetch("/api/v1/auth/refresh", { method: "POST", credentials: "same-origin", headers: { "x-remio-csrf": "1" } }).then((r) => r.ok);
+/**
+ * Cookie session refresh. One at a time, across tabs too (Web Locks): they share the cookie, and a second
+ * concurrent use of the rotated token would revoke the session.
+ */
 export const refresh = () =>
-  (refreshing ??= fetch("/api/v1/auth/refresh", { method: "POST", credentials: "same-origin", headers: { "x-remio-csrf": "1" } })
-    .then((r) => r.ok).catch(() => false).finally(() => { refreshing = null; }));
+  (refreshing ??= Promise.resolve(navigator.locks ? navigator.locks.request("remio-refresh", post) : post())
+    .catch(() => false).finally(() => { refreshing = null; }));
 
 /** Raw request with the same cookie refresh as api(); for uploads and downloads. */
 export async function raw(path: string, init: RequestInit, retry = true): Promise<Response> {

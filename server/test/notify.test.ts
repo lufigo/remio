@@ -146,14 +146,18 @@ describe.skipIf(!url)("notifications and SSE", () => {
     it("requires authentication", async () => {
       expect((await fetch(`${base}/sync/events`)).status).toBe(401);
     });
-    it("a new stream of the same device replaces the old one", async () => {
+    it("two tabs of one device each keep their stream and both hear about a change", async () => {
       const a = await h.login("alice");
       const s1 = await stream(a.access_token);
       await waitFor(() => s1.text().includes("event: seq"));
       const s2 = await stream(a.access_token);
-      await waitFor(() => s1.closed());
-      expect(s2.closed()).toBe(false);
-      s2.stop();
+      await waitFor(() => s2.text().includes("event: seq"));
+      const hints = (s: typeof s1) => s.text().split("event: seq").length - 1;
+      const id = uid();
+      await h.call("POST", "/sync/push", { device_id: a.device_id, changes: [{ change_id: uid(), entity: "list", id, list_id: id, fields: { name: f("L", `${Date.now()}.0001.d`), position: f("a0", `${Date.now()}.0001.d`) } }] }, a.access_token);
+      await waitFor(() => hints(s1) === 2 && hints(s2) === 2);
+      expect(s1.closed() || s2.closed()).toBe(false);
+      s1.stop(); s2.stop();
     });
     it("closes on logout", async () => {
       const a = await h.login("alice");
