@@ -1,6 +1,8 @@
 # remio – projekt
 
 ## Cíl
+Remio se rozšiřuje na productivity suite, prvním dalším modulem jsou poznámky (D-054).
+
 Jednoduchá a hezká aplikace na úkoly a připomínky ve stylu Apple Reminders, s vlastním serverem, který data ukládá a synchronizuje mezi všemi zařízeními.
 
 ## Pro koho
@@ -14,12 +16,13 @@ Jednoduchá a hezká aplikace na úkoly a připomínky ve stylu Apple Reminders,
 - Webový klient a administrace (uživatelé, stav systému a zálohy, zařízení).
 - Rychlé zadání přirozeným jazykem, widgety, share extension.
 - UI česky a anglicky.
+- Poznámky (D-054 až D-060, zatím jen web), viz [NOTES.md](NOTES.md).
 
 ## Mimo rozsah
 - Veřejná multi-tenant služba, registrace cizích lidí a platby (zatím).
 - End-to-end šifrování a pinning certifikátů (stačí TLS, D-022).
 - Plně offline webový klient (web je online s cache).
-- Role jemnější než vlastník/člen.
+- Role jemnější než vlastník/člen u seznamů úkolů (poznámky mají i čtenáře, D-056).
 - Import z Apple Reminders (zatím nerozhodnuto).
 
 ## Stakeholdeři

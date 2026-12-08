@@ -2,15 +2,16 @@
 
 @AGENTS.md
 
-> Účel a rozsah: [docs/PROJECT.md](docs/PROJECT.md) · Architektura: [docs/DESIGN.md](docs/DESIGN.md) · Sync: [docs/SYNC.md](docs/SYNC.md) · Datový model: [docs/DATA-MODEL.md](docs/DATA-MODEL.md) · Server: [docs/SERVER.md](docs/SERVER.md) · API: [api/openapi.yaml](api/openapi.yaml) · Rozhodnutí: [docs/decisions.md](docs/decisions.md) · Historie: [docs/history.md](docs/history.md)
+> Účel a rozsah: [docs/PROJECT.md](docs/PROJECT.md) · Architektura: [docs/DESIGN.md](docs/DESIGN.md) · Sync: [docs/SYNC.md](docs/SYNC.md) · Datový model: [docs/DATA-MODEL.md](docs/DATA-MODEL.md) · Server: [docs/SERVER.md](docs/SERVER.md) · Poznámky: [docs/NOTES.md](docs/NOTES.md) · API: [api/openapi.yaml](api/openapi.yaml) · Rozhodnutí: [docs/decisions.md](docs/decisions.md) · Historie: [docs/history.md](docs/history.md)
 
 ## Stav projektu
 
-**Aktualizováno:** 2026-12-07
+**Aktualizováno:** 2026-12-08
 **Fáze:** Server a web nasazené, Android klient funguje (včetně skládacího telefonu), zatím bez veřejného vydání
-**Cíl fáze:** Ověřit Android na skutečných zařízeních, opravit nastavení vydání na GitHubu a vydat první verzi, pak Apple klienty.
+**Cíl fáze:** Ověřit Android na skutečných zařízeních, opravit nastavení vydání na GitHubu a vydat první verzi, pak Apple klienty. Naplánované jsou i poznámky na webu (D-054).
 
 ### Rozpracováno
+- [ ] Poznámky, etapa 1: plán o 7 krocích v `docs/NOTES.md` čeká na schválení, kód zatím nezačal. Pořadí vůči Apple klientům ?
 - [ ] GitHub, jen v UI (zjištěno 2026-12-07): ruleset `Release tags` má `v-*` místo `v*`, takže tagy `vX.Y.Z` nejsou chráněné; v environmentu `release` je `v*` zapsané jako větev, ne jako tag, takže vydání tagem `v…` neprojde.
 - [ ] Ověření na zařízení: push FCM, připomínky a naléhavý alarm, kalendář, skládací rozložení na Z Fold (tmavý režim, plynulost).
 - [ ] Ověření serveru naostro: push APNs a FCM, zkušební obnova ze zálohy, „Zkušební prohlídka webu“ v `docs/OPERATIONS.md`, SSE přes NPM.
@@ -25,11 +26,12 @@
 6. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-12-08 – Navrženy poznámky jako první rozšíření Remia na productivity suite (D-054 až D-060), plán 1. etapy v `docs/NOTES.md`
 - 2026-12-07 – Android 0.1.2: skládací telefon (D-053), ověřeno na emulátoru, 7 desek v designovém artefaktu
 - 2026-12-01 – Jeden release workflow s tagy `v*`, `server-v*`, `android-v*` (D-051), klienty pro Windows a Linux v plánu (D-052), README
-- 2026-11-30 – Android: přihlášení přes PocketID a sync na telefonu, vzhled podle návrhu, animace a predictive back, push FCM
 
 ### Důležité věci
+- Poznámky: `sweepOrphans` by jejich soubory po dni smazal, WebSocket potřebuje kontrolu `Origin` a v NPM zapnuté Websockets Support (detaily v `docs/NOTES.md`).
 - Repo `lufigo/remio` je veřejné a patří organizaci. Testy a build serveru se lokálně pouští v dockeru, na GitHubu běží jen release workflow. **Tag nikdy nevytvářej bez výslovného souhlasu majitele**, schválení buildu dělá majitel sám.
 - Zabezpečení repa (D-045): Actions jen vybrané akce se SHA pinem, token `read`, rulesety na tagy a `main`, secret scanning, Dependabot. `pnpm-workspace.yaml` obsahuje override `esbuild@<0.25.0`.
 - Nasazení: ssh `weby-de`, `/opt/remio`, `https://remio.bitori.cz` za NPM (`TRUST_PROXY=true`), OIDC přes PocketID. Tajemství jen v `/opt/remio/.env` a `/opt/remio/secrets`; složka `secrets` musí patřit uid 1000, jinak server padá.
@@ -74,6 +76,7 @@
 - D-051 – Jeden release workflow: tag `v*` vydá vše, `server-v*` jen server, `android-v*` jen Android
 - D-052 – Klienty pro Windows a Linux (záměr, technologie otevřená)
 - D-053 – Android: skládací telefon, uvnitř dva panely, venku jako telefon
+- D-054 až D-060 – Poznámky (suite, spolupráce, sdílení, obsah, úkoly z textu, etapy, technický základ), viz [docs/NOTES.md](docs/NOTES.md)
 
 ## Údržba dokumentace
 

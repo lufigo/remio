@@ -19,6 +19,8 @@ flowchart LR
 - Pohyb podle pravidel Emil Kowalski: křivky `ease-out`, doby pod 300 ms, `:active scale(.97)`, bez animace u klávesových zkratek, hover jen na myši, respekt k reduced-motion. Tabulka je v `design/index.html`.
 - Web a Apple klienty sdílejí vizuální řeč (dlaždice smart seznamů, barvy seznamů, světlý Apple styl), Android používá Material 3 s dynamickými barvami (D-027).
 
+Poznámky (D-054 až D-060) zatím nejsou postavené, návrh je v [NOTES.md](NOTES.md).
+
 ## Komponenty
 | Komponenta | Odpovědnost | Technologie |
 |---|---|---|

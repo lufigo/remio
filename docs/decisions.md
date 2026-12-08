@@ -432,3 +432,52 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Rozhodnutí:** Vnější displej se chová jako běžný telefon. Vnitřní na šířku: boční lišta, seznam úkolů a detail; seznamy se vysouvají z lišty přes obsah. Vnitřní na výšku: lišta a jeden panel, detail jako panel zprava. Jediné „Nový úkol“ je nahoře v liště, hledání jen v liště.
 - **Alternativy:** Seznamy a úkoly vedle sebe, tři úzké panely, na výšku spodní lišta jako na telefonu.
 - **Důsledky:** Hranice tří panelů v `Layout.kt` se posunula na 1100 dp; od 1100 dp zůstávají tři panely. Napůl otevřená poloha se neřeší.
+
+## D-054 – Remio jako productivity suite, první přibudou poznámky
+- **Datum:** 2026-12-08
+- **Stav:** Platné
+- **Rozhodnutí:** Remio se rozšiřuje z úkolů na sadu nástrojů. První modul jsou poznámky ve stylu Outline (vzor vzhledu a chování, kód se nepřebírá). V první verzi jen web, do nativních aplikací později. Mezi moduly se přepíná v hlavičce postranního panelu, klikem na ikonu a název Remio.
+- **Alternativy:** Samostatná aplikace, nasazení Outline vedle Remia, rovnou nativní klienty.
+- **Důsledky:** Rozsah v PROJECT.md se rozšiřuje. Nativní klienty musí s poznámkami počítat později.
+
+## D-055 – Poznámky: kolekce, složky a živá spolupráce
+- **Datum:** 2026-12-08
+- **Stav:** Platné
+- **Rozhodnutí:** Obsah je uspořádaný jako kolekce > složky (vnořené) > poznámky. Stejnou poznámku může upravovat víc lidí naráz se slučováním textu a kurzory.
+- **Alternativy:** Strom stránek jako v Outline, zámek pro jednoho pisatele, poslední zápis vyhrává.
+- **Důsledky:** Text poznámky nejde přes LWW po polích (D-005), potřebuje vlastní slučování (CRDT).
+
+## D-056 – Poznámky: sdílení a veřejné odkazy
+- **Datum:** 2026-12-08
+- **Stav:** Platné
+- **Rozhodnutí:** S uživateli instance se sdílí kolekce nebo jednotlivá poznámka, s právem upravovat, nebo jen číst. Veřejný odkaz (poznámka nebo složka) je jen ke čtení, volitelně s heslem a koncem platnosti, a smí ho vytvořit i člen s právem úprav.
+- **Alternativy:** Sdílení jen celých kolekcí, jen role člen, veřejné odkazy jen od vlastníka, úpravy bez účtu.
+- **Důsledky:** Poznámky mají roli čtenáře navíc oproti seznamům úkolů (D-004). Veřejné stránky jsou nová neautentizovaná plocha útoku.
+
+## D-057 – Poznámky: obsah a funkce první verze
+- **Datum:** 2026-12-08
+- **Stav:** Platné
+- **Rozhodnutí:** Slash menu: nadpisy, seznamy, zaškrtávací seznamy, obrázky, tabulky, odkazy, přílohy, kód se zvýrazněním, citát, oddělovač, upozornění, rozbalovací sekce, vložení libovolné webové stránky. Dále fulltext, historie verzí, import a export Markdownu, odkazy mezi poznámkami se zpětnými odkazy, šablony, komentáře a zmínky. Emoji jen v textu poznámky, rozhraní zůstává na Tabler (D-046).
+- **Alternativy:** Diagramy a vzorce (neřeší se v první verzi), vložení jen z pevného seznamu služeb.
+- **Důsledky:** Vložení cizí stránky vyžaduje izolovaný iframe, jen https, zákaz vlastní adresy a úpravu CSP.
+
+## D-058 – Poznámky: převod řádku na úkol
+- **Datum:** 2026-12-08
+- **Stav:** Platné
+- **Rozhodnutí:** Zaškrtávací řádek je běžný text, příkazem se z něj udělá úkol ve vybraném seznamu a stav splnění je pak společný. Kdo nemá přístup do seznamu, vidí jen text a stav, termín ani seznam nevidí a zaškrtnout nemůže.
+- **Alternativy:** Každé zaškrtávátko je úkol, žádné propojení, zaškrtnutí i bez přístupu do seznamu.
+- **Důsledky:** Oprávnění seznamu se poznámkou neobchází.
+
+## D-059 – Poznámky vydávat ve třech etapách
+- **Datum:** 2026-12-08
+- **Stav:** Platné
+- **Rozhodnutí:** 1) kolekce, složky, editor, živá spolupráce, hledání, koš. 2) sdílení s lidmi a veřejné odkazy. 3) historie verzí, Markdown, komentáře, zpětné odkazy a šablony, úkoly z textu, vkládání webu.
+- **Alternativy:** Jedno vydání se vším, veřejné odkazy až nakonec.
+- **Důsledky:** Datový model etapy 1 musí počítat se sdílením a historií z dalších etap.
+
+## D-060 – Poznámky: technický základ
+- **Datum:** 2026-12-08
+- **Stav:** Platné
+- **Rozhodnutí:** Editor Tiptap (ProseMirror), slučování Yjs přes WebSocket na stávajícím serveru, stav dokumentů v Postgresu. Nová kolekce je soukromá. Smazání jde do koše na 30 dní (D-015, D-042). Soubory na disku s limitem 25 MB (D-008). Jednotlivě nasdílená poznámka je v sekci „Sdíleno se mnou“ a nasdílený uživatel ji nemůže zveřejnit. Veřejný odkaz zruší jeho autor, vlastník kolekce nebo admin; admin může veřejné odkazy vypnout a vidí jejich přehled.
+- **Alternativy:** Vlastní slučování nad stávajícím syncem, obsah v souborech.
+- **Důsledky:** Nové závislosti na webu i serveru, reverzní proxy musí propouštět WebSocket.
