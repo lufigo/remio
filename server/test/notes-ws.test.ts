@@ -109,6 +109,41 @@ describe.skipIf(!url)("note WebSocket", () => {
     await waitFor(() => owner.text().toString() === "upraveno od vlastníka");
   });
 
+  it("disconnects a sharee when the share is removed or changed, and the owner when the note is trashed", async () => {
+    const alice = await h.login("alice"), bob = await h.login("bob");
+    const { id } = await note(alice), bobId = await meId(bob);
+    await api(alice, "PUT", `/nodes/${id}/shares/${bobId}`, { role: "editor" });
+    const owner = await client(alice, id), sharee = await client(bob, id);
+    await waitFor(() => owner.state.synced && sharee.state.synced);
+    // editor to viewer: the connection must be re-made so that it becomes read-only
+    await api(alice, "PUT", `/nodes/${id}/shares/${bobId}`, { role: "viewer" });
+    await waitFor(() => sharee.state.closed !== 0);
+    expect(owner.state.closed).toBe(0);
+    const again = await client(bob, id);
+    await waitFor(() => again.state.synced);
+    again.text().insert(0, "ignored");
+    await sleep(300);
+    expect(owner.text().toString()).toBe("");
+    // removal
+    await api(alice, "DELETE", `/nodes/${id}/shares/${bobId}`);
+    await waitFor(() => again.state.closed !== 0);
+    const denied = await client(bob, id);
+    await waitFor(() => denied.state.denied);
+    // the note goes to the trash: even the owner is cut off
+    await api(alice, "DELETE", `/nodes/${id}`);
+    await waitFor(() => owner.state.closed !== 0);
+  });
+
+  it("disconnects a removed collection member", async () => {
+    const alice = await h.login("alice"), bob = await h.login("bob");
+    const { id, collection } = await note(alice), bobId = await meId(bob);
+    await api(alice, "PUT", `/collections/${collection}/members/${bobId}`, { role: "editor" });
+    const member = await client(bob, id);
+    await waitFor(() => member.state.synced);
+    await api(alice, "DELETE", `/collections/${collection}/members/${bobId}`);
+    await waitFor(() => member.state.closed !== 0);
+  });
+
   it("refuses strangers, folders, trashed notes, unknown ids and made-up names", async () => {
     const alice = await h.login("alice"), bob = await h.login("bob");
     const { id } = await note(alice), folder = await note(alice, "folder"), gone = await note(alice);

@@ -23,7 +23,9 @@ import { listRoutes } from "./modules/lists/routes.js";
 import { meRoutes } from "./modules/me/routes.js";
 import { noteFileRoutes } from "./modules/notes/files.js";
 import { noteRoutes } from "./modules/notes/routes.js";
-import { noteSocketRoutes } from "./modules/notes/ws.js";
+import { noteLinkRoutes } from "./modules/notes/links.js";
+import { liveAccess, noteSocketRoutes } from "./modules/notes/ws.js";
+import { noteSharingRoutes } from "./modules/notes/sharing.js";
 import { syncRoutes } from "./modules/sync/routes.js";
 
 export type Deps = { pool: Pick<Pool, "query"> & Partial<Pool>; config: Config; oidc: Oidc; pusher?: Pusher; quiet?: boolean; jobs?: boolean };
@@ -87,17 +89,27 @@ export async function buildApp({ pool, config, oidc, pusher, quiet, jobs }: Deps
     meRoutes(v1, { db, notifier, authenticate: auth });
     syncRoutes(v1, { db, config, notifier, authenticate: auth });
     eventRoutes(v1, { notifier, authenticate: auth });
-    noteRoutes(v1, { db, notifier, authenticate: auth });
-    noteSocketRoutes(v1, { db, config, notifier, authenticate: auth });
+    const live = liveAccess();
+    noteRoutes(v1, { db, notifier, authenticate: auth, live });
+    noteSharingRoutes(v1, { db, notifier, authenticate: auth, live });
+    noteSocketRoutes(v1, { db, config, notifier, authenticate: auth, live });
     listRoutes(v1, { db, notifier, authenticate: auth });
     adminRoutes(v1, { db, config, oidc, pusher, notifier, cleanup, authenticate: auth });
     exportRoutes(v1, { db, config, authenticate: auth });
     attachmentRoutes(v1, { db, config, notifier, authenticate: auth });
-    noteFileRoutes(v1, { db, config, authenticate: auth }); // after attachmentRoutes: shares its octet-stream parser
+    noteFileRoutes(v1, { db, config, authenticate: auth });
+    noteLinkRoutes(v1, { db, config, authenticate: auth }); // after attachmentRoutes: shares its octet-stream parser
   }, { prefix: "/api/v1" });
 
   if (existsSync(config.WEB_DIR)) {
     await app.register(fastifyStatic, { root: config.WEB_DIR, redirect: true, cacheControl: true, maxAge: "5m" });
+    // the public page of a note link lives at /p/<token>; the web app takes over from the index (not for search engines, no referrer)
+    app.setNotFoundHandler((req, reply) => {
+      if (req.method === "GET" && /^\/p\/[\w-]{1,100}\/?$/.test(req.url.split("?")[0]!)) {
+        return reply.header("referrer-policy", "no-referrer").header("x-robots-tag", "noindex, nofollow").header("cache-control", "no-store").sendFile("index.html");
+      }
+      return reply.code(404).send({ message: `Route ${req.method}:${req.url} not found`, error: "Not Found", statusCode: 404 });
+    });
   } else app.log.warn({ dir: config.WEB_DIR }, "web directory not found, static files are not served");
 
   return app;

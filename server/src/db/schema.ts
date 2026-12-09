@@ -182,6 +182,15 @@ export const noteMembers = pgTable("note_members", {
   role: text("role", { enum: ["owner", "editor", "viewer"] }).notNull(),
 }, (c) => [primaryKey({ columns: [c.collectionId, c.userId] }), index("note_members_user_idx").on(c.userId)]);
 
+// a single note shared with one user outside (or inside) its collection; the effective role is the higher of this and the membership
+export const noteShares = pgTable("note_shares", {
+  noteId: uuid("note_id").notNull().references(() => noteNodes.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  role: text("role", { enum: ["editor", "viewer"] }).notNull(),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: ts("created_at").notNull().defaultNow(),
+}, (c) => [primaryKey({ columns: [c.noteId, c.userId] }), index("note_shares_user_idx").on(c.userId)]);
+
 // folders and notes in one tree; a trashed folder hides its whole subtree without touching the rows below
 export const noteNodes = pgTable("note_nodes", {
   id: uuid("id").primaryKey(),
@@ -217,4 +226,22 @@ export const noteDocs = pgTable("note_docs", {
   state: bytea("state").notNull(),
   text: text("text").notNull().default(""),
   updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+// Public read-only links to a note or folder (D-061). Only the SHA-256 of the token is kept, so a link cannot be shown again.
+export const noteLinks = pgTable("note_links", {
+  id: uuid("id").primaryKey(),
+  nodeId: uuid("node_id").notNull().references(() => noteNodes.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  passwordHash: text("password_hash"), // scrypt, "salt:hash" in hex
+  expiresAt: ts("expires_at"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  revokedAt: ts("revoked_at"),
+}, (c) => [index("note_links_node_idx").on(c.nodeId)]);
+
+// small instance-wide switches an admin can flip at runtime
+export const appSettings = pgTable("app_settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
 });

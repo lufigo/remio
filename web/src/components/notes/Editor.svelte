@@ -18,7 +18,13 @@
   import { api } from "../../lib/api";
   import { t } from "../../lib/i18n.svelte";
 
-  let { name, user, editable = true }: { name: string; user: string; editable?: boolean } = $props();
+  // With `doc` the editor only shows that document (public page): no connection, no cursors, no slash menu.
+  // `files` is the address files are served under, in place of the signed-in one.
+  let { name = "", user = "", editable = true, doc, files }: { name?: string; user?: string; editable?: boolean; doc?: object; files?: string } = $props();
+  const rewrite = (n: any): any => (n && typeof n === "object"
+    ? Array.isArray(n) ? n.map(rewrite)
+      : Object.fromEntries(Object.entries(n).map(([k, v]) => [k, k === "src" && typeof v === "string" && files ? v.replace(/^\/api\/v1\/notes\/files\//, files) : rewrite(v)]))
+    : n);
 
   // classes, not inline colors: the CSP (style-src 'self') blocks style attributes on selection decorations
   const COLORS = ["#0a7aff", "#ff3b30", "#34c759", "#af52de", "#ff9500", "#00a3a3"];
@@ -28,7 +34,7 @@
 
   function mount(element: HTMLElement) {
     const color = COLORS[Math.floor(Math.random() * COLORS.length)]!;
-    const provider = new HocuspocusProvider({
+    const provider = doc ? null : new HocuspocusProvider({
       url: `${location.origin.replace(/^http/, "ws")}/api/v1/notes/ws`,
       name,
       onSynced: () => { synced = true; },
@@ -37,8 +43,9 @@
     });
     const editor: Editor = new Editor({
       element,
-      editable,
+      editable: editable && !doc,
       injectCSS: false,
+      ...(doc ? { content: rewrite(doc) } : {}),
       editorProps: {
         handlePaste: (_v, ev) => { const f = [...(ev.clipboardData?.files ?? [])]; if (!f.length) return false; void insertFiles(editor, name, f); return true; },
         handleDrop: (view, ev) => {
@@ -55,15 +62,18 @@
         TaskList, TaskItem.configure({ nested: true }),
         Table.configure({ resizable: false }), TableRow, TableHeader, TableCell,
         Details.configure({ persist: true }), DetailsSummary, DetailsContent,
-        Image.configure({ allowBase64: false }), Attachment, Callout, SlashCommand,
-        Emoji.configure({ emojis: gitHubEmojis, enableEmoticons: false, suggestion: emojiPicker as never }),
-        Placeholder.configure({ placeholder: () => t("editorHint") }),
-        Collaboration.configure({ document: provider.document }),
-        CollaborationCaret.configure({
-          provider,
-          user: { name: user, color },
-          selectionRender: (u) => ({ class: `peer-sel peer-sel-${Math.max(0, COLORS.indexOf(u.color))}` }),
-        }),
+        Image.configure({ allowBase64: false }), Attachment.configure(files ? { base: files } : {}), Callout,
+        Emoji.configure({ emojis: gitHubEmojis, enableEmoticons: false, ...(doc ? {} : { suggestion: emojiPicker as never }) }),
+        ...(provider ? [
+          SlashCommand,
+          Placeholder.configure({ placeholder: () => t("editorHint") }),
+          Collaboration.configure({ document: provider.document }),
+          CollaborationCaret.configure({
+            provider,
+            user: { name: user, color },
+            selectionRender: (u) => ({ class: `peer-sel peer-sel-${Math.max(0, COLORS.indexOf(u.color))}` }),
+          }),
+        ] : []),
       ],
     });
     const onPick = (ev: Event) => {
@@ -72,11 +82,11 @@
     };
     live = editor;
     element.addEventListener("pick-file", onPick);
-    return () => { element.removeEventListener("pick-file", onPick); editor.destroy(); provider.destroy(); };
+    return () => { element.removeEventListener("pick-file", onPick); editor.destroy(); provider?.destroy(); };
   }
 </script>
 
-<p class="state" role="status">{!editable ? t("readOnly") : synced ? t("editorSynced") : t("editorConnecting")}</p>
+{#if !doc}<p class="state" role="status">{!editable ? t("readOnly") : synced ? t("editorSynced") : t("editorConnecting")}</p>{/if}
 <div class="body" {@attach mount}></div>
 <input bind:this={picker} type="file" multiple hidden onchange={() => { if (live) void insertFiles(live, name, [...(picker.files ?? [])]); picker.value = ""; }} />
 

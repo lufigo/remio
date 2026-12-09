@@ -1,3 +1,4 @@
+import type { Page } from "./admin";
 import { generateKeyBetween } from "fractional-indexing";
 import { api, ApiError, AuthError, raw, refresh } from "./api";
 import { dateStr } from "./dates";
@@ -12,7 +13,7 @@ export type Prefs = { locale: "cs" | "en"; all_day_time: string; notify_assigned
 export type Me = { id: string; display_name: string; role: "admin" | "user"; device_id: string; prefs: Prefs };
 export type MenuItem = { label: string; icon: string; run: () => void; danger?: boolean; disabled?: boolean } | "sep";
 export type Theme = "auto" | "light" | "dark";
-export type View = { kind: "smart"; smart: Smart } | { kind: "list"; id: string } | { kind: "tag"; key: string } | { kind: "trash" } | { kind: "notes"; id: string | null } | { kind: "notes-trash" } | { kind: "admin"; page: "overview" | "users" | "devices" | "backup" };
+export type View = { kind: "smart"; smart: Smart } | { kind: "list"; id: string } | { kind: "tag"; key: string } | { kind: "trash" } | { kind: "notes"; id: string | null } | { kind: "notes-trash" } | { kind: "admin"; page: Page };
 export type TrashItem = { kind: "task" | "list"; id: string; title: string; where: string; deletedAt: number; daysLeft: number; subtasks: number };
 const TRASH_DAYS = 30; // D-015
 type Change = { change_id: string; entity: Entity; id: string; list_id: string; fields: Rec["fields"]; deleted: string | null; restored?: string | null };
@@ -25,8 +26,8 @@ export function parseHash(h: string): View {
   if (h === "#/notes/trash") return { kind: "notes-trash" };
   const nt = /^#\/notes(?:\/([\w-]+))?$/.exec(h);
   if (nt) return { kind: "notes", id: nt[1] ?? null };
-  const ad = /^#\/admin(?:\/(overview|users|devices|backup))?$/.exec(h);
-  if (ad) return { kind: "admin", page: (ad[1] ?? "overview") as "overview" | "users" | "devices" | "backup" };
+  const ad = /^#\/admin(?:\/(overview|users|devices|links|backup))?$/.exec(h);
+  if (ad) return { kind: "admin", page: (ad[1] ?? "overview") as Page };
   const tg = /^#\/tag\/(.+)$/.exec(h);
   if (tg) { try { return { kind: "tag", key: decodeURIComponent(tg[1]!) }; } catch { /* fall through to the default view */ } }
   const m = /^#\/(smart|list)\/([\w-]+)$/.exec(h);

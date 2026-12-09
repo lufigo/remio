@@ -14,7 +14,14 @@ export async function collectionAccess(db: Exec, userId: string, collectionId: s
   return r ? { role: r.role, trashed: r.deletedAt !== null } : null;
 }
 
-/** `path` runs from the node up to the top of its collection. null: no such node for this user. */
+const RANK: Record<Role, number> = { owner: 3, editor: 2, viewer: 1 };
+const best = (a: Role | null, b: Role | null) => (!a ? b : !b ? a : RANK[a] >= RANK[b] ? a : b);
+
+/**
+ * What the user may do with a node. `role` is the effective one (the higher of the collection membership and a share of this very
+ * note) and governs the content; `memberRole` is the collection membership alone and governs the tree (create, move, delete).
+ * `path` runs from the node up to the top of its collection. null: no such node for this user.
+ */
 export async function noteAccess(db: Exec, userId: string, nodeId: string) {
   const { rows } = await db.execute(sql`
     with recursive chain as (
@@ -23,20 +30,30 @@ export async function noteAccess(db: Exec, userId: string, nodeId: string) {
       select p.id, p.parent_id, p.collection_id, p.kind, p.deleted_at, chain.depth + 1 from note_nodes p join chain on p.id = chain.parent_id
     )
     select chain.id, chain.parent_id, chain.collection_id, chain.kind, chain.deleted_at is not null as deleted,
-      m.role, c.deleted_at is not null as collection_deleted
+      m.role as member_role, s.role as share_role, c.deleted_at is not null as collection_deleted
     from chain
     join note_collections c on c.id = chain.collection_id
-    join note_members m on m.collection_id = c.id and m.user_id = ${userId}
+    left join note_members m on m.collection_id = c.id and m.user_id = ${userId}
+    left join note_shares s on s.note_id = chain.id and s.user_id = ${userId}
     order by chain.depth`);
-  const chain = rows as { id: string; parent_id: string | null; collection_id: string; kind: "folder" | "note"; deleted: boolean; role: Role; collection_deleted: boolean }[];
+  const chain = rows as { id: string; parent_id: string | null; collection_id: string; kind: "folder" | "note"; deleted: boolean; member_role: Role | null; share_role: Role | null; collection_deleted: boolean }[];
   const node = chain[0];
-  if (!node) return null;
+  const role = node ? best(node.member_role, node.share_role) : null;
+  if (!node || !role) return null;
   return {
-    role: node.role, kind: node.kind, parentId: node.parent_id, collectionId: node.collection_id,
+    role, memberRole: node.member_role, shareRole: node.share_role,
+    kind: node.kind, parentId: node.parent_id, collectionId: node.collection_id,
     deleted: node.deleted, // in the trash itself
     trashed: node.collection_deleted || chain.some((n) => n.deleted), // itself or anything above
     path: chain.map((n) => n.id),
   };
+}
+
+/** For tree operations (create, rename, move, delete): only a collection member counts, a share of one note does not. 403 for a sharee. */
+export function needMember<T extends { memberRole: Role | null }>(access: T | null, ...roles: Role[]): T {
+  if (!access) throw new ApiError(404, "not_found");
+  if (!access.memberRole || !roles.includes(access.memberRole)) throw new ApiError(403, "forbidden");
+  return access;
 }
 
 /** 404 for strangers (no hint that the id exists), 403 for a member without the needed role. */

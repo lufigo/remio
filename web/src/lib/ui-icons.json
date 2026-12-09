@@ -41,5 +41,8 @@
   "chev": "chevron-right",
   "chevdown": "chevron-down",
   "newfolder": "folder-plus",
-  "newnote": "file-plus"
+  "newnote": "file-plus",
+  "lock": "lock",
+  "link": "link",
+  "copy": "copy"
 }

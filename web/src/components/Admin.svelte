@@ -6,12 +6,13 @@
   import Icon from "./Icon.svelte";
   import AdminBackup from "./admin/Backup.svelte";
   import AdminDevices from "./admin/Devices.svelte";
+  import AdminLinks from "./admin/Links.svelte";
   import AdminOverview from "./admin/Overview.svelte";
   import AdminUsers from "./admin/Users.svelte";
 
   let { page }: { page: Page } = $props();
   const forbidden = $derived(store.me?.role !== "admin");
-  const ICON = { overview: "grid", users: "group", devices: "phone", backup: "db" } as const;
+  const ICON = { overview: "grid", users: "group", devices: "phone", links: "link", backup: "db" } as const;
 </script>
 
 <div class="layout">
@@ -29,7 +30,7 @@
       <p>{ta("forbidden")}</p>
     {:else}
       {#key page}
-        {#if page === "users"}<AdminUsers />{:else if page === "devices"}<AdminDevices />{:else if page === "backup"}<AdminBackup />{:else}<AdminOverview />{/if}
+        {#if page === "users"}<AdminUsers />{:else if page === "devices"}<AdminDevices />{:else if page === "links"}<AdminLinks />{:else if page === "backup"}<AdminBackup />{:else}<AdminOverview />{/if}
       {/key}
     {/if}
   </main>

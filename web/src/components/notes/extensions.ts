@@ -21,11 +21,13 @@ export const Attachment = Node.create({
   group: "block",
   atom: true,
   draggable: true,
+  addOptions() { return { base: "/api/v1/notes/files/" }; }, // the public page serves the same files under its own address
   addAttributes() { return { id: { default: "" }, name: { default: "" }, size: { default: 0 } }; },
   parseHTML() { return [{ tag: "a[data-attachment]", getAttrs: (el) => { const a = el as HTMLElement; return { id: a.dataset.attachment, name: a.textContent ?? "", size: Number(a.dataset.size) || 0 }; } }]; },
   renderHTML({ node }) {
+    const base = this.options.base;
     const size = node.attrs.size ? ` (${node.attrs.size < 1024 * 1024 ? `${Math.max(1, Math.round(node.attrs.size / 1024))} kB` : `${(node.attrs.size / 1048576).toFixed(1)} MB`})` : "";
-    return ["a", { class: "attach", href: `/api/v1/notes/files/${node.attrs.id}?download`, download: node.attrs.name, "data-attachment": node.attrs.id, "data-size": String(node.attrs.size) }, `${node.attrs.name}${size}`];
+    return ["a", { class: "attach", href: `${base}${node.attrs.id}?download`, download: node.attrs.name, "data-attachment": node.attrs.id, "data-size": String(node.attrs.size) }, `${node.attrs.name}${size}`];
   },
 });
 

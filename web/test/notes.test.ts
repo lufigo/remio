@@ -153,6 +153,7 @@ describe("file blocks", () => {
 
 describe("notes search", () => {
   it("waits for a pause, and only the latest query may show its answer", async () => {
+    const realFetch = globalThis.fetch;
     vi.useFakeTimers();
     const answers: Record<string, any[]> = { a: [{ id: "slow" }], ab: [{ id: "fast" }] };
     const resolvers: (() => void)[] = [];
@@ -168,5 +169,46 @@ describe("notes search", () => {
     expect(notes.results).toEqual([{ id: "fast" }]);
     notes.search("");
     expect(notes.results).toBeNull();
+    vi.stubGlobal("fetch", realFetch);
+  });
+});
+
+describe("notes sharing", () => {
+  const sharedNote = { id: "s1", title: "Shared", icon: null, role: "viewer" as const, shared_by: "Alice", updated_at: "" };
+  it("loads shared notes and derives what may be done: collection roles and single shares differ", async () => {
+    tree = { collections: [{ ...coll, role: "viewer" }], nodes: [node("n", null, "a0")], shared: [sharedNote] } as any;
+    await notes.load();
+    mod.store.view = { kind: "notes", id: "n" };
+    expect(notes.access).toEqual({ edit: false, tree: false }); // viewer of the collection
+    tree = { collections: [{ ...coll, role: "editor" }], nodes: [node("n", null, "a0")], shared: [] } as any;
+    await notes.load();
+    expect(notes.access).toEqual({ edit: true, tree: true });
+    mod.store.view = { kind: "notes", id: "s1" };
+    tree = { collections: [], nodes: [], shared: [{ ...sharedNote, role: "editor" }] } as any;
+    await notes.load();
+    expect(notes.currentShared?.title).toBe("Shared");
+    expect(notes.access).toEqual({ edit: true, tree: false }); // may write the text, not rename or delete
+    mod.store.view = { kind: "notes", id: null };
+  });
+
+  it("adds, changes and removes people through the right endpoint for a collection and for a note", async () => {
+    tree = { collections: [coll], nodes: [node("n", null, "a0")], shared: [] } as any;
+    await notes.load(); calls.length = 0;
+    notes.openShare({ kind: "collection", id: "C" });
+    await notes.setPerson("u2", "editor");
+    await notes.removePerson("u2");
+    notes.openShare({ kind: "note", id: "n" });
+    await notes.setPerson("u3", "viewer");
+    expect(sent()).toEqual(["PUT /notes/collections/C/members/u2", "DELETE /notes/collections/C/members/u2", "PUT /notes/nodes/n/shares/u3"]);
+    expect(calls.find((c) => c.method === "PUT")!.body).toEqual({ role: "editor" });
+    notes.closeShare();
+    expect(notes.shareTarget).toBeNull();
+  });
+
+  it("leaves a collection as the current user", async () => {
+    tree = { collections: [{ ...coll, role: "editor" }], nodes: [], shared: [] } as any;
+    await notes.load(); calls.length = 0;
+    await notes.leave({ kind: "collection", id: "C" });
+    expect(sent()).toEqual(["DELETE /notes/collections/C/members/u1"]);
   });
 });

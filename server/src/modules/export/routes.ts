@@ -7,9 +7,10 @@ import yazl from "yazl";
 import { z } from "zod";
 import type { Config } from "../../config.js";
 import type { Db } from "../../db/index.js";
-import { attachments, listMembers, lists, noteCollections, noteDocs, noteFiles, noteMembers, noteNodes, users } from "../../db/schema.js";
+import { attachments, listMembers, lists, noteCollections, noteDocs, noteFiles, noteMembers, noteNodes, noteShares, users } from "../../db/schema.js";
 import { ApiError } from "../../lib/errors.js";
 import { ENTITIES } from "../sync/entities.js";
+import { noteAccess } from "../notes/access.js";
 
 const safeName = (s: string) => s.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").replace(/^\.+/, "_").slice(0, 200) || "file";
 
@@ -52,11 +53,19 @@ export async function buildExport(db: Db, userId?: string) {
     const byId = new Map(nodes.map((n) => [n.id, n]));
     const live = (n: typeof nodes[number]): boolean => !n.deletedAt && (!n.parentId || (byId.has(n.parentId) && live(byId.get(n.parentId)!)));
     const liveNodes = nodes.filter(live);
-    const noteIds = liveNodes.filter((n) => n.kind === "note").map((n) => n.id);
+    // notes shared one by one with this user (not through a collection): the note alone, detached from its tree
+    const sharedNotes = [];
+    if (userId) {
+      for (const r of await tx.select({ n: noteNodes }).from(noteShares).innerJoin(noteNodes, eq(noteNodes.id, noteShares.noteId)).where(eq(noteShares.userId, userId))) {
+        const a = await noteAccess(tx, userId, r.n.id);
+        if (a && !a.trashed && !a.memberRole) sharedNotes.push(r.n);
+      }
+    }
+    const noteIds = [...liveNodes.filter((n) => n.kind === "note"), ...sharedNotes].map((n) => n.id);
     const texts = new Map((noteIds.length ? await tx.select({ id: noteDocs.noteId, text: noteDocs.text }).from(noteDocs).where(inArray(noteDocs.noteId, noteIds)) : []).map((d) => [d.id, d.text]));
     const nfiles = noteIds.length ? await tx.select().from(noteFiles).where(inArray(noteFiles.noteId, noteIds)) : [];
     out.note_collections = [...new Map(colls.map((c) => [c.id, c])).values()].map((c) => ({ id: c.id, name: c.name, color: c.color, icon: c.icon, position: c.position }));
-    out.note_nodes = liveNodes.map((n) => ({ id: n.id, collection_id: n.collectionId, parent_id: n.parentId, kind: n.kind, title: n.title, position: n.position, ...(n.kind === "note" ? { text: texts.get(n.id) ?? "" } : {}) }));
+    out.note_nodes = [...liveNodes, ...sharedNotes.map((n) => ({ ...n, parentId: null, collectionId: null as unknown as string }))].map((n) => ({ id: n.id, collection_id: n.collectionId, parent_id: n.parentId, kind: n.kind, title: n.title, position: n.position, ...(n.kind === "note" ? { text: texts.get(n.id) ?? "" } : {}) }));
     out.note_files = nfiles.map((f) => ({ id: f.id, note_id: f.noteId, name: f.name, kind: f.kind, size_bytes: f.sizeBytes, _key: f.storageKey }));
     return { people, out, files };
   }, { isolationLevel: "repeatable read", accessMode: "read only" });

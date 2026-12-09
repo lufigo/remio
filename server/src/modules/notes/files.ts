@@ -5,7 +5,7 @@ import { mkdir, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { Transform, type Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { Config } from "../../config.js";
 import type { Db } from "../../db/index.js";
@@ -25,6 +25,22 @@ export function sniffImage(b: Buffer): string | null {
 const idParam = z.object({ id: z.string().uuid() });
 const rfc5987 = (s: string) => encodeURIComponent(s).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 const fileOut = (f: typeof noteFiles.$inferSelect) => ({ id: f.id, name: f.name, kind: f.kind, size: f.sizeBytes });
+
+/** Streams a note file: images inline with their real type, everything else as a download, always sandboxed. `scope` is the cache scope. */
+export async function sendNoteFile(req: FastifyRequest, reply: FastifyReply, root: string, f: typeof noteFiles.$inferSelect, wantInline: boolean, scope: "private" | "no-store") {
+  const file = path.resolve(root, f.storageKey);
+  const st = await stat(file).catch(() => null);
+  if (!st) { req.log.error({ id: f.id }, "note file missing on disk"); throw new ApiError(404, "not_found"); }
+  const inline = f.kind === "image" && wantInline;
+  return reply
+    .header("content-type", inline ? f.mime : "application/octet-stream")
+    .header("content-length", st.size)
+    .header("x-content-type-options", "nosniff")
+    .header("content-security-policy", "sandbox; default-src 'none'")
+    .header("cache-control", scope === "private" ? "private, max-age=3600" : "no-store") // the bytes of a file id never change
+    .header("content-disposition", `${inline ? "inline" : "attachment"}; filename*=UTF-8''${rfc5987(f.name)}`)
+    .send(createReadStream(file));
+}
 
 /** Needs the `application/octet-stream` body parser that attachmentRoutes registers on the same instance: register after it. */
 export function noteFileRoutes(app: FastifyInstance, o: { db: Db; config: Config; authenticate: any }) {
@@ -73,17 +89,6 @@ export function noteFileRoutes(app: FastifyInstance, o: { db: Db; config: Config
     const [f] = await db.select().from(noteFiles).where(eq(noteFiles.id, id));
     const access = f ? await noteAccess(db, req.auth.userId, f.noteId) : null;
     if (!f || !access || access.trashed) throw new ApiError(404, "not_found");
-    const file = path.resolve(root, f.storageKey);
-    const st = await stat(file).catch(() => null);
-    if (!st) { req.log.error({ id }, "note file missing on disk"); throw new ApiError(404, "not_found"); }
-    const inline = f.kind === "image" && (req.query as { download?: string }).download === undefined;
-    return reply
-      .header("content-type", inline ? f.mime : "application/octet-stream")
-      .header("content-length", st.size)
-      .header("x-content-type-options", "nosniff")
-      .header("content-security-policy", "sandbox; default-src 'none'")
-      .header("cache-control", "private, max-age=3600") // the bytes of a file id never change
-      .header("content-disposition", `${inline ? "inline" : "attachment"}; filename*=UTF-8''${rfc5987(f.name)}`)
-      .send(createReadStream(file));
+    return sendNoteFile(req, reply, root, f, (req.query as { download?: string }).download === undefined, "private");
   });
 }

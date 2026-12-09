@@ -18,6 +18,7 @@ tags:
   - { name: lists }
   - { name: attachments }
   - { name: notes }
+  - { name: public }
   - { name: admin }
 
 paths:
@@ -324,6 +325,92 @@ paths:
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses: { "200": { description: Soubor, content: { "*/*": { schema: { type: string, format: binary } } } } }
 
+  /notes/collections/{id}/members:
+    get:
+      tags: [notes]
+      summary: Členové kolekce (vidí každý člen); neznámá nebo cizí kolekce 404
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/NotePerson" } } } } } }
+  /notes/collections/{id}/members/{userId}:
+    parameters: [{ $ref: "#/components/parameters/Id" }, { name: userId, in: path, required: true, schema: { type: string, format: uuid } }]
+    put:
+      tags: [notes]
+      summary: Přidat člena nebo změnit roli (jen vlastník kolekce, bez potvrzení pozvaného). 409 `owner`, `trashed`
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NoteRoleBody" } } } }
+      responses: { "204": { description: Uloženo }, "403": { $ref: "#/components/responses/Error" }, "404": { $ref: "#/components/responses/Error" }, "409": { $ref: "#/components/responses/Error" } }
+    delete:
+      tags: [notes]
+      summary: Odebrat člena (vlastník) nebo odejít (člen sám); vlastník kolekce odejít nemůže (409)
+      responses: { "204": { description: Odebráno }, "403": { $ref: "#/components/responses/Error" }, "409": { $ref: "#/components/responses/Error" } }
+  /notes/nodes/{id}/shares:
+    get:
+      tags: [notes]
+      summary: S kým je poznámka sdílena jednotlivě
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/NotePerson" } } } } } }
+  /notes/nodes/{id}/shares/{userId}:
+    parameters: [{ $ref: "#/components/parameters/Id" }, { name: userId, in: path, required: true, schema: { type: string, format: uuid } }]
+    put:
+      tags: [notes]
+      summary: Sdílet jednu poznámku (vlastník a editor kolekce; jen poznámky, ne složky). 409 `not_a_note`, `trashed`, `already_member`
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NoteRoleBody" } } } }
+      responses: { "204": { description: Uloženo }, "403": { $ref: "#/components/responses/Error" }, "409": { $ref: "#/components/responses/Error" } }
+    delete:
+      tags: [notes]
+      summary: Zrušit sdílení; sdílený uživatel smí zrušit jen své
+      responses: { "204": { description: Zrušeno }, "403": { $ref: "#/components/responses/Error" } }
+  /notes/nodes/{id}/links:
+    get:
+      tags: [notes]
+      summary: Aktivní veřejné odkazy uzlu (vlastník a editor kolekce); adresa se nevrací, server drží jen hash
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/NoteLink" } } } } }, "403": { $ref: "#/components/responses/Error" } }
+    post:
+      tags: [notes]
+      summary: Vytvořit veřejný odkaz na poznámku nebo složku (vlastník a editor kolekce). Token se vrátí jen teď
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody: { content: { application/json: { schema: { type: object, additionalProperties: false, properties: { password: { type: string, minLength: 8, maxLength: 200 }, expires_at: { type: string, format: date-time } } } } } }
+      responses:
+        "201": { description: Vytvořeno, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/NoteLink" }, { type: object, required: [token, path], properties: { token: { type: string }, path: { type: string, example: /p/<token> } } }] } } } }
+        "409": { description: "`trashed` nebo `links_disabled` (vypnul admin)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { description: Konec platnosti v minulosti }
+  /notes/links/{id}:
+    delete:
+      tags: [notes]
+      summary: Zrušit veřejný odkaz (autor, vlastník kolekce, admin); platí hned
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "204": { description: Zrušeno }, "403": { $ref: "#/components/responses/Error" } }
+  # Veřejné čtení bez přihlášení. Každý neplatný, zrušený, prošlý, vypnutý i neexistující odkaz vrací stejné 404; odkaz s heslem bez cookie 401.
+  /public/notes/{token}:
+    get:
+      tags: [public]
+      security: []
+      summary: Obsah odkazu (poznámka s dokumentem ProseMirror JSON, nebo složka se seznamem podstromu)
+      parameters: [{ $ref: "#/components/parameters/Token" }]
+      responses: { "200": { description: OK }, "401": { description: "`password_required`" }, "404": { $ref: "#/components/responses/Error" } }
+  /public/notes/{token}/unlock:
+    post:
+      tags: [public]
+      security: []
+      summary: Zadat heslo odkazu; nastaví cookie jen pro ten odkaz (8 h). Omezeno počtem pokusů na adresu (429)
+      parameters: [{ $ref: "#/components/parameters/Token" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [password], properties: { password: { type: string } } } } } }
+      responses: { "204": { description: Odemčeno }, "403": { description: "`bad_password`" }, "404": { $ref: "#/components/responses/Error" }, "429": { $ref: "#/components/responses/Error" } }
+  /public/notes/{token}/nodes/{nodeId}:
+    get:
+      tags: [public]
+      security: []
+      summary: Poznámka uvnitř podstromu odkazu; mimo podstrom, složka a koš 404
+      parameters: [{ $ref: "#/components/parameters/Token" }, { name: nodeId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { "200": { description: OK }, "401": { description: "`password_required`" }, "404": { $ref: "#/components/responses/Error" } }
+  /public/notes/{token}/files/{fileId}:
+    get:
+      tags: [public]
+      security: []
+      summary: Soubor poznámky v dosahu odkazu (obrázek inline, ostatní ke stažení, sandbox, bez cache)
+      parameters: [{ $ref: "#/components/parameters/Token" }, { name: fileId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { "200": { description: Soubor, content: { "*/*": { schema: { type: string, format: binary } } } }, "404": { $ref: "#/components/responses/Error" } }
+
   /admin/stats:
     get:
       tags: [admin]
@@ -359,6 +446,23 @@ paths:
       parameters: [{ $ref: "#/components/parameters/DeviceId" }]
       responses:
         "204": { description: Odhlášeno }
+  /admin/note-links:
+    get:
+      tags: [admin]
+      summary: Přepínač veřejných odkazů a všechny aktivní odkazy (cíl, autor, platnost, heslo)
+      responses: { "200": { description: OK } }
+  /admin/note-links/enabled:
+    put:
+      tags: [admin]
+      summary: Povolit nebo vypnout veřejné odkazy na celé instanci (vypnuto = všechny adresy 404, nové jdou odmítnout)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [enabled], properties: { enabled: { type: boolean } } } } } }
+      responses: { "200": { description: OK } }
+  /admin/note-links/{id}:
+    delete:
+      tags: [admin]
+      summary: Zrušit libovolný veřejný odkaz
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "204": { description: Zrušeno } }
   /admin/export:
     get:
       tags: [admin]
@@ -382,6 +486,7 @@ components:
     DeviceId: { name: deviceId, in: path, required: true, schema: { type: string, format: uuid } }
     ListId: { name: listId, in: path, required: true, schema: { type: string, format: uuid } }
     Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    Token: { name: token, in: path, required: true, schema: { type: string, minLength: 43, maxLength: 43 }, description: Token veřejného odkazu (32 náhodných bajtů, base64url) }
     AttachmentId: { name: attachmentId, in: path, required: true, schema: { type: string, format: uuid } }
   responses:
     Error: { description: Chyba, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
@@ -390,7 +495,19 @@ components:
       type: object
       properties:
         collections: { type: array, items: { type: object, required: [id, name, position, role], properties: { id: { type: string, format: uuid }, name: { type: string }, color: { type: [string, "null"] }, icon: { type: [string, "null"] }, position: { type: string }, role: { enum: [owner, editor, viewer] } } } }
+        shared: { type: array, description: Poznámky sdílené jednotlivě (mimo kolekce uživatele), items: { type: object, properties: { id: { type: string, format: uuid }, title: { type: string }, icon: { type: [string, "null"] }, role: { enum: [editor, viewer] }, shared_by: { type: string }, updated_at: { type: string, format: date-time } } } }
         nodes: { type: array, items: { type: object, required: [id, collection_id, kind, title, position], properties: { id: { type: string, format: uuid }, collection_id: { type: string, format: uuid }, parent_id: { type: [string, "null"], format: uuid }, kind: { enum: [folder, note] }, title: { type: string }, icon: { type: [string, "null"] }, position: { type: string, description: fractional index }, updated_at: { type: string, format: date-time } } } }
+    NotePerson:
+      type: object
+      properties: { user_id: { type: string, format: uuid }, display_name: { type: string }, role: { enum: [owner, editor, viewer] } }
+    NoteRoleBody:
+      type: object
+      additionalProperties: false
+      required: [role]
+      properties: { role: { enum: [editor, viewer] } }
+    NoteLink:
+      type: object
+      properties: { id: { type: string, format: uuid }, created_at: { type: string, format: date-time }, expires_at: { type: [string, "null"], format: date-time }, has_password: { type: boolean } }
     NewCollection:
       type: object
       required: [id, name, position]

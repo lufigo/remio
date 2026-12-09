@@ -1,8 +1,8 @@
 import { i18n, t } from "./i18n.svelte";
 
 export const ta = (k: string, ...a: string[]) => t(`adm_${k}` as never, ...a);
-export type Page = "overview" | "users" | "devices" | "backup";
-export const PAGES: Page[] = ["overview", "users", "devices", "backup"];
+export type Page = "overview" | "users" | "devices" | "links" | "backup";
+export const PAGES: Page[] = ["overview", "users", "devices", "links", "backup"];
 
 export type Stats = {
   users: number; users_active: number; users_blocked: number; tasks: number; done_tasks: number;

@@ -12,3 +12,23 @@ export function plainText(doc: Y.Doc) {
   walk(doc.getXmlFragment("default"));
   return lines.join("\n");
 }
+
+type PM = { type: string; attrs?: Record<string, unknown>; content?: PM[]; text?: string; marks?: { type: string; attrs?: Record<string, unknown> }[] };
+
+/** ProseMirror JSON of a note (what Tiptap's generateHTML renders), read straight from the Yjs tree so the server needs no editor schema. */
+export function docJson(doc: Y.Doc): PM {
+  const nodes = (parent: Y.XmlFragment | Y.XmlElement): PM[] => parent.toArray().flatMap((n): PM[] => {
+    if (n instanceof Y.XmlText) {
+      return n.toDelta().filter((d: { insert?: unknown }) => typeof d.insert === "string" && d.insert !== "").map((d: { insert: string; attributes?: Record<string, unknown> }) => ({
+        type: "text", text: d.insert,
+        ...(d.attributes ? { marks: Object.entries(d.attributes).map(([type, a]) => (a && typeof a === "object" ? { type, attrs: a as Record<string, unknown> } : { type })) } : {}),
+      }));
+    }
+    if (n instanceof Y.XmlElement) {
+      const attrs = n.getAttributes(), content = nodes(n);
+      return [{ type: n.nodeName, ...(Object.keys(attrs).length ? { attrs } : {}), ...(content.length ? { content } : {}) }];
+    }
+    return [];
+  });
+  return { type: "doc", content: nodes(doc.getXmlFragment("default")) };
+}

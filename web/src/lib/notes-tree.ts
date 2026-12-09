@@ -3,6 +3,11 @@ import { generateKeyBetween } from "fractional-indexing";
 export type Coll = { id: string; name: string; color: string | null; icon: string | null; position: string; role: "owner" | "editor" | "viewer" };
 export type NNode = { id: string; collection_id: string; parent_id: string | null; kind: "folder" | "note"; title: string; icon: string | null; position: string };
 
+export type SharedNote = { id: string; title: string; icon: string | null; role: "editor" | "viewer"; shared_by: string; updated_at: string };
+export type LinkRow = { id: string; created_at: string; expires_at: string | null; has_password: boolean };
+export type Person = { user_id: string; display_name: string; role: "owner" | "editor" | "viewer" };
+export type ShareTarget = { kind: "collection" | "folder" | "note"; id: string };
+
 export const bySibling = (a: { position: string; id: string }, b: { position: string; id: string }) =>
   a.position < b.position ? -1 : a.position > b.position ? 1 : a.id < b.id ? -1 : 1;
 

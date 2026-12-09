@@ -13,6 +13,7 @@
   import Settings from "./components/Settings.svelte";
   import TaskDetail from "./components/TaskDetail.svelte";
   import TaskList from "./components/TaskList.svelte";
+  import NotesShare from "./components/NotesShare.svelte";
   import NoteView from "./components/NoteView.svelte";
   import NotesTrash from "./components/NotesTrash.svelte";
   import Trash from "./components/Trash.svelte";
@@ -55,12 +56,13 @@
 {:else}
   <button class="menu" aria-label={t("menu")} aria-expanded={store.navOpen} onclick={() => (store.navOpen = !store.navOpen)}><Icon name="menu" /></button>
   {#if store.navOpen}<div class="navback" out:exit role="presentation" onclick={() => (store.navOpen = false)}></div>{/if}
-  <div class="app" class:withDetail={store.selected || (store.shareListId && store.view.kind === "list")} class:navopen={store.navOpen}>
+  <div class="app" class:withDetail={store.selected || (store.shareListId && store.view.kind === "list") || (notes.shareTarget && store.view.kind === "notes")} class:navopen={store.navOpen}>
     <Sidebar />
     {#if store.view.kind === "notes"}<NoteView />{:else if store.view.kind === "notes-trash"}<NotesTrash />{:else if store.view.kind === "trash"}<Trash />{:else}<TaskList />{/if}
     {#if store.selected}
       {#key store.selected.id}<TaskDetail task={store.selected} />{/key}
-    {:else if store.shareListId && store.view.kind === "list"}<ShareDialog />{/if}
+    {:else if store.shareListId && store.view.kind === "list"}<ShareDialog />
+    {:else if notes.shareTarget && store.view.kind === "notes"}<NotesShare />{/if}
   </div>
 {/if}
 {#if store.me && store.syncState === "error"}

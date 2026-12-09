@@ -2,10 +2,11 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { Db } from "../../db/index.js";
-import { noteCollections, noteMembers, noteNodes } from "../../db/schema.js";
+import { noteCollections, noteMembers, noteNodes, noteShares, users } from "../../db/schema.js";
 import { ApiError } from "../../lib/errors.js";
 import type { Notifier } from "../sync/notifier.js";
-import { collectionAccess, need, noteAccess, type Exec } from "./access.js";
+import type { LiveAccess } from "./ws.js";
+import { collectionAccess, need, needMember, noteAccess, type Exec } from "./access.js";
 
 const uuid = z.string().uuid();
 const meta = {
@@ -41,18 +42,19 @@ export function snippet(text: string, words: string[]) {
   return `${from > 0 ? "…" : ""}${flat.slice(from, from + 120)}${from + 120 < flat.length ? "…" : ""}`;
 }
 
-export function noteRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier; authenticate: any }) {
+export function noteRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier; authenticate: any; live: LiveAccess }) {
   const { db } = o;
   const pre = { preHandler: o.authenticate };
 
   /** One tree writer at a time, so two concurrent moves cannot build a cycle. Tells members after the commit. */
-  async function write(work: (tx: Exec) => Promise<string[]>) {
+  async function write(work: (tx: Exec) => Promise<string[]>, revoke: boolean | (() => boolean) = false) {
     const touched = await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(3)`);
       return work(tx);
     });
     const members = await db.selectDistinct({ u: noteMembers.userId }).from(noteMembers).where(inArray(noteMembers.collectionId, touched));
     o.notifier.notesChanged(members.map((m) => m.u));
+    if (typeof revoke === "function" ? revoke() : revoke) o.live.revalidate(); // open editors of what just went away are disconnected
   }
 
   /** A place something may be put into: a live collection, optionally a live folder in it, that the user may write. */
@@ -60,7 +62,7 @@ export function noteRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier
     const c = need(await collectionAccess(tx, userId, collectionId), "owner", "editor");
     if (c.trashed) throw new ApiError(409, "trashed");
     if (!parentId) return;
-    const p = need(await noteAccess(tx, userId, parentId), "owner", "editor");
+    const p = needMember(await noteAccess(tx, userId, parentId), "owner", "editor");
     if (p.collectionId !== collectionId || p.kind !== "folder") throw new ApiError(409, "bad_parent");
     if (p.trashed) throw new ApiError(409, "trashed");
     if (moving && p.path.includes(moving)) throw new ApiError(409, "cycle");
@@ -82,12 +84,26 @@ export function noteRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier
   const collectionOut = ({ c, role }: Awaited<ReturnType<typeof myTree>>["collections"][number]) =>
     ({ id: c.id, name: c.name, color: c.color, icon: c.icon, position: c.position, role });
 
+  /** Notes shared with the user one by one (not through a collection) that are not in the trash. Only the note itself is revealed. */
+  async function sharedWith(userId: string) {
+    const rows = await db.select({ n: noteNodes, role: noteShares.role, by: users.displayName }).from(noteShares)
+      .innerJoin(noteNodes, eq(noteNodes.id, noteShares.noteId)).innerJoin(users, eq(users.id, noteShares.createdBy))
+      .where(eq(noteShares.userId, userId));
+    const out: typeof rows = [];
+    for (const r of rows) {
+      const a = await noteAccess(db, userId, r.n.id);
+      if (a && !a.trashed && !a.memberRole) out.push(r); // a member sees it in the tree already
+    }
+    return out;
+  }
+
   app.get("/notes/tree", pre, async (req) => {
     const { collections, nodes, hidden } = await myTree(req.auth.userId);
     const live = new Set(collections.filter((r) => !r.c.deletedAt).map((r) => r.c.id));
     return {
       collections: collections.filter((r) => live.has(r.c.id)).map(collectionOut),
       nodes: nodes.filter((n) => live.has(n.collectionId) && !hidden(n.id)).map(nodeOut),
+      shared: (await sharedWith(req.auth.userId)).map((r) => ({ id: r.n.id, title: r.n.title, icon: r.n.icon, role: r.role, shared_by: r.by, updated_at: r.n.updatedAt.toISOString() })),
     };
   });
 
@@ -98,6 +114,7 @@ export function noteRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier
     const words = q.match(/[\p{L}\p{N}]+/gu)?.slice(0, 8) ?? [];
     if (!words.length) return [];
     const tsq = words.map((w) => `${w}:*`).join(" & ");
+    const sharedIds = (await sharedWith(req.auth.userId)).map((r) => r.n.id);
     const { rows } = await db.execute(sql`
       with recursive live as (
         select n.id from note_nodes n
@@ -109,9 +126,11 @@ export function noteRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier
       ), q as (select to_tsquery('simple', unaccent(${tsq})) as q)
       select n.id, n.title, n.collection_id, d.text,
         to_tsvector('simple', unaccent(n.title)) @@ q.q as in_title
-      from live join note_nodes n on n.id = live.id
+      from note_nodes n
+      left join live on live.id = n.id
       left join note_docs d on d.note_id = n.id, q
-      where n.kind = 'note' and to_tsvector('simple', unaccent(n.title || ' ' || coalesce(d.text, ''))) @@ q.q
+      where n.kind = 'note' and (live.id is not null or n.id::text in (select jsonb_array_elements_text(${JSON.stringify(sharedIds)}::jsonb)))
+        and to_tsvector('simple', unaccent(n.title || ' ' || coalesce(d.text, ''))) @@ q.q
       order by in_title desc, n.updated_at desc limit 30`);
     return (rows as { id: string; title: string; collection_id: string; text: string | null }[])
       .map((r) => ({ id: r.id, title: r.title, collection_id: r.collection_id, snippet: snippet(r.text ?? "", words) }));
@@ -140,13 +159,13 @@ export function noteRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier
     return reply.code(201).send();
   });
 
-  const onCollection = (req: FastifyRequest, change: (tx: Exec, id: string, trashed: boolean) => Promise<unknown>) => {
+  const onCollection = (req: FastifyRequest, change: (tx: Exec, id: string, trashed: boolean) => Promise<unknown>, revoke = false) => {
     const { id } = byId.parse(req.params);
     return write(async (tx) => {
       const c = need(await collectionAccess(tx, req.auth.userId, id), "owner");
       await change(tx, id, c.trashed);
       return [id];
-    });
+    }, revoke);
   };
   const setCollection = (tx: Exec, id: string, set: Partial<typeof noteCollections.$inferInsert>) =>
     tx.update(noteCollections).set({ ...set, updatedAt: new Date() }).where(eq(noteCollections.id, id));
@@ -161,7 +180,7 @@ export function noteRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier
   });
   // repeating a delete keeps the first date, so it never extends the 30 days
   app.delete("/notes/collections/:id", pre, async (req, reply) => {
-    await onCollection(req, async (tx, id, trashed) => { if (!trashed) await setCollection(tx, id, { deletedAt: new Date() }); });
+    await onCollection(req, async (tx, id, trashed) => { if (!trashed) await setCollection(tx, id, { deletedAt: new Date() }); }, true);
     return reply.code(204).send();
   });
   app.post("/notes/collections/:id/restore", pre, async (req, reply) => {
@@ -186,13 +205,14 @@ export function noteRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier
   app.patch("/notes/nodes/:id", pre, async (req, reply) => {
     const { id } = byId.parse(req.params);
     const b = nodePatch.parse(req.body);
+    let moved = false;
     await write(async (tx) => {
-      const n = need(await noteAccess(tx, req.auth.userId, id), "owner", "editor");
+      const n = needMember(await noteAccess(tx, req.auth.userId, id), "owner", "editor");
       if (n.trashed) throw new ApiError(409, "trashed");
       const collectionId = b.collection_id ?? n.collectionId;
-      const moved = collectionId !== n.collectionId;
+      moved = collectionId !== n.collectionId;
       // taking something out of a collection takes it away from its members: the owner's call
-      if (moved) need(n, "owner");
+      if (moved) needMember(n, "owner");
       // moving to another collection without naming a folder lands at its top
       const parentId = b.parent_id !== undefined ? b.parent_id : moved ? null : n.parentId;
       if (moved || parentId !== n.parentId) await checkTarget(tx, req.auth.userId, collectionId, parentId, id);
@@ -208,24 +228,24 @@ export function noteRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier
           update note_nodes set collection_id = ${collectionId} where id in (select id from down)`);
       }
       return [n.collectionId, collectionId];
-    });
+    }, () => moved);
     return reply.code(204).send();
   });
 
   app.delete("/notes/nodes/:id", pre, async (req, reply) => {
     const { id } = byId.parse(req.params);
     await write(async (tx) => {
-      const n = need(await noteAccess(tx, req.auth.userId, id), "owner", "editor");
+      const n = needMember(await noteAccess(tx, req.auth.userId, id), "owner", "editor");
       await tx.update(noteNodes).set({ deletedAt: new Date() }).where(and(eq(noteNodes.id, id), isNull(noteNodes.deletedAt)));
       return [n.collectionId];
-    });
+}, true);
     return reply.code(204).send();
   });
 
   app.post("/notes/nodes/:id/restore", pre, async (req, reply) => {
     const { id } = byId.parse(req.params);
     await write(async (tx) => {
-      const n = need(await noteAccess(tx, req.auth.userId, id), "owner", "editor");
+      const n = needMember(await noteAccess(tx, req.auth.userId, id), "owner", "editor");
       await tx.update(noteNodes).set({ deletedAt: null, updatedAt: new Date() }).where(eq(noteNodes.id, id));
       // still hidden by something above: say so and roll back, that one has to be restored first
       if ((await noteAccess(tx, req.auth.userId, id))!.trashed) throw new ApiError(409, "parent_trashed");

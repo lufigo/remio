@@ -1,7 +1,7 @@
 import { api, AuthError } from "./api";
-import { t } from "./i18n.svelte";
+import { t, t as t_ } from "./i18n.svelte";
 import { COLORS } from "./model";
-import { bySibling, descendsFrom, positionAt, type Coll, type NNode } from "./notes-tree";
+import { bySibling, descendsFrom, positionAt, type Coll, type NNode, type LinkRow, type Person, type ShareTarget, type SharedNote } from "./notes-tree";
 import { store } from "./store.svelte";
 import { uuid7 } from "./uuid";
 
@@ -13,6 +13,7 @@ const readOpen = (): Record<string, true> => { try { return JSON.parse(localStor
 class Notes {
   collections = $state<Coll[]>([]);
   nodes = $state<NNode[]>([]);
+  shared = $state<SharedNote[]>([]);
   trash = $state<{ collections: (Coll & Gone)[]; nodes: (NNode & Gone)[] }>({ collections: [], nodes: [] });
   loaded = $state(false);
   open = $state<Record<string, true>>(readOpen());
@@ -34,13 +35,25 @@ class Notes {
   kids = (collectionId: string, parentId: string | null) => this.byParent.get(`${collectionId}|${parentId ?? ""}`) ?? [];
   node = (id: string | null) => this.nodes.find((n) => n.id === id) ?? null;
   current = $derived(store.view.kind === "notes" ? this.node(store.view.id) : null);
+  /** The open note when it reached the user as a single share (no collection, no tree around it). */
+  currentShared = $derived.by(() => {
+    const v = store.view;
+    return v.kind === "notes" && !this.current ? (this.shared.find((s) => s.id === v.id) ?? null) : null;
+  });
+  /** What the user may do with the open note: edit its text, and change the tree around it (title, delete). */
+  access = $derived.by(() => {
+    if (this.current) { const r = this.collectionOf(this.current)?.role ?? "viewer"; return { edit: r !== "viewer", tree: r !== "viewer" }; }
+    if (this.currentShared) return { edit: this.currentShared.role === "editor", tree: false };
+    return { edit: false, tree: false };
+  });
   collectionOf = (n: NNode) => this.collections.find((c) => c.id === n.collection_id) ?? null;
 
   // ---- loading ----
   async load() {
     try {
-      const r = await api<{ collections: Coll[]; nodes: NNode[] }>("/notes/tree");
+      const r = await api<{ collections: Coll[]; nodes: NNode[]; shared?: SharedNote[] }>("/notes/tree");
       this.collections = r.collections;
+      this.shared = r.shared ?? [];
       this.nodes = r.nodes.map((n) => (this.drafts.has(n.id) ? { ...n, title: this.drafts.get(n.id)!.title } : n)); // what is being typed wins
       this.loaded = true;
       if (store.view.kind === "notes-trash") await this.loadTrash();
@@ -50,7 +63,7 @@ class Notes {
     try { this.trash = await api("/notes/trash"); } catch (e) { this.fail(e, false); }
   }
   ensure() { if (!this.loaded) void this.load(); }
-  reset() { this.clearSearch(); this.collections = []; this.nodes = []; this.trash = { collections: [], nodes: [] }; this.loaded = false; }
+  reset() { this.clearSearch(); this.shareTarget = null; this.collections = []; this.nodes = []; this.shared = []; this.trash = { collections: [], nodes: [] }; this.loaded = false; }
 
   /** A failed write: say so and fall back to the server's state. */
   private fail(e: unknown, reload = true) {
@@ -66,6 +79,67 @@ class Notes {
   toggle(id: string, on = !this.open[id]) {
     if (on) this.open[id] = true; else delete this.open[id];
     localStorage.setItem(OPEN_KEY, JSON.stringify(this.open));
+  }
+
+  // ---- sharing (D-061) ----
+  shareTarget = $state<ShareTarget | null>(null);
+  people = $state<Person[]>([]);
+  private path = (t: ShareTarget) => (t.kind === "collection" ? `/collections/${t.id}/members` : `/nodes/${t.id}/shares`);
+  links = $state<LinkRow[]>([]);
+  /** The address of a link just made. The server keeps only a hash, so this is the one time it can be shown or copied. */
+  freshLink = $state<string | null>(null);
+  openShare(t: ShareTarget) { this.shareTarget = t; this.people = []; this.links = []; this.freshLink = null; void this.loadPeople(); void this.loadLinks(); }
+  closeShare() { this.shareTarget = null; this.people = []; this.links = []; this.freshLink = null; }
+  async loadLinks() {
+    const t = this.shareTarget;
+    if (!t || t.kind === "collection") return;
+    try { const r = await api<LinkRow[]>(`/notes/nodes/${t.id}/links`); if (this.shareTarget?.id === t.id) this.links = r; }
+    catch { /* a sharee has no right to links: the section is hidden for them */ }
+  }
+  async createLink(password: string, expiresAt: string) {
+    const t = this.shareTarget;
+    if (!t || t.kind === "collection") return;
+    try {
+      const r = await api<{ token: string }>(`/notes/nodes/${t.id}/links`, { method: "POST", body: { ...(password ? { password } : {}), ...(expiresAt ? { expires_at: new Date(`${expiresAt}T23:59:59`).toISOString() } : {}) } });
+      this.freshLink = `${location.origin}/p/${r.token}`;
+    } catch (e) { store.flash((e as { code?: string }).code === "links_disabled" ? t_("errLinksOff") : t_("errGeneric")); }
+    await this.loadLinks();
+  }
+  async revokeLink(id: string) {
+    try { await api(`/notes/links/${id}`, { method: "DELETE" }); } catch (e) { this.fail(e, false); }
+    this.freshLink = null;
+    await this.loadLinks();
+  }
+  async loadPeople() {
+    const t = this.shareTarget;
+    if (!t || t.kind === "folder") return;
+    try {
+      const r = await api<Person[]>(`/notes${this.path(t)}`);
+      if (this.shareTarget?.id === t.id) this.people = r;
+    } catch (e) { if ((e as { status?: number }).status === 404 || (e as { status?: number }).status === 403) this.closeShare(); else this.fail(e, false); }
+  }
+  /** Adds the person or changes the role; no confirmation from their side (D-061). */
+  async setPerson(userId: string, role: "editor" | "viewer") {
+    const tg = this.shareTarget;
+    if (!tg) return;
+    try { await api(`/notes${this.path(tg)}/${userId}`, { method: "PUT", body: { role } }); }
+    catch (e) { store.flash((e as { code?: string }).code === "already_member" ? t("errAlreadyMember") : t("errGeneric")); }
+    await this.loadPeople();
+  }
+  async removePerson(userId: string) {
+    const t = this.shareTarget;
+    if (!t) return;
+    try { await api(`/notes${this.path(t)}/${userId}`, { method: "DELETE" }); } catch (e) { this.fail(e, false); }
+    if (userId === store.me?.id) this.closeShare();
+    await this.loadPeople();
+    await this.load();
+  }
+  /** The sharee drops a note shared with them, or a member leaves a collection. */
+  async leave(t: ShareTarget) {
+    try { await api(`/notes${this.path(t)}/${store.me!.id}`, { method: "DELETE" }); } catch (e) { this.fail(e, false); }
+    if (this.shareTarget?.id === t.id) this.closeShare();
+    if (store.view.kind === "notes" && store.view.id && (t.kind === "note" ? store.view.id === t.id : this.node(store.view.id)?.collection_id === t.id)) store.go({ kind: "notes", id: null });
+    await this.load();
   }
 
   // ---- search ----

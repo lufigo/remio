@@ -24,14 +24,17 @@
     ];
     const coll = notes.collections.find((c) => c.id === e.id);
     const node = notes.node(e.id);
-    if (!writable(e)) return [];
+    const members: MenuItem = { label: e.role === "owner" ? t("share") : t("membersAction"), icon: "share", run: () => notes.openShare({ kind: "collection", id: e.id }) };
+    if (!writable(e)) return e.kind === "collection" ? [members, { label: t("leaveCollection"), icon: "leave", danger: true, run: () => void notes.leave({ kind: "collection", id: e.id }) }] : [];
     if (e.kind === "collection") {
       const own = e.role === "owner";
-      return [...add(null), ...(own ? ["sep" as const,
+      return [...add(null), "sep" as const, members, ...(own ? [
         { label: t("rename"), icon: "edit", run: () => (notes.renaming = e.id) },
-        { label: t("deleteCollection"), icon: "trash", danger: true, run: () => coll && notes.removeCollection(coll) }] : [])];
+        "sep" as const,
+        { label: t("deleteCollection"), icon: "trash", danger: true, run: () => coll && notes.removeCollection(coll) }] : [{ label: t("leaveCollection"), icon: "leave", danger: true, run: () => void notes.leave({ kind: "collection", id: e.id }) }])];
     }
     return [...(e.kind === "folder" ? [...add(e.id), "sep" as const] : []),
+      { label: t("share"), icon: "share", run: () => notes.openShare({ kind: e.kind === "folder" ? "folder" : "note", id: e.id }) },
       { label: t("rename"), icon: "edit", run: () => (e.kind === "note" ? store.go({ kind: "notes", id: e.id }) : (notes.renaming = e.id)) },
       { label: t("deleteNode"), icon: "trash", danger: true, run: () => node && notes.removeNode(node) }];
   }
@@ -143,6 +146,22 @@
 
 {/if}
 
+{#if notes.shared.length && !notes.results}
+  <h2 class="sh">{t("sharedWithMe")}</h2>
+  <ul class="tree">
+    {#each notes.shared as s (s.id)}
+      <li out:collapse|local>
+        <div class="row" class:cur={store.view.kind === "notes" && store.view.id === s.id} role="presentation"
+          oncontextmenu={(ev) => store.openMenu(ev, [{ label: t("leaveNote"), icon: "leave", danger: true, run: () => void notes.leave({ kind: "note", id: s.id }) }])}>
+          <button class="si" onclick={() => store.go({ kind: "notes", id: s.id })} aria-current={store.view.kind === "notes" && store.view.id === s.id ? "page" : undefined}>
+            <span class="sp"></span><Icon name="file" size={18} /><span class="name" class:ph={!s.title}>{s.title || t("untitled")}</span>
+          </button>
+        </div>
+      </li>
+    {/each}
+  </ul>
+{/if}
+
 <button class="si trash" onclick={() => notes.createCollection()}><Icon name="plus" size={18} /><span class="name">{t("newCollection")}</span></button>
 <button class="si trash" class:cur={store.view.kind === "notes-trash"} onclick={() => store.go({ kind: "notes-trash" })}>
   <Icon name="trash" size={18} /><span class="name">{t("trash")}</span>
@@ -156,6 +175,7 @@
   .hit .sn{font-size:0.8125rem;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
   .hit .cl{font-size:0.75rem;color:var(--muted)}
   @media (hover:hover) and (pointer:fine){.hit:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}}
+  h2.sh{margin-top:1rem}
   h2{font-size:0.75rem;font-weight:600;color:var(--muted);margin:0.25rem 0.375rem 0.375rem}
   ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:1px}
   li{transition:opacity 160ms var(--ease-out),transform 160ms var(--ease-out)}
