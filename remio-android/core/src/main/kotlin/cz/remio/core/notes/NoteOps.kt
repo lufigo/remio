@@ -130,6 +130,9 @@ class NoteOps(private val doc: YrsDoc) {
         tree.forEach(::walk)
     }
 
+    /** A new note has no block at all; like the web editor, give it one empty paragraph to type in. */
+    fun ensureBlock() { if (tree().isEmpty()) doc.insertElement(FRAG, emptyList(), 0u, "paragraph", emptyList()) }
+
     /** Inserts a block (image, attachment) after the top-level block that contains `path`; returns its path. */
     fun insertBlockAfter(path: List<Int>, tag: String, attrs: Map<String, JsonElement>): List<Int> {
         val at = path.first() + 1

@@ -238,17 +238,20 @@ private fun TextBlock(block: XEl, style: TextStyle, ctx: Ctx, modifier: Modifier
             if (new.text == value.text) { value = new; return@BasicTextField }
             val edit = diffText(value.text, new.text)
             val enter = !raw && edit.removed == 0 && edit.inserted == "\n"
+            // Keys can arrive faster than the screen is composed again: the block as drawn may be one key behind the document, so read it fresh.
+            val tree = ctx.ops.tree()
+            val live = (tree.at(block.path) as? XEl)?.let(::inlineOf) ?: return@BasicTextField
             when {
-                enter -> ctx.ops.enter(ctx.tree, inline, edit.start)?.let { ctx.setFocus(CaretTarget(it, 0)) }
+                enter -> ctx.ops.enter(tree, live, edit.start)?.let { ctx.setFocus(CaretTarget(it, 0)) }
                 else -> {
                     val e = if (raw) edit else edit.copy(inserted = edit.inserted.replace('\n', ' '))
-                    if (ctx.ops.edit(inline, e)) value = new // else the edit is refused and the field keeps the document's text
+                    if (ctx.ops.edit(live, e)) value = new // else the edit is refused and the field keeps the document's text
                 }
             }
         },
         modifier = modifier.fillMaxWidth().focusRequester(requester).onPreviewKeyEvent { ev ->
             if (ev.type == KeyEventType.KeyDown && ev.key == Key.Backspace && value.selection.collapsed && value.selection.start == 0) {
-                ctx.ops.backspaceAtStart(ctx.tree, inline)?.let { (path, offset) -> ctx.setFocus(CaretTarget(path, offset)); true } ?: false
+                ctx.ops.tree().let { t -> (t.at(block.path) as? XEl)?.let { b -> ctx.ops.backspaceAtStart(t, inlineOf(b)) } }?.let { (path, offset) -> ctx.setFocus(CaretTarget(path, offset)); true } ?: false
             } else false
         },
         readOnly = !ctx.editable,

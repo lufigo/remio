@@ -51,6 +51,16 @@ class NoteOpsTest {
         assertEquals(listOf("01890000-0000-7000-8000-000000000001" to "Other"), ops.noteLinks(ops.tree()))
     }
 
+    @Test fun anEmptyNoteGetsOneParagraphToTypeIn() {
+        val ops = NoteOps(YrsDoc())
+        ops.ensureBlock(); ops.ensureBlock()
+        val t = ops.tree()
+        assertEquals(1, t.size); assertEquals("paragraph", (t[0] as XEl).tag)
+        val (_, inl) = block(ops, listOf(0))
+        assertTrue(ops.edit(inl, TextEdit(0, 0, "hi")))
+        assertEquals(listOf("hi"), texts(ops.tree()))
+    }
+
     @Test fun parsesTheWebSchema() {
         val (_, ops) = fresh()
         val t = ops.tree()

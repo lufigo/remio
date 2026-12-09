@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -164,7 +165,7 @@ fun NotesScreen(vm: MainViewModel, onBack: () -> Unit) {
         floatingActionButton = { if (page == Page.Tree) NewCollectionButton { name -> scope.launch { store.createCollection(name)?.let { expanded = expanded + it } } } },
     ) { pad ->
         val t = tree
-        Box(Modifier.padding(pad).fillMaxSize()) {
+        Box(Modifier.padding(pad).fillMaxSize().imePadding()) { // the keyboard pushes the comment box and the toolbar up
             when (val p = page) {
                 Page.Tree -> if (t != null) TreePage(t, store, open, ::toggle, { push(Page.Note(it)) }, ::trashed, { id -> expanded = expanded + id }, { coll, id -> push(Page.Share(coll, id)) }, { importInto = it; pickImport.launch("*/*") }, { c -> exportOf { store.api.exportCollection(c.id) to c.name } })
                 Page.Trash -> TrashPage(store)

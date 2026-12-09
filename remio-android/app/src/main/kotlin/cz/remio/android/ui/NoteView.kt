@@ -83,6 +83,7 @@ fun NoteView(auth: Auth.LoggedIn, store: NotesStore, noteId: String, lists: List
     val collectionId = tree?.node(noteId)?.collectionId
     var people by remember(collectionId) { mutableStateOf<List<Person>>(emptyList()) }
     LaunchedEffect(collectionId) { if (collectionId != null) people = runCatching { store.api.people(true, collectionId) }.getOrDefault(emptyList()) }
+    LaunchedEffect(synced, editable) { if (synced && editable) ops.ensureBlock() }
     var error by remember { mutableStateOf<Int?>(null) }
     var picking by remember { mutableStateOf<String?>(null) }
 
