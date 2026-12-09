@@ -1,6 +1,6 @@
 # Poznámky na Androidu – seznam změn z webu
 
-Stav k 2026-12-09. Android klient (`remio-android/`) zatím žádný modul poznámek nemá (jen úkoly). Tohle je soupis všeho, co vzniklo na webu (D-054 až D-063) a co bude potřeba přenést. Podrobnosti a důvody jsou v [NOTES.md](NOTES.md), API v [../api/openapi.yaml](../api/openapi.yaml). **Rozhodnuto 2026-12-09:** první verze umí i živou editaci (ne jen čtení a export). Hotový prompt pro novou relaci je v [ANDROID-NOTES-PROMPT.md](ANDROID-NOTES-PROMPT.md).
+Stav k 2026-12-09. Android klient (`remio-android/`) zatím žádný modul poznámek nemá (jen úkoly). Tohle je soupis všeho, co vzniklo na webu (D-054 až D-063) a co bude potřeba přenést. Podrobnosti a důvody jsou v [NOTES.md](NOTES.md), API v [../api/openapi.yaml](../api/openapi.yaml). **Rozhodnuto 2026-12-09:** první verze umí i živou editaci (ne jen čtení a export).
 
 ## 1. Základ (technicky závazný)
 - Poznámky nejsou v `/sync`, je to prosté REST (`/api/v1/notes/...`) a pro obsah živé spojení WebSocket (Hocuspocus, Yjs). Stav kolekcí a stromu se načítá `GET /notes/tree` a po `notesChanged` ze SSE.

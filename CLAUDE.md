@@ -82,6 +82,7 @@
 - D-052 – Klienty pro Windows a Linux (záměr, technologie otevřená)
 - D-053 – Android: skládací telefon, uvnitř dva panely, venku jako telefon
 - D-054 až D-063 – Poznámky (suite, spolupráce, sdílení, obsah, úkoly z textu, etapy, technický základ, pravidla sdílení, vlastnosti, etapa 3 a správa vlastností), viz [docs/NOTES.md](docs/NOTES.md)
+- D-064 – Android: poznámky s nativním Yjs (Yrs přes UniFFI) a editorem v Compose, offline cache
 
 ## Údržba dokumentace
 

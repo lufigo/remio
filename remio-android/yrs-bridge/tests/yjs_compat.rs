@@ -1,0 +1,80 @@
+use std::sync::{Arc, Mutex};
+use yrs_bridge::{AttrKv, UpdateListener, YrsDoc};
+
+fn vector() -> (Vec<u8>, Vec<u8>) {
+    let v: serde_json::Value = serde_json::from_str(include_str!("vector1.json")).unwrap();
+    let hex = |k: &str| {
+        let s = v[k].as_str().unwrap();
+        (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap()).collect()
+    };
+    (hex("update"), hex("stateVector"))
+}
+
+fn tree(d: &YrsDoc) -> serde_json::Value {
+    serde_json::from_str(&d.fragment_json("default".into())).unwrap()
+}
+
+#[test]
+fn reads_a_document_written_by_yjs() {
+    let (update, _) = vector();
+    let d = YrsDoc::new();
+    d.apply_update(update).unwrap();
+    let t = tree(&d);
+    assert_eq!(t[0]["tag"], "heading");
+    assert_eq!(t[0]["attrs"]["level"], 2);
+    assert_eq!(t[0]["children"][0]["runs"][0]["text"], "Title");
+    let runs = &t[1]["children"][0]["runs"];
+    assert_eq!(runs[1]["text"], "bold");
+    assert_eq!(runs[1]["attrs"]["bold"], serde_json::json!({}));
+    assert_eq!(runs[3]["attrs"]["link"]["href"], "https://x.cz");
+    assert_eq!(t[2]["tag"], "taskList");
+    assert_eq!(t[2]["children"][0]["attrs"]["checked"], true);
+    assert_eq!(t[3]["children"][1]["tag"], "noteLink");
+    assert_eq!(t[3]["children"][1]["attrs"]["label"], "Other");
+    let props: serde_json::Value = serde_json::from_str(&d.map_json("props".into())).unwrap();
+    assert_eq!(props["tags"], serde_json::json!(["a", "b"]));
+    assert_eq!(props["done"], true);
+}
+
+struct Collect(Mutex<Vec<Vec<u8>>>);
+impl UpdateListener for Collect {
+    fn on_update(&self, u: Vec<u8>) {
+        self.0.lock().unwrap().push(u);
+    }
+}
+
+#[test]
+fn local_edits_emit_updates_that_converge_on_another_doc() {
+    let (update, sv) = vector();
+    let a = YrsDoc::new();
+    a.apply_update(update).unwrap();
+    let got = Arc::new(Collect(Mutex::new(vec![])));
+    let _sub = a.observe_updates(got.clone());
+
+    // type into the "Title" text node, add a new paragraph with bold text
+    a.text_insert("default".into(), vec![0, 0], 5, "!".into(), vec![]).unwrap();
+    a.insert_element("default".into(), vec![], 1, "paragraph".into(), vec![]).unwrap();
+    a.insert_text_node("default".into(), vec![1], 0).unwrap();
+    a.text_insert("default".into(), vec![1, 0], 0, "new".into(), vec![AttrKv { key: "bold".into(), value: "{}".into() }]).unwrap();
+    a.map_set("props".into(), "done".into(), "false".into()).unwrap();
+
+    let b = YrsDoc::new();
+    b.apply_update(a.encode_diff(vec![0]).unwrap()).unwrap(); // sv "0" = empty state vector
+    assert_eq!(tree(&a), tree(&b));
+    assert_eq!(tree(&b)[0]["children"][0]["runs"][0]["text"], "Title!");
+    assert_eq!(tree(&b)[1]["children"][0]["runs"][0]["text"], "new");
+    assert!(got.0.lock().unwrap().len() >= 5);
+
+    // incremental diff against a peer that has the original state
+    let c = YrsDoc::new();
+    c.apply_update(vector().0).unwrap();
+    c.apply_update(a.encode_diff(sv).unwrap()).unwrap();
+    assert_eq!(tree(&a), tree(&c));
+}
+
+#[test]
+fn bad_path_and_bad_update_are_errors() {
+    let d = YrsDoc::new();
+    assert!(d.apply_update(vec![255, 255, 255]).is_err());
+    assert!(d.text_insert("default".into(), vec![3], 0, "x".into(), vec![]).is_err());
+}

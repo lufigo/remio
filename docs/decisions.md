@@ -503,3 +503,10 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Alternativy:** Dialog z menu kolekce, volby bez přejmenování, libovolná změna typu se ztrátou hodnot, výchozí hodnota i pro šablony a stávající poznámky.
 - **Důsledky:** Migrace 0015 a 0016 převedla stávající vlastnosti na vlastníka kolekce s vazbou na ni a volby na objekty. Přepis hodnot jde přes živý dokument (`live.edit`) a běží v požadavku, u tisíců poznámek bude pomalý. Globální vlastnost platí ve všech kolekcích, které její vlastník vlastní; členové sdílené kolekce ji vidí a vyplňují, ale nespravují.
 
+
+## D-064 – Android: poznámky s nativním Yjs a editorem v Compose
+- **Datum:** 2026-12-09
+- **Stav:** Platné
+- **Rozhodnutí:** Android klient edituje poznámky nativně, bez WebView. Yjs zajišťuje Yrs (Rust) přes UniFFI, nejdřív spike s `y-crdt/ykt` (načíst stav z webu, číst `XmlFragment`), když nestačí, vlastní tenký crate nad `yrs`. Vlastní klient protokolu Hocuspocus nad OkHttp WebSocket (token v hlavičce `Authorization`, `Origin` pak server nevyžaduje). Editor je v Compose, jeden `BasicTextField` na blok se mapováním na `Y.XmlText`, od první verze všech 14 typů bloků ze schématu webu. Stav Yjs se ukládá v Room a poznámky jdou psát offline, změny se po připojení slijí. Nativní knihovnu sestaví Gradle přes `cargo-ndk` (v repu jen zdroj) pro `arm64-v8a` a `x86_64`. Pořadí práce: prototyp, strom a koš, čtení a živá editace s vlastnostmi, soubory a odkazy a přítomnost, zbytek.
+- **Alternativy:** WebView s Tiptapem z webu (doporučeno kvůli rozsahu a shodě schématu, zamítnuto majitelem), nativní editor nad vlastní reprezentací, zkompilovaná `.so` v repu.
+- **Důsledky:** Největší riziko je shoda mapování bloků s Tiptapem, jinak se dokumenty rozbijí mezi klienty, proto sdílené testovací vektory s webem. Build potřebuje Rust a `cargo-ndk` lokálně i na runneru. Zralost vazeb pro `XmlFragment` je neověřená.
