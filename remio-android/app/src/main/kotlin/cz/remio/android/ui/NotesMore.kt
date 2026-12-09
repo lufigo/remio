@@ -3,6 +3,7 @@ package cz.remio.android.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -94,14 +95,14 @@ fun PropSettingsPage(api: NotesApi, failed: (Throwable) -> Unit) {
 }
 
 @Composable
-private fun PropDialog(name0: String, type0: String, options0: String, isNew: Boolean, onDismiss: () -> Unit, onDelete: (() -> Unit)?, onOk: (String, String, List<String>) -> Unit) {
+internal fun PropDialog(name0: String, type0: String, options0: String, isNew: Boolean, onDismiss: () -> Unit, onDelete: (() -> Unit)?, title: Int = R.string.notes_prop_settings, onOk: (String, String, List<String>) -> Unit) {
     var name by remember { mutableStateOf(name0) }
     var type by remember { mutableStateOf(type0) }
     var options by remember { mutableStateOf(options0) }
     var menu by remember { mutableStateOf(false) }
     val choice = type == "select" || type == "multi"
     AlertDialog(
-        onDismissRequest = onDismiss, title = { Text(stringResource(R.string.notes_prop_settings)) },
+        onDismissRequest = onDismiss, title = { Text(stringResource(title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(stringResource(R.string.notes_name)) })
@@ -118,16 +119,13 @@ private fun PropDialog(name0: String, type0: String, options0: String, isNew: Bo
                 onOk(name.trim(), type, if (choice) options.split(",").map { it.trim().take(100) }.filter { it.isNotEmpty() && seen.add(it.lowercase()) } else emptyList())
             }, enabled = name.isNotBlank()) { Text(stringResource(R.string.ok)) }
         },
-        dismissButton = { Row2(onDelete, onDismiss) },
+        dismissButton = {
+            Row {
+                onDelete?.let { TextButton(it) { Text(stringResource(R.string.delete)) } }
+                TextButton(onDismiss) { Text(stringResource(R.string.cancel)) }
+            }
+        },
     )
-}
-
-@Composable
-private fun Row2(onDelete: (() -> Unit)?, onDismiss: () -> Unit) {
-    androidx.compose.foundation.layout.Row {
-        onDelete?.let { TextButton(it) { Text(stringResource(R.string.delete)) } }
-        TextButton(onDismiss) { Text(stringResource(R.string.cancel)) }
-    }
 }
 
 /** Writes an export to the cache and offers it to other apps (save to files, mail, ...). A ZIP starts with "PK". */

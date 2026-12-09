@@ -87,7 +87,7 @@ fun NoteView(auth: Auth.LoggedIn, store: NotesStore, noteId: String, lists: List
     var error by remember { mutableStateOf<Int?>(null) }
     var picking by remember { mutableStateOf<String?>(null) }
 
-    fun upload(uri: Uri, image: Boolean) = scope.launch {
+    fun upload(uri: Uri) = scope.launch {
         val (name, size) = ctx.contentResolver.query(uri, null, null, null, null)?.use { c ->
             if (c.moveToFirst()) c.getString(c.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) to c.getLong(c.getColumnIndexOrThrow(OpenableColumns.SIZE)) else null
         } ?: ("file" to 0L)
@@ -101,8 +101,7 @@ fun NoteView(auth: Auth.LoggedIn, store: NotesStore, noteId: String, lists: List
         } catch (e: NotesException) { error = if (e.status == 507) R.string.notes_err_storage else if (e.status == 413) R.string.notes_err_toolarge else R.string.notes_err_generic }
         catch (_: java.io.IOException) { error = R.string.notes_err_network }
     }
-    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let { u -> upload(u, true) } }
-    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let { u -> upload(u, false) } }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let(::upload) }
 
     CompositionLocalProvider(LocalNotesApi provides store.api) {
         Column(Modifier.fillMaxSize()) {
@@ -124,8 +123,8 @@ fun NoteView(auth: Auth.LoggedIn, store: NotesStore, noteId: String, lists: List
             if (editable && synced) {
                 HorizontalDivider()
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-                    IconButton({ pickImage.launch("image/*") }) { Ic(R.drawable.ic_photo, description = stringResource(R.string.notes_insert_image)) }
-                    IconButton({ pickFile.launch("*/*") }) { Ic(ic.clip, description = stringResource(R.string.notes_insert_file)) }
+                    IconButton({ pick.launch("image/*") }) { Ic(R.drawable.ic_photo, description = stringResource(R.string.notes_insert_image)) }
+                    IconButton({ pick.launch("*/*") }) { Ic(ic.clip, description = stringResource(R.string.notes_insert_file)) }
                     IconButton({ picking = "note" }) { Ic(ic.link, description = stringResource(R.string.notes_insert_link)) }
                     IconButton({ picking = "person" }) { Ic(R.drawable.ic_at, description = stringResource(R.string.notes_insert_mention)) }
                     IconButton({ if (!handle.line().isNullOrEmpty()) picking = "list" }) { Ic(R.drawable.ic_list_check, description = stringResource(R.string.notes_make_task)) }
@@ -158,7 +157,7 @@ private fun peerColor(userId: String): String {
 
 @Composable
 private fun Avatar(p: Peer) {
-    val bg = runCatching { Color(android.graphics.Color.parseColor(p.color)) }.getOrDefault(MaterialTheme.colorScheme.primary)
+    val bg = parseColor(p.color, MaterialTheme.colorScheme.primary)
     Box(Modifier.size(24.dp).background(bg, CircleShape), Alignment.Center) { Text(p.name.take(1).uppercase(), color = Color.White, style = MaterialTheme.typography.labelSmall) }
 }
 
@@ -186,8 +185,7 @@ private fun LinksList(store: NotesStore, ops: NoteOps, version: Long, noteId: St
     val tree by store.tree.collectAsState()
     var back by remember(noteId) { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     LaunchedEffect(noteId, version / 20) { back = runCatching { store.api.info(noteId).backlinks.map { it.id to it.title } }.getOrDefault(back) }
-    val out = remember(version) { ops.noteLinks(ops.tree()).distinctBy { it.first } }
-    val refs = remember(version) { ops.taskRefs(ops.tree()).distinctBy { it.first } }
+    val (out, refs) = remember(version) { ops.tree().let { t -> ops.noteLinks(t).distinctBy { it.first } to ops.taskRefs(t).distinctBy { it.first } } }
     var done by remember(noteId) { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
     LaunchedEffect(noteId, refs.size) { if (refs.isNotEmpty()) done = runCatching { store.api.taskStates(noteId).filter { !it.deleted }.associate { it.taskId to it.done } }.getOrDefault(done) }
     if (out.isEmpty() && back.isEmpty() && refs.isEmpty()) return

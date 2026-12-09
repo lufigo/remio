@@ -1,5 +1,7 @@
 package cz.remio.core.notes
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import cz.remio.core.sync.Uuid7
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,8 +31,10 @@ class NotesStore(val api: NotesApi) {
 
     suspend fun refresh() {
         try {
-            _tree.value = NoteTree(api.tree())
-            _trash.value = api.trash()
+            coroutineScope {
+                val t = async { api.tree() }; val tr = async { api.trash() }
+                _tree.value = NoteTree(t.await()); _trash.value = tr.await()
+            }
         } catch (e: NotesException) { _error.value = e.code } catch (_: java.io.IOException) { _error.value = "network" }
     }
 

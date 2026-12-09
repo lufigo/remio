@@ -104,7 +104,7 @@ fun PropsPanel(auth: Auth.LoggedIn, store: NotesStore, noteId: String, props: No
         }
         if (open) {
             info?.let { i ->
-                Text(stringResource(R.string.notes_info, fmt(i.createdAt), fmt(i.updatedAt), i.words), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
+                Text(stringResource(R.string.notes_info, when_(i.createdAt), when_(i.updatedAt), i.words), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
             }
             shown.forEach { d ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -122,7 +122,7 @@ fun PropsPanel(auth: Auth.LoggedIn, store: NotesStore, noteId: String, props: No
             }
         }
     }
-    if (creating && collectionId != null) NewPropDialog({ creating = false }) { name, type, options ->
+    if (creating && collectionId != null) PropDialog("", "text", "", isNew = true, onDismiss = { creating = false }, onDelete = null, title = R.string.notes_prop_new) { name, type, options ->
         creating = false
         scope.launch {
             val id = Uuid7.generate()
@@ -137,8 +137,6 @@ fun PropsPanel(auth: Auth.LoggedIn, store: NotesStore, noteId: String, props: No
     }
     failure?.let { f -> AlertDialog({ failure = null }, confirmButton = { TextButton({ failure = null }) { Text(stringResource(R.string.ok)) } }, text = { Text(stringResource(f)) }) }
 }
-
-private fun fmt(iso: String): String = runCatching { DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).format(Instant.parse(iso).atZone(ZoneId.systemDefault())) }.getOrDefault(iso)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -217,33 +215,4 @@ private fun Choice(chosen: List<String>, all: List<String>, d: PropDef, editable
             }
         }
     }
-}
-
-@Composable
-private fun NewPropDialog(onDismiss: () -> Unit, onOk: (String, String, List<String>) -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var type by remember { mutableStateOf("text") }
-    var options by remember { mutableStateOf("") }
-    var typeMenu by remember { mutableStateOf(false) }
-    val choice = type == "select" || type == "multi"
-    AlertDialog(
-        onDismissRequest = onDismiss, title = { Text(stringResource(R.string.notes_prop_new)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(stringResource(R.string.notes_name)) })
-                Box {
-                    TextButton({ typeMenu = true }) { Text(stringResource(TYPE_LABEL.getValue(type))) }
-                    DropdownMenu(typeMenu, { typeMenu = false }) { TYPE_LABEL.forEach { (k, v) -> DropdownMenuItem({ Text(stringResource(v)) }, { type = k; typeMenu = false }) } }
-                }
-                if (choice) OutlinedTextField(options, { options = it }, label = { Text(stringResource(R.string.notes_prop_options)) })
-            }
-        },
-        confirmButton = {
-            TextButton({
-                val seen = HashSet<String>()
-                onOk(name.trim(), type, if (choice) options.split(",").map { it.trim().take(100) }.filter { it.isNotEmpty() && seen.add(it.lowercase()) } else emptyList())
-            }, enabled = name.isNotBlank()) { Text(stringResource(R.string.ok)) }
-        },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
 }

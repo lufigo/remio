@@ -349,4 +349,3 @@ private fun TrashPage(store: NotesStore) {
     }
 }
 
-private fun hex(s: String): Color = runCatching { Color(android.graphics.Color.parseColor(s)) }.getOrDefault(Color.Unspecified)

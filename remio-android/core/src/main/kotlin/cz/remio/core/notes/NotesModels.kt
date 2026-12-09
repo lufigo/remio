@@ -21,7 +21,6 @@ import kotlinx.serialization.json.JsonElement
 @Serializable data class NotesTrash(val collections: List<TrashedColl> = emptyList(), val nodes: List<TrashedNode> = emptyList())
 
 @Serializable data class NoteHit(val id: String, val title: String = "", @SerialName("collection_id") val collectionId: String = "", val snippet: String = "")
-@Serializable data class Mention(val id: String, val title: String = "", @SerialName("updated_at") val updatedAt: String = "")
 
 @Serializable data class PropOption(val name: String, val color: String? = null, val was: String? = null)
 @Serializable data class PropDef(

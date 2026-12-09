@@ -43,7 +43,6 @@ class NotesApi(private val conn: Connection) {
     suspend fun tree(): NotesTree = get("tree")
     suspend fun trash(): NotesTrash = get("trash")
     suspend fun search(q: String): List<NoteHit> = get("search?q=${java.net.URLEncoder.encode(q, "UTF-8")}")
-    suspend fun mentions(): List<Mention> = get("mentions")
 
     suspend fun createCollection(id: String, name: String, position: String, color: String? = null, icon: String? = null) =
         send("POST", "collections", obj { put("id", id); put("name", name); put("position", position); color?.let { put("color", it) }; icon?.let { put("icon", it) } })

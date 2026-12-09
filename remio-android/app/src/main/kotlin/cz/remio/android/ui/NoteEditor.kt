@@ -173,11 +173,6 @@ private fun Block(e: XEl, ctx: Ctx) {
     }
 }
 
-@Composable
-private fun Chip(text: String) {
-    Text(text, Modifier.background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium)
-}
-
 /** The text of a block with the marks of the web schema as spans and inline atoms as chips. */
 @Composable
 private fun annotate(inline: Inline): AnnotatedString {
