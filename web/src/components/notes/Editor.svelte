@@ -199,7 +199,8 @@
   .body :global(a.attach) { display: flex; align-items: center; gap: 0.5rem; width: fit-content; max-width: 100%; margin: 0.5rem 0; padding: 0.5rem 0.875rem; border-radius: 0.6rem; background: var(--fill); border: 1px solid var(--line); color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
   .body :global(a.attach::before) { content: "⎘"; color: var(--muted); }
   /* slash menu and emoji picker live on <body> */
-  :global(.pop) { position: fixed; z-index: 40; min-width: 16rem; max-width: 21.25rem; max-height: 21rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 25%, transparent) transparent; padding: 0.375rem; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); box-shadow: 0 14px 36px rgba(0,0,0,.18), 0 0 0 1px rgba(0,0,0,.06); display: grid; gap: 1px; }
+  :global(.pop) { position: fixed; z-index: 40; min-width: 16rem; max-width: 21.25rem; max-height: 21rem; overflow: hidden; padding: 0.375rem; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); box-shadow: 0 14px 36px rgba(0,0,0,.18), 0 0 0 1px rgba(0,0,0,.06); display: flex; flex-direction: column; }
+  :global(.pop .lst) { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 25%, transparent) transparent; display: grid; gap: 1px; min-height: 0; }
   :global(.pop button) { display: flex; align-items: center; gap: 0.75rem; padding: 0.375rem 0.625rem; border-radius: 9px; font-size: 0.875rem; width: 100%; }
   :global(.pop button.on) { background: var(--sel); }
   :global(.pop .ic) { width: 2.125rem; height: 2.125rem; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font-weight: 600; flex: none; }
@@ -207,6 +208,6 @@
   :global(.pop .lb) { font-weight: 600; }
   :global(.pop .sb) { font-size: 0.75rem; color: var(--muted); }
   :global(.pop .gh) { font-size: 0.6875rem; font-weight: 700; color: var(--muted); letter-spacing: 0.03em; text-transform: uppercase; padding: 0.5rem 0.625rem 0.25rem; }
-  :global(.pop .ft) { font-size: 0.6875rem; color: var(--muted); border-top: 1px solid var(--line); margin-top: 0.25rem; padding: 0.5rem 0.625rem 0.25rem; white-space: pre; position: sticky; bottom: 0; background: var(--bg); }
+  :global(.pop .ft) { font-size: 0.6875rem; color: var(--muted); border-top: 1px solid var(--line); margin-top: 0.25rem; padding: 0.5rem 0.625rem 0.25rem; white-space: pre; flex: none; }
   :global(.pop .ht) { margin-left: auto; color: var(--muted); font-size: 0.75rem; }
 </style>

@@ -32,7 +32,10 @@ export function popup<T>(toItem: (x: T, props: SuggestionProps<T>) => PopItem, o
         nodes.push(b);
       });
       if (opts.footer) nodes.push(Object.assign(document.createElement("div"), { className: "ft", textContent: `↑↓ ${t("hintSelect")}   ↵ ${t("hintInsert")}   Esc ${t("hintClose")}` }));
-      el.replaceChildren(...nodes);
+      const lst = Object.assign(document.createElement("div"), { className: "lst" });
+      const foot = opts.footer ? nodes.pop() : undefined; // the footer stays outside the scrolling list
+      lst.append(...nodes);
+      el.replaceChildren(lst, ...(foot ? [foot] : []));
       el.querySelectorAll("button")[at]?.scrollIntoView({ block: "nearest" });
     };
     const place = (p: SuggestionProps<T>) => {
