@@ -6,11 +6,12 @@
 
 ## Stav projektu
 
-**Aktualizováno:** 2026-12-08
+**Aktualizováno:** 2026-12-09
 **Fáze:** Server a web nasazené, Android klient funguje (včetně skládacího telefonu), zatím bez veřejného vydání
 **Cíl fáze:** Ověřit Android na skutečných zařízeních, opravit nastavení vydání na GitHubu a vydat první verzi, pak Apple klienty. Naplánované jsou i poznámky na webu (D-054).
 
 ### Rozpracováno
+- [ ] Android poznámky (D-064): kroky 2 až 5 a bezpečnostní opravy v `main`, lokálně, nepushnuto. Zbývá offline cache v Roomu, zapínání značek, ukotvené komentáře, vzdálené kurzory; neověřeno nahrání obrázku a souboru, import a export, tmavý režim, skládací rozložení, Backspace na softwarové klávesnici. Krok „nativní knihovna před podpisem“ ve `release.yml` zatím nikdy neběžel.
 - [ ] Poznámky, etapa 2 (sdílení, veřejné odkazy, D-061): kroky 1 až 7 hotové na větvi `notes-spike`; před vydáním spustit `security-audit` nad veřejnými odkazy. Etapa 3 (vlastnosti v hlavičce, historie, odkazy a zpětné odkazy, komentáře, šablony, úkol z textu, Markdown, vložení webu): implementace hotová a nasazená z větve `notes-spike` (PR č. 9) (vlastnosti, historie, odkazy a zmínky, komentáře, šablony, úkol z textu, Markdown, vložení webu; výsledek v `docs/NOTES.md`), zbývá security-audit a zkouška ve dvou prohlížečích.
 - [ ] Poznámky, etapa 1 (`docs/NOTES.md`): kroky 1 (zkouška), 2 (server: strom), 3 (server: obsah) 4 (web: kostra, přepínač modulů, strom, menu, přetahování, koš) 5 (editor: slash menu, bloky, emoji) 6 (soubory, obrázky) a 7 (hledání, export, úklid po 30 dnech, OpenAPI) hotové, tedy etapa 1 je kompletní na větvi `notes-spike`, zatím necommitnuto; zkušební trasa `#/notes-spike/` zmizela, editor je zatím jen holý text se sdílenými kurzory (krok 5). Pořadí vůči Apple klientům ?
 - [ ] Oprava odhlašování při dvou oknech webu je v `main` (`7436581`), na server zatím nenasazená.
@@ -31,12 +32,10 @@
 - 2026-12-09 – Android: poznámky, kroky 2 až 5 (strom, vlastnosti, soubory, přítomnost, historie, komentáře, sdílení, hledání, export a import), ověřeno na emulátoru proti serveru, bez offline cache (D-064)
 - 2026-12-09 – Poznámky: správa vlastností v nastavení se sidebarem, rozsah globální nebo kolekce, barevné hodnoty, výchozí hodnoty (D-063)
 - 2026-12-09 – Poznámky, etapa 3: vlastnosti v hlavičce, historie, odkazy a zmínky, komentáře, šablony, úkol z textu, Markdown, vložení webu (D-062)
-- 2026-12-09 – Poznámky, etapa 2: sdílení kolekcí a poznámek, veřejné odkazy s heslem a platností, administrace (D-061)
-- 2026-12-08 – Navrženy poznámky jako první rozšíření Remia na productivity suite (D-054 až D-060), plán 1. etapy v `docs/NOTES.md`
-- 2026-12-07 – Android 0.1.2: skládací telefon (D-053), ověřeno na emulátoru, 7 desek v designovém artefaktu
 - 2026-12-01 – Jeden release workflow s tagy `v*`, `server-v*`, `android-v*` (D-051), klienty pro Windows a Linux v plánu (D-052), README
 
 ### Důležité věci
+- Android poznámky: server odmítne přístupový token s platností delší než asi 24 dní (přetečení časovače, WebSocket se hned zavře). Id z textu poznámky se do cest požadavků pouští jen v tvaru bez `..` (`NotesApi`, `bad_id`). Rust se pinuje v `remio-android/yrs-bridge/rust-toolchain.toml`, build běží s `--locked`. Pád FCM registrace bez Play služeb (`Push.kt:31`) je starý a nesouvisí s poznámkami.
 - Poznámky: `sweepOrphans` by jejich soubory po dni smazal, WebSocket potřebuje kontrolu `Origin` a v NPM zapnuté Websockets Support (detaily v `docs/NOTES.md`).
 - Repo `lufigo/remio` je veřejné a patří organizaci. Testy a build serveru se lokálně pouští v dockeru, na GitHubu běží jen release workflow. **Tag nikdy nevytvářej bez výslovného souhlasu majitele**, schválení buildu dělá majitel sám.
 - Zabezpečení repa (D-045): Actions jen vybrané akce se SHA pinem, token `read`, rulesety na tagy a `main`, secret scanning, Dependabot. `pnpm-workspace.yaml` obsahuje override `esbuild@<0.25.0`.
