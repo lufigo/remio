@@ -68,6 +68,7 @@ class MainViewModel @Inject constructor(
     @dagger.hilt.android.qualifiers.ApplicationContext private val ctx: android.content.Context,
     val settings: cz.remio.android.auth.SettingsStore,
     val calendar: cz.remio.android.calendar.CalendarSync,
+    val notesCache: cz.remio.core.notes.NotesCache,
 ) : ViewModel() {
     val auth: StateFlow<Auth> = session.auth
 

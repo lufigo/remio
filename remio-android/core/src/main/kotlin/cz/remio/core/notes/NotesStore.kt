@@ -13,7 +13,8 @@ import kotlinx.serialization.json.JsonPrimitive
  * The tree, trash and every tree edit of the notes module (step 2). Edits go to the server first and the state is then
  * reloaded: the server owns the rules (roles, cycles, trash), a failed write only surfaces its code in [error].
  */
-class NotesStore(val api: NotesApi) {
+class NotesStore(val api: NotesApi, val cache: NotesCache? = null) {
+    private val json = cz.remio.core.net.RemioJson
     private val _tree = MutableStateFlow<NoteTree?>(null)
     private val _trash = MutableStateFlow(NotesTrash())
     private val _error = MutableStateFlow<String?>(null)
@@ -25,17 +26,32 @@ class NotesStore(val api: NotesApi) {
     /** Shows a failure of a call made outside the store (history, comments) the same way. */
     fun report(e: Throwable) { _error.value = (e as? NotesException)?.code ?: if (e is java.io.IOException) "network" else "error" }
 
+    private val _offline = MutableStateFlow(false)
+    /** True while the shown tree comes from the device because the last reload could not reach the server. */
+    val offline: StateFlow<Boolean> = _offline
+
     private val fresh = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     /** True once for a note this session just made: it should get the defaults of its properties. */
     fun takeFresh(id: String) = fresh.remove(id)
 
     suspend fun refresh() {
+        if (_tree.value == null) cache?.let { c -> // the saved copy first: the tree shows at once, and without a connection
+            runCatching {
+                val t = c.tree()
+                if (t != null) { _tree.value = NoteTree(json.decodeFromString<NotesTree>(t)); _trash.value = c.trash()?.let { json.decodeFromString<NotesTrash>(it) } ?: NotesTrash() }
+            }
+        }
         try {
             coroutineScope {
                 val t = async { api.tree() }; val tr = async { api.trash() }
-                _tree.value = NoteTree(t.await()); _trash.value = tr.await()
+                val tree = t.await(); val trash = tr.await()
+                _tree.value = NoteTree(tree); _trash.value = trash; _offline.value = false
+                runCatching { cache?.putTree(json.encodeToString(tree), json.encodeToString(trash)) }
             }
-        } catch (e: NotesException) { _error.value = e.code } catch (_: java.io.IOException) { _error.value = "network" }
+        } catch (e: NotesException) { _error.value = e.code } catch (_: java.io.IOException) {
+            _offline.value = true
+            if (_tree.value == null) _error.value = "network" // with a saved copy on screen the offline label says it
+        }
     }
 
     /** Runs a write, reloads, and returns whether it went through. */

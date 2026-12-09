@@ -48,6 +48,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cz.remio.android.R
 import cz.remio.android.auth.Auth
+import cz.remio.core.notes.NoteDocPersister
 import cz.remio.core.notes.NoteOps
 import cz.remio.core.notes.NoteProps
 import cz.remio.core.notes.NoteSocket
@@ -60,6 +61,8 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
 import uniffi.yrs_bridge.YrsDoc
 
+/** Outlives the screen, so the last state of a closed note still reaches the device. */
+private val persistScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 private const val MAX_UPLOAD = 25L * 1024 * 1024
 
 /** One open note: status and people, title, properties, the live editor, a toolbar to insert things and the links of the note. Viewers (and a denied connection) get it read-only. */
@@ -72,13 +75,18 @@ fun NoteView(auth: Auth.LoggedIn, store: NotesStore, noteId: String, lists: List
     val doc = remember(noteId) { YrsDoc() }
     val me = remember(auth.userId) { Peer(auth.name, peerColor(auth.userId)) }
     val socket = remember(noteId) { NoteSocket(auth.conn, noteId, doc, scope, me) }
-    DisposableEffect(noteId) { onDispose { socket.close() } }
     val s = socket.session
+    val persister = remember(noteId) { store.cache?.let { NoteDocPersister(it, noteId, s) } }
+    var loaded by remember(noteId) { mutableStateOf(false) }
+    LaunchedEffect(persister) { persister?.let { loaded = it.load(); it.run() } }
+    DisposableEffect(noteId) { onDispose { socket.close(); persister?.let { p -> persistScope.launch { p.finish() } } } }
     val version by s.version.collectAsState()
     val synced by s.synced.collectAsState()
     val saving by s.saving.collectAsState()
     val denied by s.denied.collectAsState()
     val peers by s.peers.collectAsState()
+    val dirty by s.dirty.collectAsState()
+    val shown = synced || loaded
     val editable = denied == null && role != "viewer"
     val ops = remember(doc) { NoteOps(doc) }
     val handle = remember(doc) { EditorHandle(ops) }
@@ -111,19 +119,19 @@ fun NoteView(auth: Auth.LoggedIn, store: NotesStore, noteId: String, lists: List
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
                 Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        denied?.let { stringResource(R.string.notes_denied) } ?: stringResource(when { !synced -> R.string.notes_offline; saving -> R.string.notes_saving; else -> R.string.notes_synced }),
+                        denied?.let { stringResource(R.string.notes_denied) } ?: stringResource(when { !synced && loaded -> if (dirty) R.string.notes_local_dirty else R.string.notes_local; !synced -> R.string.notes_offline; saving -> R.string.notes_saving; else -> R.string.notes_synced }),
                         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
                     )
                     peers.forEach { Avatar(it) }
                 }
                 TitleField(tree?.node(noteId)?.title ?: tree?.shared(noteId)?.title ?: "", editable && tree?.node(noteId) != null) { t -> tree?.node(noteId)?.let { n -> scope.launch { store.rename(n, t) } } }
-                if (synced) {
+                if (shown) {
                     PropsPanel(auth, store, noteId, remember(doc) { NoteProps(doc) }, version, editable)
                     NoteEditor(ops, version, editable, handle)
                     LinksList(store, ops, version, noteId, openNote)
                 }
             }
-            if (editable && synced) {
+            if (editable && shown) {
                 HorizontalDivider()
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.material3.FilledTonalButton({ sheet = true }) { Ic(ic.plus, size = 18.dp); Text(stringResource(R.string.notes_insert), Modifier.padding(start = 8.dp)) }

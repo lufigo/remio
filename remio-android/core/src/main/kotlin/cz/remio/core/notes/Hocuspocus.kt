@@ -76,6 +76,7 @@ class HocuspocusSession(
     private val subscription = doc.observeUpdates(object : UpdateListener {
         override fun onUpdate(update: ByteArray) {
             _version.update { it + 1 }
+            if (!remote) _dirty.value = true
             if (remote || !open) return // remote updates are not echoed, and edits made offline travel in the handshake
             unsynced.update { it + 1 }
             publish()
@@ -89,6 +90,9 @@ class HocuspocusSession(
     val version: StateFlow<Long> = _version.asStateFlow()
     private val unsynced = MutableStateFlow(0)
     private val _denied = MutableStateFlow<String?>(null)
+    private val _dirty = MutableStateFlow(false)
+    /** True while local edits may not be on the server yet, also when offline: the cache keeps such a note until it is clean. */
+    val dirty: StateFlow<Boolean> = _dirty.asStateFlow()
     private val _saving = MutableStateFlow(false)
     /** True once the server's state has arrived (step 2). */
     val synced: StateFlow<Boolean> = _synced.asStateFlow()
@@ -98,7 +102,16 @@ class HocuspocusSession(
     val denied: StateFlow<String?> = _denied.asStateFlow()
 
     private fun frame(type: Int) = Writer().string(name).uint(type)
-    private fun publish() { _saving.value = unsynced.value > 0 }
+    private fun publish() {
+        _saving.value = unsynced.value > 0
+        if (open && _synced.value && unsynced.value == 0) _dirty.value = false
+    }
+
+    /** Puts a state saved earlier into the document before connecting; [dirty] says whether it held edits the server never acknowledged. */
+    fun restore(state: ByteArray, dirty: Boolean) = synchronized(lock) {
+        if (open) doc.applyUpdate(state) // already connected: the saved edits go out as an ordinary update
+        else { applyRemote(state); _dirty.value = dirty }
+    }
 
     /** The socket opened: authenticate (the server takes the identity from the HTTP upgrade, the token field stays empty) and start the sync. */
     fun onOpen() = synchronized(lock) {
@@ -153,7 +166,7 @@ class HocuspocusSession(
         when (r.uint()) {
             MSG_SYNC -> when (r.uint()) {
                 SYNC_STEP1 -> send(frame(MSG_SYNC).uint(SYNC_STEP2).bytes(doc.encodeDiff(r.bytes())).toBytes())
-                SYNC_STEP2 -> { applyRemote(r.bytes()); _synced.value = true }
+                SYNC_STEP2 -> { applyRemote(r.bytes()); _synced.value = true; publish() }
                 SYNC_UPDATE -> applyRemote(r.bytes())
             }
             MSG_AUTH -> when (r.uint()) {

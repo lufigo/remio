@@ -101,7 +101,7 @@ private fun rows(t: NoteTree, expanded: Set<String>, alwaysShared: Boolean): Lis
 @Composable
 fun NotesScreen(vm: MainViewModel, initial: String = "", onBack: () -> Unit, onOpenTask: (String) -> Unit = {}, newNote: Int = 0, go: Pair<Int, String> = 0 to "", bar: Boolean = true, onPage: (String) -> Unit = {}, onSettings: () -> Unit = {}) {
     val auth = vm.auth.collectAsState().value as? Auth.LoggedIn ?: return
-    val store = remember(auth.conn) { NotesStore(NotesApi(auth.conn)) }
+    val store = remember(auth.conn) { NotesStore(NotesApi(auth.conn), vm.notesCache) }
     val scope = rememberCoroutineScope()
     val snack = remember { SnackbarHostState() }
     var stack by remember { mutableStateOf(listOf(initial.takeIf { it.isNotEmpty() }?.let(Page::Note) ?: Page.Tree)) }
@@ -201,10 +201,14 @@ fun NotesScreen(vm: MainViewModel, initial: String = "", onBack: () -> Unit, onO
     ) { pad ->
         val t = tree
         val treePane: @Composable () -> Unit = {
-            if (t != null) TreePage(t, store, open, ::toggle, { if (bar) push(Page.Note(it)) else stack = listOf(Page.Tree, Page.Note(it)) }, ::trashed, { id -> expanded = expanded + id }, { coll, id -> push(Page.Share(coll, id)) }, { importInto = it; pickImport.launch("*/*") }, { c -> exportOf { store.api.exportCollection(c.id) to c.name } },
+            val offline by store.offline.collectAsState()
+            if (t != null) Column {
+              if (offline) Text(stringResource(R.string.notes_tree_offline), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+              Box(Modifier.weight(1f)) { TreePage(t, store, open, ::toggle, { if (bar) push(Page.Note(it)) else stack = listOf(Page.Tree, Page.Note(it)) }, ::trashed, { id -> expanded = expanded + id }, { coll, id -> push(Page.Share(coll, id)) }, { importInto = it; pickImport.launch("*/*") }, { c -> exportOf { store.api.exportCollection(c.id) to c.name } },
                 top = if (bar) ({ ModuleSearchBar(true, auth.name, rail = false, onTasks = onBack, onNotes = {}, onSearch = { stack = listOf(Page.Search) }, onSettings = onSettings) }) else null,
                 onNewCollection = { name -> scope.launch { store.createCollection(name)?.let { expanded = expanded + it } } },
-            )
+            ) }
+            }
         }
         val noteLink: (String) -> Unit = { push(Page.Note(it)) }
         Box(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize().imePadding()) { // the keyboard pushes the comment box and the toolbar up

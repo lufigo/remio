@@ -1,5 +1,8 @@
 package cz.remio.core.db
 
+import cz.remio.core.notes.CachedDoc
+import cz.remio.core.notes.DocMeta
+import cz.remio.core.notes.NotesCache
 import cz.remio.core.sync.Change
 import cz.remio.core.sync.Field
 import cz.remio.core.sync.LocalStore
@@ -30,5 +33,18 @@ class RoomLocalStore(private val db: RemioDb, private val json: Json = Json { ig
     override suspend fun removeOutbox(changeIds: List<String>) { if (changeIds.isNotEmpty()) dao.removeOutbox(changeIds) }
     override suspend fun meta(key: String) = dao.meta(key)
     override suspend fun setMeta(key: String, value: String) = dao.putMeta(MetaRow(key, value))
-    override suspend fun clearAll() { dao.clearRecords(); dao.clearOutbox(); dao.clearMeta() }
+    override suspend fun clearAll() { dao.clearRecords(); dao.clearOutbox(); dao.clearMeta(); dao.clearNoteDocs() }
+}
+
+/** The notes cache in the same database: tree and trash live in `meta`, documents in `note_docs`. */
+class RoomNotesCache(db: RemioDb) : NotesCache {
+    private val dao = db.dao()
+    override suspend fun tree() = dao.meta(TREE)
+    override suspend fun trash() = dao.meta(TRASH)
+    override suspend fun putTree(tree: String, trash: String) { dao.putMeta(MetaRow(TREE, tree)); dao.putMeta(MetaRow(TRASH, trash)) }
+    override suspend fun doc(id: String) = dao.noteDoc(id)?.let { CachedDoc(it.id, it.state, it.dirty, it.openedAt) }
+    override suspend fun putDoc(doc: CachedDoc) = dao.putNoteDoc(NoteDocRow(doc.id, doc.state, doc.dirty, doc.openedAt))
+    override suspend fun docMetas() = dao.noteDocMetas().map { DocMeta(it.id, it.dirty, it.openedAt) }
+    override suspend fun deleteDocs(ids: List<String>) = dao.deleteNoteDocs(ids)
+    private companion object { const val TREE = "notes.tree"; const val TRASH = "notes.trash" }
 }

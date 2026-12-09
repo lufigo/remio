@@ -1,5 +1,6 @@
 package cz.remio.core.db
 
+import androidx.room3.AutoMigration
 import androidx.room3.Dao
 import androidx.room3.Database
 import androidx.room3.Entity
@@ -21,6 +22,11 @@ data class OutboxRow(@PrimaryKey(autoGenerate = true) val n: Long = 0, val chang
 
 @Entity(tableName = "meta")
 data class MetaRow(@PrimaryKey val k: String, val v: String)
+
+@Entity(tableName = "note_docs")
+class NoteDocRow(@PrimaryKey val id: String, val state: ByteArray, val dirty: Boolean, val openedAt: Long)
+
+class NoteDocMetaRow(val id: String, val dirty: Boolean, val openedAt: Long)
 
 @Dao
 interface RemioDao {
@@ -65,9 +71,27 @@ interface RemioDao {
 
     @Query("DELETE FROM meta")
     suspend fun clearMeta()
+
+    @Query("SELECT * FROM note_docs WHERE id = :id")
+    suspend fun noteDoc(id: String): NoteDocRow?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putNoteDoc(row: NoteDocRow)
+
+    @Query("SELECT id, dirty, openedAt FROM note_docs")
+    suspend fun noteDocMetas(): List<NoteDocMetaRow>
+
+    @Query("DELETE FROM note_docs WHERE id IN (:ids)")
+    suspend fun deleteNoteDocs(ids: List<String>)
+
+    @Query("DELETE FROM note_docs")
+    suspend fun clearNoteDocs()
 }
 
-@Database(entities = [RecordRow::class, OutboxRow::class, MetaRow::class], version = 1, exportSchema = true)
+@Database(
+    entities = [RecordRow::class, OutboxRow::class, MetaRow::class, NoteDocRow::class], version = 2, exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 abstract class RemioDb : RoomDatabase() {
     abstract fun dao(): RemioDao
 }

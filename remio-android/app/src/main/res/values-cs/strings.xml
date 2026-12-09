@@ -129,6 +129,9 @@
     <string name="add_tag">Přidat značku</string>
     <string name="notes_synced">Synchronizováno</string>
     <string name="notes_saving">Ukládám…</string>
+    <string name="notes_local">Bez spojení, uloženo v zařízení</string>
+    <string name="notes_local_dirty">Bez spojení, změny počkají na připojení</string>
+    <string name="notes_tree_offline">Zobrazuji kopii uloženou v zařízení</string>
     <string name="notes_offline">Připojuji…</string>
     <string name="notes_empty">Žádné poznámky</string>
     <string name="notes_denied">K této poznámce nemáte přístup</string>

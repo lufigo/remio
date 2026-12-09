@@ -129,6 +129,9 @@
     <string name="add_tag">Add tag</string>
     <string name="notes_synced">Synced</string>
     <string name="notes_saving">Saving…</string>
+    <string name="notes_local">Offline · saved on this device</string>
+    <string name="notes_local_dirty">Offline · changes wait for a connection</string>
+    <string name="notes_tree_offline">Showing the copy saved on this device</string>
     <string name="notes_offline">Connecting…</string>
     <string name="notes_empty">No notes</string>
     <string name="notes_denied">No access to this note</string>

@@ -5,6 +5,8 @@ import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import cz.remio.core.db.RemioDb
 import cz.remio.core.db.RoomLocalStore
+import cz.remio.core.db.RoomNotesCache
+import cz.remio.core.notes.NotesCache
 import cz.remio.core.sync.LocalStore
 import dagger.Module
 import dagger.Provides
@@ -19,6 +21,9 @@ object AppModule {
     @Provides @Singleton
     fun db(@ApplicationContext ctx: Context): RemioDb =
         Room.databaseBuilder<RemioDb>(ctx, ctx.getDatabasePath("remio.db").absolutePath).setDriver(BundledSQLiteDriver()).build()
+
+    @Provides @Singleton
+    fun notesCache(db: RemioDb): NotesCache = RoomNotesCache(db)
 
     @Provides @Singleton
     fun store(db: RemioDb): LocalStore = RoomLocalStore(db)
