@@ -118,11 +118,15 @@ fun NotesScreen(vm: MainViewModel, initial: String = "", onBack: () -> Unit, onO
     // the rail's "new" and "search" buttons act on the notes while they are open
     var seenNew by remember { mutableStateOf(newNote) }
     var seenGo by remember { mutableStateOf(go.first) }
+    /** A new note in the first collection that can be written to, opened at once. */
+    suspend fun createNote() {
+        val cid = (tree ?: store.tree.value)?.collections?.firstOrNull { it.canEdit }?.id ?: return
+        store.create(cid, null, "note", "")?.let { id -> expanded = expanded + cid; stack = listOf(Page.Tree, Page.Note(id)) }
+    }
     LaunchedEffect(newNote) {
         if (newNote == seenNew) return@LaunchedEffect
         seenNew = newNote
-        val cid = (tree ?: store.tree.value)?.collections?.firstOrNull { it.canEdit }?.id ?: return@LaunchedEffect
-        store.create(cid, null, "note", "")?.let { id -> expanded = expanded + cid; stack = listOf(Page.Tree, Page.Note(id)) }
+        createNote()
     }
     LaunchedEffect(go) {
         if (go.first == seenGo) return@LaunchedEffect
@@ -181,6 +185,12 @@ fun NotesScreen(vm: MainViewModel, initial: String = "", onBack: () -> Unit, onO
                     } }
                 },
             )
+        },
+        floatingActionButton = {
+            // like "New task" on the task home: on the phone the tree has the button, wide screens have it in the rail
+            if (bar && page == Page.Tree) androidx.compose.material3.ExtendedFloatingActionButton({ scope.launch { createNote() } }) {
+                Ic(ic.plus); Text(stringResource(R.string.notes_new_note), Modifier.padding(start = 12.dp))
+            }
         },
         bottomBar = {
             val tabs = listOf(Page.Tree to (ic.folder to R.string.notes_title), Page.Search to (ic.search to R.string.search), Page.Trash to (ic.trash to R.string.trash), Page.PropSettings to (ic.tag to R.string.notes_prop_settings))
