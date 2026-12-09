@@ -372,4 +372,8 @@
     <string name="notes_blk_heading">Heading</string>
     <string name="notes_blk_code">Code</string>
     <string name="notes_blk_rule">Divider</string>
+    <string name="notes_style">Colour and icon</string>
+    <string name="notes_style_none">No colour</string>
+    <string name="search_notes_group">Notes</string>
+    <string name="search_notes_empty">No notes found</string>
 </resources>

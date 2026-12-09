@@ -179,10 +179,10 @@ private fun MainNav(vm: MainViewModel) {
                         // opaque, so the screen below does not shine through while two screens overlap
                         Box(Modifier.fillMaxSize().background(bg.background)) { when (kind) {
                             "home" -> HomeScreen(vm, onOpen = ::go)
-                            "search" -> SearchScreen(vm, onBack = { stack = "home" }, onOpen = ::go)
+                            "search" -> SearchScreen(vm, onBack = { stack = "home" }, onOpen = ::go, onOpenNote = { go("notes:$it") })
                             "settings" -> SettingsScreen(vm, onOpen = ::go)
                             "trash" -> TrashScreen(vm, onBack = ::back)
-                            "notes" -> NotesScreen(vm, onBack = ::back)
+                            "notes" -> NotesScreen(vm, arg, onBack = ::back, onOpenTask = { go("task:$it") })
                             "tags" -> TagsScreen(vm, onBack = ::back, notify = notify)
                             "share" -> ShareScreen(vm, arg, onBack = ::back)
                             "reminders" -> RemindersScreen(vm, arg == "onboarding") { ui.edit().putBoolean("onboarded", true).apply(); back() }
@@ -214,10 +214,10 @@ private fun MainNav(vm: MainViewModel) {
                 } else {
                     val panes = Nav.panes(stack)
                     when (panes.overlay?.let(::kindOf)) {
-                        "search" -> SearchScreen(vm, onBack = { stack = "home" }, onOpen = { t -> stack = "home|smart:today|$t" })
+                        "search" -> SearchScreen(vm, onBack = { stack = "home" }, onOpen = { t -> stack = "home|smart:today|$t" }, onOpenNote = { go("notes:$it") })
                         "settings" -> SettingsScreen(vm, onOpen = ::go)
                         "trash" -> TrashScreen(vm, onBack = ::back)
-                        "notes" -> NotesScreen(vm, onBack = ::back)
+                        "notes" -> NotesScreen(vm, panes.overlay!!.substringAfter(":"), onBack = ::back, onOpenTask = { go("task:$it") })
                         "tags" -> TagsScreen(vm, onBack = ::back, notify = notify)
                         "share" -> ShareScreen(vm, panes.overlay!!.substringAfter(":"), onBack = ::back)
                         "reminders" -> RemindersScreen(vm, panes.overlay!!.substringAfter(":") == "onboarding") { ui.edit().putBoolean("onboarded", true).apply(); back() }

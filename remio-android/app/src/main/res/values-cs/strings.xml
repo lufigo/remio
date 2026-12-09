@@ -372,4 +372,8 @@
     <string name="notes_blk_heading">Nadpis</string>
     <string name="notes_blk_code">Kód</string>
     <string name="notes_blk_rule">Oddělovač</string>
+    <string name="notes_style">Barva a ikona</string>
+    <string name="notes_style_none">Bez barvy</string>
+    <string name="search_notes_group">Poznámky</string>
+    <string name="search_notes_empty">Žádné poznámky</string>
 </resources>

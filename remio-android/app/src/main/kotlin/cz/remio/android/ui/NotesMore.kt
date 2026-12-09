@@ -42,19 +42,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonNull
 
-/** Full text search over titles and text (the server folds accents and matches word beginnings). */
-@Composable
-fun SearchPage(api: NotesApi, open: (String) -> Unit) {
-    var q by remember { mutableStateOf("") }
-    var hits by remember { mutableStateOf<List<NoteHit>?>(null) }
-    LaunchedEffect(q) { if (q.isBlank()) hits = null else { delay(300); hits = runCatching { api.search(q.trim()) }.getOrDefault(emptyList()) } }
-    Column(Modifier.fillMaxSize()) {
-        OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().padding(16.dp), singleLine = true, label = { Text(stringResource(R.string.notes_search)) })
-        if (hits?.isEmpty() == true) Text(stringResource(R.string.notes_search_empty), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        LazyColumn { items(hits.orEmpty(), key = { it.id }) { h -> Fr(ic.file, h.title.ifEmpty { stringResource(R.string.notes_untitled) }, sub = h.snippet.ifEmpty { null }, subColor = MaterialTheme.colorScheme.onSurfaceVariant, onClick = { open(h.id) }) } }
-    }
-}
-
 /**
  * The definitions of the signed-in user's properties (D-063): add, rename, delete, switch between "every collection" and
  * chosen ones. Colours of options and default values are set on the web.

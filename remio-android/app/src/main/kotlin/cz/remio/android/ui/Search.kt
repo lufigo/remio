@@ -50,7 +50,7 @@ import cz.remio.core.model.SearchScope
 import cz.remio.core.model.searchTasks
 
 @Composable
-fun SearchScreen(vm: MainViewModel, onBack: () -> Unit, onOpen: (String) -> Unit) {
+fun SearchScreen(vm: MainViewModel, onBack: () -> Unit, onOpen: (String) -> Unit, onOpenNote: (String) -> Unit = {}) {
     val data by vm.data.collectAsStateWithLifecycle()
     val archive by vm.archive.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
@@ -63,6 +63,14 @@ fun SearchScreen(vm: MainViewModel, onBack: () -> Unit, onOpen: (String) -> Unit
     var tagMenu by remember { mutableStateOf(false) }
     var withArchive by rememberSaveable { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
+    // global search: notes (full text on the server) next to the tasks, in both modules
+    val auth = vm.auth.collectAsStateWithLifecycle().value as? cz.remio.android.auth.Auth.LoggedIn
+    val notesApi = remember(auth?.conn) { auth?.conn?.let { cz.remio.core.notes.NotesApi(it) } }
+    var noteHits by remember { mutableStateOf(emptyList<cz.remio.core.notes.NoteHit>()) }
+    LaunchedEffect(query, notesApi) {
+        if (query.isBlank() || notesApi == null) noteHits = emptyList()
+        else { kotlinx.coroutines.delay(250); noteHits = runCatching { notesApi.search(query.trim()) }.getOrDefault(emptyList()).take(8) }
+    }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val pool = d.tasks + if (withArchive) archive.tasks else emptyList()
     val found = searchTasks(pool, d.tagsOf, query, scope)
@@ -85,7 +93,7 @@ fun SearchScreen(vm: MainViewModel, onBack: () -> Unit, onOpen: (String) -> Unit
                 query, { query = it }, Modifier.weight(1f).padding(start = 4.dp).focusRequester(focus), singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface), cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                decorationBox = { inner -> Box { if (query.isEmpty()) Text(stringResource(R.string.search_tasks), style = MaterialTheme.typography.bodyLarge, color = onSv); inner() } },
+                decorationBox = { inner -> Box { if (query.isEmpty()) Text(stringResource(R.string.search_hint), style = MaterialTheme.typography.bodyLarge, color = onSv); inner() } },
             )
             if (query.isNotEmpty()) IconButton({ query = "" }) { Ic(ic.x, tint = onSv, description = stringResource(R.string.clear)) }
         }
@@ -108,8 +116,12 @@ fun SearchScreen(vm: MainViewModel, onBack: () -> Unit, onOpen: (String) -> Unit
                 }
             }
         }
-        if (query.isNotBlank() && found.isEmpty()) Text(stringResource(R.string.no_results), Modifier.padding(32.dp), color = onSv)
+        if (query.isNotBlank() && found.isEmpty() && noteHits.isEmpty()) Text(stringResource(R.string.no_results), Modifier.padding(32.dp), color = onSv)
         LazyColumn(Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 16.dp)) {
+            if (noteHits.isNotEmpty()) {
+                item("n") { GroupHeader(stringResource(R.string.search_notes_group)) }
+                items(noteHits, key = { "n" + it.id }) { h -> Fr(ic.file, h.title.ifEmpty { stringResource(R.string.notes_untitled) }, sub = h.snippet.ifEmpty { null }, subColor = onSv, onClick = { onOpenNote(h.id) }) }
+            }
             if (open.isNotEmpty()) {
                 item("o") { GroupHeader(stringResource(R.string.not_done_count, open.size)) }
                 items(open, key = { it.id }) { t -> androidx.compose.foundation.layout.Box(rowMotion()) { SearchRow(vm, d, t, query, listById, onOpen, readOnly = false, last = t.id == open.last().id) } }

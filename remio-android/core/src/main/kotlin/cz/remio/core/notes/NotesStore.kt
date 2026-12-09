@@ -59,6 +59,9 @@ class NotesStore(val api: NotesApi) {
     }
     suspend fun rename(n: NNode, title: String) = write { api.patchNode(n.id, JsonObject(mapOf("title" to JsonPrimitive(title)))) }
     suspend fun renameCollection(c: NColl, name: String) = write { api.patchCollection(c.id, JsonObject(mapOf("name" to JsonPrimitive(name)))) }
+    private fun style(color: String?, icon: String?) = JsonObject(mapOf("color" to (color?.let(::JsonPrimitive) ?: JsonNull), "icon" to (icon?.let(::JsonPrimitive) ?: JsonNull)))
+    suspend fun styleCollection(c: NColl, color: String?, icon: String?) = write { api.patchCollection(c.id, style(color, icon)) }
+    suspend fun styleNode(n: NNode, color: String?, icon: String?) = write { api.patchNode(n.id, style(color, icon)) }
     suspend fun setTemplate(n: NNode, on: Boolean) = write { api.patchNode(n.id, JsonObject(mapOf("template" to JsonPrimitive(on)))) }
 
     /** Moves under another parent (null = collection root) at the end; only owners may change collection. */

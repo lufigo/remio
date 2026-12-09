@@ -56,7 +56,6 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit, rail: Boolean = fals
     val data by vm.data.collectAsStateWithLifecycle()
     val sync by vm.syncState.collectAsStateWithLifecycle()
     val pending by vm.pending.collectAsStateWithLifecycle()
-    var menu by remember { mutableStateOf(false) }
     var newList by remember { mutableStateOf(false) }
     var newTask by remember { mutableStateOf(false) }
     val tabler = rememberTabler()
@@ -73,24 +72,11 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit, rail: Boolean = fals
                         .then(if (rail) Modifier else Modifier.background(MaterialTheme.colorScheme.surfaceContainer).clickable { onOpen("search:") }).padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box {
-                        // .mod: the module chip; the popup switches between tasks and notes, the old menu items follow below
-                        Row(
-                            Modifier.padding(start = 4.dp).height(40.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.primaryContainer)
-                                .clickable { menu = true }.padding(start = 12.dp, end = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Ic(ic.check, size = 18.dp, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                            Text(stringResource(R.string.tasks), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            Ic(ic.chevronDown, size = 18.dp, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                        }
-                        DropdownMenu(menu, { menu = false }) {
-                            ModuleItems(notes = false, onTasks = { menu = false }, onNotes = { menu = false; onOpen("notes:") })
-                            androidx.compose.material3.HorizontalDivider()
-                            DropdownMenuItem({ Text(stringResource(R.string.trash)) }, { menu = false; onOpen("trash:") }, leadingIcon = { Ic(ic.trash) })
-                            DropdownMenuItem({ Text(stringResource(R.string.reminders_menu)) }, { menu = false; onOpen("reminders:") }, leadingIcon = { Ic(ic.bell) })
-                            DropdownMenuItem({ Text(stringResource(R.string.sync_now)) }, { menu = false; vm.sync() }, leadingIcon = { Ic(ic.refresh) })
-                        }
+                    ModuleChip(notes = false, onTasks = {}, onNotes = { onOpen("notes:") }) {
+                        androidx.compose.material3.HorizontalDivider()
+                        DropdownMenuItem({ Text(stringResource(R.string.trash)) }, { onOpen("trash:") }, leadingIcon = { Ic(ic.trash) })
+                        DropdownMenuItem({ Text(stringResource(R.string.reminders_menu)) }, { onOpen("reminders:") }, leadingIcon = { Ic(ic.bell) })
+                        DropdownMenuItem({ Text(stringResource(R.string.sync_now)) }, { vm.sync() }, leadingIcon = { Ic(ic.refresh) })
                     }
                     if (rail) Text(stringResource(R.string.lists), Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.titleLarge)
                     else Text(stringResource(R.string.search_tasks), Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -273,4 +259,26 @@ fun ModuleBadge(notes: Boolean, size: androidx.compose.ui.unit.Dp = 32.dp) {
 fun ModuleItems(notes: Boolean, onTasks: () -> Unit, onNotes: () -> Unit) {
     DropdownMenuItem({ Text(stringResource(R.string.tasks)) }, onTasks, leadingIcon = { ModuleBadge(false) }, trailingIcon = { if (!notes) Ic(ic.check) })
     DropdownMenuItem({ Text(stringResource(R.string.notes_title)) }, onNotes, leadingIcon = { ModuleBadge(true) }, trailingIcon = { if (notes) Ic(ic.check) })
+}
+
+/** `.mod`: the chip with the current module; its popup switches between tasks and notes, [more] adds rows below them. */
+@Composable
+fun ModuleChip(notes: Boolean, onTasks: () -> Unit, onNotes: () -> Unit, more: @Composable () -> Unit = {}) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier.padding(start = 4.dp).height(40.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.primaryContainer)
+                .clickable { open = true }.padding(start = 12.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            val on = MaterialTheme.colorScheme.onPrimaryContainer
+            Ic(if (notes) R.drawable.ic_notes else ic.check, size = 18.dp, tint = on)
+            Text(stringResource(if (notes) R.string.notes_title else R.string.tasks), style = MaterialTheme.typography.labelLarge, color = on)
+            Ic(ic.chevronDown, size = 18.dp, tint = on)
+        }
+        DropdownMenu(open, { open = false }) {
+            ModuleItems(notes, onTasks = { open = false; onTasks() }, onNotes = { open = false; onNotes() })
+            more()
+        }
+    }
 }
