@@ -291,4 +291,21 @@
     <string name="notes_err_generic">That did not work</string>
     <string name="notes_collection">Collection</string>
     <string name="notes_title_hint">Title</string>
+    <string name="notes_props">Properties</string>
+    <string name="notes_prop_add">Add property</string>
+    <string name="notes_prop_new">New property</string>
+    <string name="notes_prop_remove">Remove from this note</string>
+    <string name="notes_prop_options">Options, separated by commas</string>
+    <string name="notes_prop_text">Text</string>
+    <string name="notes_prop_number">Number</string>
+    <string name="notes_prop_date">Date</string>
+    <string name="notes_prop_checkbox">Checkbox</string>
+    <string name="notes_prop_select">Select</string>
+    <string name="notes_prop_multi">Tags</string>
+    <string name="notes_prop_url">Link</string>
+    <string name="notes_prop_user">Person</string>
+    <string name="notes_prop_note">Note</string>
+    <string name="notes_prop_empty">Empty</string>
+    <string name="notes_prop_dup">A property with this name already exists</string>
+    <string name="notes_info">Created %1$s · changed %2$s · %3$d words</string>
 </resources>

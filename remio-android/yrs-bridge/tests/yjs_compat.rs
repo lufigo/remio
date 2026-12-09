@@ -57,6 +57,9 @@ fn local_edits_emit_updates_that_converge_on_another_doc() {
     a.insert_text_node("default".into(), vec![1], 0).unwrap();
     a.text_insert("default".into(), vec![1, 0], 0, "new".into(), vec![AttrKv { key: "bold".into(), value: "{}".into() }]).unwrap();
     a.map_set("props".into(), "done".into(), "false".into()).unwrap();
+    a.map_set("props".into(), "tmp".into(), "1".into()).unwrap();
+    a.map_remove("props".into(), "tmp".into());
+    assert!(!a.map_json("props".into()).contains("tmp"));
 
     let b = YrsDoc::new();
     b.apply_update(a.encode_diff(vec![0]).unwrap()).unwrap(); // sv "0" = empty state vector

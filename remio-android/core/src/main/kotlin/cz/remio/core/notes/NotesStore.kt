@@ -21,6 +21,10 @@ class NotesStore(val api: NotesApi) {
     val error: StateFlow<String?> = _error
     fun clearError() { _error.value = null }
 
+    private val fresh = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    /** True once for a note this session just made: it should get the defaults of its properties. */
+    fun takeFresh(id: String) = fresh.remove(id)
+
     suspend fun refresh() {
         try {
             _tree.value = NoteTree(api.tree())
@@ -39,7 +43,8 @@ class NotesStore(val api: NotesApi) {
     suspend fun create(collectionId: String, parentId: String?, kind: String, title: String): String? {
         val t = _tree.value ?: return null
         val id = Uuid7.generate()
-        return if (write { api.createNode(id, collectionId, parentId, kind, title, t.positionLast(collectionId, parentId)) }) id else null
+        if (kind == "note") fresh += id
+        return if (write { api.createNode(id, collectionId, parentId, kind, title, t.positionLast(collectionId, parentId)) }) id else { fresh -= id; null }
     }
     suspend fun createCollection(name: String): String? {
         val t = _tree.value ?: return null

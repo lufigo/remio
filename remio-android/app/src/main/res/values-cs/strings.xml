@@ -291,4 +291,21 @@
     <string name="notes_err_generic">Nepovedlo se</string>
     <string name="notes_collection">Kolekce</string>
     <string name="notes_title_hint">Název</string>
+    <string name="notes_props">Vlastnosti</string>
+    <string name="notes_prop_add">Přidat vlastnost</string>
+    <string name="notes_prop_new">Nová vlastnost</string>
+    <string name="notes_prop_remove">Odebrat z poznámky</string>
+    <string name="notes_prop_options">Volby oddělené čárkou</string>
+    <string name="notes_prop_text">Text</string>
+    <string name="notes_prop_number">Číslo</string>
+    <string name="notes_prop_date">Datum</string>
+    <string name="notes_prop_checkbox">Zaškrtnutí</string>
+    <string name="notes_prop_select">Výběr</string>
+    <string name="notes_prop_multi">Štítky</string>
+    <string name="notes_prop_url">Odkaz</string>
+    <string name="notes_prop_user">Osoba</string>
+    <string name="notes_prop_note">Poznámka</string>
+    <string name="notes_prop_empty">Prázdné</string>
+    <string name="notes_prop_dup">Vlastnost s tímto názvem už existuje</string>
+    <string name="notes_info">Vytvořeno %1$s · změněno %2$s · %3$d slov</string>
 </resources>

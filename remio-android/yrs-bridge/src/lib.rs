@@ -115,6 +115,12 @@ impl YrsDoc {
         Ok(())
     }
 
+    /// Removes a map entry (the row of a property leaves the note).
+    pub fn map_remove(&self, name: String, key: String) {
+        let map = self.doc.get_or_insert_map(name.as_str());
+        map.remove(&mut self.doc.transact_mut(), &key);
+    }
+
     /// Inserts an empty element at `index` under the node at `path` (child indices from the fragment root).
     pub fn insert_element(
         &self,
