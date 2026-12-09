@@ -6,7 +6,7 @@ import yazl from "yazl";
 import { z } from "zod";
 import type { Config } from "../../config.js";
 import type { Db } from "../../db/index.js";
-import { attachments, listMembers, lists, users } from "../../db/schema.js";
+import { attachments, listMembers, lists, noteCollections, noteDocs, noteMembers, noteNodes, users } from "../../db/schema.js";
 import { ApiError } from "../../lib/errors.js";
 import { ENTITIES } from "../sync/entities.js";
 
@@ -42,7 +42,15 @@ export async function buildExport(db: Db, userId?: string) {
     const files = (await tx.select({ id: attachments.id, listId: attachments.listId, key: attachments.storageKey, name: attachments.filename })
       .from(attachments).where(and(isNull(attachments.deletedAt), eq(attachments.status, "uploaded"))))
       .filter((a) => !ids || ids.includes(a.listId));
-    return { people, out, files };
+    // notes: the user's own collections (or everything for the admin), without trash; text is the plain text of each note
+    const cols = (await tx.select({ id: noteCollections.id, name: noteCollections.name, color: noteCollections.color, icon: noteCollections.icon })
+      .from(noteCollections).where(and(isNull(noteCollections.deletedAt), userId
+        ? inArray(noteCollections.id, tx.select({ id: noteMembers.collectionId }).from(noteMembers).where(eq(noteMembers.userId, userId))) : undefined)));
+    const colIds = cols.map((c) => c.id);
+    const nodes = !colIds.length ? [] : (await tx.select({ id: noteNodes.id, collection_id: noteNodes.collectionId, parent_id: noteNodes.parentId, kind: noteNodes.kind, name: noteNodes.name, text: noteDocs.text })
+      .from(noteNodes).leftJoin(noteDocs, eq(noteDocs.nodeId, noteNodes.id))
+      .where(and(isNull(noteNodes.deletedAt), inArray(noteNodes.collectionId, colIds)))).map((n) => ({ ...n, text: n.kind === "note" ? n.text ?? "" : undefined }));
+    return { people, out, files, notes: { collections: cols, nodes } };
   }, { isolationLevel: "repeatable read", accessMode: "read only" });
 }
 
@@ -51,7 +59,7 @@ export function exportRoutes(app: FastifyInstance, o: { db: Db; config: Config; 
   const limit = { config: { rateLimit: { max: o.config.EXPORT_RATE_LIMIT_MAX, timeWindow: "1 minute" } } };
 
   async function send(reply: any, userId?: string) {
-    const { people, out, files } = await buildExport(o.db, userId);
+    const { people, out, files, notes } = await buildExport(o.db, userId);
     const zip = new yazl.ZipFile();
     const entries: Record<string, string> = {};
     for (const f of files) {
@@ -60,8 +68,21 @@ export function exportRoutes(app: FastifyInstance, o: { db: Db; config: Config; 
       entries[f.id] = `attachments/${f.id}/${safeName(f.name)}`;
       zip.addFile(p, entries[f.id]!);
     }
+    // each note also as a readable text file: notes/<collection>/<folders>/<name>.txt (parents come from the tree, trashed parents are absent)
+    const byId = new Map(notes.nodes.map((n) => [n.id, n]));
+    const used = new Set<string>();
+    for (const n of notes.nodes) {
+      if (n.kind !== "note") continue;
+      const parts = [safeName(notes.collections.find((c) => c.id === n.collection_id)!.name)];
+      const chain: string[] = [];
+      for (let p = n.parent_id ? byId.get(n.parent_id) : undefined; p; p = p.parent_id ? byId.get(p.parent_id) : undefined) chain.unshift(safeName(p.name));
+      let file = `notes/${[...parts, ...chain, safeName(n.name)].join("/")}`, i = 1;
+      while (used.has(file)) file = `notes/${[...parts, ...chain, safeName(n.name)].join("/")} (${++i})`;
+      used.add(file);
+      zip.addBuffer(Buffer.from(n.text ?? ""), `${file}.txt`);
+    }
     const attachmentsOut = (out.attachments as { id: string }[]).map((a) => ({ ...a, file: entries[a.id] ?? null }));
-    const data = { format: "remio-export", version: 1, exported_at: new Date().toISOString(), scope: userId ? "user" : "all", users: people, ...out, attachments: attachmentsOut };
+    const data = { format: "remio-export", version: 1, exported_at: new Date().toISOString(), scope: userId ? "user" : "all", users: people, ...out, attachments: attachmentsOut, notes };
     zip.addBuffer(Buffer.from(JSON.stringify(data, null, 2)), "data.json");
     zip.end();
     return reply

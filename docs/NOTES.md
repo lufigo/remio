@@ -1,6 +1,9 @@
 # remio – poznámky
 
-Rozhodnutí jsou v [decisions.md](decisions.md) (D-054 až D-060). Tady je plán 1. etapy (návrh, ke schválení).
+Rozhodnutí jsou v [decisions.md](decisions.md) (D-054 až D-060). Tady je plán 1. etapy.
+
+## Stav (2026-12-09)
+Hotové jsou kroky 2, 3, 4, 5 a 7 až na export: server (migrace `0003`, `noteAccess`, REST strom, koš a obnova, hledání, WebSocket s Yjs, úklid po 30 dnech, testy v `server/test/notes.test.ts`) a web (přepínač modulů, strom s přetahováním a kontextovým menu, Tiptap editor se slash menu, hledání ⌘K, koš, mobil). Ověřeno ručně v prohlížeči proti lokálnímu serveru. Zbývá krok 1 jako samostatná zkouška velikosti (editor je líný, +632 kB mimo hlavní balíček), krok 6 (soubory a obrázky), poznámky v exportu dat, Emoji přes `:` a pořadí bez přetahování. Zatím nenasazeno na `weby-de`, tam je napřed potřeba v NPM zapnout Websockets Support.
 
 ## Rozsah etapy 1
 Kolekce, vnořené složky, poznámky, editor se slash menu, živá úprava, obrázky a přílohy, hledání, koš.

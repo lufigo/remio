@@ -22,6 +22,13 @@
       "when": 1795876799178,
       "tag": "0002_icy_gambit",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796812619121,
+      "tag": "0003_thin_chronomancer",
+      "breakpoints": true
     }
   ]
 }

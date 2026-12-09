@@ -14,6 +14,8 @@
   import TaskDetail from "./components/TaskDetail.svelte";
   import TaskList from "./components/TaskList.svelte";
   import Trash from "./components/Trash.svelte";
+  import GlobalSearch from "./components/GlobalSearch.svelte";
+  import Notes from "./components/Notes.svelte";
   import { store } from "./lib/store.svelte";
 
   // "auto" follows the system; the effect re-runs when the choice changes and the listener keeps up with system changes
@@ -38,7 +40,7 @@
     const add = document.querySelector<HTMLInputElement>("input[data-add]");
     if (add) { e.preventDefault(); add.focus(); }
   }
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); document.querySelector<HTMLInputElement>("input[data-search]")?.focus(); }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); if (store.me) store.globalSearch = true; }
 }} />
 
 {#if !store.started}
@@ -47,6 +49,8 @@
   <Login />
 {:else if store.view.kind === "admin"}
   <Admin page={store.view.page} />
+{:else if store.view.kind === "notes"}
+  <Notes />
 {:else}
   <button class="menu" aria-label={t("menu")} aria-expanded={store.navOpen} onclick={() => (store.navOpen = !store.navOpen)}><Icon name="menu" /></button>
   {#if store.navOpen}<div class="navback" out:exit role="presentation" onclick={() => (store.navOpen = false)}></div>{/if}
@@ -63,5 +67,5 @@
 {/if}
 {#if store.me && store.settingsOpen}<Settings />{/if}
 {#if store.me && store.styleListId}<ListStyle />{/if}
-{#if store.me}<ContextMenu />{/if}
+{#if store.me}<ContextMenu />{#if store.globalSearch}<GlobalSearch />{/if}{/if}
 {#if store.toast}<div class="toast" role="status" out:exit={{ y: 8 }}>{store.toast}{#if store.toastAction}{@const a = store.toastAction}<button class="undo" onclick={() => { a.run(); store.toast = null; store.toastAction = null; }}>{a.label}</button>{/if}</div>{/if}

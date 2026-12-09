@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
-  bigint, boolean, date, index, integer, jsonb, pgSequence, pgTable, smallint,
+  bigint, boolean, customType, date, doublePrecision, index, integer, jsonb, pgSequence, pgTable, primaryKey, smallint,
   text, time, timestamp, uniqueIndex, uuid,
 } from "drizzle-orm/pg-core";
 
@@ -161,4 +161,46 @@ export const hlcState = pgTable("hlc_state", {
 export const syncState = pgTable("sync_state", {
   id: integer("id").primaryKey().default(1),
   purgedSeq: bigint("purged_seq", { mode: "bigint" }).notNull().default(sql`0`),
+});
+
+// Notes (D-054 to D-060, docs/NOTES.md). A plain REST tree, not part of /sync; the text of a note is a Yjs document.
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+
+export const noteCollections = pgTable("note_collections", {
+  id: uuid("id").primaryKey(),
+  ownerId: uuid("owner_id").notNull().references(() => users.id),
+  name: text("name").notNull(),
+  color: text("color").notNull().default("#0071e3"),
+  icon: text("icon").notNull().default("file"),
+  position: doublePrecision("position").notNull().default(0),
+  deletedAt: ts("deleted_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+// Stage 1 has only the owner row; stage 2 adds editors and viewers (D-056) without touching the access function.
+export const noteMembers = pgTable("note_members", {
+  collectionId: uuid("collection_id").notNull().references(() => noteCollections.id),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  role: text("role", { enum: ["owner", "editor", "viewer"] }).notNull(),
+}, (c) => [primaryKey({ columns: [c.collectionId, c.userId] }), index("note_members_user_idx").on(c.userId)]);
+
+export const noteNodes = pgTable("note_nodes", {
+  id: uuid("id").primaryKey(),
+  collectionId: uuid("collection_id").notNull().references(() => noteCollections.id),
+  parentId: uuid("parent_id"),
+  kind: text("kind", { enum: ["folder", "note"] }).notNull(),
+  name: text("name").notNull(),
+  icon: text("icon"),
+  position: doublePrecision("position").notNull().default(0),
+  deletedAt: ts("deleted_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+}, (c) => [index("note_nodes_coll_idx").on(c.collectionId), index("note_nodes_parent_idx").on(c.parentId)]);
+
+export const noteDocs = pgTable("note_docs", {
+  nodeId: uuid("node_id").primaryKey().references(() => noteNodes.id),
+  state: bytea("state").notNull(),
+  text: text("text").notNull().default(""), // plain text for search
+  updatedAt: ts("updated_at").notNull().defaultNow(),
 });

@@ -18,6 +18,7 @@ tags:
   - { name: lists }
   - { name: attachments }
   - { name: admin }
+  - { name: notes }
 
 paths:
   /health:
@@ -281,6 +282,82 @@ paths:
       summary: Spustit úklid smazaných položek hned
       responses:
         "202": { description: Spuštěno }
+
+  # Poznámky (D-054 až D-060, docs/NOTES.md). Strom je obyčejné REST, text poznámky jde přes WebSocket (Yjs).
+  /notes/tree:
+    get:
+      tags: [notes]
+      summary: Kolekce a složky a poznámky, ke kterým má uživatel přístup (bez smazaných)
+      responses:
+        "200": { description: "{ collections: [{id,name,color,icon,position,role}], nodes: [{id,collection_id,parent_id,kind,name,icon,position,updated_at}] }" }
+  /notes/collections:
+    post:
+      tags: [notes]
+      summary: Nová soukromá kolekce
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string }, color: { type: string, example: "#0071e3" }, icon: { type: string } } } } } }
+      responses:
+        "201": { description: "{ id }" }
+  /notes/collections/{id}:
+    patch:
+      tags: [notes]
+      summary: Přejmenovat, barva, ikona, pořadí (jen vlastník)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "204": { description: Hotovo }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [notes]
+      summary: Do koše i s obsahem (D-042), cizímu 404
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "204": { description: Smazáno }
+  /notes/nodes:
+    post:
+      tags: [notes]
+      summary: Nová složka nebo poznámka (kind), volitelně uvnitř složky
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [collection_id, kind], properties: { collection_id: { type: string, format: uuid }, parent_id: { type: string, format: uuid, nullable: true }, kind: { type: string, enum: [folder, note] }, name: { type: string } } } } } }
+      responses:
+        "201": { description: "{ id }" }
+  /notes/nodes/{id}:
+    patch:
+      tags: [notes]
+      summary: Přejmenovat, ikona, pořadí, přesun do složky nebo jiné kolekce (složka nesmí do sebe, 400 cycle)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "204": { description: Hotovo }
+        "400": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [notes]
+      summary: Do koše i s podsložkami
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "204": { description: Smazáno }
+  /notes/trash:
+    get:
+      tags: [notes]
+      summary: Co uživatel smazal (jen nejvyšší smazané položky), nejnovější první
+      responses:
+        "200": { description: "[{ kind: collection|folder|note, id, name, where_, deleted_at }]" }
+  /notes/trash/{kind}/{id}/restore:
+    post:
+      tags: [notes]
+      summary: Obnovit přesně to, co smazání vzalo (kind collection nebo node); 409 collection_deleted, když je smazaná kolekce
+      parameters: [{ name: kind, in: path, required: true, schema: { type: string, enum: [collection, node] } }, { name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "204": { description: Obnoveno }
+  /notes/search:
+    get:
+      tags: [notes]
+      summary: Hledání po začátcích slov bez ohledu na diakritiku, jen v kolekcích uživatele
+      parameters: [{ name: q, in: query, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: "[{ id, name, collection_id, parent_id, collection_name, snippet }], nejvýš 20" }
+  /notes/ws:
+    get:
+      tags: [notes]
+      summary: "WebSocket (Hocuspocus, Yjs), dokument = id poznámky. Cookie relace plus kontrola Origin, token v protokolu je jen znak navíc"
+      responses:
+        "101": { description: Switching Protocols }
 
 components:
   securitySchemes:

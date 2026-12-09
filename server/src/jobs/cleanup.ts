@@ -39,6 +39,11 @@ export async function runCleanup(db: Db, dataDir: string, now = new Date()): Pro
     await del(sql`delete from list_members where deleted_at < ${cut} or list_id in (${dueLists})`);
     await del(sql`delete from lists where id in (${dueLists})`);
     await del(sql`delete from list_removals where created_at < ${cut}`);
+    // notes (D-060): a deleted collection or node leaves the trash after the same 30 days, its text with it
+    await del(sql`delete from note_docs where node_id in (select id from note_nodes where deleted_at < ${cut})`);
+    await del(sql`delete from note_nodes where deleted_at < ${cut}`);
+    await del(sql`delete from note_members where collection_id in (select id from note_collections where deleted_at < ${cut})`);
+    await del(sql`delete from note_collections where deleted_at < ${cut}`);
     await del(sql`delete from sync_changes where created_at < ${cut}`);
     if (m?.m) {
       await tx.execute(sql`insert into sync_state (id, purged_seq) values (1, ${m.m}::bigint)

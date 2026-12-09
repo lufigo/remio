@@ -11,7 +11,7 @@
 **Cíl fáze:** Ověřit Android na skutečných zařízeních, opravit nastavení vydání na GitHubu a vydat první verzi, pak Apple klienty. Naplánované jsou i poznámky na webu (D-054).
 
 ### Rozpracováno
-- [ ] Poznámky, etapa 1: plán o 7 krocích v `docs/NOTES.md` čeká na schválení, kód zatím nezačal. Pořadí vůči Apple klientům ?
+- [ ] Poznámky, etapa 1 (`docs/NOTES.md`): server a web hotové a vyzkoušené lokálně, zbývají soubory a obrázky (krok 6), export a nasazení (v NPM zapnout Websockets Support). Pořadí vůči Apple klientům ?
 - [ ] GitHub, jen v UI (zjištěno 2026-12-07): ruleset `Release tags` má `v-*` místo `v*`, takže tagy `vX.Y.Z` nejsou chráněné; v environmentu `release` je `v*` zapsané jako větev, ne jako tag, takže vydání tagem `v…` neprojde.
 - [ ] Ověření na zařízení: push FCM, připomínky a naléhavý alarm, kalendář, skládací rozložení na Z Fold (tmavý režim, plynulost).
 - [ ] Ověření serveru naostro: push APNs a FCM, zkušební obnova ze zálohy, „Zkušební prohlídka webu“ v `docs/OPERATIONS.md`, SSE přes NPM.

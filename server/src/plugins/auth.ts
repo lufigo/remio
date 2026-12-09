@@ -22,13 +22,20 @@ export const authenticate = (db: Db, key: string) => async (req: FastifyRequest)
     // cookie sessions (web): SameSite=Strict plus a custom header that a cross-site form or request cannot send
     if (token && !SAFE.has(req.method) && req.headers["x-remio-csrf"] !== "1") throw new ApiError(403, "csrf");
   }
-  const claims = token && verifyAccess(key, token);
-  if (!claims) throw new ApiError(401, "unauthorized");
+  const info = token ? await resolveAuth(db, key, token) : null;
+  if (!info) throw new ApiError(401, "unauthorized");
+  req.auth = info;
+};
+
+/** Signature valid AND device not revoked AND user active. Shared with the notes WebSocket. */
+export async function resolveAuth(db: Db, key: string, token: string): Promise<AuthInfo | null> {
+  const claims = verifyAccess(key, token);
+  if (!claims) return null;
   const [row] = await db
     .select({ role: users.role, status: users.status, revokedAt: devices.revokedAt })
     .from(devices)
     .innerJoin(users, eq(users.id, devices.userId))
     .where(and(eq(devices.id, claims.deviceId), eq(users.id, claims.userId)));
-  if (!row || row.revokedAt || row.status !== "active") throw new ApiError(401, "unauthorized");
-  req.auth = { userId: claims.userId, deviceId: claims.deviceId, role: row.role, exp: claims.exp };
-};
+  if (!row || row.revokedAt || row.status !== "active") return null;
+  return { userId: claims.userId, deviceId: claims.deviceId, role: row.role, exp: claims.exp };
+}

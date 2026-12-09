@@ -40,6 +40,8 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:none} /*
 .dlg{transition:opacity 200ms var(--ease-out),transform 200ms var(--ease-out)}
 .banner{transition:opacity 180ms var(--ease-out),transform 180ms var(--ease-out)}
 .toast{transition:opacity 180ms var(--ease-out),transform 180ms var(--ease-out)}
+/* switching apps (tasks, notes): the sidebar stays put, the content area settles in; list changes inside one app do not remount it */
+.app > :not(.side):not(.detail){transition:opacity 180ms var(--ease-out),transform 180ms var(--ease-out)}
 @starting-style{
   .navback{opacity:0}
   .rows>.row{opacity:0;transform:translateY(4px)}
@@ -48,10 +50,11 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:none} /*
   .dlg{opacity:0;transform:scale(.96)}
   .toast{opacity:0;transform:translateY(8px)}
   .banner{opacity:0;transform:translateY(-8px)}
+  .app > :not(.side):not(.detail){opacity:0;transform:translateY(6px)}
 }
 @media (prefers-reduced-motion:reduce){
   .btn:active,.row .check:active{transform:none}
-  @starting-style{.rows>.row,.detail,.dlg,.toast,.banner{transform:none}}
+  @starting-style{.rows>.row,.detail,.dlg,.toast,.banner,.app > :not(.side):not(.detail){transform:none}}
 }
 
 /* type: small text gets a little positive tracking, large text is tightened where it is set (Apple's optical sizing) */

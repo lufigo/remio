@@ -1,5 +1,6 @@
 import rateLimit from "@fastify/rate-limit";
 import fastifyStatic from "@fastify/static";
+import websocket from "@fastify/websocket";
 import { existsSync } from "node:fs";
 import Fastify from "fastify";
 import type { Pool } from "pg";
@@ -19,6 +20,8 @@ import { exportRoutes } from "./modules/export/routes.js";
 import { adminRoutes } from "./modules/admin/routes.js";
 import { attachmentRoutes } from "./modules/attachments/routes.js";
 import { listRoutes } from "./modules/lists/routes.js";
+import { collabRoutes } from "./modules/notes/collab.js";
+import { noteRoutes } from "./modules/notes/routes.js";
 import { meRoutes } from "./modules/me/routes.js";
 import { syncRoutes } from "./modules/sync/routes.js";
 
@@ -45,6 +48,7 @@ export async function buildApp({ pool, config, oidc, pusher, quiet, jobs }: Deps
   });
 
   await app.register(rateLimit, { global: false });
+  await app.register(websocket, { options: { maxPayload: 4 * 1024 * 1024 } });
 
   // CSP for pages (not the API): our own scripts and styles only, no inline code, no framing
   const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
@@ -83,6 +87,8 @@ export async function buildApp({ pool, config, oidc, pusher, quiet, jobs }: Deps
     syncRoutes(v1, { db, config, notifier, authenticate: auth });
     eventRoutes(v1, { notifier, authenticate: auth });
     listRoutes(v1, { db, notifier, authenticate: auth });
+    noteRoutes(v1, { db, notifier, authenticate: auth });
+    collabRoutes(v1, { db, config });
     adminRoutes(v1, { db, config, oidc, pusher, notifier, cleanup, authenticate: auth });
     exportRoutes(v1, { db, config, authenticate: auth });
     attachmentRoutes(v1, { db, config, notifier, authenticate: auth });

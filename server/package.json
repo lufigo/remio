@@ -13,20 +13,28 @@
   "dependencies": {
     "@fastify/rate-limit": "^11.3.0",
     "@fastify/static": "^11.0.0",
+    "@fastify/websocket": "^11.3.8",
+    "@hocuspocus/server": "^4.10.0",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",
+    "lib0": "^0.2.120",
     "openid-client": "^6.9.1",
     "pg": "^8.23.1",
+    "y-protocols": "^1.0.7",
     "yazl": "^3.3.1",
+    "yjs": "^13.6.33",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@hocuspocus/provider": "^4.10.0",
     "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
+    "@types/ws": "^8.18.2",
     "@types/yazl": "^3.3.1",
     "drizzle-kit": "^0.31.11",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "ws": "^8.23.1"
   }
 }
