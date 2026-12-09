@@ -365,4 +365,11 @@
     <string name="notes_prop_delete_confirm">Smazat „%1$s“ ve všech poznámkách? Hodnoty se ztratí.</string>
     <string name="notes_prop_empty_list">Zatím žádné vlastnosti</string>
     <string name="notes_leave">Odejít</string>
+    <string name="notes_insert">Vložit</string>
+    <string name="notes_sec_blocks">Bloky</string>
+    <string name="notes_sec_into">Do poznámky</string>
+    <string name="notes_blk_paragraph">Odstavec</string>
+    <string name="notes_blk_heading">Nadpis</string>
+    <string name="notes_blk_code">Kód</string>
+    <string name="notes_blk_rule">Oddělovač</string>
 </resources>

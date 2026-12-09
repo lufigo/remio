@@ -74,8 +74,20 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit, rail: Boolean = fals
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box {
-                        IconButton({ menu = true }) { Ic(ic.menu, tint = MaterialTheme.colorScheme.onSurfaceVariant, description = stringResource(R.string.more)) }
+                        // .mod: the module chip; the popup switches between tasks and notes, the old menu items follow below
+                        Row(
+                            Modifier.padding(start = 4.dp).height(40.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.primaryContainer)
+                                .clickable { menu = true }.padding(start = 12.dp, end = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Ic(ic.circleCheck, size = 18.dp, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Text(stringResource(R.string.tasks), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Ic(ic.chevronDown, size = 18.dp, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
                         DropdownMenu(menu, { menu = false }) {
+                            DropdownMenuItem({ Text(stringResource(R.string.tasks)) }, { menu = false }, leadingIcon = { Ic(ic.circleCheck) }, trailingIcon = { Ic(ic.check) })
+                            DropdownMenuItem({ Text(stringResource(R.string.notes_title)) }, { menu = false; onOpen("notes:") }, leadingIcon = { Ic(ic.file) })
+                            androidx.compose.material3.HorizontalDivider()
                             DropdownMenuItem({ Text(stringResource(R.string.trash)) }, { menu = false; onOpen("trash:") }, leadingIcon = { Ic(ic.trash) })
                             DropdownMenuItem({ Text(stringResource(R.string.reminders_menu)) }, { menu = false; onOpen("reminders:") }, leadingIcon = { Ic(ic.bell) })
                             DropdownMenuItem({ Text(stringResource(R.string.sync_now)) }, { menu = false; vm.sync() }, leadingIcon = { Ic(ic.refresh) })

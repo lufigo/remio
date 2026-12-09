@@ -365,4 +365,11 @@
     <string name="notes_prop_delete_confirm">Delete “%1$s” from all notes? The values are lost.</string>
     <string name="notes_prop_empty_list">No properties yet</string>
     <string name="notes_leave">Leave</string>
+    <string name="notes_insert">Insert</string>
+    <string name="notes_sec_blocks">Blocks</string>
+    <string name="notes_sec_into">Into the note</string>
+    <string name="notes_blk_paragraph">Paragraph</string>
+    <string name="notes_blk_heading">Heading</string>
+    <string name="notes_blk_code">Code</string>
+    <string name="notes_blk_rule">Divider</string>
 </resources>

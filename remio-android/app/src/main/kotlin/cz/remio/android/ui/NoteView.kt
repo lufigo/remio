@@ -6,6 +6,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -86,6 +88,7 @@ fun NoteView(auth: Auth.LoggedIn, store: NotesStore, noteId: String, lists: List
     LaunchedEffect(synced, editable) { if (synced && editable) ops.ensureBlock() }
     var error by remember { mutableStateOf<Int?>(null) }
     var picking by remember { mutableStateOf<String?>(null) }
+    var sheet by remember { mutableStateOf(false) }
 
     fun upload(uri: Uri) = scope.launch {
         val (name, size) = ctx.contentResolver.query(uri, null, null, null, null)?.use { c ->
@@ -122,15 +125,27 @@ fun NoteView(auth: Auth.LoggedIn, store: NotesStore, noteId: String, lists: List
             }
             if (editable && synced) {
                 HorizontalDivider()
-                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-                    IconButton({ pick.launch("image/*") }) { Ic(R.drawable.ic_photo, description = stringResource(R.string.notes_insert_image)) }
-                    IconButton({ pick.launch("*/*") }) { Ic(ic.clip, description = stringResource(R.string.notes_insert_file)) }
-                    IconButton({ picking = "note" }) { Ic(ic.link, description = stringResource(R.string.notes_insert_link)) }
-                    IconButton({ picking = "person" }) { Ic(R.drawable.ic_at, description = stringResource(R.string.notes_insert_mention)) }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.FilledTonalButton({ sheet = true }) { Ic(ic.plus, size = 18.dp); Text(stringResource(R.string.notes_insert), Modifier.padding(start = 8.dp)) }
                     IconButton({ if (!handle.line().isNullOrEmpty()) picking = "list" }) { Ic(R.drawable.ic_list_check, description = stringResource(R.string.notes_make_task)) }
                 }
             }
         }
+        if (sheet) InsertSheet(
+            onDismiss = { sheet = false },
+            blocks = listOf(
+                Triple(R.drawable.ic_letter_t, R.string.notes_blk_paragraph) { handle.insertBlock("paragraph", emptyMap()) },
+                Triple(R.drawable.ic_h_1, R.string.notes_blk_heading) { handle.insertBlock("heading", mapOf("level" to JsonPrimitive(2))) },
+                Triple(R.drawable.ic_code, R.string.notes_blk_code) { handle.insertBlock("codeBlock", emptyMap()) },
+                Triple(R.drawable.ic_minus, R.string.notes_blk_rule) { handle.insertBlock("horizontalRule", emptyMap()) },
+            ),
+            items = listOf(
+                Triple(R.drawable.ic_photo, R.string.notes_insert_image) { pick.launch("image/*") },
+                Triple(ic.clip, R.string.notes_insert_file) { pick.launch("*/*") },
+                Triple(ic.link, R.string.notes_insert_link) { picking = "note" },
+                Triple(R.drawable.ic_at, R.string.notes_insert_mention) { picking = "person" },
+            ),
+        )
         when (picking) {
             "note" -> Picker(stringResource(R.string.notes_insert_link), tree?.data?.nodes.orEmpty().filter { it.isNote && it.id != noteId }.map { it.id to it.title }, { picking = null }) { id, title ->
                 handle.insertAtom("noteLink", mapOf("noteId" to JsonPrimitive(id), "title" to JsonPrimitive(title)))
@@ -220,4 +235,23 @@ private fun TitleField(title: String, editable: Boolean, onChange: (String) -> U
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
         decorationBox = { inner -> Box { if (text.isEmpty()) Text(stringResource(R.string.notes_title_hint), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.outline); inner() } },
     )
+}
+
+/** The "Insert" sheet: blocks and things for the note, a tile each; a tap closes the sheet and acts. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun InsertSheet(onDismiss: () -> Unit, blocks: List<Triple<Int, Int, () -> Unit>>, items: List<Triple<Int, Int, () -> Unit>>) {
+    androidx.compose.material3.ModalBottomSheet(onDismiss) {
+        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((title, tiles) in listOf(R.string.notes_sec_blocks to blocks, R.string.notes_sec_into to items)) {
+                Text(stringResource(title), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((icon, label, act) in tiles) Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.secondaryContainer).clickable { onDismiss(); act() }.padding(vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) { Ic(icon); Text(stringResource(label), style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+                }
+            }
+        }
+    }
 }
