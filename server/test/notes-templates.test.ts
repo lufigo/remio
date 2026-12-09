@@ -51,7 +51,7 @@ describe.skipIf(!url)("new note from a template (D-062)", () => {
     await api(a!, "PUT", `/collections/${coll}/members/${await meId(b!)}`, { role: "editor" });
     await api(a!, "PUT", `/collections/${coll}/members/${await meId(c!)}`, { role: "viewer" });
     const def = uid();
-    await api(a!, "POST", `/collections/${coll}/properties`, { id: def, name: "Stav", type: "select", options: ["nový"], position: "a0" });
+    await api(a!, "POST", `/collections/${coll}/properties`, { id: def, name: "Stav", type: "select", options: [{ name: "nový" }], position: "a0" });
     const file = (await h.raw("POST", `/notes/nodes/${tpl}/files?name=a.bin`, a!.access_token, Buffer.from("bytes"))).json().id as string;
     const doc = new Y.Doc();
     const para = el("paragraph", {}, new Y.XmlText());

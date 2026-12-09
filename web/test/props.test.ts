@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { nextPosition, shape, shownDefs, type PropDef } from "../src/lib/props";
 
-const d = (id: string, position: string): PropDef => ({ id, name: id, type: "text", options: [], position });
+const d = (id: string, position: string): PropDef => ({ id, name: id, type: "text", options: [], colored: false, is_global: false, default_value: null, position });
 
 describe("properties", () => {
   it("shows the definitions the note has a key for, even an empty one", () => {

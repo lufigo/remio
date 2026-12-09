@@ -120,7 +120,7 @@ describe.skipIf(!url)("note WebSocket", () => {
     const s = await h.login("alice");
     const { id, collection } = await note(s);
     const def = uid();
-    await api(s, "POST", `/collections/${collection}/properties`, { id: def, name: "Stav", type: "select", options: ["open"], position: "a0" });
+    await api(s, "POST", `/collections/${collection}/properties`, { id: def, name: "Stav", type: "select", options: [{ name: "open" }], position: "a0" });
     const a = await client(s, id);
     await waitFor(() => a.state.synced);
     const m = a.provider.document.getMap("props");

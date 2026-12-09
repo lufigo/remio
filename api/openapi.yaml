@@ -415,24 +415,34 @@ paths:
   /notes/collections/{id}/properties:
     get:
       tags: [notes]
-      summary: Definice vlastností kolekce (id, název, typ text/number/date/checkbox/select/multi/url/user/note, volby, pořadí)
+      summary: Definice vlastností, které se v kolekci uplatní (globální vlastníka kolekce a k ní připojené); volby jsou {name, color}
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses: { "200": { description: OK }, "404": { $ref: "#/components/responses/Error" } }
     post:
       tags: [notes]
-      summary: Nová definice (vlastník a editor, max 50 na kolekci, název jedinečný bez ohledu na velikost písmen). 409 `limit`, `conflict`
+      summary: Nová definice z hlavičky poznámky (vlastník i editor; patří vlastníkovi kolekce a je připojená jen k ní; max 50 na vlastníka, název jedinečný bez ohledu na velikost písmen). 409 `limit`, `conflict`
       parameters: [{ $ref: "#/components/parameters/Id" }]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [id, name, type, position], properties: { id: { type: string, format: uuid }, name: { type: string }, type: { type: string }, options: { type: array, items: { type: string } }, position: { type: string } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [id, name, type, position], properties: { id: { type: string, format: uuid }, name: { type: string }, type: { type: string }, options: { type: array, items: { type: object, properties: { name: { type: string }, color: { type: [string, "null"] } } } }, position: { type: string } } } } } }
       responses: { "201": { description: Vytvořeno }, "403": { $ref: "#/components/responses/Error" }, "409": { $ref: "#/components/responses/Error" } }
+  /notes/properties:
+    get:
+      tags: [notes]
+      summary: Vlastnosti přihlášeného vlastníka pro nastavení (D-063) – seznam jeho kolekcí a definice s připojenými kolekcemi a počtem použití
+      responses: { "200": { description: OK } }
+    post:
+      tags: [notes]
+      summary: Nová definice v nastavení. `is_global` = všechny kolekce vlastníka, jinak `collections` (jen jeho vlastní). Volby {name, color}, `colored`, `default_value` (u data i "@today", u osoby "@author"). 409 `limit`, `conflict`; 422 `bad_collection`, `bad_default`
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [id, name, type, position] } } } }
+      responses: { "201": { description: Vytvořeno }, "409": { $ref: "#/components/responses/Error" }, "422": { $ref: "#/components/responses/Error" } }
   /notes/properties/{id}:
     patch:
       tags: [notes]
-      summary: Přejmenovat, změnit volby nebo pořadí definice (typ se měnit nedá)
+      summary: Změnit definici (jen vlastník, jinak 404) – název, typ jen na slučitelný (text↔url/číslo/výběr/štítky, výběr↔štítky; jinak 422 `no_convert`), volby (`was` u přejmenované volby přepíše hodnotu ve všech poznámkách), barvy, rozsah, výchozí hodnotu, pořadí
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses: { "204": { description: Uloženo }, "403": { $ref: "#/components/responses/Error" }, "409": { $ref: "#/components/responses/Error" } }
     delete:
       tags: [notes]
-      summary: Smazat definici i její hodnoty ve všech poznámkách kolekce
+      summary: Smazat definici (jen vlastník); hodnoty v dokumentech zůstanou, nic je nečte
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses: { "204": { description: Smazáno }, "403": { $ref: "#/components/responses/Error" } }
   /notes/nodes/{id}/info:

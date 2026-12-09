@@ -184,13 +184,15 @@ class Notes {
     this.renaming = id;
     void this.send("POST", "/collections", { id, name: c.name, color: c.color, position: c.position });
   }
+  /** Notes made in this session: their first open fills in the defaults of the properties. */
+  fresh = new Set<string>();
   createNode(collectionId: string, parentId: string | null, kind: NNode["kind"]) {
     const sib = this.kids(collectionId, parentId);
     const n: NNode = { id: uuid7(), collection_id: collectionId, parent_id: parentId, kind, title: kind === "folder" ? t("newFolder") : "", icon: null, position: positionAt(sib, sib.length) };
     this.nodes.push(n);
     this.toggle(collectionId, true);
     if (parentId) this.toggle(parentId, true);
-    if (kind === "folder") this.renaming = n.id; else store.go({ kind: "notes", id: n.id });
+    if (kind === "folder") this.renaming = n.id; else { this.fresh.add(n.id); store.go({ kind: "notes", id: n.id }); }
     void this.send("POST", "/nodes", { id: n.id, collection_id: collectionId, parent_id: parentId, kind, title: n.title, position: n.position });
   }
 

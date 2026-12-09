@@ -4,12 +4,12 @@ import * as Y from "yjs";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Config } from "../../config.js";
 import type { Db } from "../../db/index.js";
-import { noteDocs, noteNodes, noteProperties, noteRefs } from "../../db/schema.js";
+import { noteDocs, noteNodes, noteRefs } from "../../db/schema.js";
 import { ApiError } from "../../lib/errors.js";
 import type { Notifier } from "../sync/notifier.js";
 import { noteAccess } from "./access.js";
 import { snapshotIfDue } from "./history.js";
-import { cleanProps } from "./props.js";
+import { cleanProps, defsFor } from "./props.js";
 import { plainText, refsOf } from "./text.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -20,8 +20,10 @@ export type LiveAccess = {
   revalidate: () => void;
   /** Replaces the live document of a note with an older state; resolves with the state it had before, for a snapshot. */
   restore: (noteId: string, state: Buffer) => Promise<Buffer>;
+  /** Changes a note's live document in place (open editors follow); the store writes it out as for any edit. */
+  edit: (noteId: string, fn: (doc: Y.Doc) => void) => Promise<void>;
 };
-export const liveAccess = (): LiveAccess => ({ revalidate: () => {}, restore: async () => { throw new Error("not ready"); } });
+export const liveAccess = (): LiveAccess => ({ revalidate: () => {}, restore: async () => { throw new Error("not ready"); }, edit: async () => { throw new Error("not ready"); } });
 
 export function noteSocketRoutes(app: FastifyInstance, o: { db: Db; config: Config; notifier: Notifier; authenticate: any; live: LiveAccess }) {
   const { db } = o;
@@ -45,7 +47,7 @@ export function noteSocketRoutes(app: FastifyInstance, o: { db: Db; config: Conf
       const text = plainText(document);
       try {
         const a = await noteAccessAnyone(documentName);
-        const defs = a ? await db.select({ id: noteProperties.id, type: noteProperties.type, options: noteProperties.options }).from(noteProperties).where(eq(noteProperties.collectionId, a)) : [];
+        const defs = a ? await defsFor(db, a) : [];
         const props = cleanProps(defs, document.getMap("props").toJSON());
         const refs = refsOf(document);
         await snapshotIfDue(db, documentName, state, text);
@@ -83,6 +85,11 @@ export function noteSocketRoutes(app: FastifyInstance, o: { db: Db; config: Conf
         }
       } while (again);
     })().finally(() => { checking = null; });
+  };
+
+  o.live.edit = async (noteId, fn) => {
+    const conn = await collab.openDirectConnection(noteId, { userId: "" });
+    try { await conn.transact(fn); } finally { await conn.disconnect(); }
   };
 
   o.live.restore = async (noteId, state) => {

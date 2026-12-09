@@ -28,6 +28,7 @@
 6. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-12-09 – Poznámky: správa vlastností v nastavení se sidebarem, rozsah globální nebo kolekce, barevné hodnoty, výchozí hodnoty (D-063)
 - 2026-12-09 – Poznámky, etapa 3: vlastnosti v hlavičce, historie, odkazy a zmínky, komentáře, šablony, úkol z textu, Markdown, vložení webu (D-062)
 - 2026-12-09 – Poznámky, etapa 2: sdílení kolekcí a poznámek, veřejné odkazy s heslem a platností, administrace (D-061)
 - 2026-12-08 – Navrženy poznámky jako první rozšíření Remia na productivity suite (D-054 až D-060), plán 1. etapy v `docs/NOTES.md`
@@ -80,7 +81,7 @@
 - D-051 – Jeden release workflow: tag `v*` vydá vše, `server-v*` jen server, `android-v*` jen Android
 - D-052 – Klienty pro Windows a Linux (záměr, technologie otevřená)
 - D-053 – Android: skládací telefon, uvnitř dva panely, venku jako telefon
-- D-054 až D-062 – Poznámky (suite, spolupráce, sdílení, obsah, úkoly z textu, etapy, technický základ, pravidla sdílení, vlastnosti a etapa 3), viz [docs/NOTES.md](docs/NOTES.md)
+- D-054 až D-063 – Poznámky (suite, spolupráce, sdílení, obsah, úkoly z textu, etapy, technický základ, pravidla sdílení, vlastnosti, etapa 3 a správa vlastností), viz [docs/NOTES.md](docs/NOTES.md)
 
 ## Údržba dokumentace
 

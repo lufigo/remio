@@ -3,7 +3,7 @@
   import { api } from "../../lib/api";
   import { t } from "../../lib/i18n.svelte";
   import { notes } from "../../lib/notes.svelte";
-  import { nextPosition, PROP_TYPES, shape, shownDefs, TYPE_ICON, type NoteInfo, type PropDef, type PropType, type PropValue } from "../../lib/props";
+  import { inkOn, nextPosition, PROP_TYPES, resolveDefault, shape, shownDefs, TYPE_ICON, type NoteInfo, type PropDef, type PropType, type PropValue } from "../../lib/props";
   import { store } from "../../lib/store.svelte";
   import { uuid7 } from "../../lib/uuid";
   import Icon from "../Icon.svelte";
@@ -46,6 +46,14 @@
     void api<typeof people>(`/notes/collections/${collectionId}/members`).then((r) => { people = r; }).catch(() => {});
   });
 
+  // a note made in this session gets the defaults of its properties once the definitions are known
+  $effect(() => {
+    if (!info || !editable || !notes.fresh.has(noteId)) return;
+    notes.fresh.delete(noteId);
+    const m = doc.getMap("props");
+    doc.transact(() => { for (const d of info!.properties) if (d.default_value !== null && d.default_value !== undefined && !m.has(d.id)) m.set(d.id, resolveDefault(d.default_value, store.me?.id ?? "") as never); });
+  });
+
   const setVal = (id: string, v: PropValue) => doc.getMap("props").set(id, v === "" || (Array.isArray(v) && !v.length) ? null : v);
   const dropRow = (id: string) => doc.getMap("props").delete(id);
 
@@ -54,7 +62,7 @@
     if (!collectionId || !name) return;
     const choice = draft.type === "select" || draft.type === "multi";
     const seen = new Set<string>();
-    const options = choice ? draft.options.split(",").map((s) => s.trim().slice(0, 100)).filter((s) => s && !seen.has(s.toLowerCase()) && seen.add(s.toLowerCase())) : [];
+    const options = choice ? draft.options.split(",").map((s) => s.trim().slice(0, 100)).filter((s) => s && !seen.has(s.toLowerCase()) && seen.add(s.toLowerCase())).map((n) => ({ name: n, color: null })) : [];
     const id = uuid7();
     try { await api(`/notes/collections/${collectionId}/properties`, { method: "POST", body: { id, name, type: draft.type, options, position: nextPosition(defs) } }); }
     catch (e) { store.flash(code(e) === "conflict" ? t("propDup") : t("errGeneric")); return; }
@@ -80,17 +88,18 @@
   async function choose(d: PropDef, raw: string) {
     const v = raw.trim();
     if (!v) return;
-    let opt = d.options.find((o) => o.toLowerCase() === v.toLowerCase());
+    let opt = d.options.find((o) => o.name.toLowerCase() === v.toLowerCase())?.name;
     if (!opt) {
-      if (!canDefine) return;
+      if (!d.mine) return;
       if (d.options.length >= 50) { store.flash(t("propLimit")); return; }
       opt = v.slice(0, 100);
-      try { await api(`/notes/properties/${d.id}`, { method: "PATCH", body: { options: [...d.options, opt] } }); } catch { store.flash(t("errGeneric")); return; }
+      try { await api(`/notes/properties/${d.id}`, { method: "PATCH", body: { options: [...d.options.map((o) => ({ name: o.name, color: o.color })), { name: opt, color: null }] } }); } catch { store.flash(t("errGeneric")); return; }
       await loadInfo();
     }
     if (d.type === "multi") { const cur = shape("multi", values[d.id]) as string[]; if (!cur.includes(opt)) setVal(d.id, [...cur, opt]); }
     else setVal(d.id, opt);
   }
+  const colorOf = (d: PropDef, name: string) => (d.colored ? d.options.find((o) => o.name === name)?.color ?? null : null);
   const num = (d: PropDef, raw: string) => setVal(d.id, raw.trim() === "" || !Number.isFinite(Number(raw)) ? null : Number(raw));
   const safeUrl = (v: unknown) => (typeof v === "string" && /^https?:\/\//i.test(v) ? v : null);
 </script>
@@ -120,7 +129,7 @@
           {#if renaming === d.id}
             <input class="rn" value={d.name} maxlength="100" aria-label={t("propRename")} onchange={(e) => void renameDef(d, e.currentTarget.value)} onblur={() => (renaming = null)}
               onkeydown={(e) => { if (e.key === "Escape") renaming = null; }} {@attach (el: HTMLInputElement) => el.focus()} />
-          {:else if canDefine}
+          {:else if d.mine}
             <button class="nm" title={t("propRename")} onclick={() => (renaming = d.id)}>{d.name}</button>
           {:else}<span class="nm">{d.name}</span>{/if}
         </span>
@@ -139,14 +148,15 @@
           {:else if d.type === "select" || d.type === "multi"}
             {#if d.type === "multi"}
               {#each shape("multi", values[d.id]) as string[] as o (o)}
-                <span class="chip">{o}{#if editable}<button class="x" aria-label={t("remove")} onclick={() => setVal(d.id, (shape("multi", values[d.id]) as string[]).filter((x) => x !== o))}><Icon name="close" size={12} /></button>{/if}</span>
+                <span class="chip" style:background={colorOf(d, o)} style:color={colorOf(d, o) ? inkOn(colorOf(d, o)!) : null}>{o}{#if editable}<button class="x" aria-label={t("remove")} onclick={() => setVal(d.id, (shape("multi", values[d.id]) as string[]).filter((x) => x !== o))}><Icon name="close" size={12} /></button>{/if}</span>
               {/each}
             {/if}
             {#if editable}
               <input list="opt-{d.id}" value={d.type === "select" ? (shape("select", values[d.id]) ?? "") : ""} placeholder={t("propPickOrType")} maxlength="100" aria-label={d.name}
                 onchange={(e) => { void choose(d, e.currentTarget.value); if (d.type === "multi") e.currentTarget.value = ""; }} />
-              <datalist id="opt-{d.id}">{#each d.options as o (o)}<option value={o}></option>{/each}</datalist>
+              <datalist id="opt-{d.id}">{#each d.options as o (o.name)}<option value={o.name}></option>{/each}</datalist>
             {:else if d.type === "select"}<span>{shape("select", values[d.id]) ?? ""}</span>{/if}
+            {#if d.type === "select" && colorOf(d, shape("select", values[d.id]) as string)}<span class="dot" style:background={colorOf(d, shape("select", values[d.id]) as string)}></span>{/if}
           {:else if d.type === "user"}
             <select value={shape("user", values[d.id]) ?? ""} disabled={!editable} aria-label={d.name} onchange={(e) => setVal(d.id, e.currentTarget.value)}>
               <option value="">{t("propPersonNone")}</option>
@@ -173,7 +183,7 @@
           {#each addable as d (d.id)}
             <span class="opt">
               <button onclick={() => { setVal(d.id, null); adding = ""; }}><Icon name={TYPE_ICON[d.type]} size={14} /> {d.name}</button>
-              {#if canDefine}<button class="x" title={t("propDelete")} aria-label="{t('propDelete')}: {d.name}" onclick={() => void deleteDef(d)}><Icon name="trash" size={14} /></button>{/if}
+              {#if d.mine}<button class="x" title={t("propDelete")} aria-label="{t('propDelete')}: {d.name}" onclick={() => void deleteDef(d)}><Icon name="trash" size={14} /></button>{/if}
             </span>
           {:else}<span class="none">{t("propNoMore")}</span>{/each}
           <span class="acts">
@@ -213,6 +223,7 @@
   .x{color:var(--muted);display:inline-flex;align-items:center}
   .x:hover{color:var(--red)}
   .go{color:var(--accent);display:inline-flex}
+  .dot{width:0.625rem;height:0.625rem;border-radius:50%;flex:none}
   .add{justify-self:start;display:inline-flex;align-items:center;gap:0.25rem;margin-top:0.25rem}
   .pick{display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;margin-top:0.25rem}
   .opt{display:inline-flex;align-items:center;gap:0.25rem;background:var(--fill);border-radius:0.5rem;padding:0.125rem 0.5rem}

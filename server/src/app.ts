@@ -114,7 +114,7 @@ export async function buildApp({ pool, config, oidc, pusher, quiet, jobs }: Deps
     noteDuplicateRoutes(v1, { db, config, notifier, authenticate: auth });
     noteHistoryRoutes(v1, { db, authenticate: auth, live });
     noteRefRoutes(v1, { db, authenticate: auth });
-    notePropertyRoutes(v1, { db, notifier, authenticate: auth });
+    notePropertyRoutes(v1, { db, notifier, authenticate: auth, live });
     noteMarkdownRoutes(v1, { db, config, notifier, authenticate: auth }); // after attachmentRoutes: shares its octet-stream parser
     noteLinkRoutes(v1, { db, config, authenticate: auth }); // after attachmentRoutes: shares its octet-stream parser
   }, { prefix: "/api/v1" });
