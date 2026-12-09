@@ -44,6 +44,8 @@ class Store {
   toast = $state<string | null>(null);
   view = $state<View>(parseHash(location.hash));
   selectedId = $state<string | null>(null);
+  /** ⌘K palette: tasks and notes in one search. */
+  globalSearch = $state(false);
   showDone = $state(false);
   today = $state(dateStr());
   recs = $state(emptyRecs());

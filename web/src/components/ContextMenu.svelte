@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
+  import { exit } from "../lib/motion";
   import { store } from "../lib/store.svelte";
   import Icon from "./Icon.svelte";
 
@@ -35,7 +36,7 @@
 <svelte:document onscroll={close} />
 
 {#if store.menu}
-  <div class="ctx" role="menu" tabindex="-1" bind:this={el} style:left="{pos.x}px" style:top="{pos.y}px"
+  <div class="ctx" role="menu" tabindex="-1" bind:this={el} out:exit={{ scale: 0.97, duration: 90 }} style:left="{pos.x}px" style:top="{pos.y}px"
     style:transform-origin="{pos.flipY ? 'bottom' : 'top'} {pos.flipX ? 'right' : 'left'}" oncontextmenu={(e) => e.preventDefault()}>
     {#each store.menu.items as it, n (n)}
       {#if it === "sep"}<hr />
