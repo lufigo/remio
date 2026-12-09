@@ -3,7 +3,9 @@ package cz.remio.android.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.IconButton
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
@@ -145,7 +147,18 @@ private fun MainNav(vm: MainViewModel) {
                 androidx.compose.material3.NavigationRail(
                     Modifier.fillMaxHeight(),
                     header = {
-                        androidx.compose.material3.FloatingActionButton({ drawer = false; newTask = true }) { Ic(ic.plus, description = stringResource(R.string.new_task)) }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            // module switcher above "new": the badge of the current module opens tasks and notes
+                            var modules by remember { mutableStateOf(false) }
+                            val inNotes = panes.overlay?.let(::kindOf) == "notes"
+                            Box {
+                                IconButton({ modules = true }) { ModuleBadge(inNotes, 40.dp) }
+                                androidx.compose.material3.DropdownMenu(modules, { modules = false }) {
+                                    ModuleItems(inNotes, onTasks = { modules = false; drawer = false; stack = "home" }, onNotes = { modules = false; drawer = false; go("notes:") })
+                                }
+                            }
+                            androidx.compose.material3.FloatingActionButton({ drawer = false; newTask = true }) { Ic(ic.plus, description = stringResource(R.string.new_task)) }
+                        }
                     },
                 ) {
                     labels.forEachIndexed { i, l ->

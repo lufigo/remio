@@ -80,13 +80,12 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit, rail: Boolean = fals
                                 .clickable { menu = true }.padding(start = 12.dp, end = 8.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Ic(ic.circleCheck, size = 18.dp, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Ic(ic.check, size = 18.dp, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                             Text(stringResource(R.string.tasks), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
                             Ic(ic.chevronDown, size = 18.dp, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                         DropdownMenu(menu, { menu = false }) {
-                            DropdownMenuItem({ Text(stringResource(R.string.tasks)) }, { menu = false }, leadingIcon = { Ic(ic.circleCheck) }, trailingIcon = { Ic(ic.check) })
-                            DropdownMenuItem({ Text(stringResource(R.string.notes_title)) }, { menu = false; onOpen("notes:") }, leadingIcon = { Ic(ic.file) })
+                            ModuleItems(notes = false, onTasks = { menu = false }, onNotes = { menu = false; onOpen("notes:") })
                             androidx.compose.material3.HorizontalDivider()
                             DropdownMenuItem({ Text(stringResource(R.string.trash)) }, { menu = false; onOpen("trash:") }, leadingIcon = { Ic(ic.trash) })
                             DropdownMenuItem({ Text(stringResource(R.string.reminders_menu)) }, { menu = false; onOpen("reminders:") }, leadingIcon = { Ic(ic.bell) })
@@ -259,4 +258,19 @@ fun EditListDialog(list: cz.remio.core.model.TaskList, onDismiss: () -> Unit, on
 @Composable
 fun ListIcon(icon: cz.remio.core.model.TablerIndex.Icon?, size: androidx.compose.ui.unit.Dp = 20.dp) {
     if (icon != null) TablerIcon(icon, tint = Color.White, size = size) else Ic(ic.list, tint = Color.White, size = size)
+}
+
+/** The icon and colour of a module, the same as on the web (Sidebar.svelte). */
+@Composable
+fun ModuleBadge(notes: Boolean, size: androidx.compose.ui.unit.Dp = 32.dp) {
+    Box(Modifier.size(size).clip(RoundedCornerShape(size / 3)).background(if (notes) Color(0xFF0F8B8D) else Color(0xFF0071E3)), contentAlignment = Alignment.Center) {
+        Ic(if (notes) R.drawable.ic_notes else ic.check, size = size * 0.6f, tint = Color.White)
+    }
+}
+
+/** The two rows of the module switcher (tasks, notes); the current one is ticked. Goes inside a DropdownMenu. */
+@Composable
+fun ModuleItems(notes: Boolean, onTasks: () -> Unit, onNotes: () -> Unit) {
+    DropdownMenuItem({ Text(stringResource(R.string.tasks)) }, onTasks, leadingIcon = { ModuleBadge(false) }, trailingIcon = { if (!notes) Ic(ic.check) })
+    DropdownMenuItem({ Text(stringResource(R.string.notes_title)) }, onNotes, leadingIcon = { ModuleBadge(true) }, trailingIcon = { if (notes) Ic(ic.check) })
 }
