@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import * as Y from "yjs";
+import { logUrl } from "../src/app.js";
 import { setup, uid, url, type Session } from "./helpers.js";
 
 let h: Awaited<ReturnType<typeof setup>>;
@@ -201,5 +202,57 @@ describe.skipIf(!url)("public note links (D-061)", () => {
     expect((await pub(`/${l.token}`)).statusCode).toBe(200);
     await h.pool.query("update users set status = 'blocked' where display_name = 'alice'");
     expect((await pub(`/${l.token}`)).statusCode).toBe(404);
+  });
+
+  it("keeps tokens out of the logs", () => {
+    expect(logUrl("/p/abcDEF_-123?x=1")).toBe("/p/:token");
+    expect(logUrl("/api/v1/public/notes/abc-DEF_123/files/9?download")).toBe("/api/v1/public/notes/:token/files/9");
+    expect(logUrl("/api/v1/notes/tree")).toBe("/api/v1/notes/tree");
+  });
+
+  it("revokes the links of an editor who is removed or made a reader, and of a note moved where its author may not share", async () => {
+    const w = await world();
+    const bId = await idOf(w.b), cId = await idOf(w.c);
+    const put = (id: string, role: string) => h.call("PUT", `/notes/collections/${w.coll}/members/${id}`, { role }, w.a.access_token);
+    await put(bId, "editor"); await put(cId, "editor");
+    const own = (await link(w.a, w.note)).body, b1 = (await link(w.b, w.note)).body, b2 = (await link(w.b, w.outside)).body, c1 = (await link(w.c, w.outside)).body;
+    await put(bId, "viewer"); // demoted: his links stop, the others stay
+    for (const t of [b1, b2]) expect((await pub(`/${t.token}`)).statusCode).toBe(404);
+    for (const t of [own, c1]) expect((await pub(`/${t.token}`)).statusCode).toBe(200);
+    await h.call("DELETE", `/notes/collections/${w.coll}/members/${cId}`, undefined, w.a.access_token); // removed
+    expect((await pub(`/${c1.token}`)).statusCode).toBe(404);
+    expect((await pub(`/${own.token}`)).statusCode).toBe(200);
+    // a note moves into a collection of the owner where dave (author of a link) is no member
+    await put(bId, "editor");
+    const mine = (await link(w.b, w.note)).body, keep = (await link(w.a, w.note)).body;
+    const other = uid();
+    await api(w.a, "POST", "/collections", { id: other, name: "O", position: "a1" });
+    expect((await api(w.a, "PATCH", `/nodes/${w.note}`, { collection_id: other })).status).toBe(204);
+    expect((await pub(`/${mine.token}`)).statusCode).toBe(404);
+    expect((await pub(`/${keep.token}`)).statusCode).toBe(200);
+  });
+
+  it("locks a password link after too many wrong guesses, whatever the address, and the right one works again after a success elsewhere", async () => {
+    const w = await world();
+    const l = (await link(w.a, w.note, { password: "correct horse" })).body;
+    const codes: number[] = [];
+    for (let i = 0; i < 12; i++) codes.push((await pub(`/${l.token}/unlock`, undefined, "POST", { password: `wrong guess ${i}` })).statusCode);
+    expect(codes).toEqual([...Array(10).fill(403), 429, 429]);
+    expect((await pub(`/${l.token}/unlock`, undefined, "POST", { password: "correct horse" })).statusCode).toBe(429); // even the right one while locked
+    const other = (await link(w.a, w.outside, { password: "correct horse" })).body; // another link is not affected
+    expect((await pub(`/${other.token}/unlock`, undefined, "POST", { password: "correct horse" })).statusCode).toBe(204);
+  });
+
+  it("serves a changed note after it is saved again (the cache follows updated_at)", async () => {
+    const w = await world();
+    const l = (await link(w.a, w.note)).body;
+    const text = async () => (await pub(`/${l.token}`)).json().doc.content[0].content[0].text;
+    expect(await text()).toBe("tajny obsah");
+    expect(await text()).toBe("tajny obsah");
+    const y = new Y.Doc(), p = new Y.XmlElement("paragraph");
+    p.insert(0, [new Y.XmlText("novy obsah")]);
+    y.getXmlFragment("default").insert(0, [p]);
+    await h.pool.query("update note_docs set state = $2, updated_at = now() + interval '1 second' where note_id = $1", [w.note, Buffer.from(Y.encodeStateAsUpdate(y))]);
+    expect(await text()).toBe("novy obsah");
   });
 });

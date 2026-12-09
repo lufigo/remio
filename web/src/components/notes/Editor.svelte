@@ -21,9 +21,12 @@
   // With `doc` the editor only shows that document (public page): no connection, no cursors, no slash menu.
   // `files` is the address files are served under, in place of the signed-in one.
   let { name = "", user = "", editable = true, doc, files }: { name?: string; user?: string; editable?: boolean; doc?: object; files?: string } = $props();
+  // images may only point at a note file (a UUID under the files route); anything else is dropped, on this page and on the public one
+  const FILE = /^\/api\/v1\/notes\/files\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+  const fileSrc = (v: string) => { const m = FILE.exec(v); return m ? (files ? `${files}${m[1]}` : v) : ""; };
   const rewrite = (n: any): any => (n && typeof n === "object"
     ? Array.isArray(n) ? n.map(rewrite)
-      : Object.fromEntries(Object.entries(n).map(([k, v]) => [k, k === "src" && typeof v === "string" && files ? v.replace(/^\/api\/v1\/notes\/files\//, files) : rewrite(v)]))
+      : Object.fromEntries(Object.entries(n).map(([k, v]) => [k, k === "src" && typeof v === "string" ? fileSrc(v) : rewrite(v)]))
     : n);
 
   // classes, not inline colors: the CSP (style-src 'self') blocks style attributes on selection decorations

@@ -16,6 +16,8 @@ import { docJson } from "./text.js";
 const uuid = z.string().uuid();
 const TOKEN = /^[A-Za-z0-9_-]{43}$/; // 32 random bytes, base64url
 const COOKIE_TTL_S = 8 * 3600;
+const MAX_FOLDER_NODES = 2000; // a public folder shows at most this many items
+const MAX_WRONG = 10, LOCK_MS = 15 * 60_000; // wrong passwords per link before it refuses for a while, whoever asks
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const b64 = (b: Buffer) => b.toString("base64url");
 
@@ -142,20 +144,32 @@ export function noteLinkRoutes(app: FastifyInstance, o: { db: Db; config: Config
         select id, parent_id, kind, title, icon, position from note_nodes where id = ${nodeId} and deleted_at is null
         union all select n.id, n.parent_id, n.kind, n.title, n.icon, n.position from note_nodes n join down on n.parent_id = down.id where n.deleted_at is null)
       select * from down`);
-    return rows as { id: string; parent_id: string | null; kind: "folder" | "note"; title: string; icon: string | null; position: string }[];
+    return rows.slice(0, MAX_FOLDER_NODES) as { id: string; parent_id: string | null; kind: "folder" | "note"; title: string; icon: string | null; position: string }[];
   }
 
+  // decoding a Yjs state is the costly part of a public read, and pages refresh every 30 s: keep the JSON until the note is saved again
+  // (shortcut: per process and size-capped by count, move to a shared cache if the server ever runs in several processes)
+  const docCache = new Map<string, { at: number; doc: object }>();
   async function noteBody(n: { id: string; title: string; icon: string | null }) {
-    const [d] = await db.select({ state: noteDocs.state }).from(noteDocs).where(eq(noteDocs.noteId, n.id));
-    const y = new Y.Doc();
-    if (d) Y.applyUpdate(y, new Uint8Array(d.state));
+    const [d] = await db.select({ state: noteDocs.state, at: noteDocs.updatedAt }).from(noteDocs).where(eq(noteDocs.noteId, n.id));
+    const at = d?.at.getTime() ?? 0;
+    let doc = docCache.get(n.id)?.at === at ? docCache.get(n.id)!.doc : undefined;
+    if (!doc) {
+      const y = new Y.Doc();
+      if (d) Y.applyUpdate(y, new Uint8Array(d.state));
+      doc = docJson(y);
+      docCache.delete(n.id);
+      docCache.set(n.id, { at, doc });
+      if (docCache.size > 200) docCache.delete(docCache.keys().next().value!);
+    }
     const files = await db.select().from(noteFiles).where(eq(noteFiles.noteId, n.id));
-    return { id: n.id, title: n.title, icon: n.icon, doc: docJson(y), files: files.map((f) => ({ id: f.id, name: f.name, kind: f.kind, size: f.sizeBytes })) };
+    return { id: n.id, title: n.title, icon: n.icon, doc, files: files.map((f) => ({ id: f.id, name: f.name, kind: f.kind, size: f.sizeBytes })) };
   }
 
   // per client address; unlock doubles as the brute-force guard for passwords (shortcut: no per-link lockout, add if a botnet shows up)
   const tight = (max: number) => ({ config: { rateLimit: { max, timeWindow: "1 minute" } } });
   const noStore = { onSend: async (_req: unknown, reply: any) => { reply.header("cache-control", "no-store").header("referrer-policy", "no-referrer").header("x-robots-tag", "noindex, nofollow"); } };
+  const wrong = new Map<string, { n: number; until: number }>();
   const tokenParam = z.object({ token: z.string().max(100) });
 
   app.post("/public/notes/:token/unlock", { ...tight(config.AUTH_RATE_LIMIT_MAX), ...noStore }, async (req, reply) => {
@@ -163,7 +177,17 @@ export function noteLinkRoutes(app: FastifyInstance, o: { db: Db; config: Config
     const { password } = z.strictObject({ password: z.string().max(200) }).parse(req.body);
     const l = await resolve(req, token, false);
     if (!l.passwordHash) return reply.code(204).send();
-    if (!(await checkPassword(password, l.passwordHash))) throw new ApiError(403, "bad_password");
+    // the per-address limit does not stop many addresses, so the link itself counts wrong guesses too (in memory: a restart clears it)
+    const miss = wrong.get(l.id);
+    if (miss && miss.until > Date.now() && miss.n >= MAX_WRONG) throw new ApiError(429, "too_many");
+    if (!(await checkPassword(password, l.passwordHash))) {
+      const live = miss && miss.until > Date.now() ? miss : { n: 0, until: Date.now() + LOCK_MS };
+      live.n++;
+      wrong.set(l.id, live);
+      if (wrong.size > 5000) wrong.delete(wrong.keys().next().value!);
+      throw new ApiError(403, "bad_password");
+    }
+    wrong.delete(l.id);
     const exp = Math.floor(Date.now() / 1000) + COOKIE_TTL_S;
     return reply.header("set-cookie", cookie(cname(l.id), `${l.id}.${exp}.${sign(l.id, exp, l.passwordHash)}`, { maxAge: COOKIE_TTL_S, path: "/api/v1/public/notes", sameSite: "Strict", secure })).code(204).send();
   });

@@ -28,6 +28,9 @@ import { liveAccess, noteSocketRoutes } from "./modules/notes/ws.js";
 import { noteSharingRoutes } from "./modules/notes/sharing.js";
 import { syncRoutes } from "./modules/sync/routes.js";
 
+/** The path without query string, and without the token of a public link. */
+export const logUrl = (u: string) => u.split("?")[0]!.replace(/(\/p\/|\/public\/notes\/)[\w-]+/, "$1:token");
+
 export type Deps = { pool: Pick<Pool, "query"> & Partial<Pool>; config: Config; oidc: Oidc; pusher?: Pusher; quiet?: boolean; jobs?: boolean };
 
 export async function buildApp({ pool, config, oidc, pusher, quiet, jobs }: Deps) {
@@ -35,7 +38,8 @@ export async function buildApp({ pool, config, oidc, pusher, quiet, jobs }: Deps
     logger: quiet ? false : {
       redact: ["req.headers.authorization", "req.headers.cookie"],
       // drop query strings: OIDC code/state must never reach the logs
-      serializers: { req: (r) => ({ method: r.method, url: r.url.split("?")[0], remoteAddress: r.ip }) },
+      // and public link tokens: they are the whole secret of a link, so only a hash is kept in the database and none may sit in a log
+      serializers: { req: (r) => ({ method: r.method, url: logUrl(r.url), remoteAddress: r.ip }) },
     },
     bodyLimit: 1024 * 1024, // JSON 1 MB, see SERVER.md
     trustProxy: config.TRUST_PROXY,

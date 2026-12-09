@@ -6,7 +6,7 @@ import { noteMembers, noteShares, users } from "../../db/schema.js";
 import { ApiError } from "../../lib/errors.js";
 import type { Notifier } from "../sync/notifier.js";
 import type { LiveAccess } from "./ws.js";
-import { collectionAccess, need, needMember, noteAccess, type Exec } from "./access.js";
+import { collectionAccess, need, needMember, noteAccess, revokeLinksOf, type Exec } from "./access.js";
 
 const uuid = z.string().uuid();
 const role = z.strictObject({ role: z.enum(["editor", "viewer"]) });
@@ -54,6 +54,7 @@ export function noteSharingRoutes(app: FastifyInstance, o: { db: Db; notifier: N
       if (cur?.r === "owner") throw new ApiError(409, "owner");
       await tx.insert(noteMembers).values({ collectionId: id, userId, role: b.role })
         .onConflictDoUpdate({ target: [noteMembers.collectionId, noteMembers.userId], set: { role: b.role } });
+      if (b.role === "viewer") await revokeLinksOf(tx, id, userId);
       return { collection: id, extra: [userId] };
     });
     return reply.code(204).send();
@@ -69,6 +70,7 @@ export function noteSharingRoutes(app: FastifyInstance, o: { db: Db; notifier: N
       if (!cur) throw new ApiError(404, "not_found");
       if (cur.r === "owner") throw new ApiError(409, "owner");
       await tx.delete(noteMembers).where(and(eq(noteMembers.collectionId, id), eq(noteMembers.userId, userId)));
+      await revokeLinksOf(tx, id, userId);
       return { collection: id, extra: [userId] };
     });
     return reply.code(204).send();

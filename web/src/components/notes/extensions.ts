@@ -26,6 +26,8 @@ export const Attachment = Node.create({
   parseHTML() { return [{ tag: "a[data-attachment]", getAttrs: (el) => { const a = el as HTMLElement; return { id: a.dataset.attachment, name: a.textContent ?? "", size: Number(a.dataset.size) || 0 }; } }]; },
   renderHTML({ node }) {
     const base = this.options.base;
+    // the id comes from whoever edited the note: only a real file id may end up in an address (no `../` into other routes)
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(node.attrs.id))) return ["span", { class: "attach" }, String(node.attrs.name)];
     const size = node.attrs.size ? ` (${node.attrs.size < 1024 * 1024 ? `${Math.max(1, Math.round(node.attrs.size / 1024))} kB` : `${(node.attrs.size / 1048576).toFixed(1)} MB`})` : "";
     return ["a", { class: "attach", href: `${base}${node.attrs.id}?download`, download: node.attrs.name, "data-attachment": node.attrs.id, "data-size": String(node.attrs.size) }, `${node.attrs.name}${size}`];
   },

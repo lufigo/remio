@@ -49,6 +49,20 @@ export async function noteAccess(db: Exec, userId: string, nodeId: string) {
   };
 }
 
+/** A link is the authority of the editor who made it: when that editor loses the right to share (removed, made a reader), their links in the collection stop working. */
+export async function revokeLinksOf(tx: Exec, collectionId: string, userId: string) {
+  await tx.execute(sql`update note_links set revoked_at = now() where revoked_at is null and created_by = ${userId}
+    and node_id in (select id from note_nodes where collection_id = ${collectionId})`);
+}
+
+/** After a move into another collection: links made by someone who may not share there are revoked, for the moved node and everything under it. */
+export async function revokeLinksAfterMove(tx: Exec, nodeId: string, collectionId: string) {
+  await tx.execute(sql`
+    with recursive sub as (select id from note_nodes where id = ${nodeId} union all select c.id from note_nodes c join sub on c.parent_id = sub.id)
+    update note_links set revoked_at = now() where revoked_at is null and node_id in (select id from sub)
+      and created_by not in (select user_id from note_members where collection_id = ${collectionId} and role in ('owner', 'editor'))`);
+}
+
 /** For tree operations (create, rename, move, delete): only a collection member counts, a share of one note does not. 403 for a sharee. */
 export function needMember<T extends { memberRole: Role | null }>(access: T | null, ...roles: Role[]): T {
   if (!access) throw new ApiError(404, "not_found");

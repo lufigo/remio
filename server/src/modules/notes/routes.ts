@@ -6,7 +6,7 @@ import { noteCollections, noteMembers, noteNodes, noteShares, users } from "../.
 import { ApiError } from "../../lib/errors.js";
 import type { Notifier } from "../sync/notifier.js";
 import type { LiveAccess } from "./ws.js";
-import { collectionAccess, need, needMember, noteAccess, type Exec } from "./access.js";
+import { collectionAccess, need, needMember, noteAccess, type Exec, revokeLinksAfterMove } from "./access.js";
 
 const uuid = z.string().uuid();
 const meta = {
@@ -226,6 +226,7 @@ export function noteRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier
             union all select c.id from note_nodes c join down on c.parent_id = down.id
           )
           update note_nodes set collection_id = ${collectionId} where id in (select id from down)`);
+        await revokeLinksAfterMove(tx, id, collectionId);
       }
       return [n.collectionId, collectionId];
     }, () => moved);

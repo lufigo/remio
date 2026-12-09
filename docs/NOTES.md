@@ -177,3 +177,11 @@ Každý krok končí zelenými testy.
 - Ověřeno v prohlížeči: sdílení dvěma účty (role, Sdíleno se mnou, psaní), odkaz na složku s heslem a jeho zrušení, přepínač v administraci. Testy: server 134, web 67.
 - **Před vydáním:** spustit `security-audit` nad veřejnými odkazy (tokeny, heslo, 404, limity, soubory), v NPM povolit Websockets a u `/p/` nic nekešovat. Zkouška změny role za běhu ve dvou oknech zatím jen v testech serveru.
 - Etapa 2 je tím kompletní na větvi `notes-spike`, necommitnuto.
+
+## Etapa 2 – oprava nálezů bezpečnostní kontroly (2026-12-09)
+1. Token odkazu už není v logu serveru (`logUrl` v `app.ts`); v NPM navíc vypnout logování cest `/p/*` nebo je maskovat.
+2. Příloha i obrázek smí mít v adrese jen UUID souboru, jinak se nevykreslí (`extensions.ts`, `Editor.svelte`).
+3. Veřejné čtení drží JSON dokumentu v paměti do dalšího uložení poznámky (`updated_at`), složka ukáže nejvýš 2000 položek.
+4. Odkazy editora se zruší, když je odebrán nebo se stane čtenářem, a když se uzel přesune do kolekce, kde jeho autor nesmí sdílet (`revokeLinksOf`, `revokeLinksAfterMove`).
+5. Heslo odkazu: po 10 špatných pokusech se odkaz na 15 minut zamkne (429) bez ohledu na adresu; počítadlo je v paměti. Po nasazení ověřit `TRUST_PROXY=true`.
+- Testy: server 138, web 67.
