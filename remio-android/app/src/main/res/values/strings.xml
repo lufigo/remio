@@ -338,4 +338,31 @@
     <string name="notes_comment_reopen">Reopen</string>
     <string name="notes_comments_empty">No comments yet</string>
     <string name="notes_resolved">Resolved</string>
+    <string name="notes_people">People</string>
+    <string name="notes_add_person">Add a person</string>
+    <string name="notes_find_person">Search by name</string>
+    <string name="notes_role_editor">Can edit</string>
+    <string name="notes_role_viewer">Can read</string>
+    <string name="notes_role_owner">Owner</string>
+    <string name="notes_remove">Remove</string>
+    <string name="notes_public_links">Public links</string>
+    <string name="notes_link_new">Create a link</string>
+    <string name="notes_link_password">Password (8+ characters, optional)</string>
+    <string name="notes_link_days">Valid for days (empty = no end)</string>
+    <string name="notes_link_copy">Copy link</string>
+    <string name="notes_link_copied">Link copied. It is shown only now.</string>
+    <string name="notes_link_revoke">Revoke</string>
+    <string name="notes_link_pw">password</string>
+    <string name="notes_link_until">until %1$s</string>
+    <string name="notes_link_created">Created %1$s</string>
+    <string name="notes_err_links_disabled">Public links are turned off on this server</string>
+    <string name="notes_import">Import Markdown or ZIP</string>
+    <string name="notes_import_done">Imported</string>
+    <string name="notes_search_empty">Nothing found</string>
+    <string name="notes_prop_settings">Properties</string>
+    <string name="notes_prop_global">In every collection</string>
+    <string name="notes_prop_used">Used in %1$d notes</string>
+    <string name="notes_prop_delete_confirm">Delete “%1$s” from all notes? The values are lost.</string>
+    <string name="notes_prop_empty_list">No properties yet</string>
+    <string name="notes_leave">Leave</string>
 </resources>

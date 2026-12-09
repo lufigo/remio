@@ -62,6 +62,9 @@ private sealed interface Page {
     data class Note(val id: String) : Page
     data class History(val id: String) : Page
     data class Comments(val id: String) : Page
+    data class Share(val collection: Boolean, val id: String) : Page
+    data object Search : Page
+    data object PropSettings : Page
 }
 
 private sealed interface Row {
@@ -114,12 +117,28 @@ fun NotesScreen(vm: MainViewModel, onBack: () -> Unit) {
         if (snack.showSnackbar(deletedText, undoLabel, duration = androidx.compose.material3.SnackbarDuration.Long) == SnackbarResult.ActionPerformed) restore()
     }
 
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    fun exportOf(get: suspend () -> Pair<ByteArray, String>) { scope.launch { runCatching { get() }.onSuccess { (b, n) -> shareExport(ctx, b, n) }.onFailure { store.report(it) } } }
+    var importInto by remember { mutableStateOf<String?>(null) }
+    val importedText = stringResource(R.string.notes_import_done)
+    val pickImport = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
+        val target = importInto; importInto = null
+        if (uri != null && target != null) scope.launch {
+            val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull() } ?: return@launch
+            val name = ctx.contentResolver.query(uri, null, null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(c.getColumnIndexOrThrow(android.provider.OpenableColumns.DISPLAY_NAME)) else null } ?: "import.md"
+            runCatching { store.api.import(target, null, name, bytes) }.onSuccess { snack.showSnackbar(importedText) }.onFailure { store.report(it) }
+            store.refresh()
+        }
+    }
     val title = when (val p = page) {
         Page.Tree -> stringResource(R.string.notes_title)
         Page.Trash -> stringResource(R.string.trash)
         is Page.Note -> tree?.node(p.id)?.title ?: tree?.shared(p.id)?.title ?: ""
         is Page.History -> stringResource(R.string.notes_history)
         is Page.Comments -> stringResource(R.string.notes_comments)
+        is Page.Share -> stringResource(R.string.notes_share)
+        Page.Search -> stringResource(R.string.notes_search)
+        Page.PropSettings -> stringResource(R.string.notes_prop_settings)
     }
     Scaffold(
         snackbarHost = { SnackbarHost(snack) },
@@ -128,10 +147,16 @@ fun NotesScreen(vm: MainViewModel, onBack: () -> Unit) {
                 title = { Text(title.ifEmpty { stringResource(R.string.notes_untitled) }, maxLines = 1) },
                 navigationIcon = { IconButton({ if (stack.size == 1) onBack() else pop() }) { Ic(ic.back, description = stringResource(R.string.back)) } },
                 actions = {
-                    if (page == Page.Tree) IconButton({ push(Page.Trash) }) { Ic(ic.trash, description = stringResource(R.string.trash)) }
+                    if (page == Page.Tree) {
+                        IconButton({ push(Page.Search) }) { Ic(ic.search, description = stringResource(R.string.notes_search)) }
+                        IconButton({ push(Page.PropSettings) }) { Ic(ic.tag, description = stringResource(R.string.notes_prop_settings)) }
+                        IconButton({ push(Page.Trash) }) { Ic(ic.trash, description = stringResource(R.string.trash)) }
+                    }
                     (page as? Page.Note)?.let { n -> Menu {
                         item(R.string.notes_comments) { push(Page.Comments(n.id)) }
                         item(R.string.notes_history) { push(Page.History(n.id)) }
+                        item(R.string.notes_share) { push(Page.Share(false, n.id)) }
+                        item(R.string.notes_export) { exportOf { store.api.exportNode(n.id) to (tree?.node(n.id)?.title ?: "") } }
                     } }
                 },
             )
@@ -141,10 +166,13 @@ fun NotesScreen(vm: MainViewModel, onBack: () -> Unit) {
         val t = tree
         Box(Modifier.padding(pad).fillMaxSize()) {
             when (val p = page) {
-                Page.Tree -> if (t != null) TreePage(t, store, open, ::toggle, { push(Page.Note(it)) }, ::trashed) { id -> expanded = expanded + id }
+                Page.Tree -> if (t != null) TreePage(t, store, open, ::toggle, { push(Page.Note(it)) }, ::trashed, { id -> expanded = expanded + id }, { coll, id -> push(Page.Share(coll, id)) }, { importInto = it; pickImport.launch("*/*") }, { c -> exportOf { store.api.exportCollection(c.id) to c.name } })
                 Page.Trash -> TrashPage(store)
                 is Page.Note -> NoteView(auth, store, p.id, lists, { listId, title -> vm.addTask(listId, title) }) { push(Page.Note(it)) }
                 is Page.History -> HistoryPage(store.api, p.id, canEdit = t?.roleOf(p.id)?.let { it != "viewer" } == true, failed = { store.report(it) })
+                is Page.Share -> SharePage(store.api, auth.api, auth.serverUrl, p.collection, p.id, auth.userId, canManage = if (p.collection) t?.collection(p.id)?.isOwner == true else t?.roleOf(p.id)?.let { it != "viewer" } == true, failed = { store.report(it) })
+                Page.Search -> SearchPage(store.api) { push(Page.Note(it)) }
+                Page.PropSettings -> PropSettingsPage(store.api) { store.report(it) }
                 is Page.Comments -> CommentsPage(store.api, p.id, auth.userId, canResolve = t?.roleOf(p.id)?.let { it != "viewer" } == true, failed = { store.report(it) })
             }
         }
@@ -169,7 +197,7 @@ private fun NewCollectionButton(onCreate: (String) -> Unit) {
 @Composable
 private fun TreePage(
     t: NoteTree, store: NotesStore, expanded: Set<String>, toggle: (String) -> Unit, openNote: (String) -> Unit,
-    trashed: (suspend () -> Unit) -> Unit, expand: (String) -> Unit,
+    trashed: (suspend () -> Unit) -> Unit, expand: (String) -> Unit, share: (Boolean, String) -> Unit, import: (String) -> Unit, export: (NColl) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val tabler = rememberTabler()
@@ -198,6 +226,9 @@ private fun TreePage(
                                     item(R.string.notes_new_note) { createIn(c.id, null, "note", "") }
                                     item(R.string.notes_new_folder) { ask(it, "") { n -> createIn(c.id, null, "folder", n) } }
                                 }
+                                item(R.string.notes_share) { share(true, c.id) }
+                                item(R.string.notes_export) { export(c) }
+                                if (c.canEdit) item(R.string.notes_import) { import(c.id) }
                                 if (c.isOwner) {
                                     item(R.string.notes_rename) { ask(it, c.name) { n -> scope.launch { store.renameCollection(c, n) } } }
                                     item(R.string.delete) { scope.launch { if (store.deleteCollection(c)) trashed { store.restoreCollection(c.id) } } }
@@ -219,6 +250,7 @@ private fun TreePage(
                             item(R.string.notes_move) { dialog = { MoveDialog(t, n, { dialog = null }) { cid, parent -> scope.launch { store.move(n, cid, parent) } } } }
                             item(R.string.notes_duplicate) { scope.launch { store.duplicate(n, copyOf.format(n.title.ifEmpty { "…" })) } }
                             if (n.isNote) item(if (n.template) R.string.notes_template_off else R.string.notes_template_on) { scope.launch { store.setTemplate(n, !n.template) } }
+                            if (n.isNote) item(R.string.notes_share) { share(false, n.id) }
                             item(R.string.delete) { scope.launch { if (store.delete(n)) trashed { store.restoreNode(n.id) } } }
                         }
                     }

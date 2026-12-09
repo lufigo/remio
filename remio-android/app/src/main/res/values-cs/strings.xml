@@ -338,4 +338,31 @@
     <string name="notes_comment_reopen">Znovu otevřít</string>
     <string name="notes_comments_empty">Zatím žádné komentáře</string>
     <string name="notes_resolved">Vyřešeno</string>
+    <string name="notes_people">Lidé</string>
+    <string name="notes_add_person">Přidat osobu</string>
+    <string name="notes_find_person">Hledat podle jména</string>
+    <string name="notes_role_editor">Může upravovat</string>
+    <string name="notes_role_viewer">Může číst</string>
+    <string name="notes_role_owner">Vlastník</string>
+    <string name="notes_remove">Odebrat</string>
+    <string name="notes_public_links">Veřejné odkazy</string>
+    <string name="notes_link_new">Vytvořit odkaz</string>
+    <string name="notes_link_password">Heslo (aspoň 8 znaků, nepovinné)</string>
+    <string name="notes_link_days">Platnost ve dnech (prázdné = bez konce)</string>
+    <string name="notes_link_copy">Zkopírovat odkaz</string>
+    <string name="notes_link_copied">Odkaz je zkopírovaný. Zobrazí se jen teď.</string>
+    <string name="notes_link_revoke">Zrušit</string>
+    <string name="notes_link_pw">heslo</string>
+    <string name="notes_link_until">do %1$s</string>
+    <string name="notes_link_created">Vytvořen %1$s</string>
+    <string name="notes_err_links_disabled">Veřejné odkazy jsou na tomto serveru vypnuté</string>
+    <string name="notes_import">Importovat Markdown nebo ZIP</string>
+    <string name="notes_import_done">Naimportováno</string>
+    <string name="notes_search_empty">Nic nenalezeno</string>
+    <string name="notes_prop_settings">Vlastnosti</string>
+    <string name="notes_prop_global">Ve všech kolekcích</string>
+    <string name="notes_prop_used">Použito v %1$d poznámkách</string>
+    <string name="notes_prop_delete_confirm">Smazat „%1$s“ ve všech poznámkách? Hodnoty se ztratí.</string>
+    <string name="notes_prop_empty_list">Zatím žádné vlastnosti</string>
+    <string name="notes_leave">Odejít</string>
 </resources>

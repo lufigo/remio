@@ -69,7 +69,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-private val TYPE_LABEL = mapOf(
+internal val TYPE_LABEL = mapOf(
     "text" to R.string.notes_prop_text, "number" to R.string.notes_prop_number, "date" to R.string.notes_prop_date, "checkbox" to R.string.notes_prop_checkbox,
     "select" to R.string.notes_prop_select, "multi" to R.string.notes_prop_multi, "url" to R.string.notes_prop_url, "user" to R.string.notes_prop_user, "note" to R.string.notes_prop_note,
 )
