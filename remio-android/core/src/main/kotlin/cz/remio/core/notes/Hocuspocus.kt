@@ -3,6 +3,7 @@ package cz.remio.core.notes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import uniffi.yrs_bridge.UpdateListener
 import uniffi.yrs_bridge.YrsDoc
 
@@ -59,13 +60,18 @@ class HocuspocusSession(private val name: String, val doc: YrsDoc, private val s
     private var open = false
     private val subscription = doc.observeUpdates(object : UpdateListener {
         override fun onUpdate(update: ByteArray) {
+            _version.update { it + 1 }
             if (remote || !open) return // remote updates are not echoed, and edits made offline travel in the handshake
-            unsynced.value += 1
+            unsynced.update { it + 1 }
+            publish()
             send(frame(MSG_SYNC).uint(SYNC_UPDATE).bytes(update).toBytes())
         }
     })
 
     private val _synced = MutableStateFlow(false)
+    private val _version = MutableStateFlow(0L)
+    /** Counts every change of the document, local or remote: the editor draws again when it moves. */
+    val version: StateFlow<Long> = _version.asStateFlow()
     private val unsynced = MutableStateFlow(0)
     private val _denied = MutableStateFlow<String?>(null)
     private val _saving = MutableStateFlow(false)
@@ -113,7 +119,7 @@ class HocuspocusSession(private val name: String, val doc: YrsDoc, private val s
                 AUTH_DENIED -> _denied.value = r.string()
                 AUTH_TOKEN -> send(frame(MSG_AUTH).uint(AUTH_TOKEN).string("").toBytes())
             }
-            MSG_SYNC_STATUS -> { if (r.int() == 1 && unsynced.value > 0) unsynced.value -= 1; publish() }
+            MSG_SYNC_STATUS -> { if (r.int() == 1) unsynced.update { maxOf(0, it - 1) }; publish() }
             MSG_CLOSE -> _denied.value = r.string()
             // MSG_AWARENESS, MSG_QUERY_AWARENESS and stateless messages: nothing to do yet
         }

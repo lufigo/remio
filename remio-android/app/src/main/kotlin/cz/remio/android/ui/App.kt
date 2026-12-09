@@ -121,7 +121,7 @@ private fun MainNav(vm: MainViewModel) {
     var newTask by rememberSaveable { mutableStateOf(false) }
     val drawerOpen = drawer && (layout == Layout.MEDIUM || layout == Layout.EXPANDED)
     BackHandler(drawerOpen) { drawer = false }
-    val overlayShown = layout != Layout.COMPACT && Nav.panes(stack).overlay?.let { kindOf(it) in setOf("trash", "share", "reminders", "tags") } == true
+    val overlayShown = layout != Layout.COMPACT && Nav.panes(stack).overlay?.let { kindOf(it) in setOf("trash", "share", "reminders", "tags", "notes") } == true
 
     androidx.compose.runtime.CompositionLocalProvider(LocalMotionOn provides motionOn) {
     Scaffold(
@@ -169,6 +169,7 @@ private fun MainNav(vm: MainViewModel) {
                             "search" -> SearchScreen(vm, onBack = { stack = "home" }, onOpen = ::go)
                             "settings" -> SettingsScreen(vm, onOpen = ::go)
                             "trash" -> TrashScreen(vm, onBack = ::back)
+                            "notes" -> NotesProtoScreen(vm, onBack = ::back)
                             "tags" -> TagsScreen(vm, onBack = ::back, notify = notify)
                             "share" -> ShareScreen(vm, arg, onBack = ::back)
                             "reminders" -> RemindersScreen(vm, arg == "onboarding") { ui.edit().putBoolean("onboarded", true).apply(); back() }
@@ -203,6 +204,7 @@ private fun MainNav(vm: MainViewModel) {
                         "search" -> SearchScreen(vm, onBack = { stack = "home" }, onOpen = { t -> stack = "home|smart:today|$t" })
                         "settings" -> SettingsScreen(vm, onOpen = ::go)
                         "trash" -> TrashScreen(vm, onBack = ::back)
+                        "notes" -> NotesProtoScreen(vm, onBack = ::back)
                         "tags" -> TagsScreen(vm, onBack = ::back, notify = notify)
                         "share" -> ShareScreen(vm, panes.overlay!!.substringAfter(":"), onBack = ::back)
                         "reminders" -> RemindersScreen(vm, panes.overlay!!.substringAfter(":") == "onboarding") { ui.edit().putBoolean("onboarded", true).apply(); back() }

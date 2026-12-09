@@ -54,7 +54,9 @@ pub struct YrsDoc {
 impl YrsDoc {
     #[uniffi::constructor]
     pub fn new() -> Arc<Self> {
-        Arc::new(Self { doc: Doc::new() })
+        // Yjs counts text offsets in UTF-16 code units, which is also what Kotlin strings use; yrs defaults to bytes.
+        let doc = Doc::with_options(yrs::Options { offset_kind: yrs::OffsetKind::Utf16, ..Default::default() });
+        Arc::new(Self { doc })
     }
 
     pub fn apply_update(&self, update: Vec<u8>) -> Result<(), YrsError> {

@@ -30,7 +30,7 @@ task.insert(0, [tp]);
 const list = el("taskList");
 list.insert(0, [task]);
 const para2 = el("paragraph");
-para2.insert(0, [text([["See ", {}]]), el("noteLink", { id: "01890000-0000-7000-8000-000000000001", label: "Other" })]);
+para2.insert(0, [text([["See ", {}]]), el("noteLink", { noteId: "01890000-0000-7000-8000-000000000001", title: "Other" })]);
 frag.insert(0, [h, p, list, para2]);
 doc.getMap("props").set("tags", ["a", "b"]);
 doc.getMap("props").set("done", true);

@@ -126,6 +126,7 @@ fun SettingsScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
             Fr(R.drawable.ic_server, stringResource(R.string.server), a?.serverUrl.orEmpty().removePrefix("https://"), subColor = onSv)
             GrpDivider()
             Fr(R.drawable.ic_hash, stringResource(R.string.tags), onClick = { onOpen("tags:") }) { Value("") }
+            Fr(R.drawable.ic_pencil, stringResource(R.string.notes_prototype), onClick = { onOpen("notes:") }) { Value("") }
             GrpDivider()
             Fr(ic.trash, stringResource(R.string.trash), stringResource(R.string.trash_summary, trashCount), subColor = onSv, onClick = { onOpen("trash:") }) { Value("") }
         }

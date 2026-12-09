@@ -127,6 +127,12 @@
     <string name="tags">Tags</string>
     <string name="all_tags">All tags</string>
     <string name="add_tag">Add tag</string>
+    <string name="notes_prototype">Notes (prototype)</string>
+    <string name="notes_synced">Synced</string>
+    <string name="notes_saving">Saving…</string>
+    <string name="notes_offline">Connecting…</string>
+    <string name="notes_empty">No notes</string>
+    <string name="notes_denied">No access to this note</string>
     <string name="trash">Trash</string>
     <string name="trash_empty">The trash is empty</string>
     <string name="trash_info">Deleted items are removed for good after 30 days.</string>

@@ -127,6 +127,12 @@
     <string name="tags">Značky</string>
     <string name="all_tags">Všechny značky</string>
     <string name="add_tag">Přidat značku</string>
+    <string name="notes_prototype">Poznámky (prototyp)</string>
+    <string name="notes_synced">Synchronizováno</string>
+    <string name="notes_saving">Ukládám…</string>
+    <string name="notes_offline">Připojuji…</string>
+    <string name="notes_empty">Žádné poznámky</string>
+    <string name="notes_denied">K této poznámce nemáte přístup</string>
     <string name="trash">Koš</string>
     <string name="trash_empty">Koš je prázdný</string>
     <string name="trash_info">Smazané položky se po 30 dnech odstraní nadobro.</string>

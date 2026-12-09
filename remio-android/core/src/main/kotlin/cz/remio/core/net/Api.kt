@@ -58,10 +58,17 @@ import java.util.concurrent.TimeUnit
 @Serializable data class MemberDto(@SerialName("user_id") val userId: String, @SerialName("display_name") val displayName: String = "", val role: String = "member")
 @Serializable data class AddMember(@SerialName("user_id") val userId: String)
 @Serializable data class ArchivePage(val records: List<Rec> = emptyList(), @SerialName("has_more") val hasMore: Boolean = false)
+@Serializable data class NoteCollection(val id: String, val name: String, val role: String = "viewer")
+@Serializable data class NoteNode(
+    val id: String, @SerialName("collection_id") val collectionId: String, @SerialName("parent_id") val parentId: String? = null,
+    val kind: String, val title: String = "",
+)
+@Serializable data class NotesTree(val collections: List<NoteCollection> = emptyList(), val nodes: List<NoteNode> = emptyList())
 @Serializable data class Health(val version: String? = null)
 
 interface RemioApi {
     @GET("health") suspend fun health(): Health
+    @GET("notes/tree") suspend fun notesTree(): NotesTree
     @GET("auth/config") suspend fun config(): AuthConfig
     @POST("auth/token") suspend fun token(@Body b: TokenRequest): TokenResponse
     @POST("auth/logout") suspend fun logout()

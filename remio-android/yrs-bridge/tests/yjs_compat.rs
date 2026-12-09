@@ -30,7 +30,7 @@ fn reads_a_document_written_by_yjs() {
     assert_eq!(t[2]["tag"], "taskList");
     assert_eq!(t[2]["children"][0]["attrs"]["checked"], true);
     assert_eq!(t[3]["children"][1]["tag"], "noteLink");
-    assert_eq!(t[3]["children"][1]["attrs"]["label"], "Other");
+    assert_eq!(t[3]["children"][1]["attrs"]["title"], "Other");
     let props: serde_json::Value = serde_json::from_str(&d.map_json("props".into())).unwrap();
     assert_eq!(props["tags"], serde_json::json!(["a", "b"]));
     assert_eq!(props["done"], true);
@@ -77,4 +77,16 @@ fn bad_path_and_bad_update_are_errors() {
     let d = YrsDoc::new();
     assert!(d.apply_update(vec![255, 255, 255]).is_err());
     assert!(d.text_insert("default".into(), vec![3], 0, "x".into(), vec![]).is_err());
+}
+
+#[test]
+fn offsets_are_utf16_not_bytes() {
+    let d = YrsDoc::new();
+    d.insert_element("default".into(), vec![], 0, "paragraph".into(), vec![]).unwrap();
+    d.insert_text_node("default".into(), vec![0], 0).unwrap();
+    d.text_insert("default".into(), vec![0, 0], 0, "čau 😀".into(), vec![]).unwrap();
+    // "čau " is 4 units and the emoji 2 (surrogate pair): offset 4 is before the emoji, 6 the end
+    d.text_insert("default".into(), vec![0, 0], 4, "!".into(), vec![]).unwrap();
+    d.text_remove("default".into(), vec![0, 0], 0, 1).unwrap();
+    assert_eq!(tree(&d)[0]["children"][0]["runs"][0]["text"], "au !😀");
 }

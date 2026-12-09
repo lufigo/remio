@@ -64,6 +64,7 @@ class FakeApi : RemioApi {
     override suspend fun pull(cursor: Long, limit: Int): PullResponse { pullCursors += cursor; return pulls.removeFirst()() }
     override suspend fun push(b: PushRequest): PushResponse { pushed += b; return pushResult(b) }
     override suspend fun health() = Health()
+    override suspend fun notesTree() = cz.remio.core.net.NotesTree()
     override suspend fun config() = AuthConfig("i", "c")
     override suspend fun token(b: TokenRequest) = TokenResponse("a", "r")
     override suspend fun logout() {}
