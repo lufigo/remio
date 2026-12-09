@@ -13,7 +13,7 @@
   import StarterKit from "@tiptap/starter-kit";
   import { common, createLowlight } from "lowlight";
   import Image from "@tiptap/extension-image";
-  import { Attachment, Callout, emojiPicker, CommentAnchors, drawAnchors, Embed, LinkPickers, Mention, NoteLink, SlashCommand, TaskRef, type Anchor, type LinkHooks } from "./extensions";
+  import { Attachment, Callout, emojiPicker, CommentAnchors, drawAnchors, Embed, LinkPickers, Mention, NoteLink, SlashCommand, TaskConvert, TaskRef, type Anchor, type LinkHooks } from "./extensions";
   import { insertFiles } from "./files";
   import { api } from "../../lib/api";
   import { notes } from "../../lib/notes.svelte";
@@ -21,7 +21,7 @@
 
   // With `doc` the editor only shows that document (public page): no connection, no cursors, no slash menu.
   // `files` is the address files are served under, in place of the signed-in one.
-  let { name = "", user = "", editable = true, doc, files, ondoc, links, oneditor, anchors, onthread, ontask }: { name?: string; user?: string; editable?: boolean; doc?: object; files?: string; ondoc?: (d: import("yjs").Doc) => void; links?: LinkHooks; oneditor?: (e: Editor) => void; anchors?: { id: string; anchor: Anchor | null; resolved: boolean }[]; onthread?: (id: string) => void; ontask?: (text: string, apply: (taskId: string) => void) => void } = $props();
+  let { name = "", user = "", editable = true, doc, files, ondoc, links, oneditor, anchors, onthread, ontask, onstate }: { onstate?: (s: { synced: boolean; saving: boolean; peers: { name: string; color: string }[] }) => void; name?: string; user?: string; editable?: boolean; doc?: object; files?: string; ondoc?: (d: import("yjs").Doc) => void; links?: LinkHooks; oneditor?: (e: Editor) => void; anchors?: { id: string; anchor: Anchor | null; resolved: boolean }[]; onthread?: (id: string) => void; ontask?: (text: string, apply: (taskId: string) => void) => void } = $props();
   // images may only point at a note file (a UUID under the files route); anything else is dropped, on this page and on the public one
   const FILE = /^\/api\/v1\/notes\/files\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
   const fileSrc = (v: string) => { const m = FILE.exec(v); return m ? (files ? `${files}${m[1]}` : v) : ""; };
@@ -33,6 +33,9 @@
   // classes, not inline colors: the CSP (style-src 'self') blocks style attributes on selection decorations
   const COLORS = ["#0a7aff", "#ff3b30", "#34c759", "#af52de", "#ff9500", "#00a3a3"];
   let synced = $state(false);
+  let peers: { name: string; color: string }[] = [];
+  let saving = false;
+  const report = () => onstate?.({ synced, saving, peers });
   let picker: HTMLInputElement;
   let live = $state.raw<Editor>();
   $effect(() => { if (live && anchors) drawAnchors(live, anchors); });
@@ -42,11 +45,19 @@
     const provider = doc ? null : new HocuspocusProvider({
       url: `${location.origin.replace(/^http/, "ws")}/api/v1/notes/ws`,
       name,
-      onSynced: () => { synced = true; },
+      onSynced: () => { synced = true; report(); },
+      onUnsyncedChanges: ({ number }) => { saving = number > 0; report(); },
       // the server ends the socket when the access token expires; api() refreshes the cookie before the reconnect
-      onDisconnect: () => { synced = false; void api("/me").catch(() => {}); },
+      onDisconnect: () => { synced = false; report(); void api("/me").catch(() => {}); },
     });
-    if (provider) ondoc?.(provider.document);
+    if (provider) {
+      ondoc?.(provider.document);
+      const aw = provider.awareness;
+      aw?.on("change", () => {
+        peers = [...aw.getStates()].filter(([id, s]) => id !== aw.clientID && s.user).map(([, s]) => ({ name: String(s.user.name ?? ""), color: String(s.user.color ?? "") }));
+        report();
+      });
+    }
     const editor: Editor = new Editor({
       element,
       editable: editable && !doc,
@@ -73,6 +84,7 @@
         Emoji.configure({ emojis: gitHubEmojis, enableEmoticons: false, ...(doc ? {} : { suggestion: emojiPicker as never }) }),
         ...(provider ? [
           SlashCommand,
+          ...(editable && ontask ? [TaskConvert] : []),
           CommentAnchors.configure({ open: (id) => onthread?.(id) }),
           ...(links ? [LinkPickers.configure({ hooks: links })] : []),
           Placeholder.configure({ placeholder: () => t("editorHint") }),
@@ -107,12 +119,10 @@
   }
 </script>
 
-{#if !doc}<p class="state" role="status">{!editable ? t("readOnly") : synced ? t("editorSynced") : t("editorConnecting")}</p>{/if}
 <div class="body" {@attach mount}></div>
 <input bind:this={picker} type="file" multiple hidden onchange={() => { if (live) void insertFiles(live, name, [...(picker.files ?? [])]); picker.value = ""; }} />
 
 <style>
-  .state { font-size: 0.75rem; color: var(--muted); text-align: right; min-height: 1rem; }
   /* what Tiptap would inject (injectCSS: false) */
   .body :global(.ProseMirror) { position: relative; min-height: 50vh; outline: none; white-space: break-spaces; word-wrap: break-word; font-variant-ligatures: none; }
   .body :global(.ProseMirror-separator) { display: inline !important; width: 0 !important; height: 0 !important; }
@@ -142,6 +152,9 @@
   .body :global(ul[data-type="taskList"] input[type="checkbox"]) { appearance: none; -webkit-appearance: none; width: 1.25rem; height: 1.25rem; margin: 0; padding: 0; border: 1.5px solid var(--check); border-radius: 0.375rem; background: var(--bg); cursor: pointer; display: grid; place-items: center; }
   .body :global(ul[data-type="taskList"] input[type="checkbox"]:checked) { background: var(--accent); border-color: var(--accent); }
   .body :global(ul[data-type="taskList"] input[type="checkbox"]:checked::after) { content: ""; width: 0.3125rem; height: 0.5625rem; margin-top: -0.125rem; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .body :global(.to-task) { margin-left: 0.625rem; font: inherit; font-size: 0.75rem; font-weight: 600; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 99px; padding: 0.0625rem 0.625rem; opacity: 0; transition: opacity 125ms var(--ease-out); cursor: pointer; user-select: none; white-space: nowrap; }
+  @media (hover: hover) and (pointer: fine) { .body :global(li:hover > div .to-task) { opacity: 1; } }
+  .body :global(.to-task:focus-visible) { opacity: 1; }
   .body :global(ul[data-type="taskList"] li > div) { flex: 1; min-width: 0; }
   .body :global(ul[data-type="taskList"] li[data-checked="true"] > div) { color: var(--muted); text-decoration: line-through; }
   .body :global(table) { border-collapse: collapse; margin: 0.75rem 0; width: 100%; table-layout: fixed; overflow: hidden; }
@@ -186,9 +199,15 @@
   .body :global(a.attach) { display: flex; align-items: center; gap: 0.5rem; width: fit-content; max-width: 100%; margin: 0.5rem 0; padding: 0.5rem 0.875rem; border-radius: 0.6rem; background: var(--fill); border: 1px solid var(--line); color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
   .body :global(a.attach::before) { content: "⎘"; color: var(--muted); }
   /* slash menu and emoji picker live on <body> */
-  :global(.pop) { position: fixed; z-index: 40; min-width: 16rem; max-width: 21.25rem; max-height: 21rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 25%, transparent) transparent; padding: 0.375rem; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); box-shadow: 0 14px 36px rgba(0,0,0,.18), 0 0 0 1px rgba(0,0,0,.06); display: grid; gap: 1px; }
+  :global(.pop) { position: fixed; z-index: 40; min-width: 16rem; max-width: 21.25rem; max-height: 21rem; overflow: hidden; padding: 0.375rem; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); box-shadow: 0 14px 36px rgba(0,0,0,.18), 0 0 0 1px rgba(0,0,0,.06); display: flex; flex-direction: column; }
+  :global(.pop .lst) { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 25%, transparent) transparent; display: grid; gap: 1px; min-height: 0; }
   :global(.pop button) { display: flex; align-items: center; gap: 0.75rem; padding: 0.375rem 0.625rem; border-radius: 9px; font-size: 0.875rem; width: 100%; }
   :global(.pop button.on) { background: var(--sel); }
   :global(.pop .ic) { width: 2.125rem; height: 2.125rem; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font-weight: 600; flex: none; }
+  :global(.pop .tx) { display: grid; min-width: 0; text-align: left; }
+  :global(.pop .lb) { font-weight: 600; }
+  :global(.pop .sb) { font-size: 0.75rem; color: var(--muted); }
+  :global(.pop .gh) { font-size: 0.6875rem; font-weight: 700; color: var(--muted); letter-spacing: 0.03em; text-transform: uppercase; padding: 0.5rem 0.625rem 0.25rem; }
+  :global(.pop .ft) { font-size: 0.6875rem; color: var(--muted); border-top: 1px solid var(--line); margin-top: 0.25rem; padding: 0.5rem 0.625rem 0.25rem; white-space: pre; flex: none; }
   :global(.pop .ht) { margin-left: auto; color: var(--muted); font-size: 0.75rem; }
 </style>

@@ -272,3 +272,15 @@ Přijato jako návrh, ne nález:
 - `GET /notes/nodes/:id/tasks` prozradí hotovo/nehotovo jen u úkolů, které poznámka sama odkazuje; editor poznámky, který zná cizí UUID úkolu, se stav dozví (UUID není tajné, ale není ani uhodnutelné).
 - Vložená stránka vidí IP čtenáře (bez referreru, bez cookies, sandbox); admin ji může vypnout. Doménové jméno směřující do místní sítě nejde filtrovat v prohlížeči.
 - Import ZIPu čte vše do paměti (limit 200 MB rozbaleno, rate limit exportu/importu).
+
+## Web podle návrhu (2026-12-09)
+Horní lišta poznámky má drobečky, stav „Uloženo / Ukládám…“ (podle nepotvrzených změn Hocuspocus) a přítomnost ostatních. Přepínač modulů je popover se dvěma řádky na modul. ⌘K je jedno okno nad úkoly i poznámkami (rozsah „Všude“ nebo „V této kolekci / V tomto seznamu“, Tab přepíná), hledá po začátcích slov bez diakritiky; pole v postranním panelu ho jen otevírá. Slash menu má podtitulky, skupiny „Bloky · „dotaz““ a „Další bloky“ a nápovědu kláves. U řádku seznamu úkolů je na hover „Převést na úkol“ (stejný tok jako slash „Úkol z řádku“).
+Menu složky a poznámky: „Ikona a barva“ (složky a poznámky mají sloupec `color`, migrace 0014, ikona už byla), „Duplikovat“ (`POST /notes/nodes/:id/duplicate`, složka rekurzivně do 500 položek, soubory se kopírují) a „Přesunout do…“ (dialog se stromem; mezi kolekcemi jen vlastník obou). Zkratky ve stromu: N nová poznámka, F2 přejmenovat. Koš ukazuje počet položek.
+
+## Správa vlastností (2026-12-09, D-063)
+- Nastavení je velký dialog se sidebarem (Obecné, Úkoly, Poznámky); sekce Poznámky obsahuje správu vlastností (`web/src/components/settings/`): seznam s typem, rozsahem a počtem použití, editor s konceptem uloženým najednou (název, typ, rozsah, hodnoty s barvami, výchozí hodnota).
+- Server: `GET/POST /notes/properties` (vlastní definice vlastníka), `PATCH/DELETE /notes/properties/:id`; `defsFor(collection)` vybere globální definice vlastníka kolekce a definice připojené ke kolekci a používají ho WebSocket, šablony, import a export.
+- Přepis hodnot (přejmenování volby, odebrání volby, změna typu) jde přes `LiveAccess.edit`, takže otevřené editory ho vidí. Zrcadlo `note_docs.props` se po úpravě dokumentu přepočítá samo.
+- Nová poznámka vytvořená na webu dostane výchozí hodnoty při prvním otevření (`notes.fresh`); šablona a duplikace je nepoužijí.
+- Nezkoušeno ve dvou prohlížečích a se stovkami poznámek.
+

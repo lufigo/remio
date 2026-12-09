@@ -10,13 +10,13 @@ import yazl from "yazl";
 import { z } from "zod";
 import type { Config } from "../../config.js";
 import type { Db } from "../../db/index.js";
-import { noteDocs, noteFiles, noteMembers, noteNodes, noteProperties, noteRefs, users } from "../../db/schema.js";
+import { noteDocs, noteCollections, noteFiles, noteMembers, noteNodes, notePropertyCollections, noteProperties, noteRefs, users } from "../../db/schema.js";
 import { ApiError } from "../../lib/errors.js";
 import type { Notifier } from "../sync/notifier.js";
 import { collectionAccess, need, noteAccess } from "./access.js";
 import { frontMatter, fillFragment, parseMarkdown, toMarkdown } from "./markdown.js";
 import { sniffImage } from "./files.js";
-import { cleanProps, MAX_DEFS } from "./props.js";
+import { cleanProps, defsFor, MAX_DEFS } from "./props.js";
 import { docJson, plainText, refsOf } from "./text.js";
 
 const uuid = z.string().uuid();
@@ -36,7 +36,7 @@ export function noteMarkdownRoutes(app: FastifyInstance, o: { db: Db; config: Co
     const all = await db.select().from(noteNodes).where(and(eq(noteNodes.collectionId, collectionId), isNull(noteNodes.deletedAt)));
     const byId = new Map(all.map((n) => [n.id, n]));
     const kids = (id: string | null) => all.filter((n) => n.parentId === id).sort((a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0));
-    const defs = await db.select().from(noteProperties).where(eq(noteProperties.collectionId, collectionId));
+    const defs = await defsFor(db, collectionId);
     const notes: Node[] = [];
     const paths = new Map<string, string>(); // node id -> path inside the archive
     const place = (parent: string | null, dir: string) => {
@@ -112,6 +112,7 @@ export function noteMarkdownRoutes(app: FastifyInstance, o: { db: Db; config: Co
     const { name, parent_id: parentId } = q.parse(req.query);
     const c = need(await collectionAccess(db, req.auth.userId, collectionId), "owner", "editor");
     if (c.trashed) throw new ApiError(409, "trashed");
+    const [{ collectionOwner }] = (await db.select({ collectionOwner: noteCollections.ownerId }).from(noteCollections).where(eq(noteCollections.id, collectionId))) as [{ collectionOwner: string }];
     if (parentId) {
       const p = need(await noteAccess(db, req.auth.userId, parentId), "owner", "editor");
       if (p.kind !== "folder" || p.trashed || p.collectionId !== collectionId) throw new ApiError(409, "bad_parent");
@@ -146,7 +147,7 @@ export function noteMarkdownRoutes(app: FastifyInstance, o: { db: Db; config: Co
     if (!mdPaths.length) throw new ApiError(422, "no_notes");
     if (mdPaths.length > MAX_NOTES) throw new ApiError(413, "too_many");
 
-    const defs = await db.select().from(noteProperties).where(eq(noteProperties.collectionId, collectionId));
+    const defs = await defsFor(db, collectionId);
     const titleOf = (p: string) => p.split("/").pop()!.replace(/\.(md|markdown)$/i, "").slice(0, 500) || "bez názvu";
     const idOfPath = new Map(mdPaths.map((p) => [p, randomUUID()]));
     const idOfTitle = new Map<string, string>();
@@ -210,11 +211,11 @@ export function noteMarkdownRoutes(app: FastifyInstance, o: { db: Db; config: Co
             const type = Array.isArray(v) ? "multi" : typeof v === "number" ? "number" : typeof v === "boolean" ? "checkbox" : /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? "date" : "text";
             d = { id: randomUUID(), name: k.slice(0, 100), type, options: [] };
             defList.push(d);
-            newDefs.push({ id: d.id, collectionId, name: d.name, type, options: [], position: after(`def:${collectionId}`) });
+            newDefs.push({ id: d.id, ownerId: collectionOwner, name: d.name, type, options: [], position: after(`def:${collectionId}`) });
           }
           if (!d) continue;
-          if (d.type === "multi" && Array.isArray(v)) for (const x of v) if (typeof x === "string" && !d.options.some((y) => y.toLowerCase() === x.toLowerCase()) && d.options.length < 50) { d.options.push(x.slice(0, 100)); const nd = newDefs.find((z) => z.id === d!.id); if (nd) nd.options = d.options; }
-          if (d.type === "select" && typeof v === "string" && !d.options.includes(v)) continue;
+          if (d.type === "multi" && Array.isArray(v)) for (const x of v) if (typeof x === "string" && !d.options.some((y) => y.name.toLowerCase() === x.toLowerCase()) && d.options.length < 50) { d.options.push({ name: x.slice(0, 100), color: null }); const nd = newDefs.find((z) => z.id === d!.id); if (nd) nd.options = d.options; }
+          if (d.type === "select" && typeof v === "string" && !d.options.some((y) => y.name === v)) continue;
           values[d.id] = v;
         }
         for (const [k, v] of Object.entries(values)) doc.getMap("props").set(k, v);
@@ -232,9 +233,12 @@ export function noteMarkdownRoutes(app: FastifyInstance, o: { db: Db; config: Co
       const top = nodeRows.filter((n) => n.parentId === (parentId ?? null)).length;
       await db.transaction(async (tx) => {
         await tx.execute(sql`select pg_advisory_xact_lock(3)`);
-        const [{ n }] = (await tx.execute(sql`select count(*)::int as n from note_properties where collection_id = ${collectionId}`)).rows as [{ n: number }];
+        const [{ n }] = (await tx.execute(sql`select count(*)::int as n from note_properties where owner_id = ${collectionOwner}`)).rows as [{ n: number }];
         if (n + newDefs.length > MAX_DEFS) throw new ApiError(409, "limit");
-        if (newDefs.length) await tx.insert(noteProperties).values(newDefs);
+        if (newDefs.length) {
+          await tx.insert(noteProperties).values(newDefs);
+          await tx.insert(notePropertyCollections).values(newDefs.map((x) => ({ propertyId: x.id as string, collectionId })));
+        }
         // parents come before children in nodeRows: a folder is pushed before the notes and folders under it
         for (let i = 0; i < nodeRows.length; i += 200) await tx.insert(noteNodes).values(nodeRows.slice(i, i + 200));
         for (let i = 0; i < docRows.length; i += 50) await tx.insert(noteDocs).values(docRows.slice(i, i + 50));

@@ -5,6 +5,7 @@
   "tray": "inbox",
   "alarm": "alarm",
   "person": "user",
+  "settings": "settings",
   "list": "list",
   "group": "users",
   "search": "search",
@@ -53,5 +54,6 @@
   "mention": "at",
   "history": "history",
   "newtemplate": "template",
-  "upload": "upload"
+  "upload": "upload",
+  "move": "folder-symlink"
 }

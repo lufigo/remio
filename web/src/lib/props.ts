@@ -1,9 +1,10 @@
 import { generateKeyBetween } from "fractional-indexing";
 
-// Properties of a note (D-062): definitions belong to the collection, values live in the note's Yjs map `props` under the definition id.
+// Properties of a note (D-062): definitions belong to their owner and apply to chosen collections or all of the owner's (D-063), values live in the note's Yjs map `props` under the definition id.
 export const PROP_TYPES = ["text", "number", "date", "checkbox", "select", "multi", "url", "user", "note"] as const;
 export type PropType = (typeof PROP_TYPES)[number];
-export type PropDef = { id: string; name: string; type: PropType; options: string[]; position: string; used?: number };
+export type PropOption = { name: string; color: string | null; was?: string };
+export type PropDef = { id: string; name: string; type: PropType; options: PropOption[]; colored: boolean; is_global: boolean; default_value: unknown; position: string; used?: number; mine?: boolean; collections?: string[] };
 export type NoteInfo = {
   created_at: string; updated_at: string; created_by: string; path: string[] | null; words: number;
   properties: PropDef[]; backlinks: { id: string; title: string }[];
@@ -30,3 +31,15 @@ export function shape(type: PropType, v: unknown): PropValue {
   if (type === "number") return typeof v === "number" && Number.isFinite(v) ? v : null;
   return typeof v === "string" ? v : null;
 }
+
+/** Colors offered for the options of a choice; the mixer lets a person pick any other. */
+export const OPTION_COLORS = ["#ff3b30", "#ff9500", "#ffcc00", "#34c759", "#0f8b8d", "#0071e3", "#5856d6", "#af52de", "#ff2d55", "#8e8e93"];
+
+/** Readable ink for text on a chip of this color (a quick luminance check). */
+export const inkOn = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16), l = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
+  return l > 150 ? "#1d1d1f" : "#ffffff";
+};
+
+/** A default as written into a new note: "@today" and "@author" are resolved here. */
+export const resolveDefault = (v: unknown, me: string) => (v === "@today" ? new Date().toLocaleDateString("sv") : v === "@author" ? me : v);

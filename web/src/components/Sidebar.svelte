@@ -1,7 +1,8 @@
 <script lang="ts">
   import { t } from "../lib/i18n.svelte";
   import { COLORS, SMART, SMART_COLOR as TILE } from "../lib/model";
-  import { collapse } from "../lib/motion";
+  import { tick } from "svelte";
+  import { collapse, exit } from "../lib/motion";
   import { listMenu } from "../lib/menus";
   import { store } from "../lib/store.svelte";
   import Icon from "./Icon.svelte";
@@ -20,21 +21,48 @@
     store.createList(n, color);
     name = ""; adding = false;
   }
-  function moduleMenu(e: MouseEvent) {
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    store.menu = { x: r.left, y: r.bottom + 4, items: [
-      { label: t("modTasks"), icon: "check", run: () => store.switchModule("tasks") },
-      { label: t("modNotes"), icon: "notes", run: () => store.switchModule("notes") },
-    ] };
+  // module switcher: a popover with a badge, a name and a line of what the module is, the current one ticked (WebPrepinac in the design)
+  let switching = $state(false);
+  let swEl: HTMLElement | undefined = $state();
+  const MODULES = [
+    { id: "tasks", name: () => t("modTasks"), sub: () => t("modTasksSub"), icon: "check", color: "#0071e3" },
+    { id: "notes", name: () => t("modNotes"), sub: () => t("modNotesSub"), icon: "notes", color: "#0f8b8d" },
+  ] as const;
+  const here = $derived(store.inNotes ? "notes" : "tasks");
+  function openSwitch() {
+    switching = !switching;
+    if (switching) void tick().then(() => swEl?.querySelector<HTMLElement>(".swi.cur")?.focus());
+  }
+  function swKey(e: KeyboardEvent) {
+    const items = [...(swEl?.querySelectorAll<HTMLButtonElement>(".swi") ?? [])], i = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === "Escape") { switching = false; e.stopPropagation(); (document.querySelector(".brand") as HTMLElement | null)?.focus(); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length]?.focus(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); items[(i - 1 + items.length) % items.length]?.focus(); }
+    else if (e.key === "Tab") switching = false;
   }
   const sync = $derived(store.syncState === "syncing" ? t("syncing") : store.syncState === "error" ? t("syncErr") : t("syncOk"));
   const initial = $derived((store.me?.display_name ?? "?").trim().charAt(0).toUpperCase());
 </script>
 
+<svelte:window onpointerdown={(e) => { if (switching && !swEl?.contains(e.target as Node) && !(e.target as HTMLElement).closest(".brand")) switching = false; }} onhashchange={() => (switching = false)} />
+
 <nav class="side" aria-label={t("sidebar")}>
-  <button class="brand" aria-haspopup="menu" aria-label={t("switchModule")} onclick={moduleMenu}>
-    <span class="logo"><Icon name={store.inNotes ? "notes" : "check"} size={14} /></span>remio<span class="bchev"><Icon name="chevdown" size={14} /></span>
-  </button>
+  <div class="swrap">
+    <button class="brand" class:open={switching} aria-haspopup="menu" aria-expanded={switching} aria-label={t("switchModule")} onclick={openSwitch}>
+      <span class="logo"><Icon name={store.inNotes ? "notes" : "check"} size={14} /></span>remio<span class="mod">· {store.inNotes ? t("modNotes") : t("modTasks")}</span><span class="bchev" class:open={switching}><Icon name="chevdown" size={14} /></span>
+    </button>
+    {#if switching}
+      <div class="swmenu" role="menu" tabindex="-1" bind:this={swEl} out:exit={{ scale: 0.97, duration: 90 }} onkeydown={swKey}>
+        {#each MODULES as m (m.id)}
+          <button class="swi" class:cur={here === m.id} role="menuitem" onclick={() => { switching = false; store.switchModule(m.id); }}>
+            <span class="bd" style:background={m.color}><Icon name={m.icon} size={18} /></span>
+            <span class="tx"><b>{m.name()}</b><small>{m.sub()}</small></span>
+            {#if here === m.id}<span class="ok"><Icon name="done" size={18} /></span>{/if}
+          </button>
+        {/each}
+      </div>
+    {/if}
+  </div>
   {#if store.inNotes}<NotesTree />{:else}
   <div class="tiles">
     {#each SMART as k (k)}
@@ -105,7 +133,27 @@
   .brand{display:flex;align-items:center;gap:0.5rem;font-weight:700;font-size:1.0625rem;letter-spacing:-.02em;margin:2px 0.25rem 0.875rem}
   .brand .logo :global(.i){stroke-width:2.6}
   .brand{width:fit-content;padding:0.125rem 0.25rem;border-radius:9px;transition:background-color 140ms ease}
-  .bchev{color:var(--muted);display:grid}
+  .swrap{position:relative;margin:2px 0 0.875rem}
+  .swrap .brand{margin:0}
+  .brand.open{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+  .mod{font-weight:500;font-size:0.8125rem;color:var(--muted);letter-spacing:0;margin-left:-0.125rem}
+  .swmenu{position:absolute;top:calc(100% + 0.25rem);left:0;width:16rem;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(20px) saturate(180%);border-radius:14px;padding:0.375rem;box-shadow:0 12px 32px rgba(0,0,0,.16),0 0 0 1px rgba(0,0,0,.06);transform-origin:top left;
+    transition:opacity 125ms var(--ease-out),transform 125ms var(--ease-out)}
+  @starting-style{.swmenu{opacity:0;transform:scale(.96)}}
+  .swmenu:focus{outline:none}
+  .swi{display:flex;align-items:center;gap:0.75rem;width:100%;padding:0.5625rem 0.625rem;border-radius:10px;text-align:left}
+  .swi.cur{background:var(--fill)}
+  .swi:focus-visible{background:var(--fill);outline:none}
+  @media (hover:hover) and (pointer:fine){.swi:hover{background:var(--fill)}}
+  .bd{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;flex:none}
+  .bd :global(.i){stroke:#fff}
+  .tx{display:grid;min-width:0}
+  .tx b{font-size:0.875rem;font-weight:600}
+  .tx small{font-size:0.75rem;color:var(--muted)}
+  .ok{margin-left:auto;color:var(--accent);display:grid}
+  .bchev{color:var(--muted);display:grid;transition:transform 160ms var(--ease-out)}
+  .bchev.open{transform:rotate(180deg)}
+  @media (prefers-reduced-motion:reduce){.bchev{transition:none}}
   @media (hover:hover) and (pointer:fine){.brand:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}}
   .tiles{display:grid;grid-template-columns:1fr 1fr;gap:0.5rem}
   .tile{border-radius:12px;padding:0.625rem 0.75rem;color:#fff;background:var(--c);display:flex;flex-direction:column;gap:0.875rem;min-height:74px}

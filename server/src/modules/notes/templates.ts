@@ -7,10 +7,10 @@ import * as Y from "yjs";
 import { z } from "zod";
 import type { Config } from "../../config.js";
 import type { Db } from "../../db/index.js";
-import { noteDocs, noteFiles, noteMembers, noteNodes, noteProperties } from "../../db/schema.js";
+import { noteDocs, noteFiles, noteMembers, noteNodes } from "../../db/schema.js";
 import { ApiError } from "../../lib/errors.js";
 import type { Notifier } from "../sync/notifier.js";
-import { cleanProps } from "./props.js";
+import { cleanProps, defsFor } from "./props.js";
 import { needMember, noteAccess } from "./access.js";
 import { plainText } from "./text.js";
 
@@ -97,10 +97,10 @@ export function noteTemplateRoutes(app: FastifyInstance, o: { db: Db; config: Co
       for (const [k, v] of old.getMap("props").entries()) doc.getMap("props").set(k, v);
       remapFiles(doc, new Map(made.map(({ f, id }) => [f.id, id])));
       fillPlaceholders(doc, { date: new Date().toISOString().slice(0, 10), title });
-      const defs = await db.select({ id: noteProperties.id, type: noteProperties.type, options: noteProperties.options }).from(noteProperties).where(eq(noteProperties.collectionId, a.collectionId));
+      const defs = await defsFor(db, a.collectionId);
       await db.transaction(async (tx) => {
         await tx.execute(sql`select pg_advisory_xact_lock(3)`);
-        const ins = await tx.insert(noteNodes).values({ id: b.id, collectionId: a.collectionId, parentId: b.parent_id, kind: "note", title, icon: tpl.icon, position: b.position, createdBy: req.auth.userId }).onConflictDoNothing().returning();
+        const ins = await tx.insert(noteNodes).values({ id: b.id, collectionId: a.collectionId, parentId: b.parent_id, kind: "note", title, icon: tpl.icon, color: tpl.color, position: b.position, createdBy: req.auth.userId }).onConflictDoNothing().returning();
         if (!ins.length) throw new ApiError(409, "conflict");
         await tx.insert(noteDocs).values({ noteId: b.id, state: Buffer.from(Y.encodeStateAsUpdate(doc)), text: plainText(doc), props: cleanProps(defs, doc.getMap("props").toJSON()) });
         for (const { f, id } of made) await tx.insert(noteFiles).values({ id, noteId: b.id, name: f.name, mime: f.mime, kind: f.kind, sizeBytes: f.sizeBytes, storageKey: `notes/${id}`, createdBy: req.auth.userId });

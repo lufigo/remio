@@ -11,7 +11,7 @@ import { uuid7 } from "./uuid";
 
 export type Prefs = { locale: "cs" | "en"; all_day_time: string; notify_assigned: boolean };
 export type Me = { id: string; display_name: string; role: "admin" | "user"; device_id: string; prefs: Prefs };
-export type MenuItem = { label: string; icon: string; run: () => void; danger?: boolean; disabled?: boolean } | "sep";
+export type MenuItem = { label: string; icon: string; run: () => void; danger?: boolean; disabled?: boolean; kbd?: string } | "sep";
 export type Theme = "auto" | "light" | "dark";
 export type View = { kind: "smart"; smart: Smart } | { kind: "list"; id: string } | { kind: "tag"; key: string } | { kind: "trash" } | { kind: "notes"; id: string | null } | { kind: "notes-trash" } | { kind: "notes-mentions" } | { kind: "admin"; page: Page };
 export type TrashItem = { kind: "task" | "list"; id: string; title: string; where: string; deletedAt: number; daysLeft: number; subtasks: number };
@@ -44,6 +44,8 @@ class Store {
   toast = $state<string | null>(null);
   view = $state<View>(parseHash(location.hash));
   selectedId = $state<string | null>(null);
+  /** ⌘K palette: tasks and notes in one search. */
+  globalSearch = $state(false);
   showDone = $state(false);
   today = $state(dateStr());
   recs = $state(emptyRecs());

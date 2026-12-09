@@ -1,6 +1,6 @@
 import { embedUrl } from "../../lib/embed";
 import { mergeAttributes, Node, Extension, type Editor, type Range } from "@tiptap/core";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { absolutePositionToRelativePosition, relativePositionToAbsolutePosition, ySyncPluginKey } from "@tiptap/y-tiptap";
 import * as Y from "yjs";
@@ -87,7 +87,7 @@ export const Attachment = Node.create({
 
 const pick = (e: Editor, what: "image" | "file") => e.view.dom.dispatchEvent(new CustomEvent("pick-file", { detail: what, bubbles: true }));
 
-type Cmd = { id: string; label: () => string; words: string; icon: string; run: (e: Editor) => void };
+type Cmd = { id: string; label: () => string; words: string; icon: string; run: (e: Editor) => void; group?: string };
 const c = (e: Editor) => e.chain().focus();
 export const COMMANDS: Cmd[] = [
   { id: "text", label: () => t("blkText"), words: "text paragraph odstavec", icon: "¶", run: (e) => c(e).setParagraph().run() },
@@ -114,6 +114,14 @@ export const matchCommands = (q: string) => {
   const s = q.trim().toLowerCase();
   return COMMANDS.filter((x) => !s || x.label().toLowerCase().includes(s) || x.words.includes(s));
 };
+/** What the menu shows: the matches under the query, then (while typing) the rest of the blocks. */
+export function menuCommands(q: string): Cmd[] {
+  const hit = matchCommands(q), s = q.trim();
+  if (!s) return hit.map((x) => ({ ...x, group: t("blkGroup") }));
+  const rest = COMMANDS.filter((x) => !hit.includes(x));
+  return [...hit.map((x) => ({ ...x, group: t("blkGroupFor", s) })), ...rest.map((x) => ({ ...x, group: t("blkMore") }))];
+}
+export const subOf = (id: string) => t(`blkSub_${id}` as never);
 
 /** `/` at the start of a block or after a space opens the block menu. */
 export const SlashCommand = Extension.create({
@@ -121,9 +129,9 @@ export const SlashCommand = Extension.create({
   addProseMirrorPlugins() {
     return [Suggestion<Cmd>({
       editor: this.editor, char: "/", startOfLine: false, allowSpaces: false,
-      items: ({ query }) => matchCommands(query),
+      items: ({ query }) => menuCommands(query),
       command: ({ editor, range, props }: { editor: Editor; range: Range; props: Cmd }) => { editor.chain().focus().deleteRange(range).run(); props.run(editor); },
-      render: popup<Cmd>((x, p) => ({ label: x.label(), icon: x.icon, run: () => p.command(x) })),
+      render: popup<Cmd>((x, p) => ({ label: x.label(), icon: x.icon, sub: subOf(x.id), group: x.group, run: () => p.command(x) }), { footer: true }),
     })];
   },
 });
@@ -276,6 +284,45 @@ export const CommentAnchors = Extension.create<{ open: (id: string) => void }>({
           return DecorationSet.create(state.doc, decos);
         },
         handleDOMEvents: { click: (_v, e) => { const id = (e.target as HTMLElement).closest?.("[data-thread]")?.getAttribute("data-thread"); if (id) open(id); return false; } },
+      },
+    })];
+  },
+});
+
+/**
+ * A "convert to task" button at the end of a checklist line (shown on hover or focus). It sets the cursor in the line and asks the
+ * editor for the same flow as the slash command; the button itself is a decoration, nothing of it is saved in the note.
+ */
+export const TaskConvert = Extension.create({
+  name: "taskConvert",
+  addProseMirrorPlugins() {
+    return [new Plugin({
+      key: new PluginKey("taskConvert"),
+      props: {
+        decorations: (state) => {
+          const out: Decoration[] = [];
+          state.doc.descendants((node, pos) => {
+            if (node.type.name !== "taskItem") return;
+            const first = node.firstChild;
+            if (!first?.isTextblock || !first.textContent.trim()) return;
+            let ref = false;
+            first.descendants((c) => { if (c.type.name === "taskRef") ref = true; });
+            if (ref) return;
+            const end = pos + 2 + first.content.size; // taskItem open + paragraph open
+            out.push(Decoration.widget(end, (view) => {
+              const b = document.createElement("button");
+              b.type = "button"; b.className = "to-task"; b.contentEditable = "false"; b.textContent = t("toTask");
+              b.onmousedown = (e) => {
+                e.preventDefault();
+                if (!view.editable) return;
+                view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, Math.min(end, view.state.doc.content.size))));
+                view.dom.dispatchEvent(new CustomEvent("make-task", { bubbles: true }));
+              };
+              return b;
+            }, { side: 1, key: `tc${end}${first.textContent}`, ignoreSelection: true }));
+          });
+          return DecorationSet.create(state.doc, out);
+        },
       },
     })];
   },

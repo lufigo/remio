@@ -199,6 +199,7 @@ export const noteNodes = pgTable("note_nodes", {
   kind: text("kind", { enum: ["folder", "note"] }).notNull(),
   title: text("title").notNull(),
   icon: text("icon"),
+  color: text("color"), // folders and notes may have a color like collections (hex)
   position: text("position").notNull(),
   isTemplate: boolean("is_template").notNull().default(false), // a note that "new from template" copies (D-062)
   createdBy: uuid("created_by").notNull().references(() => users.id),
@@ -262,17 +263,26 @@ export const noteRefs = pgTable("note_refs", {
   target: uuid("target").notNull(),
 }, (c) => [primaryKey({ columns: [c.fromNote, c.kind, c.target] }), index("note_refs_target_idx").on(c.kind, c.target)]);
 
-// property definitions belong to a collection (D-062); the values live in the note document under the definition id
+// property definitions (D-062, D-063): the owner defines a field once and applies it to every collection of theirs (is_global) or to chosen ones;
+// the values live in the note document under the definition id. A select option may carry a color (shown when `colored`).
 export const PROPERTY_TYPES = ["text", "number", "date", "checkbox", "select", "multi", "url", "user", "note"] as const;
+export type PropOption = { name: string; color: string | null };
 export const noteProperties = pgTable("note_properties", {
   id: uuid("id").primaryKey(),
-  collectionId: uuid("collection_id").notNull().references(() => noteCollections.id, { onDelete: "cascade" }),
+  ownerId: uuid("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   type: text("type", { enum: PROPERTY_TYPES }).notNull(),
-  options: jsonb("options").$type<string[]>().notNull().default([]),
+  options: jsonb("options").$type<PropOption[]>().notNull().default([]),
+  colored: boolean("colored").notNull().default(false),
+  isGlobal: boolean("is_global").notNull().default(false),
+  defaultValue: jsonb("default_value").$type<unknown>(), // preset for a new note: a value of the type, or "@today" (date) / "@author" (user)
   position: text("position").notNull(),
   createdAt: ts("created_at").notNull().defaultNow(),
-}, (c) => [uniqueIndex("note_properties_name_idx").on(c.collectionId, sql`lower(${c.name})`)]);
+}, (c) => [uniqueIndex("note_properties_name_idx").on(c.ownerId, sql`lower(${c.name})`)]);
+export const notePropertyCollections = pgTable("note_property_collections", {
+  propertyId: uuid("property_id").notNull().references(() => noteProperties.id, { onDelete: "cascade" }),
+  collectionId: uuid("collection_id").notNull().references(() => noteCollections.id, { onDelete: "cascade" }),
+}, (c) => [primaryKey({ columns: [c.propertyId, c.collectionId] }), index("note_property_collections_idx").on(c.collectionId)]);
 
 // Public read-only links to a note or folder (D-061). Only the SHA-256 of the token is kept, so a link cannot be shown again.
 export const noteLinks = pgTable("note_links", {

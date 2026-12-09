@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import Icon from "./components/Icon.svelte";
   import ContextMenu from "./components/ContextMenu.svelte";
+  import GlobalSearch from "./components/GlobalSearch.svelte";
   import { exit } from "./lib/motion";
   import Login from "./components/Login.svelte";
   import Sidebar from "./components/Sidebar.svelte";
@@ -13,6 +14,7 @@
   import Settings from "./components/Settings.svelte";
   import TaskDetail from "./components/TaskDetail.svelte";
   import TaskList from "./components/TaskList.svelte";
+  import NotesMove from "./components/NotesMove.svelte";
   import NotesShare from "./components/NotesShare.svelte";
   import NoteHistory from "./components/NoteHistory.svelte";
   import NoteComments from "./components/NoteComments.svelte";
@@ -41,13 +43,13 @@
 </script>
 
 <svelte:window onkeydown={(e) => {
-  if (e.key === "Escape") store.selectedId = null;
+  if (e.key === "Escape" && !store.globalSearch) store.selectedId = null;
   const el = e.target as HTMLElement | null;
   if (e.key === "n" && !e.metaKey && !e.ctrlKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(el?.tagName ?? "") && !el?.isContentEditable) {
     const add = document.querySelector<HTMLInputElement>("input[data-add]");
     if (add) { e.preventDefault(); add.focus(); }
   }
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); document.querySelector<HTMLInputElement>("input[data-search]")?.focus(); }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); store.globalSearch = !store.globalSearch; }
 }} />
 
 {#if !store.started}
@@ -76,4 +78,6 @@
 {#if store.me && store.settingsOpen}<Settings />{/if}
 {#if store.me && (store.styleListId || notes.styleId)}<ListStyle />{/if}
 {#if store.me}<ContextMenu />{/if}
+{#if store.me && notes.moving}<NotesMove />{/if}
+{#if store.me && store.globalSearch}<GlobalSearch />{/if}
 {#if store.toast}<div class="toast" role="status" out:exit={{ y: 8 }}>{store.toast}{#if store.toastAction}{@const a = store.toastAction}<button class="undo" onclick={() => { a.run(); store.toast = null; store.toastAction = null; }}>{a.label}</button>{/if}</div>{/if}

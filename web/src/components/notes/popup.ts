@@ -1,29 +1,42 @@
 import type { SuggestionKeyDownProps, SuggestionProps } from "@tiptap/suggestion";
 
-export type PopItem = { label: string; hint?: string; icon?: string; run: () => void };
+import { t } from "../../lib/i18n.svelte";
+
+export type PopItem = { label: string; hint?: string; sub?: string; group?: string; icon?: string; run: () => void };
 
 /**
  * Suggestion renderer shared by the slash menu and the emoji picker: a plain DOM list at the caret.
  * Positioned through CSSOM (the CSP forbids style attributes in markup), styled by the `.pop` rules in Editor.svelte.
  */
-export function popup<T>(toItem: (x: T, props: SuggestionProps<T>) => PopItem) {
+export function popup<T>(toItem: (x: T, props: SuggestionProps<T>) => PopItem, opts: { footer?: boolean } = {}) {
   return () => {
     let el: HTMLDivElement | null = null;
     let items: PopItem[] = [];
     let at = 0;
     const paint = () => {
       if (!el) return;
-      el.replaceChildren(...items.map((it, n) => {
+      const nodes: HTMLElement[] = [];
+      items.forEach((it, n) => {
+        if (it.group && it.group !== items[n - 1]?.group) nodes.push(Object.assign(document.createElement("div"), { className: "gh", textContent: it.group }));
         const b = document.createElement("button");
         b.type = "button";
         b.className = n === at ? "on" : "";
         b.setAttribute("role", "option");
-        b.append(Object.assign(document.createElement("span"), { className: "ic", textContent: it.icon ?? "" }), Object.assign(document.createElement("span"), { className: "lb", textContent: it.label }));
+        const tx = document.createElement("span");
+        tx.className = "tx";
+        tx.append(Object.assign(document.createElement("b"), { className: "lb", textContent: it.label }));
+        if (it.sub) tx.append(Object.assign(document.createElement("small"), { className: "sb", textContent: it.sub }));
+        b.append(Object.assign(document.createElement("span"), { className: "ic", textContent: it.icon ?? "" }), tx);
         if (it.hint) b.append(Object.assign(document.createElement("span"), { className: "ht", textContent: it.hint }));
         b.onmousedown = (e) => { e.preventDefault(); it.run(); }; // mousedown keeps the editor focused
-        return b;
-      }));
-      el.children[at]?.scrollIntoView({ block: "nearest" });
+        nodes.push(b);
+      });
+      if (opts.footer) nodes.push(Object.assign(document.createElement("div"), { className: "ft", textContent: `↑↓ ${t("hintSelect")}   ↵ ${t("hintInsert")}   Esc ${t("hintClose")}` }));
+      const lst = Object.assign(document.createElement("div"), { className: "lst" });
+      const foot = opts.footer ? nodes.pop() : undefined; // the footer stays outside the scrolling list
+      lst.append(...nodes);
+      el.replaceChildren(lst, ...(foot ? [foot] : []));
+      el.querySelectorAll("button")[at]?.scrollIntoView({ block: "nearest" });
     };
     const place = (p: SuggestionProps<T>) => {
       const r = p.clientRect?.();

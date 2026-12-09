@@ -25,6 +25,7 @@ import { noteFileRoutes } from "./modules/notes/files.js";
 import { noteMarkdownRoutes } from "./modules/notes/markdown-io.js";
 import { noteRoutes } from "./modules/notes/routes.js";
 import { noteCommentRoutes } from "./modules/notes/comments.js";
+import { noteDuplicateRoutes } from "./modules/notes/duplicate.js";
 import { noteTemplateRoutes } from "./modules/notes/templates.js";
 import { noteHistoryRoutes } from "./modules/notes/history.js";
 import { noteRefRoutes } from "./modules/notes/refs.js";
@@ -110,9 +111,10 @@ export async function buildApp({ pool, config, oidc, pusher, quiet, jobs }: Deps
     noteFileRoutes(v1, { db, config, authenticate: auth });
     noteCommentRoutes(v1, { db, notifier, authenticate: auth });
     noteTemplateRoutes(v1, { db, config, notifier, authenticate: auth });
+    noteDuplicateRoutes(v1, { db, config, notifier, authenticate: auth });
     noteHistoryRoutes(v1, { db, authenticate: auth, live });
     noteRefRoutes(v1, { db, authenticate: auth });
-    notePropertyRoutes(v1, { db, notifier, authenticate: auth });
+    notePropertyRoutes(v1, { db, notifier, authenticate: auth, live });
     noteMarkdownRoutes(v1, { db, config, notifier, authenticate: auth }); // after attachmentRoutes: shares its octet-stream parser
     noteLinkRoutes(v1, { db, config, authenticate: auth }); // after attachmentRoutes: shares its octet-stream parser
   }, { prefix: "/api/v1" });

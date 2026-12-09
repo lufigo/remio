@@ -152,28 +152,6 @@ describe("file blocks", () => {
   });
 });
 
-describe("notes search", () => {
-  it("waits for a pause, and only the latest query may show its answer", async () => {
-    const realFetch = globalThis.fetch;
-    vi.useFakeTimers();
-    const answers: Record<string, any[]> = { a: [{ id: "slow" }], ab: [{ id: "fast" }] };
-    const resolvers: (() => void)[] = [];
-    vi.stubGlobal("fetch", (url: string) => new Promise((res) => {
-      const q = decodeURIComponent(url.split("q=")[1]!);
-      resolvers.push(() => res({ ok: true, status: 200, json: async () => answers[q] }));
-    }));
-    notes.search("a"); vi.advanceTimersByTime(300);
-    notes.search("ab"); vi.advanceTimersByTime(300);
-    expect(resolvers).toHaveLength(2);
-    resolvers[1]!(); await vi.advanceTimersByTimeAsync(0);
-    resolvers[0]!(); await vi.advanceTimersByTimeAsync(0);
-    expect(notes.results).toEqual([{ id: "fast" }]);
-    notes.search("");
-    expect(notes.results).toBeNull();
-    vi.stubGlobal("fetch", realFetch);
-  });
-});
-
 describe("notes sharing", () => {
   const sharedNote = { id: "s1", title: "Shared", icon: null, role: "viewer" as const, shared_by: "Alice", updated_at: "" };
   it("loads shared notes and derives what may be done: collection roles and single shares differ", async () => {
@@ -244,5 +222,18 @@ describe("embedded pages", () => {
     const { embedUrl } = await import("../src/lib/embed");
     expect(embedUrl("https://www.youtube.com/embed/x")).toBe("https://www.youtube.com/embed/x");
     for (const bad of ["http://example.com", "javascript:alert(1)", "https://localhost/", "https://intranet/", "https://10.0.0.1/", "https://[::1]/", "https://a:b@example.com/", "https://nas.local/", "https://x.internal/", "", "nonsense", 5]) expect(embedUrl(bad)).toBeNull();
+  });
+});
+
+describe("search highlight", () => {
+  it("matches the start of words, ignoring case and diacritics", async () => {
+    const { matches, highlight } = await import("../src/lib/highlight");
+    expect(matches("Plán vydání 0.2", "plan vyd")).toBe(true);
+    expect(matches("Plán vydání", "dání")).toBe(false); // the middle of a word does not count
+    expect(matches("Plán vydání", "plan xyz")).toBe(false);
+    expect(highlight("Plán vydání 0.2", "plan vyd")).toEqual([
+      { text: "Plán", mark: true }, { text: " ", mark: false }, { text: "vyd", mark: true }, { text: "ání 0.2", mark: false },
+    ]);
+    expect(highlight("nic", "")).toEqual([{ text: "nic", mark: false }]);
   });
 });
