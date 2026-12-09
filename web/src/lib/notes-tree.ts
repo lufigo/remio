@@ -1,7 +1,7 @@
 import { generateKeyBetween } from "fractional-indexing";
 
 export type Coll = { id: string; name: string; color: string | null; icon: string | null; position: string; role: "owner" | "editor" | "viewer" };
-export type NNode = { id: string; collection_id: string; parent_id: string | null; kind: "folder" | "note"; title: string; icon: string | null; position: string; template?: boolean };
+export type NNode = { id: string; collection_id: string; parent_id: string | null; kind: "folder" | "note"; title: string; icon: string | null; color?: string | null; position: string; template?: boolean };
 
 export type SharedNote = { id: string; title: string; icon: string | null; role: "editor" | "viewer"; shared_by: string; updated_at: string };
 export type LinkRow = { id: string; created_at: string; expires_at: string | null; has_password: boolean };

@@ -16,19 +16,19 @@ const meta = {
   position: z.string().min(1).max(100),
 };
 const collectionFields = { name: z.string().trim().min(1).max(200), ...meta };
-const nodeFields = { title: z.string().max(500), icon: meta.icon, position: meta.position };
+const nodeFields = { title: z.string().max(500), icon: meta.icon, color: meta.color, position: meta.position };
 
 const newCollection = z.strictObject({ id: uuid, ...collectionFields, color: meta.color.optional(), icon: meta.icon.optional() });
 const collectionPatch = z.strictObject(collectionFields).partial();
 const newNode = z.strictObject({
   id: uuid, collection_id: uuid, parent_id: uuid.nullable().default(null), kind: z.enum(["folder", "note"]),
-  ...nodeFields, icon: meta.icon.optional(),
+  ...nodeFields, icon: meta.icon.optional(), color: meta.color.optional(),
 });
 const nodePatch = z.strictObject({ ...nodeFields, parent_id: uuid.nullable(), collection_id: uuid, template: z.boolean() }).partial();
 const byId = z.object({ id: uuid });
 
 const nodeOut = (n: typeof noteNodes.$inferSelect) => ({
-  id: n.id, collection_id: n.collectionId, parent_id: n.parentId, kind: n.kind, title: n.title, icon: n.icon,
+  id: n.id, collection_id: n.collectionId, parent_id: n.parentId, kind: n.kind, title: n.title, icon: n.icon, color: n.color,
   position: n.position, template: n.isTemplate, updated_at: n.updatedAt.toISOString(),
 });
 
@@ -195,7 +195,7 @@ export function noteRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier
     await write(async (tx) => {
       await checkTarget(tx, req.auth.userId, b.collection_id, b.parent_id);
       const made = await tx.insert(noteNodes).values({
-        id: b.id, collectionId: b.collection_id, parentId: b.parent_id, kind: b.kind, title: b.title, icon: b.icon,
+        id: b.id, collectionId: b.collection_id, parentId: b.parent_id, kind: b.kind, title: b.title, icon: b.icon, color: b.color,
         position: b.position, createdBy: req.auth.userId,
       }).onConflictDoNothing().returning();
       if (!made.length) throw new ApiError(409, "conflict");
@@ -220,7 +220,7 @@ export function noteRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier
       const parentId = b.parent_id !== undefined ? b.parent_id : moved ? null : n.parentId;
       if (moved || parentId !== n.parentId) await checkTarget(tx, req.auth.userId, collectionId, parentId, id);
       await tx.update(noteNodes)
-        .set({ title: b.title, icon: b.icon, position: b.position, isTemplate: b.template, parentId, collectionId, updatedAt: new Date() })
+        .set({ title: b.title, icon: b.icon, color: b.color, position: b.position, isTemplate: b.template, parentId, collectionId, updatedAt: new Date() })
         .where(eq(noteNodes.id, id));
       if (moved) {
         await tx.execute(sql`

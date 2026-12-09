@@ -3,6 +3,7 @@
   import { api } from "../lib/api";
   import { notes } from "../lib/notes.svelte";
   import { store } from "../lib/store.svelte";
+  import Icon from "./Icon.svelte";
 
   const own = $derived(notes.current);
   const sharedNote = $derived(notes.currentShared);
@@ -14,6 +15,10 @@
     for (let n = own ? notes.node(own.parent_id) : null, guard = 0; n && guard < 50; n = notes.node(n.parent_id), guard++) out.unshift(n.title || t("untitled"));
     return out;
   });
+  const crumbs = $derived(coll ? [coll.name, ...path, note?.title || t("untitled")] : [t("sharedBy", sharedNote?.shared_by ?? ""), note?.title || t("untitled")]);
+  let live = $state<{ synced: boolean; saving: boolean; peers: { name: string; color: string }[] }>({ synced: false, saving: false, peers: [] });
+  $effect(() => { void note?.id; live = { synced: false, saving: false, peers: [] }; });
+  const statusText = $derived(!mayEdit ? t("readOnly") : !live.synced ? t("editorConnecting") : live.saving ? t("saving") : t("saved"));
   let ydoc = $state<{ id: string; doc: import("yjs").Doc } | null>(null);
   const canDefine = $derived(!!own && notes.access.tree);
   let people = $state<{ user_id: string; display_name: string }[]>([]);
@@ -69,11 +74,18 @@
 <section class="main">
   {#if note}
     <div class="bar">
-      <nav class="crumbs">{coll ? [coll.name, ...path].join(" › ") : t("sharedBy", sharedNote?.shared_by ?? "")}</nav>
+      <nav class="crumbs" aria-label={t("breadcrumb")}>
+        {#each crumbs as c, i (i)}{#if i}<Icon name="chev" size={14} />{/if}{#if i === crumbs.length - 1}<b>{c}</b>{:else}<span>{c}</span>{/if}{/each}
+      </nav>
       <span class="acts">
+        <span class="st" role="status"><i class="led" class:off={!live.synced} class:busy={live.synced && live.saving}></i>{statusText}</span>
+        {#if live.peers.length}
+          {@const p = live.peers[0]!}
+          <span class="pres" title={live.peers.map((x) => x.name).join(", ")}><i class="av" style:background={p.color || "#8e8e93"}>{(p.name.trim()[0] ?? "?").toUpperCase()}</i>{p.name}{#if live.peers.length > 1}<span class="more">+{live.peers.length - 1}</span>{/if}</span>
+        {/if}
         {#if notes.access.edit}<button class="btn sm" onclick={() => notes.openHistory(note.id)}>{t("history")}</button>{/if}
         <button class="btn sm" onclick={() => notes.openComments(note.id)}>{t("comments")}{#if notes.comments.some((c) => !c.parent_id && !c.resolved_at)} ({notes.comments.filter((c) => !c.parent_id && !c.resolved_at).length}){/if}</button>
-        {#if own && notes.access.tree}<button class="btn sm" onclick={() => notes.openShare({ kind: "note", id: note.id })}>{t("share")}</button>{/if}
+        {#if own && notes.access.tree}<button class="btn sm" onclick={() => notes.openShare({ kind: "note", id: note.id })}><Icon name="share" size={16} />{t("share")}</button>{/if}
       </span>
     </div>
     <div class="page">
@@ -87,7 +99,7 @@
           <PropsPanel doc={ydoc.doc} noteId={note.id} editable={mayEdit} {canDefine} collectionId={own?.collection_id ?? null} />
         {/if}
         <Editor name={note.id} user={store.me?.display_name ?? ""} editable={mayEdit} ondoc={(d) => (ydoc = { id: note.id, doc: d })} links={own ? links : undefined}
-          {anchors} ontask={askTask} oneditor={(e) => (notes.editor = e)} onthread={(id) => { notes.activeThread = id; notes.openComments(note.id); }} />
+          {anchors} ontask={askTask} onstate={(s) => (live = s)} oneditor={(e) => (notes.editor = e)} onthread={(id) => { notes.activeThread = id; notes.openComments(note.id); }} />
       {/await}
     {/key}
     </div>
@@ -109,8 +121,18 @@
 <style>
   .main{overflow:auto;min-height:0;display:flex;flex-direction:column;width:100%}
   .bar{display:flex;justify-content:space-between;align-items:center;gap:0.75rem;min-height:3.5rem;padding:0 1.5rem;border-bottom:1px solid var(--line);flex:none;position:sticky;top:0;background:var(--bg);z-index:2}
-  .acts{display:flex;gap:0.5rem}
-  .crumbs{font-size:0.8125rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .acts{display:flex;gap:0.5rem;align-items:center}
+  .acts :global(.btn){display:inline-flex;align-items:center;gap:0.375rem}
+  .crumbs{display:flex;align-items:center;gap:0.375rem;font-size:0.8125rem;color:var(--muted);white-space:nowrap;overflow:hidden;min-width:0}
+  .crumbs b{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis}
+  .crumbs span{overflow:hidden;text-overflow:ellipsis}
+  .st{display:flex;align-items:center;gap:0.375rem;font-size:0.75rem;color:var(--muted);margin-right:0.25rem}
+  .led{width:7px;height:7px;border-radius:50%;background:var(--green);transition:background-color 160ms var(--ease-out)}
+  .led.off{background:var(--orange)}.led.busy{background:var(--muted)}
+  .pres{display:flex;align-items:center;gap:0.375rem;background:var(--fill);border-radius:99px;padding:0.1875rem 0.625rem 0.1875rem 0.1875rem;font-size:0.75rem;font-weight:600}
+  .av{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:0.625rem;font-style:normal}
+  .more{color:var(--muted);font-weight:500}
+  @media (max-width:47.9375rem){.st{display:none}}
   .page{width:100%;max-width:47.5rem;margin:0 auto;padding:2.5rem 2rem 3.75rem;display:flex;flex-direction:column;gap:0.5rem;position:relative}
   .title{border:0;background:none;padding:0.25rem 0;font-size:2.5rem;line-height:1.12;font-weight:800;letter-spacing:-.03em;width:100%}
   .title::placeholder{color:var(--check)}

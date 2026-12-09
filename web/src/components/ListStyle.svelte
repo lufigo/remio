@@ -9,8 +9,9 @@
   // the same dialog styles a task list or a notes collection
   const coll = $derived(notes.collections.find((c) => c.id === notes.styleId));
   const task = $derived(store.lists.find((l) => l.id === store.styleListId));
-  const list = $derived(coll ?? task);
-  const apply = (f: { color?: string; icon?: string | null }) => { if (coll) notes.setCollectionStyle(coll, f); else if (task) store.setListStyle(task, f); };
+  const node = $derived(notes.nodes.find((n) => n.id === notes.styleId));
+  const list = $derived(coll ?? (node ? { name: node.title || t("untitled"), color: node.color ?? null, icon: node.icon } : task));
+  const apply = (f: { color?: string; icon?: string | null }) => { if (coll) notes.setCollectionStyle(coll, f); else if (node) notes.setNodeStyle(node, f); else if (task) store.setListStyle(task, f); };
   const close = () => { store.styleListId = null; notes.styleId = null; };
   const PAGE = 240;
   let q = $state("");

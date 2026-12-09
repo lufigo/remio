@@ -14,13 +14,13 @@
   let hint = $state<{ id: string; zone: Zone } | null>(null);
   let cancelled = false;
 
-  const entryOf = (n: NNode, depth: number): Entry => ({ id: n.id, kind: n.kind, name: n.title, depth, collectionId: n.collection_id, role: notes.collectionOf(n)?.role ?? "viewer" });
+  const entryOf = (n: NNode, depth: number): Entry => ({ id: n.id, kind: n.kind, name: n.title, icon: n.icon, color: n.color, depth, collectionId: n.collection_id, role: notes.collectionOf(n)?.role ?? "viewer" });
   const collEntry = (c: Coll): Entry => ({ id: c.id, kind: "collection", name: c.name, depth: 0, collectionId: c.id, role: c.role, color: c.color, icon: c.icon });
   const writable = (e: Entry) => e.role !== "viewer";
 
   function menu(e: Entry): MenuItem[] {
     const add = (parent: string | null): MenuItem[] => [
-      { label: t("newNote"), icon: "newnote", run: () => notes.createNode(e.collectionId, parent, "note") },
+      { label: t("newNote"), icon: "newnote", kbd: "N", run: () => notes.createNode(e.collectionId, parent, "note") },
       { label: t("newFolder"), icon: "newfolder", run: () => notes.createNode(e.collectionId, parent, "folder") },
     ];
     const templates = (): MenuItem[] => notes.nodes.filter((n) => n.template && n.kind === "note" && n.collection_id === e.collectionId).slice(0, 8)
@@ -34,15 +34,19 @@
     if (e.kind === "collection") {
       const own = e.role === "owner";
       return [...add(null), ...templates(), imp, "sep" as const, exp, members, ...(own ? [
-        { label: t("look"), icon: "palette", run: () => (notes.styleId = e.id) },
-        { label: t("rename"), icon: "edit", run: () => (notes.renaming = e.id) },
+        { label: t("lookIconColor"), icon: "palette", run: () => (notes.styleId = e.id) },
+        { label: t("rename"), icon: "edit", kbd: "F2", run: () => (notes.renaming = e.id) },
         "sep" as const,
         { label: t("deleteCollection"), icon: "trash", danger: true, run: () => coll && notes.removeCollection(coll) }] : [{ label: t("leaveCollection"), icon: "leave", danger: true, run: () => void notes.leave({ kind: "collection", id: e.id }) }])];
     }
     return [...(e.kind === "folder" ? [...add(e.id), ...templates(), imp, "sep" as const] : []), exp,
       ...(e.kind === "note" ? [{ label: node?.template ? t("unmarkTemplate") : t("markTemplate"), icon: "newtemplate" as const, run: () => node && notes.setTemplate(node, !node.template) }] : []),
+      { label: t("rename"), icon: "edit", kbd: "F2", run: () => (e.kind === "note" ? store.go({ kind: "notes", id: e.id }) : (notes.renaming = e.id)) },
+      { label: t("lookIconColor"), icon: "palette", run: () => (notes.styleId = e.id) },
+      { label: t("duplicate"), icon: "copy", run: () => node && void notes.duplicate(node) },
+      { label: t("moveTo"), icon: "move", run: () => (notes.moving = e.id) },
       { label: t("share"), icon: "share", run: () => notes.openShare({ kind: e.kind === "folder" ? "folder" : "note", id: e.id }) },
-      { label: t("rename"), icon: "edit", run: () => (e.kind === "note" ? store.go({ kind: "notes", id: e.id }) : (notes.renaming = e.id)) },
+      "sep" as const,
       { label: t("deleteNode"), icon: "trash", danger: true, run: () => node && notes.removeNode(node) }];
   }
   const ctx = (ev: MouseEvent, e: Entry) => { const items = menu(e); if (items.length) store.openMenu(ev, items); else ev.preventDefault(); };
@@ -56,6 +60,10 @@
   }
   function key(ev: KeyboardEvent, e: Entry) {
     const n = notes.node(e.id);
+    if (!ev.altKey && !ev.metaKey && !ev.ctrlKey && writable(e)) {
+      if (ev.key === "F2") { ev.preventDefault(); if (e.kind === "note") store.go({ kind: "notes", id: e.id }); else notes.renaming = e.id; return; }
+      if ((ev.key === "n" || ev.key === "N") && !ev.shiftKey) { ev.preventDefault(); notes.createNode(e.collectionId, e.kind === "folder" || e.kind === "collection" ? (e.kind === "folder" ? e.id : null) : n?.parent_id ?? null, "note"); return; }
+    }
     if (!ev.altKey || !n || !writable(e) || (ev.key !== "ArrowUp" && ev.key !== "ArrowDown")) return;
     ev.preventDefault();
     notes.nudge(n, ev.key === "ArrowUp" ? -1 : 1);
@@ -118,7 +126,7 @@
         <button class="si" aria-expanded={e.kind === "note" ? undefined : isOpen} aria-current={cur ? "page" : undefined} onclick={() => click(e)} onkeydown={(ev) => key(ev, e)}>
           {#if e.kind === "note"}<span class="sp"></span>{:else}<span class="chev" class:open={isOpen}><Icon name="chev" size={14} /></span>{/if}
           {#if e.kind === "collection"}<i class="badge" style:background={e.color ?? "#8e8e93"}>{#if e.icon}<ListIcon name={e.icon} size={14} />{:else}<Icon name="notebook" size={14} />{/if}</i>
-          {:else}<Icon name={e.kind === "folder" ? "folder" : notes.node(e.id)?.template ? "newtemplate" : "file"} size={18} />{/if}
+          {:else}<span class="ni" style:color={e.color ?? undefined}>{#if e.icon}<ListIcon name={e.icon} size={18} />{:else}<Icon name={e.kind === "folder" ? "folder" : notes.node(e.id)?.template ? "newtemplate" : "file"} size={18} />{/if}</span>{/if}
           <span class="name" class:ph={!e.name}>{e.name || t("untitled")}</span>
         </button>
         {#if e.kind !== "note" && writable(e)}<button class="add" aria-label={t("addInside")} onclick={(ev) => addMenu(ev, e)}><Icon name="plus" size={14} /></button>{/if}
@@ -128,32 +136,16 @@
   </li>
 {/snippet}
 
-<label class="search"><Icon name="search" size={16} />
-  <input type="search" value={notes.query} placeholder={t("notesSearchPh")} aria-label={t("search")} maxlength="200"
-    oninput={(e) => notes.search(e.currentTarget.value)} onkeydown={(e) => { if (e.key === "Escape") notes.clearSearch(); }} />
-</label>
+<button class="search" onclick={() => (store.globalSearch = true)} aria-label={t("globalSearch")}><Icon name="search" size={16} /><span class="ph">{t("notesSearchPh")}</span><kbd aria-hidden="true">⌘K</kbd></button>
 
-{#if notes.results}
-  <ul class="hits">
-    {#each notes.results as r (r.id)}
-      <li><button class="hit" onclick={() => { store.go({ kind: "notes", id: r.id }); notes.clearSearch(); }}>
-        <span class="ht">{r.title || t("untitled")}</span>
-        {#if r.snippet}<span class="sn">{r.snippet}</span>{/if}
-        <span class="cl">{notes.collections.find((c) => c.id === r.collection_id)?.name ?? ""}</span>
-      </button></li>
-    {/each}
-  </ul>
-  {#if !notes.results.length}<p class="none">{t("notesNoHits")}</p>{/if}
-{:else}
 <h2 class="sech">{t("collections")}<button class="plus" aria-label={t("newCollection")} onclick={() => notes.createCollection()}><Icon name="plus" size={14} /></button></h2>
 <ul class="tree">
   {#each notes.sortedCollections as c (c.id)}{@render item(collEntry(c))}{/each}
 </ul>
 {#if notes.loaded && !notes.collections.length}<p class="none">{t("notesNone")}</p>{/if}
 
-{/if}
 
-{#if notes.shared.length && !notes.results}
+{#if notes.shared.length}
   <h2 class="sh">{t("sharedWithMe")}</h2>
   <ul class="tree">
     {#each notes.shared as s (s.id)}
@@ -174,19 +166,16 @@
   <Icon name="mention" size={18} /><span class="name">{t("mentions")}</span>{#if notes.mentions.length}<span class="cnt">{notes.mentions.length}</span>{/if}
 </button>
 <button class="si trash" class:cur={store.view.kind === "notes-trash"} onclick={() => store.go({ kind: "notes-trash" })}>
-  <Icon name="trash" size={18} /><span class="name">{t("trash")}</span>
+  <Icon name="trash" size={18} /><span class="name">{t("trash")}</span>{#if notes.trashCount}<span class="cnt">{notes.trashCount}</span>{/if}
 </button>
 </div>
 
 <style>
   .cnt{margin-left:auto;font-size:0.75rem;color:var(--muted)}
-  .search{display:flex;align-items:center;gap:0.5rem;background:var(--fill);border-radius:10px;padding:0 0.625rem;color:var(--muted);font-size:0.875rem;margin:0 0 0.75rem}
-  .search input{border:0;background:none;padding:0.4375rem 0;flex:1;min-width:0;outline:none}
-  .hit{display:grid;gap:1px;width:100%;padding:0.4375rem 0.5rem;border-radius:9px;text-align:left}
-  .hit .ht{font-weight:600;font-size:0.875rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .hit .sn{font-size:0.8125rem;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-  .hit .cl{font-size:0.75rem;color:var(--muted)}
-  @media (hover:hover) and (pointer:fine){.hit:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}}
+  .search{display:flex;align-items:center;gap:0.5rem;width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:0.4375rem 0.625rem;color:var(--muted);font-size:0.875rem;margin:0 0 0.375rem;text-align:left}
+  .search .ph{flex:1}
+  .search kbd{font:inherit;font-size:0.6875rem;background:var(--fill);border-radius:5px;padding:1px 6px}
+  @media (hover:hover) and (pointer:fine){.search:hover{border-color:var(--muted)}}
   h2.sh{margin-top:1rem}
   h2.sech{display:flex;align-items:center;margin:1rem 0.375rem 0.25rem}
   .plus{margin-left:auto;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;color:var(--muted)}
@@ -210,6 +199,7 @@
   .chev.open{transform:rotate(90deg)}
   .badge{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;color:#fff;flex:none;font-style:normal}
   .badge :global(svg){stroke:#fff}
+  .ni{display:grid;color:var(--muted)}
   .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
   .name.ph{color:var(--muted)}
   .add{opacity:0;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;color:var(--muted);flex:none}

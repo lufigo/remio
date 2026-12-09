@@ -504,6 +504,13 @@ paths:
       parameters: [{ $ref: "#/components/parameters/Id" }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [id, position], properties: { id: { type: string, format: uuid }, parent_id: { type: string, format: uuid, nullable: true }, position: { type: string }, title: { type: string } } } } } }
       responses: { "201": { description: Vytvořeno }, "403": { $ref: "#/components/responses/Error" }, "409": { $ref: "#/components/responses/Error" } }
+  /notes/nodes/{id}/duplicate:
+    post:
+      tags: [notes]
+      summary: Kopie poznámky nebo složky (se vším uvnitř, max. 500 položek) vedle originálu. Zkopíruje se obsah, hodnoty vlastností, soubory, ikona a barva; komentáře a verze ne. 409 `trashed`, `too_large`, `conflict`
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [id, position, title], properties: { id: { type: string, format: uuid }, position: { type: string }, title: { type: string, maxLength: 500 } } } } } }
+      responses: { "201": { description: Vytvořeno }, "403": { $ref: "#/components/responses/Error" }, "409": { $ref: "#/components/responses/Error" } }
   /notes/nodes/{id}/markdown:
     get:
       tags: [notes]
@@ -620,7 +627,7 @@ components:
         collections: { type: array, items: { type: object, required: [id, name, position, role], properties: { id: { type: string, format: uuid }, name: { type: string }, color: { type: [string, "null"] }, icon: { type: [string, "null"] }, position: { type: string }, role: { enum: [owner, editor, viewer] } } } }
         embeds: { type: boolean, description: Smí poznámky zobrazit cizí stránku v rámečku (přepínač administrace) }
         shared: { type: array, description: Poznámky sdílené jednotlivě (mimo kolekce uživatele), items: { type: object, properties: { id: { type: string, format: uuid }, title: { type: string }, icon: { type: [string, "null"] }, role: { enum: [editor, viewer] }, shared_by: { type: string }, updated_at: { type: string, format: date-time } } } }
-        nodes: { type: array, items: { type: object, required: [id, collection_id, kind, title, position], properties: { id: { type: string, format: uuid }, collection_id: { type: string, format: uuid }, parent_id: { type: [string, "null"], format: uuid }, kind: { enum: [folder, note] }, title: { type: string }, icon: { type: [string, "null"] }, position: { type: string, description: fractional index }, template: { type: boolean, description: Poznámka je šablona }, updated_at: { type: string, format: date-time } } } }
+        nodes: { type: array, items: { type: object, required: [id, collection_id, kind, title, position], properties: { id: { type: string, format: uuid }, collection_id: { type: string, format: uuid }, parent_id: { type: [string, "null"], format: uuid }, kind: { enum: [folder, note] }, title: { type: string }, icon: { type: [string, "null"] }, color: { type: [string, "null"] }, position: { type: string, description: fractional index }, template: { type: boolean, description: Poznámka je šablona }, updated_at: { type: string, format: date-time } } } }
     NotePerson:
       type: object
       properties: { user_id: { type: string, format: uuid }, display_name: { type: string }, role: { enum: [owner, editor, viewer] } }
@@ -639,7 +646,7 @@ components:
     NewNode:
       type: object
       required: [id, collection_id, kind, title, position]
-      properties: { id: { type: string, format: uuid }, collection_id: { type: string, format: uuid }, parent_id: { type: [string, "null"], format: uuid }, kind: { enum: [folder, note] }, title: { type: string, maxLength: 500 }, icon: { type: string }, position: { type: string } }
+      properties: { id: { type: string, format: uuid }, collection_id: { type: string, format: uuid }, parent_id: { type: [string, "null"], format: uuid }, kind: { enum: [folder, note] }, title: { type: string, maxLength: 500 }, icon: { type: string }, color: { type: string, pattern: "^#[0-9a-fA-F]{6}$" }, position: { type: string } }
     NoteHit:
       type: object
       required: [id, title, collection_id, snippet]

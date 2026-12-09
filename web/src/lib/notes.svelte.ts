@@ -23,10 +23,6 @@ class Notes {
   open = $state<Record<string, true>>(readOpen());
   renaming = $state<string | null>(null);
   dragId = $state<string | null>(null);
-  query = $state("");
-  results = $state<{ id: string; title: string; collection_id: string; snippet: string }[] | null>(null);
-  private searchTimer: ReturnType<typeof setTimeout> | undefined;
-  private searchSeq = 0;
   private drafts = new Map<string, { title: string; timer: ReturnType<typeof setTimeout> }>(); // titles typed but not yet saved
 
   sortedCollections = $derived([...this.collections].sort(bySibling));
@@ -65,7 +61,7 @@ class Notes {
       this.loaded = true;
       this.rev++;
       void this.loadMentions();
-      if (store.view.kind === "notes-trash") await this.loadTrash();
+      await this.loadTrash();
     } catch (e) { this.fail(e, false); }
   }
   async loadMentions() {
@@ -82,8 +78,9 @@ class Notes {
   async loadTrash() {
     try { this.trash = await api("/notes/trash"); } catch (e) { this.fail(e, false); }
   }
+  get trashCount() { return this.trash.collections.length + this.trash.nodes.length; }
   ensure() { if (!this.loaded) void this.load(); }
-  reset() { this.clearSearch(); this.shareTarget = null; this.historyId = null; this.commentsId = null; this.comments = []; this.editor = null; this.collections = []; this.nodes = []; this.shared = []; this.mentions = []; this.mentionsLoaded = false; this.trash = { collections: [], nodes: [] }; this.loaded = false; }
+  reset() { this.shareTarget = null; this.historyId = null; this.commentsId = null; this.comments = []; this.editor = null; this.collections = []; this.nodes = []; this.shared = []; this.mentions = []; this.mentionsLoaded = false; this.trash = { collections: [], nodes: [] }; this.loaded = false; }
 
   /** A failed write: say so and fall back to the server's state. */
   private fail(e: unknown, reload = true) {
@@ -177,22 +174,6 @@ class Notes {
     await this.load();
   }
 
-  // ---- search ----
-  /** Debounced; a slow answer to an older query never replaces a newer one. */
-  search(q: string) {
-    this.query = q;
-    clearTimeout(this.searchTimer);
-    const seq = ++this.searchSeq;
-    if (!q.trim()) { this.results = null; return; }
-    this.searchTimer = setTimeout(async () => {
-      try {
-        const r = await api<NonNullable<typeof this.results>>(`/notes/search?q=${encodeURIComponent(q.trim())}`);
-        if (seq === this.searchSeq) this.results = r;
-      } catch (e) { if (seq === this.searchSeq) this.fail(e, false); }
-    }, 250);
-  }
-  clearSearch() { this.search(""); }
-
   // ---- create ----
   createCollection() {
     const id = uuid7();
@@ -212,6 +193,21 @@ class Notes {
     if (kind === "folder") this.renaming = n.id; else store.go({ kind: "notes", id: n.id });
     void this.send("POST", "/nodes", { id: n.id, collection_id: collectionId, parent_id: parentId, kind, title: n.title, position: n.position });
   }
+
+  /** A copy next to the original (a folder with everything in it); opens the copy when it is a note. */
+  async duplicate(n: NNode) {
+    const at = this.kids(n.collection_id, n.parent_id).findIndex((x) => x.id === n.id);
+    const sib = this.kids(n.collection_id, n.parent_id), id = uuid7();
+    const position = positionAt(sib.filter((x) => x.id !== id), at + 1);
+    try {
+      await api(`/notes/nodes/${n.id}/duplicate`, { method: "POST", body: { id, position, title: t("copyOf", n.title || t("untitled")) } });
+      await this.load();
+      if (n.parent_id) this.toggle(n.parent_id, true);
+      if (n.kind === "note") store.go({ kind: "notes", id });
+    } catch (e) { this.fail(e, false); }
+  }
+  /** The "move to…" dialog works on this node. */
+  moving = $state<string | null>(null);
 
   /** Marks a note as a template (a note that "new from template" copies), or takes the mark away. */
   setTemplate(n: NNode, on: boolean) {
@@ -271,6 +267,12 @@ class Notes {
     if (f.color !== undefined) c.color = f.color;
     if (f.icon !== undefined) c.icon = f.icon;
     void this.send("PATCH", `/collections/${c.id}`, f);
+  }
+
+  setNodeStyle(n: NNode, f: { color?: string; icon?: string | null }) {
+    if (f.color !== undefined) n.color = f.color;
+    if (f.icon !== undefined) n.icon = f.icon;
+    void this.send("PATCH", `/nodes/${n.id}`, f);
   }
 
   // ---- rename ----

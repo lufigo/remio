@@ -42,7 +42,7 @@
       {#if it === "sep"}<hr />
       {:else}
         <button role="menuitem" class:danger={it.danger} disabled={it.disabled} onclick={() => { const run = it.run; close(); run(); }}>
-          <Icon name={it.icon as never} size={18} />{it.label}
+          <Icon name={it.icon as never} size={18} />{it.label}{#if it.kbd}<kbd>{it.kbd}</kbd>{/if}
         </button>
       {/if}
     {/each}
@@ -60,6 +60,7 @@
   button.danger,button.danger :global(.i){color:var(--red)}
   @media (hover:hover) and (pointer:fine){button:not(:disabled):hover{background:var(--fill)}}
   button:focus-visible{background:var(--fill);outline:none}
+  kbd{margin-left:auto;font:inherit;font-size:0.75rem;color:var(--muted)}
   hr{border:0;border-top:1px solid var(--line);margin:0.25rem 0.375rem}
   @media (prefers-reduced-motion:reduce){@starting-style{.ctx{transform:none}}}
   @media (prefers-reduced-transparency:reduce){.ctx{background:var(--bg);backdrop-filter:none}}

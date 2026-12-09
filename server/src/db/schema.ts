@@ -199,6 +199,7 @@ export const noteNodes = pgTable("note_nodes", {
   kind: text("kind", { enum: ["folder", "note"] }).notNull(),
   title: text("title").notNull(),
   icon: text("icon"),
+  color: text("color"), // folders and notes may have a color like collections (hex)
   position: text("position").notNull(),
   isTemplate: boolean("is_template").notNull().default(false), // a note that "new from template" copies (D-062)
   createdBy: uuid("created_by").notNull().references(() => users.id),

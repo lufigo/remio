@@ -272,3 +272,7 @@ Přijato jako návrh, ne nález:
 - `GET /notes/nodes/:id/tasks` prozradí hotovo/nehotovo jen u úkolů, které poznámka sama odkazuje; editor poznámky, který zná cizí UUID úkolu, se stav dozví (UUID není tajné, ale není ani uhodnutelné).
 - Vložená stránka vidí IP čtenáře (bez referreru, bez cookies, sandbox); admin ji může vypnout. Doménové jméno směřující do místní sítě nejde filtrovat v prohlížeči.
 - Import ZIPu čte vše do paměti (limit 200 MB rozbaleno, rate limit exportu/importu).
+
+## Web podle návrhu (2026-12-09)
+Horní lišta poznámky má drobečky, stav „Uloženo / Ukládám…“ (podle nepotvrzených změn Hocuspocus) a přítomnost ostatních. Přepínač modulů je popover se dvěma řádky na modul. ⌘K je jedno okno nad úkoly i poznámkami (rozsah „Všude“ nebo „V této kolekci / V tomto seznamu“, Tab přepíná), hledá po začátcích slov bez diakritiky; pole v postranním panelu ho jen otevírá. Slash menu má podtitulky, skupiny „Bloky · „dotaz““ a „Další bloky“ a nápovědu kláves. U řádku seznamu úkolů je na hover „Převést na úkol“ (stejný tok jako slash „Úkol z řádku“).
+Menu složky a poznámky: „Ikona a barva“ (složky a poznámky mají sloupec `color`, migrace 0014, ikona už byla), „Duplikovat“ (`POST /notes/nodes/:id/duplicate`, složka rekurzivně do 500 položek, soubory se kopírují) a „Přesunout do…“ (dialog se stromem; mezi kolekcemi jen vlastník obou). Zkratky ve stromu: N nová poznámka, F2 přejmenovat. Koš ukazuje počet položek.
