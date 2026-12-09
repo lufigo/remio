@@ -20,6 +20,8 @@ class NotesStore(val api: NotesApi) {
     /** Code of the last refused write (`forbidden`, `cycle`, `parent_trashed`, `network`...), cleared by [clearError]. */
     val error: StateFlow<String?> = _error
     fun clearError() { _error.value = null }
+    /** Shows a failure of a call made outside the store (history, comments) the same way. */
+    fun report(e: Throwable) { _error.value = (e as? NotesException)?.code ?: if (e is java.io.IOException) "network" else "error" }
 
     private val fresh = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     /** True once for a note this session just made: it should get the defaults of its properties. */

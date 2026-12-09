@@ -318,4 +318,24 @@
     <string name="notes_err_toolarge">Soubor je příliš velký (nejvýš 25 MB)</string>
     <string name="notes_err_storage">Na serveru došlo místo</string>
     <string name="notes_editing">Také tu: %1$s</string>
+    <string name="notes_make_task">Vytvořit úkol z řádku</string>
+    <string name="notes_pick_list">Do kterého seznamu?</string>
+    <string name="notes_tasks">Úkoly z této poznámky</string>
+    <string name="notes_history">Historie</string>
+    <string name="notes_comments">Komentáře</string>
+    <string name="notes_share">Sdílení</string>
+    <string name="notes_export">Export do Markdownu</string>
+    <string name="notes_version_auto">Automatická</string>
+    <string name="notes_version_manual">Uložená ručně</string>
+    <string name="notes_version_restore">Před obnovením</string>
+    <string name="notes_save_version">Uložit verzi</string>
+    <string name="notes_restore_version">Obnovit tuto verzi</string>
+    <string name="notes_restore_confirm">Současný text se uloží jako verze a nahradí se touto.</string>
+    <string name="notes_comment_hint">Napsat komentář</string>
+    <string name="notes_comment_send">Odeslat</string>
+    <string name="notes_comment_reply">Odpovědět</string>
+    <string name="notes_comment_resolve">Vyřešit</string>
+    <string name="notes_comment_reopen">Znovu otevřít</string>
+    <string name="notes_comments_empty">Zatím žádné komentáře</string>
+    <string name="notes_resolved">Vyřešeno</string>
 </resources>

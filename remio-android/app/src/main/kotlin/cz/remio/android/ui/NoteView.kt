@@ -62,7 +62,7 @@ private const val MAX_UPLOAD = 25L * 1024 * 1024
 
 /** One open note: status and people, title, properties, the live editor, a toolbar to insert things and the links of the note. Viewers (and a denied connection) get it read-only. */
 @Composable
-fun NoteView(auth: Auth.LoggedIn, store: NotesStore, noteId: String, openNote: (String) -> Unit) {
+fun NoteView(auth: Auth.LoggedIn, store: NotesStore, noteId: String, lists: List<Pair<String, String>>, makeTask: (String, String) -> String?, openNote: (String) -> Unit) {
     val tree by store.tree.collectAsState()
     val role = tree?.roleOf(noteId) ?: "viewer"
     val scope = rememberCoroutineScope()
@@ -127,6 +127,7 @@ fun NoteView(auth: Auth.LoggedIn, store: NotesStore, noteId: String, openNote: (
                     IconButton({ pickFile.launch("*/*") }) { Ic(ic.clip, description = stringResource(R.string.notes_insert_file)) }
                     IconButton({ picking = "note" }) { Ic(ic.link, description = stringResource(R.string.notes_insert_link)) }
                     IconButton({ picking = "person" }) { Ic(R.drawable.ic_at, description = stringResource(R.string.notes_insert_mention)) }
+                    IconButton({ if (!handle.line().isNullOrEmpty()) picking = "list" }) { Ic(R.drawable.ic_list_check, description = stringResource(R.string.notes_make_task)) }
                 }
             }
         }
@@ -136,6 +137,12 @@ fun NoteView(auth: Auth.LoggedIn, store: NotesStore, noteId: String, openNote: (
             }
             "person" -> Picker(stringResource(R.string.notes_insert_mention), people.map { it.userId to it.displayName }, { picking = null }) { id, name ->
                 handle.insertAtom("mention", mapOf("userId" to JsonPrimitive(id), "name" to JsonPrimitive(name)))
+            }
+        }
+        if (picking == "list") {
+            val line = handle.line().orEmpty()
+            Picker(stringResource(R.string.notes_pick_list), lists, { picking = null }) { listId, _ ->
+                makeTask(listId, line)?.let { id -> handle.replaceLine("taskRef", mapOf("taskId" to JsonPrimitive(id), "title" to JsonPrimitive(line))) }
             }
         }
         error?.let { e -> AlertDialog({ error = null }, confirmButton = { TextButton({ error = null }) { Text(stringResource(R.string.ok)) } }, text = { Text(stringResource(e)) }) }
@@ -179,10 +186,20 @@ private fun LinksList(store: NotesStore, ops: NoteOps, version: Long, noteId: St
     var back by remember(noteId) { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     LaunchedEffect(noteId, version / 20) { back = runCatching { store.api.info(noteId).backlinks.map { it.id to it.title } }.getOrDefault(back) }
     val out = remember(version) { ops.noteLinks(ops.tree()).distinctBy { it.first } }
-    if (out.isEmpty() && back.isEmpty()) return
+    val refs = remember(version) { ops.taskRefs(ops.tree()).distinctBy { it.first } }
+    var done by remember(noteId) { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
+    LaunchedEffect(noteId, refs.size) { if (refs.isNotEmpty()) done = runCatching { store.api.taskStates(noteId).filter { !it.deleted }.associate { it.taskId to it.done } }.getOrDefault(done) }
+    if (out.isEmpty() && back.isEmpty() && refs.isEmpty()) return
     Column(Modifier.padding(top = 16.dp)) {
         if (out.isNotEmpty()) Section(R.string.notes_links, out.map { (id, t) -> id to (tree?.node(id)?.title ?: t) }, openNote)
         if (back.isNotEmpty()) Section(R.string.notes_backlinks, back, openNote)
+        if (refs.isNotEmpty()) {
+            Text(stringResource(R.string.notes_tasks), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            refs.forEach { (id, t) -> Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Ic(if (done[id] == true) ic.circleCheck else ic.checks, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 20.dp)
+                Text(t, Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge)
+            } }
+        }
     }
 }
 

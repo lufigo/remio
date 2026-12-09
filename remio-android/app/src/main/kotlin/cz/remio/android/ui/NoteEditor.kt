@@ -76,6 +76,15 @@ class EditorHandle(private val ops: NoteOps) {
         ops.insertAtom(inlineOf(t.at(path) as XEl), offset, tag, attrs)
     }
 
+    /** The text of the line the caret is in, or null when it is not in a text block. */
+    fun line(): String? = caret?.first?.let { p -> (ops.tree().at(p) as? XEl)?.takeIf { it.tag in TEXT_BLOCKS }?.let { inlineOf(it).text.trim() } }
+
+    /** The line the caret is in becomes one atom. */
+    fun replaceLine(tag: String, attrs: Map<String, kotlinx.serialization.json.JsonElement>) {
+        val p = caret?.first ?: return
+        (ops.tree().at(p) as? XEl)?.takeIf { it.tag in TEXT_BLOCKS }?.let { ops.replaceWithAtom(inlineOf(it), tag, attrs) }
+    }
+
     /** An image or attachment after the block the caret is in (at the end when it was never in one). */
     fun insertBlock(tag: String, attrs: Map<String, kotlinx.serialization.json.JsonElement>) {
         ops.insertBlockAfter(caret?.first ?: listOf(ops.tree().size - 1), tag, attrs)

@@ -60,6 +60,8 @@ private sealed interface Page {
     data object Tree : Page
     data object Trash : Page
     data class Note(val id: String) : Page
+    data class History(val id: String) : Page
+    data class Comments(val id: String) : Page
 }
 
 private sealed interface Row {
@@ -97,6 +99,7 @@ fun NotesScreen(vm: MainViewModel, onBack: () -> Unit) {
     val open = expanded.toSet()
     val tree by store.tree.collectAsState()
     val error by store.error.collectAsState()
+    val lists = vm.data.collectAsState().value?.lists.orEmpty().map { it.id to it.name }
 
     LaunchedEffect(store) { store.refresh() }
     LaunchedEffect(store) { runLiveSync(auth.conn, type = "notes") { store.refresh() } }
@@ -115,6 +118,8 @@ fun NotesScreen(vm: MainViewModel, onBack: () -> Unit) {
         Page.Tree -> stringResource(R.string.notes_title)
         Page.Trash -> stringResource(R.string.trash)
         is Page.Note -> tree?.node(p.id)?.title ?: tree?.shared(p.id)?.title ?: ""
+        is Page.History -> stringResource(R.string.notes_history)
+        is Page.Comments -> stringResource(R.string.notes_comments)
     }
     Scaffold(
         snackbarHost = { SnackbarHost(snack) },
@@ -124,6 +129,10 @@ fun NotesScreen(vm: MainViewModel, onBack: () -> Unit) {
                 navigationIcon = { IconButton({ if (stack.size == 1) onBack() else pop() }) { Ic(ic.back, description = stringResource(R.string.back)) } },
                 actions = {
                     if (page == Page.Tree) IconButton({ push(Page.Trash) }) { Ic(ic.trash, description = stringResource(R.string.trash)) }
+                    (page as? Page.Note)?.let { n -> Menu {
+                        item(R.string.notes_comments) { push(Page.Comments(n.id)) }
+                        item(R.string.notes_history) { push(Page.History(n.id)) }
+                    } }
                 },
             )
         },
@@ -134,7 +143,9 @@ fun NotesScreen(vm: MainViewModel, onBack: () -> Unit) {
             when (val p = page) {
                 Page.Tree -> if (t != null) TreePage(t, store, open, ::toggle, { push(Page.Note(it)) }, ::trashed) { id -> expanded = expanded + id }
                 Page.Trash -> TrashPage(store)
-                is Page.Note -> NoteView(auth, store, p.id) { push(Page.Note(it)) }
+                is Page.Note -> NoteView(auth, store, p.id, lists, { listId, title -> vm.addTask(listId, title) }) { push(Page.Note(it)) }
+                is Page.History -> HistoryPage(store.api, p.id, canEdit = t?.roleOf(p.id)?.let { it != "viewer" } == true, failed = { store.report(it) })
+                is Page.Comments -> CommentsPage(store.api, p.id, auth.userId, canResolve = t?.roleOf(p.id)?.let { it != "viewer" } == true, failed = { store.report(it) })
             }
         }
     }

@@ -117,6 +117,19 @@ class NoteOps(private val doc: YrsDoc) {
         return true
     }
 
+    /** Replaces the whole content of a text block by one atom (a line that became a task is shown as the task). */
+    fun replaceWithAtom(inline: Inline, tag: String, attrs: Map<String, JsonElement>) {
+        removeTail(inline, 0)
+        val path = inline.block.path
+        append(path, (tree().at(path) as XEl).children.size, listOf(Item.A(tag, attrs)))
+    }
+
+    /** Task references in the document: id and the title they were made with. */
+    fun taskRefs(tree: List<XNode>): List<Pair<String, String>> = buildList {
+        fun walk(n: XNode) { if (n is XEl) { if (n.tag == "taskRef") add((n.str("taskId") ?: "") to (n.str("title") ?: "")); n.children.forEach(::walk) } }
+        tree.forEach(::walk)
+    }
+
     /** Inserts a block (image, attachment) after the top-level block that contains `path`; returns its path. */
     fun insertBlockAfter(path: List<Int>, tag: String, attrs: Map<String, JsonElement>): List<Int> {
         val at = path.first() + 1

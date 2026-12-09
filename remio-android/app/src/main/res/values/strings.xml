@@ -318,4 +318,24 @@
     <string name="notes_err_toolarge">The file is too large (25 MB at most)</string>
     <string name="notes_err_storage">The server is out of storage</string>
     <string name="notes_editing">Also here: %1$s</string>
+    <string name="notes_make_task">Make a task from this line</string>
+    <string name="notes_pick_list">Which list?</string>
+    <string name="notes_tasks">Tasks from this note</string>
+    <string name="notes_history">History</string>
+    <string name="notes_comments">Comments</string>
+    <string name="notes_share">Sharing</string>
+    <string name="notes_export">Export as Markdown</string>
+    <string name="notes_version_auto">Automatic</string>
+    <string name="notes_version_manual">Saved by hand</string>
+    <string name="notes_version_restore">Before a restore</string>
+    <string name="notes_save_version">Save a version</string>
+    <string name="notes_restore_version">Restore this version</string>
+    <string name="notes_restore_confirm">The text now will be saved as a version and replaced.</string>
+    <string name="notes_comment_hint">Write a comment</string>
+    <string name="notes_comment_send">Send</string>
+    <string name="notes_comment_reply">Reply</string>
+    <string name="notes_comment_resolve">Resolve</string>
+    <string name="notes_comment_reopen">Reopen</string>
+    <string name="notes_comments_empty">No comments yet</string>
+    <string name="notes_resolved">Resolved</string>
 </resources>

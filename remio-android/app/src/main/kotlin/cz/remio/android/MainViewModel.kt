@@ -187,11 +187,13 @@ class MainViewModel @Inject constructor(
     private fun nextPosition(tasks: List<Task>, listId: String, parentId: String?): String =
         FractionalIndex.between(tasks.filter { it.listId == listId && it.parentId == parentId }.maxOfOrNull { it.position }, null)
 
-    fun addTask(listId: String, title: String, parentId: String? = null) {
-        val d = data.value ?: return
+    /** Returns the id of the new task (null when the title is blank), e.g. for a note that points to it. */
+    fun addTask(listId: String, title: String, parentId: String? = null): String? {
+        val d = data.value ?: return null
         val fields = mutableMapOf<String, JsonElement>("title" to JsonPrimitive(title.trim()), "position" to JsonPrimitive(nextPosition(d.tasks, listId, parentId)))
         parentId?.let { fields["parent_id"] = JsonPrimitive(it) }
-        if (title.isNotBlank()) edit(Edit(Entities.TASK, Uuid7.generate(), listId, fields))
+        if (title.isBlank()) return null
+        return Uuid7.generate().also { edit(Edit(Entities.TASK, it, listId, fields)) }
     }
 
     fun setFields(t: Task, fields: Map<String, JsonElement>) = edit(Edit(Entities.TASK, t.id, t.listId, fields))
