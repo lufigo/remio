@@ -2,7 +2,7 @@
 
 @AGENTS.md
 
-> Účel a rozsah: [docs/PROJECT.md](docs/PROJECT.md) · Architektura: [docs/DESIGN.md](docs/DESIGN.md) · Sync: [docs/SYNC.md](docs/SYNC.md) · Datový model: [docs/DATA-MODEL.md](docs/DATA-MODEL.md) · Server: [docs/SERVER.md](docs/SERVER.md) · Poznámky: [docs/NOTES.md](docs/NOTES.md) · API: [api/openapi.yaml](api/openapi.yaml) · Rozhodnutí: [docs/decisions.md](docs/decisions.md) · Historie: [docs/history.md](docs/history.md)
+> Účel a rozsah: [docs/PROJECT.md](docs/PROJECT.md) · Architektura: [docs/DESIGN.md](docs/DESIGN.md) · Sync: [docs/SYNC.md](docs/SYNC.md) · Datový model: [docs/DATA-MODEL.md](docs/DATA-MODEL.md) · Server: [docs/SERVER.md](docs/SERVER.md) · Poznámky: [docs/NOTES.md](docs/NOTES.md) · Poznámky na Androidu: [docs/ANDROID-NOTES.md](docs/ANDROID-NOTES.md) · API: [api/openapi.yaml](api/openapi.yaml) · Rozhodnutí: [docs/decisions.md](docs/decisions.md) · Historie: [docs/history.md](docs/history.md)
 
 ## Stav projektu
 
@@ -11,7 +11,7 @@
 **Cíl fáze:** Ověřit Android na skutečných zařízeních, opravit nastavení vydání na GitHubu a vydat první verzi, pak Apple klienty. Naplánované jsou i poznámky na webu (D-054).
 
 ### Rozpracováno
-- [ ] Poznámky, etapa 2 (sdílení, veřejné odkazy, D-061): kroky 1 až 7 hotové na větvi `notes-spike`, necommitnuto; před vydáním spustit `security-audit` nad veřejnými odkazy. Etapa 3 (vlastnosti v hlavičce, historie, odkazy a zpětné odkazy, komentáře, šablony, úkol z textu, Markdown, vložení webu): implementace hotová na větvi `notes-spike`, necommitnuto (vlastnosti, historie, odkazy a zmínky, komentáře, šablony, úkol z textu, Markdown, vložení webu; výsledek v `docs/NOTES.md`), zbývá security-audit a zkouška ve dvou prohlížečích.
+- [ ] Poznámky, etapa 2 (sdílení, veřejné odkazy, D-061): kroky 1 až 7 hotové na větvi `notes-spike`; před vydáním spustit `security-audit` nad veřejnými odkazy. Etapa 3 (vlastnosti v hlavičce, historie, odkazy a zpětné odkazy, komentáře, šablony, úkol z textu, Markdown, vložení webu): implementace hotová a nasazená z větve `notes-spike` (PR č. 9) (vlastnosti, historie, odkazy a zmínky, komentáře, šablony, úkol z textu, Markdown, vložení webu; výsledek v `docs/NOTES.md`), zbývá security-audit a zkouška ve dvou prohlížečích.
 - [ ] Poznámky, etapa 1 (`docs/NOTES.md`): kroky 1 (zkouška), 2 (server: strom), 3 (server: obsah) 4 (web: kostra, přepínač modulů, strom, menu, přetahování, koš) 5 (editor: slash menu, bloky, emoji) 6 (soubory, obrázky) a 7 (hledání, export, úklid po 30 dnech, OpenAPI) hotové, tedy etapa 1 je kompletní na větvi `notes-spike`, zatím necommitnuto; zkušební trasa `#/notes-spike/` zmizela, editor je zatím jen holý text se sdílenými kurzory (krok 5). Pořadí vůči Apple klientům ?
 - [ ] Oprava odhlašování při dvou oknech webu je v `main` (`7436581`), na server zatím nenasazená.
 - [ ] GitHub, jen v UI (zjištěno 2026-12-07): ruleset `Release tags` má `v-*` místo `v*`, takže tagy `vX.Y.Z` nejsou chráněné; v environmentu `release` je `v*` zapsané jako větev, ne jako tag, takže vydání tagem `v…` neprojde.
