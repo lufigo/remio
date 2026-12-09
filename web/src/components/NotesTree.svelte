@@ -145,7 +145,7 @@
   </ul>
   {#if !notes.results.length}<p class="none">{t("notesNoHits")}</p>{/if}
 {:else}
-<h2>{t("collections")}</h2>
+<h2 class="sech">{t("collections")}<button class="plus" aria-label={t("newCollection")} onclick={() => notes.createCollection()}><Icon name="plus" size={14} /></button></h2>
 <ul class="tree">
   {#each notes.sortedCollections as c (c.id)}{@render item(collEntry(c))}{/each}
 </ul>
@@ -170,7 +170,6 @@
 {/if}
 
 <div class="foot">
-<button class="si trash" onclick={() => notes.createCollection()}><Icon name="plus" size={18} /><span class="name">{t("newCollection")}</span></button>
 <button class="si trash" class:cur={store.view.kind === "notes-mentions"} onclick={() => store.go({ kind: "notes-mentions" })}>
   <Icon name="mention" size={18} /><span class="name">{t("mentions")}</span>{#if notes.mentions.length}<span class="cnt">{notes.mentions.length}</span>{/if}
 </button>
@@ -189,12 +188,15 @@
   .hit .cl{font-size:0.75rem;color:var(--muted)}
   @media (hover:hover) and (pointer:fine){.hit:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}}
   h2.sh{margin-top:1rem}
+  h2.sech{display:flex;align-items:center;margin:1rem 0.375rem 0.25rem}
+  .plus{margin-left:auto;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;color:var(--muted)}
+  @media (hover:hover) and (pointer:fine){.plus:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}}
   h2{font-size:0.75rem;font-weight:600;color:var(--muted);margin:0.25rem 0.375rem 0.375rem}
   ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:1px}
   li{transition:opacity 160ms var(--ease-out),transform 160ms var(--ease-out)}
   @starting-style{li{opacity:0;transform:translateY(-4px)}}
   .row{display:flex;align-items:center;border-radius:9px;position:relative;padding-right:0.25rem;transition:background-color 140ms ease}
-  .row.cur{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+  .row.cur{background:color-mix(in srgb,var(--accent) 12%,transparent)}.row.cur .name{font-weight:600}
   .row.drag{opacity:.4}
   .row.into{background:var(--sel);box-shadow:inset 0 0 0 2px var(--accent)}
   .row.before::before,.row.after::after{content:"";position:absolute;left:0.5rem;right:0.5rem;height:2px;border-radius:1px;background:var(--accent)}
@@ -217,6 +219,6 @@
   .none{color:var(--muted);font-size:0.8125rem;margin:0.5rem 0.375rem}
   .foot{margin-top:auto;padding-top:0.5rem;display:grid;gap:1px;flex:none}
   .trash{flex:none;margin-top:0.25rem;color:var(--muted);padding:0.4375rem 0.5rem;width:100%}
-  .trash.cur{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+  .trash.cur{background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--ink);font-weight:600}
   @media (prefers-reduced-motion:reduce){.si:active{transform:none}@starting-style{li{transform:none}}}
 </style>

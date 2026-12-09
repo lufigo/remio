@@ -76,6 +76,7 @@
         {#if own && notes.access.tree}<button class="btn sm" onclick={() => notes.openShare({ kind: "note", id: note.id })}>{t("share")}</button>{/if}
       </span>
     </div>
+    <div class="page">
     {#key `${note.id}:${mayEdit}`}
       <input class="title" value={note.title} placeholder={t("untitled")} aria-label={t("untitled")} maxlength="500" readonly={!notes.access.tree}
         {@attach focusIfEmpty}
@@ -89,6 +90,7 @@
           {anchors} ontask={askTask} oneditor={(e) => (notes.editor = e)} onthread={(id) => { notes.activeThread = id; notes.openComments(note.id); }} />
       {/await}
     {/key}
+    </div>
   {:else if notes.loaded}
     <p class="hint">{notes.collections.length ? t("notesPick") : t("notesNone")}</p>
   {/if}
@@ -105,11 +107,12 @@
 </section>
 
 <style>
-  .main{padding:1.625rem 2rem;overflow:auto;min-height:0;display:flex;flex-direction:column;gap:0.5rem;width:100%;max-width:50rem;margin:0 auto}
-  .bar{display:flex;justify-content:space-between;align-items:center;gap:0.75rem}
+  .main{overflow:auto;min-height:0;display:flex;flex-direction:column;width:100%}
+  .bar{display:flex;justify-content:space-between;align-items:center;gap:0.75rem;min-height:3.5rem;padding:0 1.5rem;border-bottom:1px solid var(--line);flex:none;position:sticky;top:0;background:var(--bg);z-index:2}
   .acts{display:flex;gap:0.5rem}
-  .crumbs{font-size:0.8125rem;color:var(--muted)}
-  .title{border:0;background:none;padding:0.25rem 0;font-size:2.125rem;font-weight:800;letter-spacing:-.03em;width:100%}
+  .crumbs{font-size:0.8125rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .page{width:100%;max-width:47.5rem;margin:0 auto;padding:2.5rem 2rem 3.75rem;display:flex;flex-direction:column;gap:0.5rem;position:relative}
+  .title{border:0;background:none;padding:0.25rem 0;font-size:2.5rem;line-height:1.12;font-weight:800;letter-spacing:-.03em;width:100%}
   .title::placeholder{color:var(--check)}
   .back{position:fixed;inset:0;background:rgba(0,0,0,.3);display:grid;place-items:center;z-index:30}
   .card{background:var(--bg);border-radius:16px;padding:1.25rem;display:grid;gap:0.5rem;min-width:18rem;max-width:26rem;max-height:80vh;overflow:auto}
@@ -117,4 +120,5 @@
   .what{margin:0;color:var(--muted);font-size:0.875rem;overflow-wrap:anywhere}
   .pl{padding:0.5rem 0.75rem;border-radius:9px;background:var(--fill);font-weight:600}
   .hint{color:var(--muted);margin-top:3rem;text-align:center}
+  @media (max-width:47.9375rem){.bar{padding:0 0.75rem 0 3.5rem}.page{padding:1.25rem 1.125rem 2.5rem}.title{font-size:1.875rem}}
 </style>
