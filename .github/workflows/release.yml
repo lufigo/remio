@@ -222,7 +222,7 @@ jobs:
           path: ${{ runner.temp }}/files
           pattern: files-*
           merge-multiple: true
-      - name: GitHub Release (a draft: the owner writes the notes and publishes it)
+      - name: GitHub Release (draft, the owner writes the notes and publishes it)
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
