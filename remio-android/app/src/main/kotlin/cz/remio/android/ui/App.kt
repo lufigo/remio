@@ -121,6 +121,8 @@ private fun MainNav(vm: MainViewModel) {
     // rail layouts: the lists slide out over the panes (below LARGE) and the only "new task" button sits in the rail (D-053)
     var drawer by rememberSaveable { mutableStateOf(false) }
     var newTask by rememberSaveable { mutableStateOf(false) }
+    var newNote by rememberSaveable { mutableStateOf(0) }
+    var findNote by rememberSaveable { mutableStateOf(0) }
     val drawerOpen = drawer && (layout == Layout.MEDIUM || layout == Layout.EXPANDED)
     BackHandler(drawerOpen) { drawer = false }
     val overlayShown = layout != Layout.COMPACT && Nav.panes(stack).overlay?.let { kindOf(it) in setOf("trash", "share", "reminders", "tags", "notes") } == true
@@ -157,7 +159,7 @@ private fun MainNav(vm: MainViewModel) {
                                     ModuleItems(inNotes, onTasks = { modules = false; drawer = false; stack = "home" }, onNotes = { modules = false; drawer = false; go("notes:") })
                                 }
                             }
-                            androidx.compose.material3.FloatingActionButton({ drawer = false; newTask = true }) { Ic(ic.plus, description = stringResource(R.string.new_task)) }
+                            androidx.compose.material3.FloatingActionButton({ drawer = false; if (inNotes) newNote++ else newTask = true }) { Ic(ic.plus, description = stringResource(if (inNotes) R.string.notes_new_note else R.string.new_task)) }
                         }
                     },
                 ) {
@@ -168,6 +170,7 @@ private fun MainNav(vm: MainViewModel) {
                         val collections = inNotes && i == 0
                         NavigationRailItem(if (collections) true else if (drawerOpen) i == 0 else sel == i && !inNotes, {
                             if (collections) { drawer = false; stack = "home|notes:" }
+                            else if (inNotes && i == 2) findNote++
                             else if (i == 0 && layout != Layout.LARGE) drawer = !drawer
                             else { drawer = false; stack = if (i == 0) "home" else if (i == 1) "home|smart:today" else "home|${TOP[i]}" }
                         }, icon = { Ic(if (collections) ic.folder else icons[i]) }, label = { Text(stringResource(if (collections) R.string.notes_collections else labels[i])) })
@@ -222,7 +225,7 @@ private fun MainNav(vm: MainViewModel) {
                         "search" -> SearchScreen(vm, onBack = { stack = "home" }, onOpen = { t -> stack = "home|smart:today|$t" }, onOpenNote = { go("notes:$it") })
                         "settings" -> SettingsScreen(vm, onOpen = ::go)
                         "trash" -> TrashScreen(vm, onBack = ::back)
-                        "notes" -> NotesScreen(vm, panes.overlay!!.substringAfter(":"), onBack = ::back, onOpenTask = { go("task:$it") })
+                        "notes" -> NotesScreen(vm, panes.overlay!!.substringAfter(":"), onBack = ::back, onOpenTask = { go("task:$it") }, newNote = newNote, find = findNote)
                         "tags" -> TagsScreen(vm, onBack = ::back, notify = notify)
                         "share" -> ShareScreen(vm, panes.overlay!!.substringAfter(":"), onBack = ::back)
                         "reminders" -> RemindersScreen(vm, panes.overlay!!.substringAfter(":") == "onboarding") { ui.edit().putBoolean("onboarded", true).apply(); back() }

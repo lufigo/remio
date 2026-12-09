@@ -94,7 +94,7 @@ private fun rows(t: NoteTree, expanded: Set<String>): List<Row> = buildList {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NotesScreen(vm: MainViewModel, initial: String = "", onBack: () -> Unit, onOpenTask: (String) -> Unit = {}) {
+fun NotesScreen(vm: MainViewModel, initial: String = "", onBack: () -> Unit, onOpenTask: (String) -> Unit = {}, newNote: Int = 0, find: Int = 0) {
     val auth = vm.auth.collectAsState().value as? Auth.LoggedIn ?: return
     val store = remember(auth.conn) { NotesStore(NotesApi(auth.conn)) }
     val scope = rememberCoroutineScope()
@@ -110,6 +110,16 @@ fun NotesScreen(vm: MainViewModel, initial: String = "", onBack: () -> Unit, onO
     val lists = vm.data.collectAsState().value?.lists.orEmpty().map { it.id to it.name }
 
     LaunchedEffect(store) { store.refresh() }
+    // the rail's "new" and "search" buttons act on the notes while they are open
+    var seenNew by remember { mutableStateOf(newNote) }
+    var seenFind by remember { mutableStateOf(find) }
+    LaunchedEffect(newNote) {
+        if (newNote == seenNew) return@LaunchedEffect
+        seenNew = newNote
+        val cid = (tree ?: store.tree.value)?.collections?.firstOrNull { it.canEdit }?.id ?: return@LaunchedEffect
+        store.create(cid, null, "note", "")?.let { id -> expanded = expanded + cid; stack = listOf(Page.Tree, Page.Note(id)) }
+    }
+    LaunchedEffect(find) { if (find != seenFind) { seenFind = find; stack = listOf(Page.Search) } }
     LaunchedEffect(store) { runLiveSync(auth.conn, type = "notes") { store.refresh() } }
     val errText = error?.let { stringResource(errRes(it)) }
     LaunchedEffect(error) { errText?.let { snack.showSnackbar(it); store.clearError() } }
