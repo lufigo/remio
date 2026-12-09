@@ -55,3 +55,12 @@ Workflow `.github/workflows/release.yml` (D-051) má tři tagy. `vX.Y.Z` vydá s
 - **Offsety textu:** Yrs počítá výchozí offsety v bajtech, `YrsDoc` je nastavuje na UTF-16 jako Yjs a Kotlin (test s `č` a emoji).
 - **Známý problém, ne z poznámek:** po prvním startu na emulátoru bez Play služeb aplikace spadla v `Push.currentToken` (`FCM Registration failed`, `Push.kt:31`, výjimka z `Tasks.getResult` na hlavním vlákně). Na zařízení bez FCM (např. GrapheneOS) to může padat také, stojí za samostatnou opravu.
 - **Zatím chybí v kroku 1:** zapínání značek, awareness (přítomnost), ukládání stavu do Room (offline), obrázky a soubory, vložení webu.
+
+### Poznámky na Androidu: kroky 2 až 5 (D-064)
+- **Krok 2, strom:** `NotesApi` (REST pod `/api/v1/notes`), `NotesStore` (strom, koš, chyby, po každém zápisu znovu načte), `NoteTree`. Obrazovka Poznámky v Nastavení: kolekce, složky, poznámky, menu u řádku (nová, přejmenovat, přesunout, duplikovat, šablona, sdílet, exportovat, smazat s Vrátit), koš. Přesouvání je dialog „Přesunout do…“, ne tažení.
+- **Krok 3, čtení a psaní:** titulek (600 ms debounce), panel vlastností s typovanými editory (text, číslo, datum, zaškrtnutí, výběr, více voleb, URL, uživatel, poznámka), výchozí hodnoty u nové poznámky. Prázdná poznámka dostane jeden odstavec, jinak by se nedalo psát.
+- **Krok 4, soubory a lidé:** obrázky a přílohy (limit 25 MB), vložení odkazu na poznámku a zmínky, odkazy a zpětné odkazy, přítomnost (awareness, srdeční tep po 15 s).
+- **Krok 5, ostatní:** úkol z řádku, historie verzí, komentáře (nové jsou bez ukotvení), sdílení lidem, veřejné odkazy s heslem a platností (odkaz se ukáže jen jednou), hledání, export a import Markdownu, správa vlastností.
+- **Ověřeno na emulátoru proti skutečnému serveru v dockeru:** vznik kolekce a poznámky, psaní těla a titulku (server má text i titulek, hledání ho najde), nová vlastnost, komentář, ruční verze, sdílení uživateli, veřejný odkaz. Neověřeno: nahrání obrázku a souboru, import a export, tmavý režim, skládací rozložení, Backspace přes softwarovou klávesnici.
+- **Nalezené chyby:** server odmítá přístupový token s platností delší než asi 24 dní (přetečení časovače, WebSocket se hned zavře); klávesnice zakrývala pole komentáře (`imePadding`); u rychlého psaní se mohl použít blok o klávesu starší než dokument.
+- **Zatím chybí:** offline cache v Room a psaní bez spojení, zapínání značek, ukotvené komentáře (potřebují relativní pozice Yjs v mostu), vzdálené kurzory, barvy voleb, vložení webu (jen řádek s odkazem).
