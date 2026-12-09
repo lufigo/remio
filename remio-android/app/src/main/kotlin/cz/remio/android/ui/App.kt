@@ -122,7 +122,8 @@ private fun MainNav(vm: MainViewModel) {
     var drawer by rememberSaveable { mutableStateOf(false) }
     var newTask by rememberSaveable { mutableStateOf(false) }
     var newNote by rememberSaveable { mutableStateOf(0) }
-    var findNote by rememberSaveable { mutableStateOf(0) }
+    var notesGo by remember { mutableStateOf(0 to "") }
+    var notesPage by remember { mutableStateOf("tree") }
     val drawerOpen = drawer && (layout == Layout.MEDIUM || layout == Layout.EXPANDED)
     BackHandler(drawerOpen) { drawer = false }
     val overlayShown = layout != Layout.COMPACT && Nav.panes(stack).overlay?.let { kindOf(it) in setOf("trash", "share", "reminders", "tags", "notes") } == true
@@ -164,16 +165,16 @@ private fun MainNav(vm: MainViewModel) {
                     },
                 ) {
                     val inNotes = panes.overlay?.let(::kindOf) == "notes"
-                    // in notes "Lists" becomes "Collections" (the notes tree) and "Today" is left out
-                    val entries = if (inNotes) listOf(0, 2, 3) else listOf(0, 1, 2, 3)
-                    entries.forEach { i ->
-                        val collections = inNotes && i == 0
-                        NavigationRailItem(if (collections) true else if (drawerOpen) i == 0 else sel == i && !inNotes, {
-                            if (collections) { drawer = false; stack = "home|notes:" }
-                            else if (inNotes && i == 2) findNote++
-                            else if (i == 0 && layout != Layout.LARGE) drawer = !drawer
+                    if (inNotes) {
+                        // the tabs of the notes live here (one menu): collections, search, trash, properties, then the app settings
+                        val tabs = listOf(Triple("tree", ic.folder, R.string.notes_collections), Triple("search", ic.search, R.string.search), Triple("trash", ic.trash, R.string.trash), Triple("props", ic.tag, R.string.notes_prop_settings))
+                        for ((name, icon, label) in tabs) NavigationRailItem(notesPage == name, { drawer = false; notesGo = notesGo.first + 1 to name }, icon = { Ic(icon) }, label = { Text(stringResource(label), maxLines = 1) })
+                        NavigationRailItem(false, { drawer = false; stack = "home|settings" }, icon = { Ic(icons[3]) }, label = { Text(stringResource(labels[3])) })
+                    } else listOf(0, 1, 2, 3).forEach { i ->
+                        NavigationRailItem(if (drawerOpen) i == 0 else sel == i, {
+                            if (i == 0 && layout != Layout.LARGE) drawer = !drawer
                             else { drawer = false; stack = if (i == 0) "home" else if (i == 1) "home|smart:today" else "home|${TOP[i]}" }
-                        }, icon = { Ic(if (collections) ic.folder else icons[i]) }, label = { Text(stringResource(if (collections) R.string.notes_collections else labels[i])) })
+                        }, icon = { Ic(icons[i]) }, label = { Text(stringResource(labels[i])) })
                     }
                 }
             }
@@ -225,7 +226,7 @@ private fun MainNav(vm: MainViewModel) {
                         "search" -> SearchScreen(vm, onBack = { stack = "home" }, onOpen = { t -> stack = "home|smart:today|$t" }, onOpenNote = { go("notes:$it") })
                         "settings" -> SettingsScreen(vm, onOpen = ::go)
                         "trash" -> TrashScreen(vm, onBack = ::back)
-                        "notes" -> NotesScreen(vm, panes.overlay!!.substringAfter(":"), onBack = ::back, onOpenTask = { go("task:$it") }, newNote = newNote, find = findNote)
+                        "notes" -> NotesScreen(vm, panes.overlay!!.substringAfter(":"), onBack = ::back, onOpenTask = { go("task:$it") }, newNote = newNote, go = notesGo, bar = false, onPage = { notesPage = it })
                         "tags" -> TagsScreen(vm, onBack = ::back, notify = notify)
                         "share" -> ShareScreen(vm, panes.overlay!!.substringAfter(":"), onBack = ::back)
                         "reminders" -> RemindersScreen(vm, panes.overlay!!.substringAfter(":") == "onboarding") { ui.edit().putBoolean("onboarded", true).apply(); back() }

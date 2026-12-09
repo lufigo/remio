@@ -94,7 +94,7 @@ private fun rows(t: NoteTree, expanded: Set<String>): List<Row> = buildList {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NotesScreen(vm: MainViewModel, initial: String = "", onBack: () -> Unit, onOpenTask: (String) -> Unit = {}, newNote: Int = 0, find: Int = 0) {
+fun NotesScreen(vm: MainViewModel, initial: String = "", onBack: () -> Unit, onOpenTask: (String) -> Unit = {}, newNote: Int = 0, go: Pair<Int, String> = 0 to "", bar: Boolean = true, onPage: (String) -> Unit = {}) {
     val auth = vm.auth.collectAsState().value as? Auth.LoggedIn ?: return
     val store = remember(auth.conn) { NotesStore(NotesApi(auth.conn)) }
     val scope = rememberCoroutineScope()
@@ -112,14 +112,20 @@ fun NotesScreen(vm: MainViewModel, initial: String = "", onBack: () -> Unit, onO
     LaunchedEffect(store) { store.refresh() }
     // the rail's "new" and "search" buttons act on the notes while they are open
     var seenNew by remember { mutableStateOf(newNote) }
-    var seenFind by remember { mutableStateOf(find) }
+    var seenGo by remember { mutableStateOf(go.first) }
     LaunchedEffect(newNote) {
         if (newNote == seenNew) return@LaunchedEffect
         seenNew = newNote
         val cid = (tree ?: store.tree.value)?.collections?.firstOrNull { it.canEdit }?.id ?: return@LaunchedEffect
         store.create(cid, null, "note", "")?.let { id -> expanded = expanded + cid; stack = listOf(Page.Tree, Page.Note(id)) }
     }
-    LaunchedEffect(find) { if (find != seenFind) { seenFind = find; stack = listOf(Page.Search) } }
+    LaunchedEffect(go) {
+        if (go.first == seenGo) return@LaunchedEffect
+        seenGo = go.first
+        stack = listOf(when (go.second) { "search" -> Page.Search; "trash" -> Page.Trash; "props" -> Page.PropSettings; else -> Page.Tree })
+    }
+    val pageName = when (page) { Page.Search -> "search"; Page.Trash -> "trash"; Page.PropSettings -> "props"; Page.Tree -> "tree"; else -> "" }
+    LaunchedEffect(pageName) { onPage(pageName) }
     LaunchedEffect(store) { runLiveSync(auth.conn, type = "notes") { store.refresh() } }
     val errText = error?.let { stringResource(errRes(it)) }
     LaunchedEffect(error) { errText?.let { snack.showSnackbar(it); store.clearError() } }
@@ -173,7 +179,7 @@ fun NotesScreen(vm: MainViewModel, initial: String = "", onBack: () -> Unit, onO
         },
         bottomBar = {
             val tabs = listOf(Page.Tree to (ic.folder to R.string.notes_title), Page.Search to (ic.search to R.string.search), Page.Trash to (ic.trash to R.string.trash), Page.PropSettings to (ic.tag to R.string.notes_prop_settings))
-            if (stack.size == 1 && tabs.any { it.first == page }) androidx.compose.material3.NavigationBar {
+            if (bar && stack.size == 1 && tabs.any { it.first == page }) androidx.compose.material3.NavigationBar {
                 for ((p, v) in tabs) NavigationBarItem(page == p, { stack = listOf(p) }, icon = { Ic(v.first) }, label = { Text(stringResource(v.second), maxLines = 1) })
             }
         },
