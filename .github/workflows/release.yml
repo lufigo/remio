@@ -222,7 +222,7 @@ jobs:
           path: ${{ runner.temp }}/files
           pattern: files-*
           merge-multiple: true
-      - name: GitHub Release
+      - name: GitHub Release (a draft: the owner writes the notes and publishes it)
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
@@ -230,14 +230,14 @@ jobs:
           image="ghcr.io/${{ github.repository }}"
           case "$TAG" in
             server-v*)
-              gh release create "$TAG" --title "remio server ${TAG#server-v}" --verify-tag --generate-notes \
+              gh release create "$TAG" --draft --title "remio server ${TAG#server-v}" --verify-tag --generate-notes \
                 --notes "Server only: \`docker pull $image:${TAG#server-v}\`. The apps are unchanged." ;;
             android-v*)
               (cd "$RUNNER_TEMP/files" && sha256sum * > SHA256SUMS)
-              gh release create "$TAG" "$RUNNER_TEMP"/files/* --title "remio Android ${TAG#android-v}" --verify-tag --generate-notes \
+              gh release create "$TAG" --draft "$RUNNER_TEMP"/files/* --title "remio Android ${TAG#android-v}" --verify-tag --generate-notes \
                 --notes "Android only: the APK installs directly, the AAB is for Google Play. The server is unchanged." ;;
             *)
               (cd "$RUNNER_TEMP/files" && sha256sum * > SHA256SUMS)
-              gh release create "$TAG" "$RUNNER_TEMP"/files/* --title "remio ${TAG#v}" --verify-tag --generate-notes \
+              gh release create "$TAG" --draft "$RUNNER_TEMP"/files/* --title "remio ${TAG#v}" --verify-tag --generate-notes \
                 --notes "Server: \`docker pull $image:${TAG#v}\`. Android: the APK installs directly, the AAB is for Google Play." ;;
           esac

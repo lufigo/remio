@@ -16,7 +16,7 @@ Klient v `remio-android/` (D-047 až D-049): `core` (sync, síť, Room, logika s
 - Neověřeno na zařízení, jen sestavením, lintem a testy převodu.
 
 ## Vydání (čeká na souhlas majitele)
-Workflow `.github/workflows/release.yml` (D-051) má tři tagy. `vX.Y.Z` vydá server i Android (testy obou, jedno schválení v `release`, image serveru a podepsané APK a AAB, jeden GitHub Release). `android-vX.Y.Z` vydá jen aplikaci (Release s APK a AAB, bez image), `server-vX.Y.Z` jen server (image a Release bez souborů). Použij `v…`, když se mění sdílené API nebo obojí, jinak tag té části, která se změnila. Release obsahuje `remio-X.Y.Z.apk`, `remio-X.Y.Z.aab` a `SHA256SUMS`. AAB se do Google Play nahrává ručně v Play Console (D-049).
+Workflow `.github/workflows/release.yml` (D-051) má tři tagy. `vX.Y.Z` vydá server i Android (testy obou, jedno schválení v `release`, image serveru a podepsané APK a AAB, jeden GitHub Release). Release vznikne jako **koncept** (`--draft`): majitel v něm napíše poznámky a klikne na Publish, soubory zůstanou přiložené. `android-vX.Y.Z` vydá jen aplikaci (Release s APK a AAB, bez image), `server-vX.Y.Z` jen server (image a Release bez souborů). Použij `v…`, když se mění sdílené API nebo obojí, jinak tag té části, která se změnila. Release (koncept, publikuje majitel) obsahuje `remio-X.Y.Z.apk`, `remio-X.Y.Z.aab` a `SHA256SUMS`. AAB se do Google Play nahrává ručně v Play Console (D-049).
 
 - **Tag nikdy nevytvářej bez výslovného souhlasu majitele.**
 - `versionName` je z tagu, `versionCode` je `X*10000 + Y*100 + Z`, takže roste s verzí.
