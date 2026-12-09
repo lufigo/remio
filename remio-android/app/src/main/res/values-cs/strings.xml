@@ -308,4 +308,14 @@
     <string name="notes_prop_empty">Prázdné</string>
     <string name="notes_prop_dup">Vlastnost s tímto názvem už existuje</string>
     <string name="notes_info">Vytvořeno %1$s · změněno %2$s · %3$d slov</string>
+    <string name="notes_insert_image">Obrázek</string>
+    <string name="notes_insert_file">Soubor</string>
+    <string name="notes_insert_link">Odkaz na poznámku</string>
+    <string name="notes_insert_mention">Zmínka</string>
+    <string name="notes_search">Hledat</string>
+    <string name="notes_links">Odkazy</string>
+    <string name="notes_backlinks">Odkazuje sem</string>
+    <string name="notes_err_toolarge">Soubor je příliš velký (nejvýš 25 MB)</string>
+    <string name="notes_err_storage">Na serveru došlo místo</string>
+    <string name="notes_editing">Také tu: %1$s</string>
 </resources>

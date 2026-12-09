@@ -1,62 +1,195 @@
 package cz.remio.android.ui
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.ui.graphics.SolidColor
-import kotlinx.coroutines.delay
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
-import cz.remio.core.notes.NoteProps
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cz.remio.android.R
 import cz.remio.android.auth.Auth
 import cz.remio.core.notes.NoteOps
+import cz.remio.core.notes.NoteProps
 import cz.remio.core.notes.NoteSocket
+import cz.remio.core.notes.NotesException
 import cz.remio.core.notes.NotesStore
+import cz.remio.core.notes.Peer
+import cz.remio.core.notes.Person
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonPrimitive
 import uniffi.yrs_bridge.YrsDoc
 
-/** One open note: connection status and the live editor. Viewers (and a denied connection) get it read-only. */
+private const val MAX_UPLOAD = 25L * 1024 * 1024
+
+/** One open note: status and people, title, properties, the live editor, a toolbar to insert things and the links of the note. Viewers (and a denied connection) get it read-only. */
 @Composable
-fun NoteView(auth: Auth.LoggedIn, store: NotesStore, noteId: String) {
+fun NoteView(auth: Auth.LoggedIn, store: NotesStore, noteId: String, openNote: (String) -> Unit) {
     val tree by store.tree.collectAsState()
     val role = tree?.roleOf(noteId) ?: "viewer"
     val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
     val doc = remember(noteId) { YrsDoc() }
-    val socket = remember(noteId) { NoteSocket(auth.conn, noteId, doc, scope) }
+    val me = remember(auth.userId) { Peer(auth.name, peerColor(auth.userId)) }
+    val socket = remember(noteId) { NoteSocket(auth.conn, noteId, doc, scope, me) }
     DisposableEffect(noteId) { onDispose { socket.close() } }
     val s = socket.session
     val version by s.version.collectAsState()
     val synced by s.synced.collectAsState()
     val saving by s.saving.collectAsState()
     val denied by s.denied.collectAsState()
+    val peers by s.peers.collectAsState()
     val editable = denied == null && role != "viewer"
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        TitleField(tree?.node(noteId)?.title ?: tree?.shared(noteId)?.title ?: "", editable && tree?.node(noteId) != null) { t -> tree?.node(noteId)?.let { n -> scope.launch { store.rename(n, t) } } }
-        if (synced) PropsPanel(auth, store, noteId, remember(doc) { NoteProps(doc) }, version, editable)
-        Text(
-            denied?.let { stringResource(R.string.notes_denied) } ?: stringResource(when { !synced -> R.string.notes_offline; saving -> R.string.notes_saving; else -> R.string.notes_synced }),
-            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp),
-        )
-        if (synced) NoteEditor(remember(doc) { NoteOps(doc) }, version, editable = editable)
+    val ops = remember(doc) { NoteOps(doc) }
+    val handle = remember(doc) { EditorHandle(ops) }
+    val collectionId = tree?.node(noteId)?.collectionId
+    var people by remember(collectionId) { mutableStateOf<List<Person>>(emptyList()) }
+    LaunchedEffect(collectionId) { if (collectionId != null) people = runCatching { store.api.people(true, collectionId) }.getOrDefault(emptyList()) }
+    var error by remember { mutableStateOf<Int?>(null) }
+    var picking by remember { mutableStateOf<String?>(null) }
+
+    fun upload(uri: Uri, image: Boolean) = scope.launch {
+        val (name, size) = ctx.contentResolver.query(uri, null, null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(c.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) to c.getLong(c.getColumnIndexOrThrow(OpenableColumns.SIZE)) else null
+        } ?: ("file" to 0L)
+        if (size > MAX_UPLOAD) { error = R.string.notes_err_toolarge; return@launch }
+        val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull() } ?: return@launch
+        if (bytes.size > MAX_UPLOAD) { error = R.string.notes_err_toolarge; return@launch }
+        try {
+            val f = store.api.uploadFile(noteId, name, bytes)
+            if (f.kind == "image") handle.insertBlock("image", mapOf("src" to JsonPrimitive("/api/v1/notes/files/${f.id}"), "alt" to JsonPrimitive(f.name)))
+            else handle.insertBlock("attachment", mapOf("id" to JsonPrimitive(f.id), "name" to JsonPrimitive(f.name), "size" to JsonPrimitive(f.size)))
+        } catch (e: NotesException) { error = if (e.status == 507) R.string.notes_err_storage else if (e.status == 413) R.string.notes_err_toolarge else R.string.notes_err_generic }
+        catch (_: java.io.IOException) { error = R.string.notes_err_network }
     }
+    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let { u -> upload(u, true) } }
+    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let { u -> upload(u, false) } }
+
+    CompositionLocalProvider(LocalNotesApi provides store.api) {
+        Column(Modifier.fillMaxSize()) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
+                Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        denied?.let { stringResource(R.string.notes_denied) } ?: stringResource(when { !synced -> R.string.notes_offline; saving -> R.string.notes_saving; else -> R.string.notes_synced }),
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
+                    )
+                    peers.forEach { Avatar(it) }
+                }
+                TitleField(tree?.node(noteId)?.title ?: tree?.shared(noteId)?.title ?: "", editable && tree?.node(noteId) != null) { t -> tree?.node(noteId)?.let { n -> scope.launch { store.rename(n, t) } } }
+                if (synced) {
+                    PropsPanel(auth, store, noteId, remember(doc) { NoteProps(doc) }, version, editable)
+                    NoteEditor(ops, version, editable, handle)
+                    LinksList(store, ops, version, noteId, openNote)
+                }
+            }
+            if (editable && synced) {
+                HorizontalDivider()
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                    IconButton({ pickImage.launch("image/*") }) { Ic(R.drawable.ic_photo, description = stringResource(R.string.notes_insert_image)) }
+                    IconButton({ pickFile.launch("*/*") }) { Ic(ic.clip, description = stringResource(R.string.notes_insert_file)) }
+                    IconButton({ picking = "note" }) { Ic(ic.link, description = stringResource(R.string.notes_insert_link)) }
+                    IconButton({ picking = "person" }) { Ic(R.drawable.ic_at, description = stringResource(R.string.notes_insert_mention)) }
+                }
+            }
+        }
+        when (picking) {
+            "note" -> Picker(stringResource(R.string.notes_insert_link), tree?.data?.nodes.orEmpty().filter { it.isNote && it.id != noteId }.map { it.id to it.title }, { picking = null }) { id, title ->
+                handle.insertAtom("noteLink", mapOf("noteId" to JsonPrimitive(id), "title" to JsonPrimitive(title)))
+            }
+            "person" -> Picker(stringResource(R.string.notes_insert_mention), people.map { it.userId to it.displayName }, { picking = null }) { id, name ->
+                handle.insertAtom("mention", mapOf("userId" to JsonPrimitive(id), "name" to JsonPrimitive(name)))
+            }
+        }
+        error?.let { e -> AlertDialog({ error = null }, confirmButton = { TextButton({ error = null }) { Text(stringResource(R.string.ok)) } }, text = { Text(stringResource(e)) }) }
+    }
+}
+
+/** Colour of a person's cursor and avatar, the same for the same user on every device. */
+private fun peerColor(userId: String): String {
+    val palette = listOf("#0071e3", "#34c759", "#ff9500", "#af52de", "#ff2d55", "#0f8b8d")
+    return palette[Math.floorMod(userId.hashCode(), palette.size)]
+}
+
+@Composable
+private fun Avatar(p: Peer) {
+    val bg = runCatching { Color(android.graphics.Color.parseColor(p.color)) }.getOrDefault(MaterialTheme.colorScheme.primary)
+    Box(Modifier.size(24.dp).background(bg, CircleShape), Alignment.Center) { Text(p.name.take(1).uppercase(), color = Color.White, style = MaterialTheme.typography.labelSmall) }
+}
+
+/** Search a list by name and pick one (a note to link, a person to mention). */
+@Composable
+private fun Picker(title: String, items: List<Pair<String, String>>, onDismiss: () -> Unit, onPick: (String, String) -> Unit) {
+    var q by remember { mutableStateOf("") }
+    val shown = items.filter { it.second.contains(q, ignoreCase = true) }
+    val untitled = stringResource(R.string.notes_untitled)
+    AlertDialog(
+        onDismissRequest = onDismiss, title = { Text(title) },
+        text = {
+            Column {
+                OutlinedTextField(q, { q = it }, singleLine = true, label = { Text(stringResource(R.string.notes_search)) }, modifier = Modifier.fillMaxWidth())
+                LazyColumn { items(shown, key = { it.first }) { (id, name) -> Text(name.ifEmpty { untitled }, Modifier.fillMaxWidth().clickable { onDismiss(); onPick(id, name) }.padding(vertical = 12.dp)) } }
+            }
+        },
+        confirmButton = {}, dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** Notes this one links to (from its text) and notes that link here (from the server). */
+@Composable
+private fun LinksList(store: NotesStore, ops: NoteOps, version: Long, noteId: String, openNote: (String) -> Unit) {
+    val tree by store.tree.collectAsState()
+    var back by remember(noteId) { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    LaunchedEffect(noteId, version / 20) { back = runCatching { store.api.info(noteId).backlinks.map { it.id to it.title } }.getOrDefault(back) }
+    val out = remember(version) { ops.noteLinks(ops.tree()).distinctBy { it.first } }
+    if (out.isEmpty() && back.isEmpty()) return
+    Column(Modifier.padding(top = 16.dp)) {
+        if (out.isNotEmpty()) Section(R.string.notes_links, out.map { (id, t) -> id to (tree?.node(id)?.title ?: t) }, openNote)
+        if (back.isNotEmpty()) Section(R.string.notes_backlinks, back, openNote)
+    }
+}
+
+@Composable
+private fun Section(title: Int, list: List<Pair<String, String>>, open: (String) -> Unit) {
+    Text(stringResource(title), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    list.forEach { (id, t) -> Text(t.ifEmpty { stringResource(R.string.notes_untitled) }, Modifier.fillMaxWidth().clickable { open(id) }.padding(vertical = 10.dp), style = MaterialTheme.typography.bodyLarge) }
 }
 
 /** The title: saved shortly after typing stops (the tree reload does not fight the typing). */

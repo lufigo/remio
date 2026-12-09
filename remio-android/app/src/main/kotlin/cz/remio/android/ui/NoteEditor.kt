@@ -50,6 +50,7 @@ import cz.remio.core.notes.INLINE_ATOMS
 import cz.remio.core.notes.Inline
 import cz.remio.core.notes.NoteOps
 import cz.remio.core.notes.XEl
+import cz.remio.core.notes.TEXT_BLOCKS
 import cz.remio.core.notes.XNode
 import cz.remio.core.notes.XText
 import cz.remio.core.notes.at
@@ -60,17 +61,45 @@ import cz.remio.core.notes.inlineOf
 /** Where the caret goes after a structural edit (Enter, Backspace): the block's path and the offset in its text. */
 private data class CaretTarget(val path: List<Int>, val offset: Int)
 
-private class Ctx(val ops: NoteOps, val tree: List<XNode>, val editable: Boolean, val focus: CaretTarget?, val setFocus: (CaretTarget?) -> Unit)
+private class Ctx(val ops: NoteOps, val tree: List<XNode>, val editable: Boolean, val focus: CaretTarget?, val handle: EditorHandle?, val setFocus: (CaretTarget?) -> Unit)
+
+/** What the toolbar of a note needs from its editor: where the caret is last seen and how to put things there. */
+class EditorHandle(private val ops: NoteOps) {
+    private var caret: Pair<List<Int>, Int>? = null
+    internal fun seen(path: List<Int>, offset: Int) { caret = path to offset }
+
+    /** A note link, mention or the like at the caret; without a caret it goes to the end of the last text block. */
+    fun insertAtom(tag: String, attrs: Map<String, kotlinx.serialization.json.JsonElement>) {
+        val t = ops.tree()
+        val (path, offset) = caret?.takeIf { (p, _) -> (t.at(p) as? XEl)?.tag in TEXT_BLOCKS }
+            ?: lastTextBlock(t, emptyList())?.let { it to inlineOf(t.at(it) as XEl).text.length } ?: return
+        ops.insertAtom(inlineOf(t.at(path) as XEl), offset, tag, attrs)
+    }
+
+    /** An image or attachment after the block the caret is in (at the end when it was never in one). */
+    fun insertBlock(tag: String, attrs: Map<String, kotlinx.serialization.json.JsonElement>) {
+        ops.insertBlockAfter(caret?.first ?: listOf(ops.tree().size - 1), tag, attrs)
+    }
+
+    private fun lastTextBlock(nodes: List<XNode>, at: List<Int>): List<Int>? {
+        for (i in nodes.indices.reversed()) {
+            val e = nodes[i] as? XEl ?: continue
+            if (e.tag in TEXT_BLOCKS) return at + i
+            lastTextBlock(e.children, at + i)?.let { return it }
+        }
+        return null
+    }
+}
 
 /**
  * Compose editor of a note document (D-064): every block of the web schema is drawn, text blocks are edited in place. The
  * document changes through [NoteOps] only and `version` (every change of the document) makes the editor draw again.
  */
 @Composable
-fun NoteEditor(ops: NoteOps, version: Long, editable: Boolean, modifier: Modifier = Modifier) {
+fun NoteEditor(ops: NoteOps, version: Long, editable: Boolean, handle: EditorHandle? = null, modifier: Modifier = Modifier) {
     val tree = remember(version) { ops.tree() }
     var focus by remember { mutableStateOf<CaretTarget?>(null) }
-    val ctx = Ctx(ops, tree, editable, focus) { focus = it }
+    val ctx = Ctx(ops, tree, editable, focus, handle) { focus = it }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) { Blocks(tree, ctx) }
 }
 
@@ -128,10 +157,9 @@ private fun Block(e: XEl, ctx: Ctx) {
         "details" -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Blocks(e.children, ctx) }
         "detailsSummary" -> TextBlock(e, MaterialTheme.typography.titleMedium, ctx)
         "detailsContent" -> Column(Modifier.padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { Blocks(e.children, ctx) }
-        // files, images and embeds arrive in step 4; until then they are shown by name and kept untouched in the document
-        "image" -> Chip(e.str("alt")?.takeIf { it.isNotBlank() } ?: e.str("src").orEmpty())
-        "attachment" -> Chip(e.str("name").orEmpty())
-        "embed" -> Chip(e.str("url").orEmpty())
+        "image" -> NoteImage(e.str("src").orEmpty(), e.str("alt").orEmpty())
+        "attachment" -> AttachmentRow(e.str("id").orEmpty(), e.str("name").orEmpty(), e.str("size")?.toLongOrNull() ?: 0)
+        "embed" -> LinkRow(e.str("url").orEmpty()) // shown as a link: a frame would load another site inside the app
         else -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Blocks(e.children, ctx) } // unknown block: its content stays visible
     }
 }
@@ -197,6 +225,7 @@ private fun TextBlock(block: XEl, style: TextStyle, ctx: Ctx, modifier: Modifier
     BasicTextField(
         value = value,
         onValueChange = { new ->
+            ctx.handle?.seen(block.path, new.selection.start)
             if (new.text == value.text) { value = new; return@BasicTextField }
             val edit = diffText(value.text, new.text)
             val enter = !raw && edit.removed == 0 && edit.inserted == "\n"

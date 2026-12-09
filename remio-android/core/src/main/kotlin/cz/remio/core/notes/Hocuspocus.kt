@@ -1,5 +1,8 @@
 package cz.remio.core.notes
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -49,12 +52,24 @@ internal class Reader(private val b: ByteArray) {
     fun string(): String = String(bytes(), Charsets.UTF_8)
 }
 
+/** Someone with a note open: their display name and the cursor colour they announce. */
+data class Peer(val name: String, val color: String = "")
+
 /**
  * One note document over the Hocuspocus protocol (server/src/modules/notes/ws.ts). Transport-free: bytes in through
  * [receive], bytes out through [send]. Frame: varString document name, varUint message type, payload.
- * Awareness (presence) is read and ignored for now (step 4).
+ * Awareness (presence): who else has the note open, from their `user` state; [me] is announced the same way.
  */
-class HocuspocusSession(private val name: String, val doc: YrsDoc, private val send: (ByteArray) -> Unit) {
+class HocuspocusSession(
+    private val name: String, val doc: YrsDoc, private val me: Peer? = null, private val now: () -> Long = System::currentTimeMillis, private val send: (ByteArray) -> Unit,
+) {
+    private val clientId = (1..Int.MAX_VALUE).random()
+    private var clock = 0
+    private val seen = HashMap<Int, Pair<Peer, Long>>()
+    private val _peers = MutableStateFlow<List<Peer>>(emptyList())
+    /** Other people who have the note open right now (one entry per name). */
+    val peers: StateFlow<List<Peer>> = _peers.asStateFlow()
+
     private val lock = Any()
     private var remote = false
     private var open = false
@@ -94,16 +109,42 @@ class HocuspocusSession(private val name: String, val doc: YrsDoc, private val s
         publish()
         send(frame(MSG_AUTH).uint(AUTH_TOKEN).string("").toBytes())
         send(frame(MSG_SYNC).uint(SYNC_STEP1).bytes(doc.encodeStateVector()).toBytes())
+        announce()
+    }
+
+    private fun awareness(state: String) = frame(MSG_AWARENESS).bytes(Writer().uint(1).uint(clientId).uint(++clock).string(state).toBytes()).toBytes()
+    private fun announce() { if (me != null && open) send(awareness("""{"user":{"name":${JsonPrimitive(me.name)},"color":${JsonPrimitive(me.color)}}}""")) }
+
+    /** Called every ~15 s while connected: repeats our state (peers drop it after 30 s of silence) and forgets peers that went quiet. */
+    fun heartbeat() = synchronized(lock) {
+        announce()
+        if (seen.values.removeAll { now() - it.second > AWARENESS_TIMEOUT_MS }) publishPeers()
+    }
+    private fun publishPeers() { _peers.value = seen.values.map { it.first }.distinctBy { it.name }.sortedBy { it.name } }
+    private fun readAwareness(payload: ByteArray) {
+        val r = Reader(payload)
+        repeat(r.uint()) {
+            val id = r.uint(); r.uint(); val state = r.string()
+            val user = runCatching { (Json.parseToJsonElement(state) as? JsonObject)?.get("user") as? JsonObject }.getOrNull()
+            val name = (user?.get("name") as? JsonPrimitive)?.content
+            if (id == clientId) return@repeat
+            if (name == null) seen.remove(id) else seen[id] = Peer(name, (user["color"] as? JsonPrimitive)?.content ?: "") to now()
+        }
+        publishPeers()
     }
 
     fun onClosed() = synchronized(lock) {
         open = false
+        seen.clear(); publishPeers()
         _synced.value = false
         unsynced.value = 0
         publish()
     }
 
-    fun close() { subscription.cancel(); onClosed() }
+    fun close() {
+        if (open && me != null) send(awareness("null")) // leaves the others' list at once
+        subscription.cancel(); onClosed()
+    }
 
     fun receive(msg: ByteArray) = synchronized(lock) {
         if (msg.size == 1 && msg[0].toInt() == MSG_PING) { send(byteArrayOf(MSG_PONG.toByte())); return }
@@ -121,7 +162,8 @@ class HocuspocusSession(private val name: String, val doc: YrsDoc, private val s
             }
             MSG_SYNC_STATUS -> { if (r.int() == 1) unsynced.update { maxOf(0, it - 1) }; publish() }
             MSG_CLOSE -> _denied.value = r.string()
-            // MSG_AWARENESS, MSG_QUERY_AWARENESS and stateless messages: nothing to do yet
+            MSG_AWARENESS -> readAwareness(r.bytes())
+            MSG_QUERY_AWARENESS -> announce()
         }
     }
 
@@ -131,7 +173,7 @@ class HocuspocusSession(private val name: String, val doc: YrsDoc, private val s
     }
 
     private companion object {
-        const val MSG_SYNC = 0; const val MSG_AUTH = 2; const val MSG_SYNC_STATUS = 8; const val MSG_CLOSE = 7
+        const val MSG_SYNC = 0; const val MSG_AWARENESS = 1; const val MSG_QUERY_AWARENESS = 3; const val AWARENESS_TIMEOUT_MS = 30_000L; const val MSG_AUTH = 2; const val MSG_SYNC_STATUS = 8; const val MSG_CLOSE = 7
         const val MSG_PING = 9; const val MSG_PONG = 10
         const val SYNC_STEP1 = 0; const val SYNC_STEP2 = 1; const val SYNC_UPDATE = 2
         const val AUTH_TOKEN = 0; const val AUTH_DENIED = 1

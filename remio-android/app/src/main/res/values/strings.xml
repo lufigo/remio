@@ -308,4 +308,14 @@
     <string name="notes_prop_empty">Empty</string>
     <string name="notes_prop_dup">A property with this name already exists</string>
     <string name="notes_info">Created %1$s · changed %2$s · %3$d words</string>
+    <string name="notes_insert_image">Image</string>
+    <string name="notes_insert_file">File</string>
+    <string name="notes_insert_link">Link to a note</string>
+    <string name="notes_insert_mention">Mention</string>
+    <string name="notes_search">Search</string>
+    <string name="notes_links">Links</string>
+    <string name="notes_backlinks">Linked from</string>
+    <string name="notes_err_toolarge">The file is too large (25 MB at most)</string>
+    <string name="notes_err_storage">The server is out of storage</string>
+    <string name="notes_editing">Also here: %1$s</string>
 </resources>

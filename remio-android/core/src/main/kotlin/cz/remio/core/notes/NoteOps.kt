@@ -107,6 +107,29 @@ class NoteOps(private val doc: YrsDoc) {
         return prevPath to prevInline.text.length
     }
 
+    /** Puts an inline atom (note link, mention, task reference, emoji) at `offset`; false when that is inside another atom. The text after it moves behind the atom with its marks. */
+    fun insertAtom(inline: Inline, offset: Int, tag: String, attrs: Map<String, JsonElement>): Boolean {
+        if (inline.parts.any { it.atom && offset > it.start && offset < it.end }) return false
+        val tail = copyTail(inline, offset)
+        removeTail(inline, offset)
+        val path = inline.block.path
+        append(path, (tree().at(path) as XEl).children.size, listOf(Item.A(tag, attrs)) + tail)
+        return true
+    }
+
+    /** Inserts a block (image, attachment) after the top-level block that contains `path`; returns its path. */
+    fun insertBlockAfter(path: List<Int>, tag: String, attrs: Map<String, JsonElement>): List<Int> {
+        val at = path.first() + 1
+        doc.insertElement(FRAG, emptyList(), at.toUInt(), tag, attrs.kv())
+        return listOf(at)
+    }
+
+    /** The links to other notes in the document, in reading order (for the list under the editor). */
+    fun noteLinks(tree: List<XNode>): List<Pair<String, String>> = buildList {
+        fun walk(n: XNode) { if (n is XEl) { if (n.tag == "noteLink") add((n.str("noteId") ?: "") to (n.str("title") ?: "")); n.children.forEach(::walk) } }
+        tree.forEach(::walk)
+    }
+
     private fun copyTail(inline: Inline, from: Int): List<Item> = buildList {
         for (p in inline.parts) {
             if (p.end <= from && !(p.start == p.end && p.start >= from)) continue

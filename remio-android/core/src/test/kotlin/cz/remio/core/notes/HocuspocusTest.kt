@@ -76,6 +76,30 @@ class HocuspocusTest {
         assertFalse(session.saving.value)
     }
 
+    private fun awarenessFrame(id: Int, state: String) = Writer().string(NOTE).uint(1).bytes(Writer().uint(1).uint(id).uint(1).string(state).toBytes()).toBytes()
+
+    @Test fun presenceComesAndGoesAndWeAnnounceOurselves() {
+        var t = 0L
+        val sent = mutableListOf<ByteArray>()
+        val session = HocuspocusSession(NOTE, YrsDoc(), Peer("Me", "#fff"), { t }) { sent += it }
+        session.onOpen()
+        assertTrue(sent.any { String(it).contains("\"name\":\"Me\"") }) // announced after the handshake
+        session.receive(awarenessFrame(7, """{"user":{"name":"Jana","color":"#f00"}}"""))
+        session.receive(awarenessFrame(8, """{"user":{"name":"Jana","color":"#f00"}}""")) // a second window of the same person
+        session.receive(awarenessFrame(9, """{"cursor":null}""")) // no user: not a person to show
+        assertEquals(listOf(Peer("Jana", "#f00")), session.peers.value)
+        sent.clear()
+        session.receive(Writer().string(NOTE).uint(3).toBytes()) // query awareness: answer with ours
+        assertEquals(1, sent.size)
+        t = 31_000; session.heartbeat() // quiet for 30 s: gone
+        assertTrue(session.peers.value.isEmpty())
+        session.receive(awarenessFrame(7, """{"user":{"name":"Jana"}}"""))
+        session.receive(awarenessFrame(7, "null"))
+        assertTrue(session.peers.value.isEmpty())
+        sent.clear(); session.close()
+        assertTrue(String(sent.single()).endsWith("null")) // leaving
+    }
+
     @Test fun remoteUpdatesAreNotEchoedBack() {
         val server = FakeHocuspocus()
         val doc = YrsDoc()

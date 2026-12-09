@@ -89,7 +89,10 @@ fun NotesScreen(vm: MainViewModel, onBack: () -> Unit) {
     val store = remember(auth.conn) { NotesStore(NotesApi(auth.conn)) }
     val scope = rememberCoroutineScope()
     val snack = remember { SnackbarHostState() }
-    var page by remember { mutableStateOf<Page>(Page.Tree) }
+    var stack by remember { mutableStateOf(listOf<Page>(Page.Tree)) }
+    val page = stack.last()
+    fun push(p: Page) { stack = stack + p }
+    fun pop() { stack = stack.dropLast(1).ifEmpty { listOf(Page.Tree) } }
     var expanded by rememberSaveable { mutableStateOf(emptySet<String>().toList()) }
     val open = expanded.toSet()
     val tree by store.tree.collectAsState()
@@ -99,7 +102,7 @@ fun NotesScreen(vm: MainViewModel, onBack: () -> Unit) {
     LaunchedEffect(store) { runLiveSync(auth.conn, type = "notes") { store.refresh() } }
     val errText = error?.let { stringResource(errRes(it)) }
     LaunchedEffect(error) { errText?.let { snack.showSnackbar(it); store.clearError() } }
-    BackHandler(page != Page.Tree) { page = Page.Tree }
+    BackHandler(stack.size > 1) { pop() }
 
     fun toggle(id: String) { expanded = if (id in open) expanded - id else expanded + id }
     val undoLabel = stringResource(R.string.undo)
@@ -118,9 +121,9 @@ fun NotesScreen(vm: MainViewModel, onBack: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = { Text(title.ifEmpty { stringResource(R.string.notes_untitled) }, maxLines = 1) },
-                navigationIcon = { IconButton({ if (page == Page.Tree) onBack() else page = Page.Tree }) { Ic(ic.back, description = stringResource(R.string.back)) } },
+                navigationIcon = { IconButton({ if (stack.size == 1) onBack() else pop() }) { Ic(ic.back, description = stringResource(R.string.back)) } },
                 actions = {
-                    if (page == Page.Tree) IconButton({ page = Page.Trash }) { Ic(ic.trash, description = stringResource(R.string.trash)) }
+                    if (page == Page.Tree) IconButton({ push(Page.Trash) }) { Ic(ic.trash, description = stringResource(R.string.trash)) }
                 },
             )
         },
@@ -129,9 +132,9 @@ fun NotesScreen(vm: MainViewModel, onBack: () -> Unit) {
         val t = tree
         Box(Modifier.padding(pad).fillMaxSize()) {
             when (val p = page) {
-                Page.Tree -> if (t != null) TreePage(t, store, open, ::toggle, { page = Page.Note(it) }, ::trashed) { id -> expanded = expanded + id }
+                Page.Tree -> if (t != null) TreePage(t, store, open, ::toggle, { push(Page.Note(it)) }, ::trashed) { id -> expanded = expanded + id }
                 Page.Trash -> TrashPage(store)
-                is Page.Note -> NoteView(auth, store, p.id)
+                is Page.Note -> NoteView(auth, store, p.id) { push(Page.Note(it)) }
             }
         }
     }

@@ -27,6 +27,30 @@ class NoteOpsTest {
         when (n) { is XText -> n.text; is XEl -> if (n.tag in TEXT_BLOCKS) inlineOf(n).text else "${n.tag}[" + texts(n.children).joinToString("|") + "]" }
     }
 
+    @Test fun atomSplitsTheTextAndKeepsTheMarksAfterIt() {
+        val (_, ops) = fresh()
+        val (_, inl) = block(ops, listOf(1))
+        val attrs = mapOf("userId" to kotlinx.serialization.json.JsonPrimitive("u1"), "name" to kotlinx.serialization.json.JsonPrimitive("Jana"))
+        assertTrue(ops.insertAtom(inl, "Hello bo".length, "mention", attrs))
+        val (t, after) = block(ops, listOf(1))
+        assertEquals("Hello bo@Janald and link", after.text.replace("\u2060", ""))
+        val runs = (t.at(listOf(1)) as XEl).children.filterIsInstance<XText>().flatMap { it.runs }
+        assertEquals("bo", runs.first { it.text.startsWith("bo") }.text); assertEquals("ld", runs.first { it.text.startsWith("ld") }.text)
+        assertTrue("bold" in runs.first { it.text == "ld" }.marks) // the tail kept its bold
+        assertEquals(1, (t.at(listOf(1)) as XEl).children.count { it is XEl && it.tag == "mention" })
+        // inside the new atom nothing can be put
+        val (_, inl2) = block(ops, listOf(1))
+        assertFalse(ops.insertAtom(inl2, "Hello bo".length + 2, "mention", attrs))
+    }
+
+    @Test fun blocksGoAfterTheTopLevelBlockAndLinksAreListed() {
+        val (_, ops) = fresh()
+        assertEquals(listOf(3), ops.insertBlockAfter(listOf(2, 0, 0), "image", mapOf("src" to kotlinx.serialization.json.JsonPrimitive("/api/v1/notes/files/f"))))
+        assertEquals("taskList[taskItem[Buy milk]]", texts(ops.tree())[2])
+        assertEquals("image[]", texts(ops.tree())[3])
+        assertEquals(listOf("01890000-0000-7000-8000-000000000001" to "Other"), ops.noteLinks(ops.tree()))
+    }
+
     @Test fun parsesTheWebSchema() {
         val (_, ops) = fresh()
         val t = ops.tree()

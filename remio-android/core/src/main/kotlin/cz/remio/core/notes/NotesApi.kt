@@ -97,7 +97,7 @@ class NotesApi(private val conn: Connection) {
     // --- files, export, import ---
     suspend fun uploadFile(nodeId: String, name: String, bytes: ByteArray): NoteFile =
         RemioJson.decodeFromString(String(raw("POST", "nodes/$nodeId/files?name=${java.net.URLEncoder.encode(name, "UTF-8")}", bytes.toRequestBody("application/octet-stream".toMediaType()))))
-    fun fileUrl(id: String, download: Boolean = false) = "${base}files/$id${if (download) "?download" else ""}"
+    suspend fun fileBytes(id: String): ByteArray = raw("GET", "files/$id")
     suspend fun exportNode(nodeId: String): ByteArray = raw("GET", "nodes/$nodeId/markdown")
     suspend fun exportCollection(collectionId: String): ByteArray = raw("GET", "collections/$collectionId/markdown")
     suspend fun import(collectionId: String, parentId: String?, name: String, bytes: ByteArray) =
