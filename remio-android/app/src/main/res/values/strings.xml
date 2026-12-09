@@ -377,4 +377,6 @@
     <string name="search_notes_group">Notes</string>
     <string name="search_notes_empty">No notes found</string>
     <string name="notes_collections">Collections</string>
+    <string name="notes_my_collections">My collections</string>
+    <string name="notes_shared_empty">Nothing shared with you yet</string>
 </resources>

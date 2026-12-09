@@ -78,9 +78,10 @@ private sealed interface Row {
     data class Node(val n: NNode, val depth: Int, val open: Boolean) : Row { override val key = n.id }
     data class Shared(val s: SharedNote) : Row { override val key = "s${s.id}" }
     data object SharedHeader : Row { override val key = "sh" }
+    data object SharedEmpty : Row { override val key = "se" }
 }
 
-private fun rows(t: NoteTree, expanded: Set<String>): List<Row> = buildList {
+private fun rows(t: NoteTree, expanded: Set<String>, alwaysShared: Boolean): List<Row> = buildList {
     fun walk(cid: String, parent: String?, depth: Int) {
         for (n in t.kids(cid, parent)) {
             val open = n.kind == "folder" && n.id in expanded
@@ -89,12 +90,12 @@ private fun rows(t: NoteTree, expanded: Set<String>): List<Row> = buildList {
         }
     }
     for (c in t.collections) { add(Row.Coll(c)); if (c.id in expanded) walk(c.id, null, 0) }
-    if (t.data.shared.isNotEmpty()) { add(Row.SharedHeader); t.data.shared.forEach { add(Row.Shared(it)) } }
+    if (t.data.shared.isNotEmpty() || alwaysShared) { add(Row.SharedHeader); if (t.data.shared.isEmpty()) add(Row.SharedEmpty); t.data.shared.forEach { add(Row.Shared(it)) } }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NotesScreen(vm: MainViewModel, initial: String = "", onBack: () -> Unit, onOpenTask: (String) -> Unit = {}, newNote: Int = 0, go: Pair<Int, String> = 0 to "", bar: Boolean = true, onPage: (String) -> Unit = {}) {
+fun NotesScreen(vm: MainViewModel, initial: String = "", onBack: () -> Unit, onOpenTask: (String) -> Unit = {}, newNote: Int = 0, go: Pair<Int, String> = 0 to "", bar: Boolean = true, onPage: (String) -> Unit = {}, onSettings: () -> Unit = {}) {
     val auth = vm.auth.collectAsState().value as? Auth.LoggedIn ?: return
     val store = remember(auth.conn) { NotesStore(NotesApi(auth.conn)) }
     val scope = rememberCoroutineScope()
@@ -164,7 +165,7 @@ fun NotesScreen(vm: MainViewModel, initial: String = "", onBack: () -> Unit, onO
     Scaffold(
         snackbarHost = { SnackbarHost(snack) },
         topBar = {
-            if (page != Page.Search) TopAppBar(
+            if (page != Page.Search && !(bar && page == Page.Tree)) TopAppBar(
                 title = { if (page == Page.Tree) ModuleChip(true, onTasks = onBack, onNotes = {}) else Text(title.ifEmpty { stringResource(R.string.notes_untitled) }, maxLines = 1) },
                 navigationIcon = { if (page != Page.Tree) IconButton({ if (stack.size == 1) onBack() else pop() }) { Ic(ic.back, description = stringResource(R.string.back)) } },
                 actions = {
@@ -183,12 +184,15 @@ fun NotesScreen(vm: MainViewModel, initial: String = "", onBack: () -> Unit, onO
                 for ((p, v) in tabs) NavigationBarItem(page == p, { stack = listOf(p) }, icon = { Ic(v.first) }, label = { Text(stringResource(v.second), maxLines = 1) })
             }
         },
-        floatingActionButton = { if (page == Page.Tree) NewCollectionButton { name -> scope.launch { store.createCollection(name)?.let { expanded = expanded + it } } } },
+        floatingActionButton = { if (page == Page.Tree && !bar) NewCollectionButton { name -> scope.launch { store.createCollection(name)?.let { expanded = expanded + it } } } },
     ) { pad ->
         val t = tree
         Box(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize().imePadding()) { // the keyboard pushes the comment box and the toolbar up
             when (val p = page) {
-                Page.Tree -> if (t != null) TreePage(t, store, open, ::toggle, { push(Page.Note(it)) }, ::trashed, { id -> expanded = expanded + id }, { coll, id -> push(Page.Share(coll, id)) }, { importInto = it; pickImport.launch("*/*") }, { c -> exportOf { store.api.exportCollection(c.id) to c.name } })
+                Page.Tree -> if (t != null) TreePage(t, store, open, ::toggle, { push(Page.Note(it)) }, ::trashed, { id -> expanded = expanded + id }, { coll, id -> push(Page.Share(coll, id)) }, { importInto = it; pickImport.launch("*/*") }, { c -> exportOf { store.api.exportCollection(c.id) to c.name } },
+                    top = if (bar) ({ ModuleSearchBar(true, auth.name, rail = false, onTasks = onBack, onNotes = {}, onSearch = { stack = listOf(Page.Search) }, onSettings = onSettings) }) else null,
+                    onNewCollection = if (bar) ({ name -> scope.launch { store.createCollection(name)?.let { expanded = expanded + it } } }) else null,
+                )
                 Page.Trash -> TrashPage(store)
                 is Page.Note -> NoteView(auth, store, p.id, lists, { listId, title -> vm.addTask(listId, title) }) { push(Page.Note(it)) }
                 is Page.History -> HistoryPage(store.api, p.id, canEdit = t?.roleOf(p.id)?.let { it != "viewer" } == true, failed = { store.report(it) })
@@ -220,6 +224,7 @@ private fun NewCollectionButton(onCreate: (String) -> Unit) {
 private fun TreePage(
     t: NoteTree, store: NotesStore, expanded: Set<String>, toggle: (String) -> Unit, openNote: (String) -> Unit,
     trashed: (suspend () -> Unit) -> Unit, expand: (String) -> Unit, share: (Boolean, String) -> Unit, import: (String) -> Unit, export: (NColl) -> Unit,
+    top: (@Composable () -> Unit)? = null, onNewCollection: ((String) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val tabler = rememberTabler()
@@ -231,10 +236,19 @@ private fun TreePage(
         expand(cid); parent?.let(expand)
         if (kind == "note") openNote(id)
     }
-    val items = rows(t, expanded)
+    val items = rows(t, expanded, alwaysShared = top != null)
+    var newColl by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize()) {
+        top?.let { item("top") { it() } }
+        if (top != null && onNewCollection != null) item("mine") {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                Text(stringResource(R.string.notes_my_collections), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text(stringResource(R.string.notes_new_collection), Modifier.clickable { newColl = true }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
+        }
         items(items, key = { it.key }) { row ->
             when (row) {
+                Row.SharedEmpty -> Text(stringResource(R.string.notes_shared_empty), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row.SharedHeader -> Text(stringResource(R.string.notes_shared_with_me), Modifier.padding(start = 16.dp, top = 24.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 is Row.Shared -> Fr(ic.file, row.s.title.ifEmpty { stringResource(R.string.notes_untitled) }, sub = row.s.sharedBy, onClick = { openNote(row.s.id) })
                 is Row.Coll -> {
@@ -283,6 +297,7 @@ private fun TreePage(
         }
     }
     dialog?.invoke()
+    if (newColl) TextDialog(stringResource(R.string.notes_new_collection), "", { newColl = false }) { onNewCollection?.invoke(it) }
 }
 
 @Composable

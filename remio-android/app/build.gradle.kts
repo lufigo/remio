@@ -16,7 +16,7 @@ android {
         minSdk = 31
         targetSdk = 37
         // bumped with every APK handed out; a release overrides both from its tag
-        val local = "0.1.10"
+        val local = "0.1.11"
         versionName = (findProperty("versionName") as String?) ?: local
         versionCode = (findProperty("versionCode") as String?)?.toInt() ?: local.split(".").fold(0) { code, part -> code * 100 + part.toInt() }
         manifestPlaceholders["appAuthRedirectScheme"] = "cz.remio.android"

@@ -377,4 +377,6 @@
     <string name="search_notes_group">Poznámky</string>
     <string name="search_notes_empty">Žádné poznámky</string>
     <string name="notes_collections">Kolekce</string>
+    <string name="notes_my_collections">Moje kolekce</string>
+    <string name="notes_shared_empty">Zatím nic nesdíleno</string>
 </resources>

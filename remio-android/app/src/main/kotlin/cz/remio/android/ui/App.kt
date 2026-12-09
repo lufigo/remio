@@ -191,7 +191,7 @@ private fun MainNav(vm: MainViewModel) {
                             "search" -> SearchScreen(vm, onBack = { stack = "home" }, onOpen = ::go, onOpenNote = { go("notes:$it") })
                             "settings" -> SettingsScreen(vm, onOpen = ::go)
                             "trash" -> TrashScreen(vm, onBack = ::back)
-                            "notes" -> NotesScreen(vm, arg, onBack = ::back, onOpenTask = { go("task:$it") })
+                            "notes" -> NotesScreen(vm, arg, onBack = ::back, onOpenTask = { go("task:$it") }, onSettings = { go("settings:") })
                             "tags" -> TagsScreen(vm, onBack = ::back, notify = notify)
                             "share" -> ShareScreen(vm, arg, onBack = ::back)
                             "reminders" -> RemindersScreen(vm, arg == "onboarding") { ui.edit().putBoolean("onboarded", true).apply(); back() }

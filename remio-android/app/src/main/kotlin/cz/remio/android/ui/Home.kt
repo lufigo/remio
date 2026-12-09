@@ -65,22 +65,12 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit, rail: Boolean = fals
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = 96.dp)) {
-            // .search: a pill that opens the search, with the menu on the left and the account on the right
             item {
-                Row(
-                    Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp).fillMaxWidth().height(56.dp).clip(RoundedCornerShape(28.dp))
-                        .then(if (rail) Modifier else Modifier.background(MaterialTheme.colorScheme.surfaceContainer).clickable { onOpen("search:") }).padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ModuleChip(notes = false, onTasks = {}, onNotes = { onOpen("notes:") }) {
-                        androidx.compose.material3.HorizontalDivider()
-                        DropdownMenuItem({ Text(stringResource(R.string.trash)) }, { onOpen("trash:") }, leadingIcon = { Ic(ic.trash) })
-                        DropdownMenuItem({ Text(stringResource(R.string.reminders_menu)) }, { onOpen("reminders:") }, leadingIcon = { Ic(ic.bell) })
-                        DropdownMenuItem({ Text(stringResource(R.string.sync_now)) }, { vm.sync() }, leadingIcon = { Ic(ic.refresh) })
-                    }
-                    if (rail) Text(stringResource(R.string.lists), Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.titleLarge)
-                    else Text(stringResource(R.string.search_tasks), Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Box(Modifier.padding(horizontal = 8.dp).clickable { onOpen("settings:") }) { Avatar(d.myName.ifBlank { "?" }, 32) }
+                ModuleSearchBar(notes = false, name = d.myName, rail = rail, onTasks = {}, onNotes = { onOpen("notes:") }, onSearch = { onOpen("search:") }, onSettings = { onOpen("settings:") }) {
+                    androidx.compose.material3.HorizontalDivider()
+                    DropdownMenuItem({ Text(stringResource(R.string.trash)) }, { onOpen("trash:") }, leadingIcon = { Ic(ic.trash) })
+                    DropdownMenuItem({ Text(stringResource(R.string.reminders_menu)) }, { onOpen("reminders:") }, leadingIcon = { Ic(ic.bell) })
+                    DropdownMenuItem({ Text(stringResource(R.string.sync_now)) }, { vm.sync() }, leadingIcon = { Ic(ic.refresh) })
                 }
             }
             item {
@@ -280,5 +270,20 @@ fun ModuleChip(notes: Boolean, onTasks: () -> Unit, onNotes: () -> Unit, more: @
             ModuleItems(notes, onTasks = { open = false; onTasks() }, onNotes = { open = false; onNotes() })
             more()
         }
+    }
+}
+
+/** `.search`: the pill at the top of the home screens of both modules: module chip, a field that opens the global search, the account. */
+@Composable
+fun ModuleSearchBar(notes: Boolean, name: String, rail: Boolean, onTasks: () -> Unit, onNotes: () -> Unit, onSearch: () -> Unit, onSettings: () -> Unit, more: @Composable () -> Unit = {}) {
+    Row(
+        Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp).fillMaxWidth().height(56.dp).clip(RoundedCornerShape(28.dp))
+            .then(if (rail) Modifier else Modifier.background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onSearch)).padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ModuleChip(notes, onTasks, onNotes, more)
+        if (rail) Text(stringResource(if (notes) R.string.notes_collections else R.string.lists), Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.titleLarge)
+        else Text(stringResource(R.string.search_hint), Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Box(Modifier.padding(horizontal = 8.dp).clickable(onClick = onSettings)) { Avatar(name.ifBlank { "?" }, 32) }
     }
 }
