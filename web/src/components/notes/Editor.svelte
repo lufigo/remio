@@ -149,7 +149,7 @@
   .body :global(a.attach) { display: flex; align-items: center; gap: 0.5rem; width: fit-content; max-width: 100%; margin: 0.5rem 0; padding: 0.5rem 0.875rem; border-radius: 0.6rem; background: var(--fill); border: 1px solid var(--line); color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
   .body :global(a.attach::before) { content: "⎘"; color: var(--muted); }
   /* slash menu and emoji picker live on <body> */
-  :global(.pop) { position: fixed; z-index: 40; min-width: 14rem; max-width: 20rem; max-height: 17rem; overflow: auto; padding: 0.375rem; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); box-shadow: 0 10px 32px rgba(0,0,0,.18); display: grid; gap: 1px; }
+  :global(.pop) { position: fixed; z-index: 40; min-width: 14rem; max-width: 20rem; max-height: 17rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 25%, transparent) transparent; padding: 0.375rem; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); box-shadow: 0 10px 32px rgba(0,0,0,.18); display: grid; gap: 1px; }
   :global(.pop button) { display: flex; align-items: center; gap: 0.625rem; padding: 0.4375rem 0.625rem; border-radius: 9px; font-size: 0.875rem; width: 100%; }
   :global(.pop button.on) { background: var(--fill); }
   :global(.pop .ic) { width: 1.5rem; text-align: center; color: var(--muted); font-weight: 600; flex: none; }

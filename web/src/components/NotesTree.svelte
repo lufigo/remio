@@ -202,7 +202,7 @@
   @media (pointer:coarse){.add{opacity:1}}
   .rn{flex:1;margin:0.125rem 0;padding:0.25rem 0.5rem}
   .none{color:var(--muted);font-size:0.8125rem;margin:0.5rem 0.375rem}
-  .trash{margin-top:0.25rem;color:var(--muted);padding:0.4375rem 0.5rem;width:100%}
+  .trash{flex:none;margin-top:0.25rem;color:var(--muted);padding:0.4375rem 0.5rem;width:100%}
   .trash.cur{background:color-mix(in srgb,var(--ink) 8%,transparent)}
   @media (prefers-reduced-motion:reduce){.si:active{transform:none}@starting-style{li{transform:none}}}
 </style>
