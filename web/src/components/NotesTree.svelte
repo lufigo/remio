@@ -23,19 +23,24 @@
       { label: t("newNote"), icon: "newnote", run: () => notes.createNode(e.collectionId, parent, "note") },
       { label: t("newFolder"), icon: "newfolder", run: () => notes.createNode(e.collectionId, parent, "folder") },
     ];
+    const templates = (): MenuItem[] => notes.nodes.filter((n) => n.template && n.kind === "note" && n.collection_id === e.collectionId).slice(0, 8)
+      .map((n) => ({ label: t("fromTemplate", n.title || t("untitled")), icon: "newtemplate" as const, run: () => void notes.fromTemplate(n.id, e.kind === "collection" ? null : e.id) }));
     const coll = notes.collections.find((c) => c.id === e.id);
     const node = notes.node(e.id);
     const members: MenuItem = { label: e.role === "owner" ? t("share") : t("membersAction"), icon: "share", run: () => notes.openShare({ kind: "collection", id: e.id }) };
-    if (!writable(e)) return e.kind === "collection" ? [members, { label: t("leaveCollection"), icon: "leave", danger: true, run: () => void notes.leave({ kind: "collection", id: e.id }) }] : [];
+    const exp: MenuItem = { label: t("exportMd"), icon: "download", run: () => void notes.exportMd(e.kind === "collection" ? "collection" : "node", e.id) };
+    const imp: MenuItem = { label: t("importMd"), icon: "upload", run: () => notes.importMd(e.collectionId, e.kind === "collection" ? null : e.id) };
+    if (!writable(e)) return e.kind === "collection" ? [exp, members, { label: t("leaveCollection"), icon: "leave", danger: true, run: () => void notes.leave({ kind: "collection", id: e.id }) }] : [];
     if (e.kind === "collection") {
       const own = e.role === "owner";
-      return [...add(null), "sep" as const, members, ...(own ? [
+      return [...add(null), ...templates(), imp, "sep" as const, exp, members, ...(own ? [
         { label: t("look"), icon: "palette", run: () => (notes.styleId = e.id) },
         { label: t("rename"), icon: "edit", run: () => (notes.renaming = e.id) },
         "sep" as const,
         { label: t("deleteCollection"), icon: "trash", danger: true, run: () => coll && notes.removeCollection(coll) }] : [{ label: t("leaveCollection"), icon: "leave", danger: true, run: () => void notes.leave({ kind: "collection", id: e.id }) }])];
     }
-    return [...(e.kind === "folder" ? [...add(e.id), "sep" as const] : []),
+    return [...(e.kind === "folder" ? [...add(e.id), ...templates(), imp, "sep" as const] : []), exp,
+      ...(e.kind === "note" ? [{ label: node?.template ? t("unmarkTemplate") : t("markTemplate"), icon: "newtemplate" as const, run: () => node && notes.setTemplate(node, !node.template) }] : []),
       { label: t("share"), icon: "share", run: () => notes.openShare({ kind: e.kind === "folder" ? "folder" : "note", id: e.id }) },
       { label: t("rename"), icon: "edit", run: () => (e.kind === "note" ? store.go({ kind: "notes", id: e.id }) : (notes.renaming = e.id)) },
       { label: t("deleteNode"), icon: "trash", danger: true, run: () => node && notes.removeNode(node) }];
@@ -113,7 +118,7 @@
         <button class="si" aria-expanded={e.kind === "note" ? undefined : isOpen} aria-current={cur ? "page" : undefined} onclick={() => click(e)} onkeydown={(ev) => key(ev, e)}>
           {#if e.kind === "note"}<span class="sp"></span>{:else}<span class="chev" class:open={isOpen}><Icon name="chev" size={14} /></span>{/if}
           {#if e.kind === "collection"}<i class="badge" style:background={e.color ?? "#8e8e93"}>{#if e.icon}<ListIcon name={e.icon} size={14} />{:else}<Icon name="notebook" size={14} />{/if}</i>
-          {:else}<Icon name={e.kind === "folder" ? "folder" : "file"} size={18} />{/if}
+          {:else}<Icon name={e.kind === "folder" ? "folder" : notes.node(e.id)?.template ? "newtemplate" : "file"} size={18} />{/if}
           <span class="name" class:ph={!e.name}>{e.name || t("untitled")}</span>
         </button>
         {#if e.kind !== "note" && writable(e)}<button class="add" aria-label={t("addInside")} onclick={(ev) => addMenu(ev, e)}><Icon name="plus" size={14} /></button>{/if}
@@ -166,12 +171,16 @@
 
 <div class="foot">
 <button class="si trash" onclick={() => notes.createCollection()}><Icon name="plus" size={18} /><span class="name">{t("newCollection")}</span></button>
+<button class="si trash" class:cur={store.view.kind === "notes-mentions"} onclick={() => store.go({ kind: "notes-mentions" })}>
+  <Icon name="mention" size={18} /><span class="name">{t("mentions")}</span>{#if notes.mentions.length}<span class="cnt">{notes.mentions.length}</span>{/if}
+</button>
 <button class="si trash" class:cur={store.view.kind === "notes-trash"} onclick={() => store.go({ kind: "notes-trash" })}>
   <Icon name="trash" size={18} /><span class="name">{t("trash")}</span>
 </button>
 </div>
 
 <style>
+  .cnt{margin-left:auto;font-size:0.75rem;color:var(--muted)}
   .search{display:flex;align-items:center;gap:0.5rem;background:var(--fill);border-radius:10px;padding:0 0.625rem;color:var(--muted);font-size:0.875rem;margin:0 0 0.75rem}
   .search input{border:0;background:none;padding:0.4375rem 0;flex:1;min-width:0;outline:none}
   .hit{display:grid;gap:1px;width:100%;padding:0.4375rem 0.5rem;border-radius:9px;text-align:left}

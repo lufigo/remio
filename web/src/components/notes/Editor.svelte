@@ -13,14 +13,15 @@
   import StarterKit from "@tiptap/starter-kit";
   import { common, createLowlight } from "lowlight";
   import Image from "@tiptap/extension-image";
-  import { Attachment, Callout, emojiPicker, SlashCommand } from "./extensions";
+  import { Attachment, Callout, emojiPicker, CommentAnchors, drawAnchors, Embed, LinkPickers, Mention, NoteLink, SlashCommand, TaskRef, type Anchor, type LinkHooks } from "./extensions";
   import { insertFiles } from "./files";
   import { api } from "../../lib/api";
+  import { notes } from "../../lib/notes.svelte";
   import { t } from "../../lib/i18n.svelte";
 
   // With `doc` the editor only shows that document (public page): no connection, no cursors, no slash menu.
   // `files` is the address files are served under, in place of the signed-in one.
-  let { name = "", user = "", editable = true, doc, files }: { name?: string; user?: string; editable?: boolean; doc?: object; files?: string } = $props();
+  let { name = "", user = "", editable = true, doc, files, ondoc, links, oneditor, anchors, onthread, ontask }: { name?: string; user?: string; editable?: boolean; doc?: object; files?: string; ondoc?: (d: import("yjs").Doc) => void; links?: LinkHooks; oneditor?: (e: Editor) => void; anchors?: { id: string; anchor: Anchor | null; resolved: boolean }[]; onthread?: (id: string) => void; ontask?: (text: string, apply: (taskId: string) => void) => void } = $props();
   // images may only point at a note file (a UUID under the files route); anything else is dropped, on this page and on the public one
   const FILE = /^\/api\/v1\/notes\/files\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
   const fileSrc = (v: string) => { const m = FILE.exec(v); return m ? (files ? `${files}${m[1]}` : v) : ""; };
@@ -33,7 +34,8 @@
   const COLORS = ["#0a7aff", "#ff3b30", "#34c759", "#af52de", "#ff9500", "#00a3a3"];
   let synced = $state(false);
   let picker: HTMLInputElement;
-  let live: Editor | undefined;
+  let live = $state.raw<Editor>();
+  $effect(() => { if (live && anchors) drawAnchors(live, anchors); });
 
   function mount(element: HTMLElement) {
     const color = COLORS[Math.floor(Math.random() * COLORS.length)]!;
@@ -44,6 +46,7 @@
       // the server ends the socket when the access token expires; api() refreshes the cookie before the reconnect
       onDisconnect: () => { synced = false; void api("/me").catch(() => {}); },
     });
+    if (provider) ondoc?.(provider.document);
     const editor: Editor = new Editor({
       element,
       editable: editable && !doc,
@@ -65,10 +68,13 @@
         TaskList, TaskItem.configure({ nested: true }),
         Table.configure({ resizable: false }), TableRow, TableHeader, TableCell,
         Details.configure({ persist: true }), DetailsSummary, DetailsContent,
-        Image.configure({ allowBase64: false }), Attachment.configure(files ? { base: files } : {}), Callout,
+        Image.configure({ allowBase64: false }), Attachment.configure(files ? { base: files } : {}), Callout, Embed.configure({ allowed: () => notes.embeds, plain: !!doc }),
+        NoteLink.configure({ hooks: links, plain: !!doc }), TaskRef.configure({ hooks: links, plain: !links }), Mention,
         Emoji.configure({ emojis: gitHubEmojis, enableEmoticons: false, ...(doc ? {} : { suggestion: emojiPicker as never }) }),
         ...(provider ? [
           SlashCommand,
+          CommentAnchors.configure({ open: (id) => onthread?.(id) }),
+          ...(links ? [LinkPickers.configure({ hooks: links })] : []),
           Placeholder.configure({ placeholder: () => t("editorHint") }),
           Collaboration.configure({ document: provider.document }),
           CollaborationCaret.configure({
@@ -83,9 +89,21 @@
       picker.accept = (ev as CustomEvent<string>).detail === "image" ? "image/png,image/jpeg,image/gif,image/webp" : "";
       picker.click();
     };
+    // "task from line": the text of the block the cursor is in becomes a task, and the block a reference to it
+    const onTask = () => {
+      const at = editor.state.selection.$from;
+      if (!at.parent.isTextblock) return;
+      const text = at.parent.textContent.trim(), from = at.start(), to = at.end();
+      ontask?.(text, (taskId) => {
+        const same = editor.state.doc.textBetween(from, Math.min(to, editor.state.doc.content.size), " ").trim() === text; // the line may have moved while the list was being picked
+        editor.chain().focus().insertContentAt(same ? { from, to } : editor.state.selection.to, [{ type: "taskRef", attrs: { taskId, title: text } }]).run();
+      });
+    };
+    element.addEventListener("make-task", onTask);
     live = editor;
+    oneditor?.(editor);
     element.addEventListener("pick-file", onPick);
-    return () => { element.removeEventListener("pick-file", onPick); editor.destroy(); provider?.destroy(); };
+    return () => { element.removeEventListener("pick-file", onPick); element.removeEventListener("make-task", onTask); editor.destroy(); provider?.destroy(); live = undefined; };
   }
 </script>
 
@@ -138,6 +156,20 @@
   .body :global([data-type="details"] > div > [data-type="detailsContent"]) { display: none; }
   .body :global([data-type="details"].is-open > div > [data-type="detailsContent"]) { display: block; }
   .body :global(.emoji) { font-style: normal; }
+  .body :global(.nlink) { background: var(--fill); border-radius: 0.4rem; padding: 0.0625rem 0.375rem; color: var(--accent); cursor: pointer; }
+  .body :global(.nlink.plain) { color: inherit; cursor: default; }
+  .body :global(.cmt) { background: color-mix(in srgb, var(--orange) 28%, transparent); border-radius: 0.2rem; cursor: pointer; }
+  .body :global(.cmt.done) { background: color-mix(in srgb, var(--muted) 16%, transparent); }
+  .body :global(.embed) { display: grid; gap: 0.375rem; margin: 0.5rem 0; }
+  .body :global(.embed iframe) { width: 100%; height: 24rem; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+  .body :global(.embed a) { font-size: 0.8125rem; color: var(--muted); overflow-wrap: anywhere; }
+  .body :global(.embed input) { width: 100%; }
+  .body :global(.taskref) { display: inline-flex; align-items: baseline; gap: 0.375rem; }
+  .body :global(.taskref .tbox) { flex: none; width: 0.9375rem; height: 0.9375rem; border: 1.5px solid var(--muted); border-radius: 50%; align-self: center; cursor: pointer; position: relative; }
+  .body :global(.taskref.done .tbox) { background: var(--accent); border-color: var(--accent); }
+  .body :global(.taskref.done .tbox::after) { content: ""; position: absolute; left: 0.25rem; top: 0.0625rem; width: 0.25rem; height: 0.5rem; border: solid #fff; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+  .body :global(.taskref.done > span:last-child) { color: var(--muted); text-decoration: line-through; }
+  .body :global(.mention) { background: color-mix(in srgb, var(--accent) 14%, var(--bg)); border-radius: 0.4rem; padding: 0.0625rem 0.375rem; }
   .body :global(a) { color: var(--accent); }
   .body :global(.hljs-comment), .body :global(.hljs-quote) { color: var(--muted); }
   .body :global(.hljs-keyword), .body :global(.hljs-selector-tag), .body :global(.hljs-built_in) { color: #af52de; }

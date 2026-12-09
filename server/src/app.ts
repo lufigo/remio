@@ -22,7 +22,13 @@ import { attachmentRoutes } from "./modules/attachments/routes.js";
 import { listRoutes } from "./modules/lists/routes.js";
 import { meRoutes } from "./modules/me/routes.js";
 import { noteFileRoutes } from "./modules/notes/files.js";
+import { noteMarkdownRoutes } from "./modules/notes/markdown-io.js";
 import { noteRoutes } from "./modules/notes/routes.js";
+import { noteCommentRoutes } from "./modules/notes/comments.js";
+import { noteTemplateRoutes } from "./modules/notes/templates.js";
+import { noteHistoryRoutes } from "./modules/notes/history.js";
+import { noteRefRoutes } from "./modules/notes/refs.js";
+import { notePropertyRoutes } from "./modules/notes/props.js";
 import { noteLinkRoutes } from "./modules/notes/links.js";
 import { liveAccess, noteSocketRoutes } from "./modules/notes/ws.js";
 import { noteSharingRoutes } from "./modules/notes/sharing.js";
@@ -58,7 +64,7 @@ export async function buildApp({ pool, config, oidc, pusher, quiet, jobs }: Deps
   await app.register(websocket, { options: { maxPayload: 1024 * 1024 } });
 
   // CSP for pages (not the API): our own scripts and styles only, no inline code, no framing
-  const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+  const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src https:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
   app.addHook("onSend", (req, reply, _payload, done) => {
     reply.header("x-content-type-options", "nosniff").header("referrer-policy", "no-referrer");
     if (!req.url.startsWith("/api") && req.url !== "/health") reply.header("content-security-policy", CSP).header("x-frame-options", "DENY");
@@ -102,6 +108,12 @@ export async function buildApp({ pool, config, oidc, pusher, quiet, jobs }: Deps
     exportRoutes(v1, { db, config, authenticate: auth });
     attachmentRoutes(v1, { db, config, notifier, authenticate: auth });
     noteFileRoutes(v1, { db, config, authenticate: auth });
+    noteCommentRoutes(v1, { db, notifier, authenticate: auth });
+    noteTemplateRoutes(v1, { db, config, notifier, authenticate: auth });
+    noteHistoryRoutes(v1, { db, authenticate: auth, live });
+    noteRefRoutes(v1, { db, authenticate: auth });
+    notePropertyRoutes(v1, { db, notifier, authenticate: auth });
+    noteMarkdownRoutes(v1, { db, config, notifier, authenticate: auth }); // after attachmentRoutes: shares its octet-stream parser
     noteLinkRoutes(v1, { db, config, authenticate: auth }); // after attachmentRoutes: shares its octet-stream parser
   }, { prefix: "/api/v1" });
 

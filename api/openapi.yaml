@@ -411,6 +411,119 @@ paths:
       parameters: [{ $ref: "#/components/parameters/Token" }, { name: fileId, in: path, required: true, schema: { type: string, format: uuid } }]
       responses: { "200": { description: Soubor, content: { "*/*": { schema: { type: string, format: binary } } } }, "404": { $ref: "#/components/responses/Error" } }
 
+  # Poznámky, etapa 3 (D-062): vlastnosti, odkazy, historie, komentáře, šablony, úkoly, Markdown
+  /notes/collections/{id}/properties:
+    get:
+      tags: [notes]
+      summary: Definice vlastností kolekce (id, název, typ text/number/date/checkbox/select/multi/url/user/note, volby, pořadí)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "200": { description: OK }, "404": { $ref: "#/components/responses/Error" } }
+    post:
+      tags: [notes]
+      summary: Nová definice (vlastník a editor, max 50 na kolekci, název jedinečný bez ohledu na velikost písmen). 409 `limit`, `conflict`
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [id, name, type, position], properties: { id: { type: string, format: uuid }, name: { type: string }, type: { type: string }, options: { type: array, items: { type: string } }, position: { type: string } } } } } }
+      responses: { "201": { description: Vytvořeno }, "403": { $ref: "#/components/responses/Error" }, "409": { $ref: "#/components/responses/Error" } }
+  /notes/properties/{id}:
+    patch:
+      tags: [notes]
+      summary: Přejmenovat, změnit volby nebo pořadí definice (typ se měnit nedá)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "204": { description: Uloženo }, "403": { $ref: "#/components/responses/Error" }, "409": { $ref: "#/components/responses/Error" } }
+    delete:
+      tags: [notes]
+      summary: Smazat definici i její hodnoty ve všech poznámkách kolekce
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "204": { description: Smazáno }, "403": { $ref: "#/components/responses/Error" } }
+  /notes/nodes/{id}/info:
+    get:
+      tags: [notes]
+      summary: Panel hlavičky poznámky (vytvořeno, změněno, autor, umístění, slova, definice vlastností, zpětné odkazy). Sdílený uživatel nevidí umístění ani cizí definice
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "200": { description: OK }, "404": { $ref: "#/components/responses/Error" }, "409": { $ref: "#/components/responses/Error" } }
+  /notes/nodes/{id}/tasks:
+    get:
+      tags: [notes]
+      summary: Stav úkolů vytvořených z řádků poznámky (jen hotovo a smazáno, nic dalšího o úkolu)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "200": { description: "[{task_id, done, deleted}]" }, "404": { $ref: "#/components/responses/Error" } }
+  /notes/mentions:
+    get:
+      tags: [notes]
+      summary: Poznámky, ve kterých je uživatel zmíněn (jen ty, které smí číst)
+      responses: { "200": { description: OK } }
+  /notes/nodes/{id}/versions:
+    get:
+      tags: [notes]
+      summary: Historie poznámky (automatické, ruční a snímky před obnovením), nejnovější první
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "200": { description: OK }, "404": { $ref: "#/components/responses/Error" } }
+    post:
+      tags: [notes]
+      summary: Uložit verzi ručně (editor, max 50 ručních na poznámku)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "201": { description: Uloženo }, "403": { $ref: "#/components/responses/Error" }, "409": { $ref: "#/components/responses/Error" } }
+  /notes/versions/{id}:
+    get:
+      tags: [notes]
+      summary: Náhled verze jako JSON dokumentu (jen čtení)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "200": { description: OK }, "404": { $ref: "#/components/responses/Error" } }
+  /notes/versions/{id}/restore:
+    post:
+      tags: [notes]
+      summary: Obnovit verzi do živého dokumentu (editor); nahrazený stav se uloží jako verze `restore`
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "204": { description: Obnoveno }, "403": { $ref: "#/components/responses/Error" }, "404": { $ref: "#/components/responses/Error" } }
+  /notes/nodes/{id}/comments:
+    get:
+      tags: [notes]
+      summary: Vlákna a odpovědi (smí číst každý, kdo poznámku čte)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "200": { description: OK }, "404": { $ref: "#/components/responses/Error" } }
+    post:
+      tags: [notes]
+      summary: Přidat komentář nebo odpověď (smí i čtenář; kotva je dvojice relativních pozic Yjs mimo dokument, max 500 komentářů)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "201": { description: Vytvořeno }, "404": { $ref: "#/components/responses/Error" }, "409": { $ref: "#/components/responses/Error" } }
+  /notes/comments/{id}:
+    patch:
+      tags: [notes]
+      summary: Vyřešit nebo znovu otevřít vlákno (autor, editor, vlastník)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "204": { description: Uloženo }, "403": { $ref: "#/components/responses/Error" } }
+    delete:
+      tags: [notes]
+      summary: Smazat komentář (autor nebo vlastník kolekce)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "204": { description: Smazáno }, "403": { $ref: "#/components/responses/Error" } }
+  /notes/nodes/{id}/instantiate:
+    post:
+      tags: [notes]
+      summary: Nová poznámka ze šablony (obsah, hodnoty vlastností a soubory se zkopírují, `{{datum}}` a `{{název}}` se doplní). 409 `not_a_template`, `bad_parent`
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [id, position], properties: { id: { type: string, format: uuid }, parent_id: { type: string, format: uuid, nullable: true }, position: { type: string }, title: { type: string } } } } } }
+      responses: { "201": { description: Vytvořeno }, "403": { $ref: "#/components/responses/Error" }, "409": { $ref: "#/components/responses/Error" } }
+  /notes/nodes/{id}/markdown:
+    get:
+      tags: [notes]
+      summary: Export poznámky nebo složky do Markdownu (jedna poznámka bez souborů je `.md`, jinak ZIP s `attachments/`, YAML hlavička s vlastnostmi)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "200": { description: text/markdown nebo application/zip }, "404": { $ref: "#/components/responses/Error" } }
+  /notes/collections/{id}/markdown:
+    get:
+      tags: [notes]
+      summary: Export celé kolekce do ZIPu s Markdownem
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "200": { description: application/zip }, "404": { $ref: "#/components/responses/Error" } }
+  /notes/collections/{id}/import:
+    post:
+      tags: [notes]
+      summary: Import `.md` nebo ZIPu (i z Obsidianu) do kolekce, volitelně pod složku (`parent_id`). Složky se vytvoří, `[[odkazy]]` a soubory se přiřadí, hlavička se stane vlastnostmi. 413 `too_large`, `too_many`; 422 `unsupported`, `bad_archive`, `no_notes`
+      parameters: [{ $ref: "#/components/parameters/Id" }, { name: name, in: query, required: true, schema: { type: string } }, { name: parent_id, in: query, schema: { type: string, format: uuid } }]
+      requestBody: { required: true, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+      responses: { "201": { description: "{notes, folders, files, top}" }, "403": { $ref: "#/components/responses/Error" }, "404": { $ref: "#/components/responses/Error" }, "413": { $ref: "#/components/responses/Error" }, "422": { $ref: "#/components/responses/Error" } }
+
   /admin/stats:
     get:
       tags: [admin]
@@ -457,6 +570,16 @@ paths:
       summary: Povolit nebo vypnout veřejné odkazy na celé instanci (vypnuto = všechny adresy 404, nové jdou odmítnout)
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [enabled], properties: { enabled: { type: boolean } } } } } }
       responses: { "200": { description: OK } }
+  /admin/note-embeds:
+    get:
+      tags: [admin]
+      summary: Je povoleno vkládání cizích stránek do poznámek (výchozí ano)
+      responses: { "200": { description: OK } }
+    put:
+      tags: [admin]
+      summary: Povolit nebo vypnout vkládání webu (vypnuto = vložená stránka je jen odkaz; klienti to čtou z `embeds` v /notes/tree)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [enabled], properties: { enabled: { type: boolean } } } } } }
+      responses: { "200": { description: OK } }
   /admin/note-links/{id}:
     delete:
       tags: [admin]
@@ -495,8 +618,9 @@ components:
       type: object
       properties:
         collections: { type: array, items: { type: object, required: [id, name, position, role], properties: { id: { type: string, format: uuid }, name: { type: string }, color: { type: [string, "null"] }, icon: { type: [string, "null"] }, position: { type: string }, role: { enum: [owner, editor, viewer] } } } }
+        embeds: { type: boolean, description: Smí poznámky zobrazit cizí stránku v rámečku (přepínač administrace) }
         shared: { type: array, description: Poznámky sdílené jednotlivě (mimo kolekce uživatele), items: { type: object, properties: { id: { type: string, format: uuid }, title: { type: string }, icon: { type: [string, "null"] }, role: { enum: [editor, viewer] }, shared_by: { type: string }, updated_at: { type: string, format: date-time } } } }
-        nodes: { type: array, items: { type: object, required: [id, collection_id, kind, title, position], properties: { id: { type: string, format: uuid }, collection_id: { type: string, format: uuid }, parent_id: { type: [string, "null"], format: uuid }, kind: { enum: [folder, note] }, title: { type: string }, icon: { type: [string, "null"] }, position: { type: string, description: fractional index }, updated_at: { type: string, format: date-time } } } }
+        nodes: { type: array, items: { type: object, required: [id, collection_id, kind, title, position], properties: { id: { type: string, format: uuid }, collection_id: { type: string, format: uuid }, parent_id: { type: [string, "null"], format: uuid }, kind: { enum: [folder, note] }, title: { type: string }, icon: { type: [string, "null"] }, position: { type: string, description: fractional index }, template: { type: boolean, description: Poznámka je šablona }, updated_at: { type: string, format: date-time } } } }
     NotePerson:
       type: object
       properties: { user_id: { type: string, format: uuid }, display_name: { type: string }, role: { enum: [owner, editor, viewer] } }

@@ -185,3 +185,90 @@ Každý krok končí zelenými testy.
 4. Odkazy editora se zruší, když je odebrán nebo se stane čtenářem, a když se uzel přesune do kolekce, kde jeho autor nesmí sdílet (`revokeLinksOf`, `revokeLinksAfterMove`).
 5. Heslo odkazu: po 10 špatných pokusech se odkaz na 15 minut zamkne (429) bez ohledu na adresu; počítadlo je v paměti. Po nasazení ověřit `TRUST_PROXY=true`.
 - Testy: server 138, web 67.
+
+---
+
+# Etapa 3 – vlastnosti, historie, odkazy, komentáře a další (plán, schváleno 2026-12-09, D-062)
+
+Navazuje na etapu 2 (D-057, D-058, D-059). Cíl: z poznámek udělat pracovní znalostní bázi. Nově je v zadání **panel vlastností v hlavičce poznámky** (jako v Obsidianu nebo Anytype): podrobnosti o poznámce a vlastní vlastnosti, které si uživatel přidává sám.
+
+## Rozsah
+1. **Vlastnosti v hlavičce** (nové): sbalitelný panel pod názvem. Systémové řádky (jen ke čtení): vytvořeno, změněno, vytvořil, kolekce a cesta, zpětné odkazy, počet slov. Vlastní řádky: uživatel přidá „+ Přidat vlastnost“, vybere existující z kolekce nebo založí novou (název a typ).
+2. **Historie verzí:** automatické a ruční snímky, náhled, obnovení.
+3. **Odkazy mezi poznámkami a zpětné odkazy:** `[[` vloží odkaz na poznámku, zpětné odkazy se ukážou ve vlastnostech. Zmínky uživatelů `@`.
+4. **Komentáře** k označenému textu, vlákna, vyřešeno.
+5. **Šablony** poznámek.
+6. **Úkol z textu** (D-058).
+7. **Markdown:** import a export poznámky, složky a kolekce, vlastnosti jako YAML hlavička (kompatibilní s Obsidianem).
+8. **Vložení webu** (iframe) do poznámky.
+- Mimo etapu: pohled kolekce jako tabulka a filtrování podle vlastností, přehledy a vzorce, diagramy, e-mailová upozornění na zmínky a komentáře, komentáře na veřejné stránce.
+
+## Vlastnosti (návrh)
+- **Typy:** text, číslo, datum, zaškrtnutí, výběr jedné hodnoty, výběr více hodnot (štítky), odkaz (URL), uživatel (člen kolekce), odkaz na poznámku. Štítky jsou jen výběr více hodnot.
+- **Definice patří kolekci** (`note_property_defs`: id, kolekce, název, typ, možnosti výběru, pořadí). Název je v kolekci jedinečný, typ po vzniku nejde změnit (jen smazat a založit znovu). Nejvýš 50 definic na kolekci. Definice zakládá, přejmenovává a maže vlastník a editor kolekce, smazání ukáže počet dotčených poznámek a vyžaduje potvrzení (hodnoty zmizí).
+- **Hodnoty jsou v dokumentu poznámky** (Yjs mapa `props`, klíč je id definice), takže se slučují a synchronizují jako text, jdou do historie verzí a do exportu. Server je při ukládání kopíruje do sloupce `note_docs.props` (jsonb) kvůli hledání a pozdějšímu filtrování. Text hodnoty je max. 2000 znaků.
+- **Oprávnění:** hodnoty mění vlastník a editor, čtenář je vidí. Nasdílená jednotlivá poznámka ukáže hodnoty a názvy a typy svých vlastností, ne celou sadu kolekce. Veřejná stránka vlastnosti neukazuje.
+- **Systémové řádky** vrací server (`GET /notes/nodes/{id}/info`): vytvořeno, změněno, autor, cesta, zpětné odkazy (jen ty poznámky, které volající smí vidět), slova. Řádky jsou pořád stejné, nejdou skrýt ani smazat, celý panel jde sbalit (volba se pamatuje na zařízení).
+- **UI:** řádek = ikona typu, název, hodnota upravitelná na místě, křížek vymaže hodnotu. Pořadí řádků jde přetáhnout (pořadí definic je společné kolekci). Hledání najde i textové hodnoty.
+- **Markdown:** vlastnosti jdou do YAML hlavičky (`---`), při importu se podle názvu spárují s definicemi kolekce, chybějící se založí (jen vlastník a editor), neznámý typ se uloží jako text.
+
+## Další návrhy
+- **Historie:** tabulka `note_versions` (poznámka, plný stav Yjs, text, název, čas, důvod `auto`/`manual`). Automaticky nejvýš jednou za 10 minut při úpravách a když odejde poslední klient. Uchování: vše 24 hodin, pak jedna denně 30 dní, pak jedna týdně rok. Obnovení vloží starou verzi do živého dokumentu (předtím se uloží snímek aktuální), takže si všichni připojení klienti změnu přečtou. Čtení historie smí každý, kdo poznámku vidí, obnovit smí editor.
+- **Odkazy a zmínky:** uzly `noteLink` (id poznámky, název se bere živě) a `mention` (id uživatele). Server je při ukládání čte z dokumentu do tabulky `note_refs` (z, na, druh). Zpětné odkazy ukazují jen poznámky, které volající smí vidět. Na veřejné stránce je odkaz prostý text. Zmínka dá uživateli položku v novém seznamu „Zmínky“ a hlášku přes SSE (ne tichý push).
+- **Komentáře:** značka `comment` v textu nese id vlákna (přežije úpravy a slučování), samotné komentáře jsou v tabulce `note_comments` (vlákno, rodič, autor, text, vyřešeno). Komentovat smí každý, kdo poznámku vidí včetně čtenáře (návrh, viz otázky), smazat vlastní komentář autor, kterýkoli vlastník kolekce. Změny rozesílá SSE událost `notes`.
+- **Šablony:** příznak `is_template` na poznámce, v kolekci sekce „Šablony“, „Nová z šablony“ v menu plus. Kopie zkopíruje obsah, vlastnosti a soubory (soubory se duplikují, aby smazání šablony nezlomilo kopie). Zástupné `{{datum}}` a `{{název}}` se dosadí při vytvoření.
+- **Úkol z textu (D-058):** příkaz „Udělat z toho úkol“ vybere seznam, založí úkol přes stávající sync a řádek se změní na uzel `taskRef` (id úkolu, text zůstává v poznámce). Stav splnění je společný. Kdo nemá přístup do seznamu, vidí text a stav, ne termín ani seznam, a nezaškrtne. Endpoint `GET /notes/nodes/{id}/tasks` vrací pro uživatele mimo seznam jen `{task_id, done}`, jen pro úkoly odkazované v poznámce, kterou smí číst.
+- **Markdown:** export jedné poznámky (`.md`), složky a kolekce (ZIP se stromem, přílohy v podsložce, relativní odkazy). Import `.md` a ZIP do vybrané složky. Převodník z dokumentu do Markdownu je jediný, na serveru (`docJson` už existuje), import parsuje klient v líně načteném balíku editoru. Knihovnu a podobu převodu potvrdí zkouška v kroku 1.
+- **Vložení webu:** uzel `embed` (jen `https`, bez IP adres a jmen bez tečky, `sandbox`, `referrerpolicy="no-referrer"`, `loading="lazy"`), slash `/vložit stránku`. CSP dostane `frame-src https:`, což je nové uvolnění, proto admin přepínač „vkládání webu“ (výchozí zapnuto, vypnuté ukáže jen odkaz). Stránky zakazující vložení se ukážou jako odkaz k otevření v nové záložce.
+
+## Bezpečnost a rizika
+- Hodnoty vlastností, komentáře a názvy odkazů jsou vstup od uživatele: vykreslují se jen jako text, nikdy `{@html}`.
+- Zpětné odkazy, zmínky a hlášky nesmí prozradit název nebo existenci poznámky, kterou volající nesmí číst (vždy přes `noteAccess`).
+- Historie a Markdown export drží stejnou kontrolu přístupu jako obsah; obnovení z historie projde přes `noteAccess` jako zápis.
+- Vložení webu je největší nová plocha: kontrola adresy, sandbox, žádné cookies ani referrer a přepínač pro admina. Před vydáním znovu `security-audit`.
+- Úložiště: snímky historie rostou, proto retence a strop velikosti na poznámku.
+
+## Kroky
+Každý krok končí zelenými testy.
+1. **Zkouška:** knihovna pro Markdown (např. `@tiptap/markdown`) a podoba převodu, Yjs mapa `props` se serverovým výtahem, obnovení verze do živého dokumentu přes přímé spojení Hocuspocus, `frame-src` v CSP. Výsledek zapsat sem.
+2. **Server – vlastnosti:** migrace (`note_property_defs`, `note_docs.props`), API definic, výtah hodnot, `/info`, testy práv a limitů.
+3. **Web – panel vlastností:** sbalitelný panel, systémové řádky, přidání, úprava, mazání, pořadí, cs/en.
+4. **Odkazy, zpětné odkazy a zmínky:** `note_refs`, uzly v editoru, zpětné odkazy ve vlastnostech, seznam zmínek.
+5. **Historie:** snímky, retence, náhled, obnovení.
+6. **Komentáře:** značka, vlákna, vyřešení, živé aktualizace.
+7. **Šablony.**
+8. **Úkol z textu.**
+9. **Markdown:** export, import, YAML hlavička s vlastnostmi.
+10. **Vložení webu** a admin přepínač.
+11. **Dokumentace, OpenAPI, `security-audit`, zkouška ve dvou prohlížečích.**
+
+## Otázky (rozhodnuto 2026-12-09, podle doporučení)
+1. **Hodnoty vlastností v Yjs dokumentu** (doporučeno: sloučení, historie a export zdarma) nebo v tabulce (jednodušší dotazy, vlastní řešení konfliktů)?
+2. **Definice na kolekci** (doporučeno) nebo globální pro uživatele? Kolekce je hranice sdílení, takže sdílená kolekce má společnou sadu.
+3. **Smí komentovat čtenář?** Doporučuji ano, bez práva měnit text. Jinak by čtenář nemohl dát ani zpětnou vazbu.
+4. **Uchování historie:** 24 h všechno, 30 dní denně, rok týdně. Přijatelné, nebo kratší?
+5. **Vlastnosti na veřejné stránce:** doporučuji nezobrazovat.
+6. **Pohled kolekce jako tabulka a filtry podle vlastností:** doporučuji jako samostatnou etapu 4, vlastnosti k tomu připravují sloupec `props`.
+
+## Etapa 3 – výsledek (2026-12-09, větev `notes-spike`, necommitnuto)
+Kroky 1 až 10 hotové, server 168 testů, web 73. Přehled toho, co se liší od plánu nebo je dobré vědět:
+1. **Vlastnosti:** hodnoty žijí v Yjs mapě `props` poznámky, server je při každém uložení zkontroluje (`cleanProps`) do `note_docs.props`. Definice jsou na kolekci (`note_properties`, max 50). Panel je sbalitelný, systémové řádky (vytvořeno, změněno, autor, umístění, slova) plus vlastní. Sdílený uživatel vidí jen vlastnosti, které poznámka má, a ne umístění.
+2. **Odkazy a zmínky:** `[[` vloží odkaz na poznámku, `@` zmínku člověka; `note_refs` se plní z dokumentu při uložení. Zpětné odkazy jsou ve vlastnostech, „Zmínky“ jsou v postranním panelu (`#/notes/mentions`). Zmíněný dostane upozornění, filtruje se podle práv ke čtení.
+3. **Historie:** snímek při uložení nejdřív po 10 minutách se změněným textem, ruční (max 50) a před obnovením (`restore`). Uchování 24 h vše, 30 dní denně, rok týdně (`pruneVersions` v denním úklidu). Obnovení jde přímým spojením do živého dokumentu, takže ho okamžitě uvidí všichni.
+4. **Komentáře:** kotva je dvojice relativních pozic Yjs uložená na serveru mimo dokument, takže může komentovat i čtenář. Jedna úroveň odpovědí, vyřešení, max 500 na poznámku.
+5. **Šablony:** příznak na poznámce, „Nová z šablony“ zkopíruje obsah, hodnoty vlastností i soubory (nová id) a doplní `{{datum}}` a `{{název}}`.
+6. **Úkol z textu (D-058):** příkaz `/úkol z řádku` vytvoří úkol ve vybraném seznamu a řádek se změní na odkaz `taskRef` (kolečko se stavem). Uživatel bez přístupu k seznamu vidí jen název řádku a hotovo/nehotovo přes `GET /notes/nodes/:id/tasks` (bez data a seznamu), odškrtnout nemůže. `note_refs` má druh `task`.
+7. **Markdown:** export poznámky (`.md`, se soubory ZIP), složky a kolekce (ZIP, složky jako složky, `attachments/`, YAML hlavička s vlastnostmi, `[[odkazy]]`, `> [!info]`). Import `.md` nebo ZIPu včetně Obsidianu: složky, odkazy podle názvu, obrázky a přílohy, hlavička na vlastnosti (chybějící definice se založí). Limity: 2000 poznámek, 200 MB rozbaleno, 2 MB na poznámku, tečkové složky a `__MACOSX` se přeskočí. Knihovny: `marked` (převod do Yjs), `fflate` (čtení ZIPu).
+8. **Vložení webu:** blok `embed`, jen `https://` s doménovým jménem (žádné IP, jednoslovné ani místní názvy), rámeček `sandbox="allow-scripts allow-popups allow-presentation"` bez same-origin, bez referreru, líně. CSP má `frame-src https:`. Admin přepínač v „Veřejné odkazy“ (výchozí zapnuto), vypnutý nebo veřejná stránka ukáže jen odkaz.
+9. **Slash menu** a vlastní události editoru: `pick-file` a `make-task` musí bublat (`bubbles: true`), jinak je rodič neuslyší.
+- Ověřeno v prohlížeči: vlastnosti, odkazy a zpětné odkazy, historie, komentáře, import, vložení stránky, dialog úkolu. Neověřeno v prohlížeči: výběr seznamu a odškrtnutí `taskRef` (testovací databáze neměla žádný seznam), šablony a seznam zmínek (jen testy serveru).
+- Zbývá: `security-audit` nad novými plochami, zkouška ve dvou prohlížečích, NPM (`Websockets Support`, maskování `/p/*`).
+
+## Etapa 3 – bezpečnostní kontrola (2026-12-09, cílená, bez artefaktů plného auditu)
+Prověřeno: komentáře, historie, zpětné odkazy a zmínky, stav úkolů z řádků, vlastnosti, šablony, import a export Markdownu, vložení webu. Opraveno:
+1. **Historie jen pro editory:** dřívější verze mohou obsahovat to, co bylo z poznámky odstraněno před sdílením. Seznam i náhled verzí vyžadují vlastníka nebo editora (čtenář 403, tlačítko skryté).
+2. **Export Markdownu neukazuje sdílenému uživateli názvy poznámek a jména lidí** z hodnot vlastností typu poznámka a člověk, pokud není členem kolekce.
+Přijato jako návrh, ne nález:
+- `GET /notes/nodes/:id/tasks` prozradí hotovo/nehotovo jen u úkolů, které poznámka sama odkazuje; editor poznámky, který zná cizí UUID úkolu, se stav dozví (UUID není tajné, ale není ani uhodnutelné).
+- Vložená stránka vidí IP čtenáře (bez referreru, bez cookies, sandbox); admin ji může vypnout. Doménové jméno směřující do místní sítě nejde filtrovat v prohlížeči.
+- Import ZIPu čte vše do paměti (limit 200 MB rozbaleno, rate limit exportu/importu).

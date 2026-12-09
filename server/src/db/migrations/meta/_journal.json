@@ -64,6 +64,41 @@
       "when": 1796803951415,
       "tag": "0008_note_links",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796808417020,
+      "tag": "0009_note_properties",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796808783878,
+      "tag": "0010_note_refs",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796808963353,
+      "tag": "0011_note_versions",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796809122698,
+      "tag": "0012_note_comments",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796809316856,
+      "tag": "0013_note_templates",
+      "breakpoints": true
     }
   ]
 }

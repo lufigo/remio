@@ -1,4 +1,9 @@
+import { embedUrl } from "../../lib/embed";
 import { mergeAttributes, Node, Extension, type Editor, type Range } from "@tiptap/core";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { absolutePositionToRelativePosition, relativePositionToAbsolutePosition, ySyncPluginKey } from "@tiptap/y-tiptap";
+import * as Y from "yjs";
 import Suggestion from "@tiptap/suggestion";
 import { gitHubEmojis } from "@tiptap/extension-emoji";
 import { t } from "../../lib/i18n.svelte";
@@ -13,6 +18,53 @@ export const Callout = Node.create({
   addAttributes() { return { kind: { default: "info" } }; },
   parseHTML() { return [{ tag: "div[data-callout]", getAttrs: (el) => ({ kind: (el as HTMLElement).dataset.callout || "info" }) }]; },
   renderHTML({ node, HTMLAttributes }) { return ["div", mergeAttributes(HTMLAttributes, { "data-callout": node.attrs.kind, class: `callout callout-${node.attrs.kind}` }), 0]; },
+});
+
+/**
+ * A page of another site shown in a frame (D-062). The frame is sandboxed without same-origin, sends no referrer and loads lazily; where
+ * frames are off (admin switch, public page) or the address is not acceptable, the block is a plain link.
+ */
+export const Embed = Node.create<{ allowed: () => boolean; plain: boolean }>({
+  name: "embed", group: "block", atom: true, draggable: true, selectable: true,
+  addOptions() { return { allowed: () => true, plain: false }; },
+  addAttributes() { return { url: { default: "" } }; },
+  parseHTML() { return [{ tag: "a[data-embed]", getAttrs: (el) => ({ url: (el as HTMLElement).dataset.embed ?? "" }) }]; },
+  renderHTML({ node }) {
+    const u = embedUrl(node.attrs.url);
+    return u ? ["a", { class: "embed-link", href: u, rel: "noopener noreferrer nofollow", target: "_blank", "data-embed": u }, u] : ["span", { class: "embed-link" }, ""];
+  },
+  addNodeView() {
+    const { allowed, plain } = this.options;
+    return ({ node, editor, getPos }) => {
+      const dom = document.createElement("div");
+      dom.className = "embed";
+      const link = (u: string) => { const a = document.createElement("a"); a.href = u; a.rel = "noopener noreferrer nofollow"; a.target = "_blank"; a.textContent = u; return a; };
+      const u = embedUrl(node.attrs.url);
+      if (u) {
+        if (plain || !allowed()) dom.append(link(u));
+        else {
+          const f = document.createElement("iframe");
+          f.src = u; f.loading = "lazy"; f.referrerPolicy = "no-referrer"; f.title = new URL(u).hostname;
+          f.setAttribute("sandbox", "allow-scripts allow-popups allow-presentation"); // no allow-same-origin: the page is cut off from our origin and cookies
+          dom.append(f, link(u));
+        }
+      } else if (editor.isEditable && !plain) {
+        const input = document.createElement("input"), go = document.createElement("button");
+        input.type = "url"; input.placeholder = "https://"; input.setAttribute("aria-label", t("embedUrl"));
+        go.textContent = t("embedInsert"); go.type = "button"; go.className = "btn";
+        const submit = () => {
+          const v = embedUrl(input.value);
+          if (!v) { input.setCustomValidity(t("embedBad")); input.reportValidity(); return; }
+          const pos = getPos();
+          if (typeof pos === "number") editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { url: v }));
+        };
+        go.onclick = submit;
+        input.onkeydown = (e) => { input.setCustomValidity(""); if (e.key === "Enter") { e.preventDefault(); submit(); } e.stopPropagation(); };
+        dom.append(input, go);
+      }
+      return { dom, stopEvent: () => !u }; // while the address is typed, the editor leaves the keys alone
+    };
+  },
 });
 
 /** File (not image) attached to the note: a block with a download link. The bytes are in note_files. */
@@ -33,7 +85,7 @@ export const Attachment = Node.create({
   },
 });
 
-const pick = (e: Editor, what: "image" | "file") => e.view.dom.dispatchEvent(new CustomEvent("pick-file", { detail: what }));
+const pick = (e: Editor, what: "image" | "file") => e.view.dom.dispatchEvent(new CustomEvent("pick-file", { detail: what, bubbles: true }));
 
 type Cmd = { id: string; label: () => string; words: string; icon: string; run: (e: Editor) => void };
 const c = (e: Editor) => e.chain().focus();
@@ -53,6 +105,8 @@ export const COMMANDS: Cmd[] = [
   { id: "file", label: () => t("blkFile"), words: "file attachment priloha soubor", icon: "⎘", run: (e) => pick(e, "file") },
   { id: "info", label: () => t("blkInfo"), words: "callout info upozorneni", icon: "i", run: (e) => c(e).insertContent({ type: "callout", attrs: { kind: "info" }, content: [{ type: "paragraph" }] }).run() },
   { id: "warning", label: () => t("blkWarning"), words: "callout warning varovani", icon: "!", run: (e) => c(e).insertContent({ type: "callout", attrs: { kind: "warning" }, content: [{ type: "paragraph" }] }).run() },
+  { id: "task", label: () => t("blkTask"), words: "ukol z radku line convert", icon: "☑", run: (e) => e.view.dom.dispatchEvent(new CustomEvent("make-task", { bubbles: true })) },
+  { id: "embed", label: () => t("blkEmbed"), words: "vlozit stranku embed web iframe", icon: "⧉", run: (e) => c(e).insertContent({ type: "embed", attrs: { url: "" } }).run() },
   { id: "toggle", label: () => t("blkToggle"), words: "toggle details collapse sbaleni", icon: "▸", run: (e) => c(e).setDetails().run() },
 ];
 
@@ -83,3 +137,146 @@ export const emojiPicker = {
   },
   render: popup<{ name: string; emoji?: string; shortcodes: string[] }>((x, p) => ({ label: `:${x.shortcodes[0]}:`, icon: x.emoji ?? "", run: () => p.command({ name: x.name }) })),
 };
+
+// ---- links to notes and mentions of people (D-062) ----
+/** What the editor needs from the app to link: kept out of the editor so the public page (no store) can use it too. */
+export type LinkHooks = {
+  title: (id: string) => string | null; // live title of a linked note, null when unknown (the title stored in the node is shown)
+  open: (id: string) => void;
+  notes: (q: string) => { id: string; title: string }[];
+  people: (q: string) => { id: string; name: string }[];
+  task: (id: string) => { title: string | null; done: boolean } | null; // a task made from a line: its state as far as the user can see it
+  toggle: (id: string) => void;
+  watch: (cb: () => void) => () => void; // called when task state may have changed
+};
+const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** An inline chip for another note. shortcut: the title shown follows renames only when the view is drawn again (reopening the note), the stored title is the fallback. */
+export const NoteLink = Node.create<{ hooks?: LinkHooks; plain: boolean }>({
+  name: "noteLink", group: "inline", inline: true, atom: true, selectable: true,
+  addOptions() { return { hooks: undefined, plain: false }; },
+  addAttributes() { return { noteId: { default: "" }, title: { default: "" } }; },
+  parseHTML() { return [{ tag: "span[data-note-link]", getAttrs: (el) => ({ noteId: (el as HTMLElement).dataset.noteLink, title: el.textContent ?? "" }) }]; },
+  renderHTML({ node }) { return ["span", { class: "nlink", "data-note-link": String(node.attrs.noteId) }, String(node.attrs.title) || "…"]; },
+  addNodeView() {
+    const { hooks, plain } = this.options;
+    return ({ node }) => {
+      const dom = document.createElement("span");
+      dom.className = plain ? "nlink plain" : "nlink";
+      dom.textContent = (hooks?.title(node.attrs.noteId) ?? node.attrs.title) || "…";
+      if (!plain && ID.test(node.attrs.noteId)) dom.onclick = () => hooks?.open(node.attrs.noteId);
+      return { dom };
+    };
+  },
+});
+
+/** A line made into a task (D-058): the text stays in the note, the state is the task's. Without access to the task's list only the done state is shown. */
+export const TaskRef = Node.create<{ hooks?: LinkHooks; plain: boolean }>({
+  name: "taskRef", group: "inline", inline: true, atom: true, selectable: true,
+  addOptions() { return { hooks: undefined, plain: false }; },
+  addAttributes() { return { taskId: { default: "" }, title: { default: "" } }; },
+  parseHTML() { return [{ tag: "span[data-task-ref]", getAttrs: (el) => ({ taskId: (el as HTMLElement).dataset.taskRef, title: el.textContent ?? "" }) }]; },
+  renderHTML({ node }) { return ["span", { class: "taskref", "data-task-ref": String(node.attrs.taskId) }, String(node.attrs.title)]; },
+  addNodeView() {
+    const { hooks, plain } = this.options;
+    return ({ node }) => {
+      const dom = document.createElement("span"), box = document.createElement("span"), label = document.createElement("span");
+      dom.className = "taskref";
+      box.className = "tbox";
+      box.setAttribute("role", "checkbox");
+      dom.append(box, label);
+      const paint = () => {
+        const s = hooks?.task(node.attrs.taskId);
+        label.textContent = s?.title ?? node.attrs.title;
+        dom.classList.toggle("done", !!s?.done);
+        box.setAttribute("aria-checked", String(!!s?.done));
+      };
+      paint();
+      const off = !plain && hooks ? hooks.watch(paint) : undefined;
+      if (!plain && hooks && ID.test(node.attrs.taskId)) box.onclick = () => hooks.toggle(node.attrs.taskId);
+      return { dom, destroy: () => off?.() };
+    };
+  },
+});
+
+export const Mention = Node.create({
+  name: "mention", group: "inline", inline: true, atom: true, selectable: true,
+  addAttributes() { return { userId: { default: "" }, name: { default: "" } }; },
+  parseHTML() { return [{ tag: "span[data-mention]", getAttrs: (el) => ({ userId: (el as HTMLElement).dataset.mention, name: (el.textContent ?? "").replace(/^@/, "") }) }]; },
+  renderHTML({ node }) { return ["span", { class: "mention", "data-mention": String(node.attrs.userId) }, `@${node.attrs.name}`]; },
+});
+
+/** `[[` offers the notes of the collection, `@` its members. */
+export const LinkPickers = Extension.create<{ hooks: LinkHooks }>({
+  name: "linkPickers",
+  addOptions() { return { hooks: undefined as never }; },
+  addProseMirrorPlugins() {
+    const { hooks } = this.options;
+    return [
+      Suggestion<{ id: string; title: string }>({
+        pluginKey: new PluginKey("noteLinkPicker"), editor: this.editor, char: "[[", allowSpaces: true, allowedPrefixes: null,
+        items: ({ query }) => hooks.notes(query),
+        command: ({ editor, range, props }) => { editor.chain().focus().insertContentAt(range, [{ type: "noteLink", attrs: { noteId: props.id, title: props.title } }, { type: "text", text: " " }]).run(); },
+        render: popup<{ id: string; title: string }>((x, p) => ({ label: x.title || t("untitled"), icon: "↗", run: () => p.command(x) })),
+      }),
+      Suggestion<{ id: string; name: string }>({
+        pluginKey: new PluginKey("mentionPicker"), editor: this.editor, char: "@", allowSpaces: false,
+        items: ({ query }) => hooks.people(query),
+        command: ({ editor, range, props }) => { editor.chain().focus().insertContentAt(range, [{ type: "mention", attrs: { userId: props.id, name: props.name } }, { type: "text", text: " " }]).run(); },
+        render: popup<{ id: string; name: string }>((x, p) => ({ label: x.name, icon: "@", run: () => p.command(x) })),
+      }),
+    ];
+  },
+});
+
+// ---- comment anchors (D-062) ----
+// The anchor of a comment is a pair of Yjs relative positions kept on the server, not in the text: a reader who may not edit can comment,
+// and the anchor follows the words through edits. The editor only draws them.
+export type Anchor = { from: string; to: string };
+type Drawn = { id: string; from: Y.RelativePosition; to: Y.RelativePosition; resolved: boolean };
+const anchorKey = new PluginKey<Drawn[]>("commentAnchors");
+const b64 = (u: Uint8Array) => btoa(String.fromCharCode(...u));
+const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+/** The selection as an anchor with the words it covers, null when nothing is selected or the editor is not connected. */
+export function selectionAnchor(editor: Editor): (Anchor & { quote: string }) | null {
+  const ys = ySyncPluginKey.getState(editor.state), { from, to } = editor.state.selection;
+  if (!ys || from === to) return null;
+  const enc = (p: number) => b64(Y.encodeRelativePosition(absolutePositionToRelativePosition(p, ys.type, ys.binding.mapping)));
+  return { from: enc(from), to: enc(to), quote: editor.state.doc.textBetween(from, to, " ").slice(0, 300) };
+}
+
+/** Hands the editor the anchors to draw; an anchor that does not decode is skipped. */
+export function drawAnchors(editor: Editor, items: { id: string; anchor: Anchor | null; resolved: boolean }[]) {
+  const drawn: Drawn[] = [];
+  for (const it of items) {
+    if (!it.anchor) continue;
+    try { drawn.push({ id: it.id, from: Y.decodeRelativePosition(unb64(it.anchor.from)), to: Y.decodeRelativePosition(unb64(it.anchor.to)), resolved: it.resolved }); } catch { /* damaged anchor: the comment still lists, without a highlight */ }
+  }
+  editor.view.dispatch(editor.state.tr.setMeta(anchorKey, drawn));
+}
+
+export const CommentAnchors = Extension.create<{ open: (id: string) => void }>({
+  name: "commentAnchors",
+  addOptions() { return { open: () => {} }; },
+  addProseMirrorPlugins() {
+    const open = this.options.open;
+    return [new Plugin<Drawn[]>({
+      key: anchorKey,
+      state: { init: () => [], apply: (tr, v) => tr.getMeta(anchorKey) ?? v },
+      props: {
+        decorations(state) {
+          const items = anchorKey.getState(state), ys = ySyncPluginKey.getState(state);
+          if (!items?.length || !ys) return null;
+          const decos: Decoration[] = [];
+          for (const it of items) {
+            const a = relativePositionToAbsolutePosition(ys.doc, ys.type, it.from, ys.binding.mapping), b = relativePositionToAbsolutePosition(ys.doc, ys.type, it.to, ys.binding.mapping);
+            if (a !== null && b !== null && a < b && b <= state.doc.content.size) decos.push(Decoration.inline(a, b, { class: it.resolved ? "cmt done" : "cmt", "data-thread": it.id }));
+          }
+          return DecorationSet.create(state.doc, decos);
+        },
+        handleDOMEvents: { click: (_v, e) => { const id = (e.target as HTMLElement).closest?.("[data-thread]")?.getAttribute("data-thread"); if (id) open(id); return false; } },
+      },
+    })];
+  },
+});

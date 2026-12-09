@@ -44,5 +44,14 @@
   "newnote": "file-plus",
   "lock": "lock",
   "link": "link",
-  "copy": "copy"
+  "copy": "copy",
+  "text": "align-left",
+  "checkbox": "checkbox",
+  "select": "selector",
+  "tags": "tags",
+  "info": "info-circle",
+  "mention": "at",
+  "history": "history",
+  "newtemplate": "template",
+  "upload": "upload"
 }

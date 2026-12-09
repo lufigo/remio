@@ -35,6 +35,12 @@ export async function linksEnabled(db: Db) {
   return r?.value !== "off";
 }
 
+/** Whether notes may show other sites in a frame (D-062). Rendering is the browser's, so this only tells the clients. */
+export async function embedsEnabled(db: Db) {
+  const [r] = await db.select().from(appSettings).where(eq(appSettings.key, "note_embeds"));
+  return r?.value !== "off";
+}
+
 const createBody = z.strictObject({
   password: z.string().min(8).max(200).optional(),
   expires_at: z.string().datetime().optional(),
@@ -101,6 +107,12 @@ export function noteLinkRoutes(app: FastifyInstance, o: { db: Db; config: Config
   app.put("/admin/note-links/enabled", adminOnly, async (req) => {
     const { enabled } = z.strictObject({ enabled: z.boolean() }).parse(req.body);
     await db.insert(appSettings).values({ key: "public_links", value: enabled ? "on" : "off" }).onConflictDoUpdate({ target: appSettings.key, set: { value: enabled ? "on" : "off" } });
+    return { enabled };
+  });
+  app.get("/admin/note-embeds", adminOnly, async () => ({ enabled: await embedsEnabled(db) }));
+  app.put("/admin/note-embeds", adminOnly, async (req) => {
+    const { enabled } = z.strictObject({ enabled: z.boolean() }).parse(req.body);
+    await db.insert(appSettings).values({ key: "note_embeds", value: enabled ? "on" : "off" }).onConflictDoUpdate({ target: appSettings.key, set: { value: enabled ? "on" : "off" } });
     return { enabled };
   });
   app.delete("/admin/note-links/:id", adminOnly, async (req, reply) => {

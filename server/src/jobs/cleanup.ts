@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { readdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import type { Db } from "../db/index.js";
+import { pruneVersions } from "../modules/notes/history.js";
 
 export const RETENTION_DAYS = 30; // D-015
 const ORPHAN_GRACE_MS = 24 * 3600_000;
@@ -64,7 +65,7 @@ export async function runCleanup(db: Db, dataDir: string, now = new Date()): Pro
     const p = path.resolve(root, k);
     if (p.startsWith(root + path.sep)) { await rm(p, { force: true }); files++; }
   }
-  return { at: now.toISOString(), rows, files, orphans: await sweepOrphans(db, root, now) };
+  return { at: now.toISOString(), rows: rows + await pruneVersions(db, now), files, orphans: await sweepOrphans(db, root, now) };
 }
 
 /** Files without a database row (a failed delete, a leftover temp upload) older than a day. A row always exists before its file. */

@@ -81,6 +81,16 @@ describe.skipIf(!url)("notes search, export and cleanup", () => {
     expect([existsSync(file(f1)), existsSync(file(f2)), existsSync(file(f3))]).toEqual([false, true, false]);
   });
 
+  it("prunes old automatic snapshots by retention, never a manual one", async () => {
+    const a = await h.login("alice");
+    const c = await coll(a), n = await node(a, c, "note", "n");
+    const add = (reason: string, hours: number) => h.pool.query("insert into note_versions (id, note_id, state, reason, created_at) values (gen_random_uuid(), $1, '\\x', $2, now() - ($3 || ' hours')::interval)", [n, reason, String(hours)]);
+    await add("auto", 1); await add("auto", 2); await add("auto", 30); await add("auto", 31); await add("manual", 24 * 500); await add("auto", 24 * 500);
+    await runCleanup(h.db, h.dataDir);
+    const left = (await h.pool.query("select reason, extract(epoch from now() - created_at)/3600 as h from note_versions order by created_at desc")).rows.map((r) => [r.reason, Math.round(r.h)]);
+    expect(left).toEqual([["auto", 1], ["auto", 2], ["auto", 30], ["manual", 12000]]);
+  });
+
   it("includes notes, their text and files in the user's export, without trashed ones", async () => {
     const a = await h.login("alice"), b = await h.login("bob");
     const c = await coll(a), n = await node(a, c, "note", "Plan"), t = await node(a, c, "note", "Trashed");

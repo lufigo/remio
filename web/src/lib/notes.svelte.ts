@@ -1,7 +1,7 @@
-import { api, AuthError } from "./api";
+import { api, ApiError, AuthError, raw } from "./api";
 import { t, t as t_ } from "./i18n.svelte";
 import { COLORS } from "./model";
-import { bySibling, descendsFrom, positionAt, type Coll, type NNode, type LinkRow, type Person, type ShareTarget, type SharedNote } from "./notes-tree";
+import { bySibling, descendsFrom, positionAt, type Coll, type NNode, type NoteComment, type LinkRow, type Person, type ShareTarget, type SharedNote } from "./notes-tree";
 import { store } from "./store.svelte";
 import { uuid7 } from "./uuid";
 
@@ -16,6 +16,10 @@ class Notes {
   shared = $state<SharedNote[]>([]);
   trash = $state<{ collections: (Coll & Gone)[]; nodes: (NNode & Gone)[] }>({ collections: [], nodes: [] });
   loaded = $state(false);
+  /** Counts loads of the tree; panels of the open note reload their own data when it changes. */
+  rev = $state(0);
+  /** Notes that mention the user (D-062); a new one raises a message. */
+  mentions = $state<{ id: string; title: string; updated_at: string }[]>([]);
   open = $state<Record<string, true>>(readOpen());
   renaming = $state<string | null>(null);
   dragId = $state<string | null>(null);
@@ -49,21 +53,37 @@ class Notes {
   collectionOf = (n: NNode) => this.collections.find((c) => c.id === n.collection_id) ?? null;
 
   // ---- loading ----
+  /** Admin switch: may notes show other sites in a frame. */
+  embeds = $state(true);
   async load() {
     try {
-      const r = await api<{ collections: Coll[]; nodes: NNode[]; shared?: SharedNote[] }>("/notes/tree");
+      const r = await api<{ collections: Coll[]; nodes: NNode[]; shared?: SharedNote[]; embeds?: boolean }>("/notes/tree");
+      this.embeds = r.embeds !== false;
       this.collections = r.collections;
       this.shared = r.shared ?? [];
       this.nodes = r.nodes.map((n) => (this.drafts.has(n.id) ? { ...n, title: this.drafts.get(n.id)!.title } : n)); // what is being typed wins
       this.loaded = true;
+      this.rev++;
+      void this.loadMentions();
       if (store.view.kind === "notes-trash") await this.loadTrash();
     } catch (e) { this.fail(e, false); }
   }
+  async loadMentions() {
+    try {
+      const was = new Set(this.mentions.map((m) => m.id)), first = !this.mentionsLoaded;
+      const r = await api<typeof this.mentions>("/notes/mentions");
+      this.mentions = r;
+      this.mentionsLoaded = true;
+      const fresh = r.find((m) => !was.has(m.id));
+      if (!first && fresh) store.flash(t("mentionedIn", fresh.title || t("untitled")));
+    } catch { /* the list is a convenience, the next load tries again */ }
+  }
+  private mentionsLoaded = false;
   async loadTrash() {
     try { this.trash = await api("/notes/trash"); } catch (e) { this.fail(e, false); }
   }
   ensure() { if (!this.loaded) void this.load(); }
-  reset() { this.clearSearch(); this.shareTarget = null; this.collections = []; this.nodes = []; this.shared = []; this.trash = { collections: [], nodes: [] }; this.loaded = false; }
+  reset() { this.clearSearch(); this.shareTarget = null; this.historyId = null; this.commentsId = null; this.comments = []; this.editor = null; this.collections = []; this.nodes = []; this.shared = []; this.mentions = []; this.mentionsLoaded = false; this.trash = { collections: [], nodes: [] }; this.loaded = false; }
 
   /** A failed write: say so and fall back to the server's state. */
   private fail(e: unknown, reload = true) {
@@ -88,7 +108,22 @@ class Notes {
   links = $state<LinkRow[]>([]);
   /** The address of a link just made. The server keeps only a hash, so this is the one time it can be shown or copied. */
   freshLink = $state<string | null>(null);
-  openShare(t: ShareTarget) { this.shareTarget = t; this.people = []; this.links = []; this.freshLink = null; void this.loadPeople(); void this.loadLinks(); }
+  /** The note whose version history is open (the right-hand pane, in place of sharing). */
+  historyId = $state<string | null>(null);
+  /** Comments (D-062): the open note's, the pane that shows them, the thread highlighted by a click on the text, and the editor the pane reads the selection from. */
+  comments = $state<NoteComment[]>([]);
+  commentsId = $state<string | null>(null);
+  activeThread = $state<string | null>(null);
+  editor = $state.raw<import("@tiptap/core").Editor | null>(null);
+  async loadComments(noteId: string) {
+    try {
+      const r = await api<NoteComment[]>(`/notes/nodes/${noteId}/comments`);
+      if (store.view.kind === "notes" && store.view.id === noteId) this.comments = r;
+    } catch { if (store.view.kind === "notes" && store.view.id === noteId) this.comments = []; }
+  }
+  openHistory(id: string) { this.shareTarget = null; this.commentsId = null; this.historyId = id; }
+  openComments(id: string) { this.shareTarget = null; this.historyId = null; this.commentsId = id; }
+  openShare(t: ShareTarget) { this.historyId = null; this.commentsId = null; this.shareTarget = t; this.people = []; this.links = []; this.freshLink = null; void this.loadPeople(); void this.loadLinks(); }
   closeShare() { this.shareTarget = null; this.people = []; this.links = []; this.freshLink = null; }
   async loadLinks() {
     const t = this.shareTarget;
@@ -176,6 +211,58 @@ class Notes {
     if (parentId) this.toggle(parentId, true);
     if (kind === "folder") this.renaming = n.id; else store.go({ kind: "notes", id: n.id });
     void this.send("POST", "/nodes", { id: n.id, collection_id: collectionId, parent_id: parentId, kind, title: n.title, position: n.position });
+  }
+
+  /** Marks a note as a template (a note that "new from template" copies), or takes the mark away. */
+  setTemplate(n: NNode, on: boolean) {
+    n.template = on;
+    void this.send("PATCH", `/nodes/${n.id}`, { template: on });
+  }
+  /** Markdown of a note, folder or collection (a ZIP when there is more than one file); saved through a temporary link. */
+  async exportMd(kind: "collection" | "node", id: string) {
+    try {
+      const r = await raw(`/notes/${kind === "collection" ? "collections" : "nodes"}/${id}/markdown`, {});
+      const name = decodeURIComponent(/filename\*=UTF-8''([^;]+)/.exec(r.headers.get("content-disposition") ?? "")?.[1] ?? "export");
+      const a = document.createElement("a"), url = URL.createObjectURL(await r.blob());
+      a.href = url; a.download = name; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (e) { this.fail(e, false); }
+  }
+
+  /** Asks for .md files or a ZIP (an Obsidian vault works) and imports it into a collection or under a folder. */
+  importMd(collectionId: string, parentId: string | null) {
+    const input = document.createElement("input");
+    input.type = "file"; input.accept = ".md,.markdown,.zip"; input.multiple = true;
+    input.onchange = async () => {
+      let made = 0;
+      try {
+        for (const f of Array.from(input.files ?? [])) {
+          const r = await raw(`/notes/collections/${collectionId}/import?name=${encodeURIComponent(f.name)}${parentId ? `&parent_id=${parentId}` : ""}`, { method: "POST", body: f, headers: { "content-type": "application/octet-stream" } });
+          made += ((await r.json()) as { notes: number }).notes;
+        }
+        store.flash(t("importDone", String(made)));
+      } catch (e) {
+        const code = e instanceof ApiError ? e.status : 0;
+        store.flash(code === 413 ? t("errTooLarge") : code === 422 ? t("importBad") : t("errGeneric"));
+      }
+      await this.load();
+      this.toggle(collectionId, true);
+    };
+    input.click();
+  }
+
+  /** A new note with the content, values and files of a template; the server fills the placeholders. Opens it. */
+  async fromTemplate(templateId: string, parentId: string | null) {
+    const tpl = this.node(templateId);
+    if (!tpl) return;
+    const sib = this.kids(tpl.collection_id, parentId), id = uuid7(), position = positionAt(sib, sib.length);
+    try {
+      await api(`/notes/nodes/${templateId}/instantiate`, { method: "POST", body: { id, parent_id: parentId, position } });
+      await this.load();
+      this.toggle(tpl.collection_id, true);
+      if (parentId) this.toggle(parentId, true);
+      store.go({ kind: "notes", id });
+    } catch (e) { this.fail(e, false); }
   }
 
   // ---- look of a collection (color and Tabler icon, owner only) ----

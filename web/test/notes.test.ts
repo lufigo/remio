@@ -55,6 +55,7 @@ describe("notes routes", () => {
     expect(mod.parseHash("#/notes")).toEqual({ kind: "notes", id: null });
     expect(mod.parseHash("#/notes/abc-1")).toEqual({ kind: "notes", id: "abc-1" });
     expect(mod.parseHash("#/notes/trash")).toEqual({ kind: "notes-trash" });
+    expect(mod.parseHash("#/notes/mentions")).toEqual({ kind: "notes-mentions" });
     expect(mod.parseHash("#/notes/a/b")).toEqual({ kind: "smart", smart: "today" });
   });
 });
@@ -220,5 +221,28 @@ describe("notes sharing", () => {
     expect(notes.collections[0]).toMatchObject({ color: "#34c759", icon: "rocket" });
     await Promise.resolve();
     expect(calls.filter((c) => c.method === "PATCH").map((c) => c.body)).toEqual([{ color: "#34c759" }, { icon: "rocket" }]);
+  });
+
+  it("marks a template at once, and makes a note from it at the end of the folder asked for, then opens it", async () => {
+    await reload([node("tpl", null, "a0"), node("f", null, "a1", "folder"), node("old", "f", "a0")]);
+    notes.setTemplate(notes.node("tpl")!, true);
+    expect(notes.node("tpl")!.template).toBe(true);
+    await Promise.resolve();
+    expect(calls.map((c) => [c.method, c.url, c.body])).toEqual([["PATCH", "/api/v1/notes/nodes/tpl", { template: true }]]);
+    calls.length = 0;
+    await notes.fromTemplate("tpl", "f");
+    const post = calls.find((c) => c.method === "POST")!;
+    expect(post.url).toBe("/api/v1/notes/nodes/tpl/instantiate");
+    expect(post.body).toMatchObject({ parent_id: "f" });
+    expect(post.body.position > "a0").toBe(true);
+    expect(location.hash).toBe(`#/notes/${post.body.id}`);
+  });
+});
+
+describe("embedded pages", () => {
+  it("accepts only https addresses of real host names", async () => {
+    const { embedUrl } = await import("../src/lib/embed");
+    expect(embedUrl("https://www.youtube.com/embed/x")).toBe("https://www.youtube.com/embed/x");
+    for (const bad of ["http://example.com", "javascript:alert(1)", "https://localhost/", "https://intranet/", "https://10.0.0.1/", "https://[::1]/", "https://a:b@example.com/", "https://nas.local/", "https://x.internal/", "", "nonsense", 5]) expect(embedUrl(bad)).toBeNull();
   });
 });

@@ -13,7 +13,26 @@ export function plainText(doc: Y.Doc) {
   return lines.join("\n");
 }
 
-type PM = { type: string; attrs?: Record<string, unknown>; content?: PM[]; text?: string; marks?: { type: string; attrs?: Record<string, unknown> }[] };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_REFS = 500;
+
+/** Links to notes (`noteLink`), mentions of people (`mention`) and tasks made from lines (`taskRef`) in a note: what the store keeps for backlinks and the mention list. */
+export function refsOf(doc: Y.Doc) {
+  const notes = new Set<string>(), users = new Set<string>(), tasks = new Set<string>();
+  const KINDS: Record<string, [string, Set<string>]> = { noteLink: ["noteId", notes], mention: ["userId", users], taskRef: ["taskId", tasks] };
+  const walk = (parent: Y.XmlFragment | Y.XmlElement) => {
+    for (const n of parent.toArray()) {
+      if (!(n instanceof Y.XmlElement)) continue;
+      const k = KINDS[n.nodeName], a = k ? n.getAttribute(k[0]) : undefined;
+      if (k && typeof a === "string" && UUID.test(a) && notes.size + users.size + tasks.size < MAX_REFS) k[1].add(a.toLowerCase());
+      walk(n);
+    }
+  };
+  walk(doc.getXmlFragment("default"));
+  return { notes: [...notes], users: [...users], tasks: [...tasks] };
+}
+
+export type PM = { type: string; attrs?: Record<string, unknown>; content?: PM[]; text?: string; marks?: { type: string; attrs?: Record<string, unknown> }[] };
 
 /** ProseMirror JSON of a note (what Tiptap's generateHTML renders), read straight from the Yjs tree so the server needs no editor schema. */
 export function docJson(doc: Y.Doc): PM {

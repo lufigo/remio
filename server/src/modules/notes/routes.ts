@@ -1,4 +1,5 @@
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { embedsEnabled } from "./links.js";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { Db } from "../../db/index.js";
@@ -23,12 +24,12 @@ const newNode = z.strictObject({
   id: uuid, collection_id: uuid, parent_id: uuid.nullable().default(null), kind: z.enum(["folder", "note"]),
   ...nodeFields, icon: meta.icon.optional(),
 });
-const nodePatch = z.strictObject({ ...nodeFields, parent_id: uuid.nullable(), collection_id: uuid }).partial();
+const nodePatch = z.strictObject({ ...nodeFields, parent_id: uuid.nullable(), collection_id: uuid, template: z.boolean() }).partial();
 const byId = z.object({ id: uuid });
 
 const nodeOut = (n: typeof noteNodes.$inferSelect) => ({
   id: n.id, collection_id: n.collectionId, parent_id: n.parentId, kind: n.kind, title: n.title, icon: n.icon,
-  position: n.position, updated_at: n.updatedAt.toISOString(),
+  position: n.position, template: n.isTemplate, updated_at: n.updatedAt.toISOString(),
 });
 
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -103,6 +104,7 @@ export function noteRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier
     return {
       collections: collections.filter((r) => live.has(r.c.id)).map(collectionOut),
       nodes: nodes.filter((n) => live.has(n.collectionId) && !hidden(n.id)).map(nodeOut),
+      embeds: await embedsEnabled(db),
       shared: (await sharedWith(req.auth.userId)).map((r) => ({ id: r.n.id, title: r.n.title, icon: r.n.icon, role: r.role, shared_by: r.by, updated_at: r.n.updatedAt.toISOString() })),
     };
   });
@@ -209,6 +211,7 @@ export function noteRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier
     await write(async (tx) => {
       const n = needMember(await noteAccess(tx, req.auth.userId, id), "owner", "editor");
       if (n.trashed) throw new ApiError(409, "trashed");
+      if (b.template !== undefined && n.kind !== "note") throw new ApiError(422, "not_a_note");
       const collectionId = b.collection_id ?? n.collectionId;
       moved = collectionId !== n.collectionId;
       // taking something out of a collection takes it away from its members: the owner's call
@@ -217,7 +220,7 @@ export function noteRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier
       const parentId = b.parent_id !== undefined ? b.parent_id : moved ? null : n.parentId;
       if (moved || parentId !== n.parentId) await checkTarget(tx, req.auth.userId, collectionId, parentId, id);
       await tx.update(noteNodes)
-        .set({ title: b.title, icon: b.icon, position: b.position, parentId, collectionId, updatedAt: new Date() })
+        .set({ title: b.title, icon: b.icon, position: b.position, isTemplate: b.template, parentId, collectionId, updatedAt: new Date() })
         .where(eq(noteNodes.id, id));
       if (moved) {
         await tx.execute(sql`

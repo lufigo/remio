@@ -8,7 +8,11 @@
   let rows = $state<Row[] | null>(null);
   let error = $state("");
   const load = () => api<{ enabled: boolean; links: Row[] }>("/admin/note-links").then((r) => { enabled = r.enabled; rows = r.links; error = ""; }).catch(() => (error = ta("error")));
-  onMount(() => void load());
+  let embeds = $state(true);
+  onMount(() => { void load(); void api<{ enabled: boolean }>("/admin/note-embeds").then((r) => (embeds = r.enabled)).catch(() => {}); });
+  async function flipEmbeds() {
+    try { await api("/admin/note-embeds", { method: "PUT", body: { enabled: !embeds } }); embeds = !embeds; } catch { error = ta("error"); }
+  }
 
   async function flip() {
     try { await api("/admin/note-links/enabled", { method: "PUT", body: { enabled: !enabled } }); await load(); } catch { error = ta("error"); }
@@ -22,6 +26,12 @@
 <h1>{ta("links")}</h1>
 <p class="muted">{ta("linksHint")}</p>
 {#if error}<p class="msg" role="alert">{error}</p>{/if}
+<div class="card sw">
+  <b>{ta("embeds")}</b>
+  <p class="muted">{ta("embedsHint")}</p>
+  <label><input type="checkbox" checked={embeds} onchange={() => void flipEmbeds()} /> <b>{ta("embedsEnabled")}</b></label>
+  {#if !embeds}<p class="muted">{ta("embedsOff")}</p>{/if}
+</div>
 {#if rows}
   <div class="card sw">
     <label><input type="checkbox" checked={enabled} onchange={() => void flip()} /> <b>{ta("linksEnabled")}</b></label>
