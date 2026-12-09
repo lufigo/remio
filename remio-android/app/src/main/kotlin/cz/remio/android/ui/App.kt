@@ -161,11 +161,16 @@ private fun MainNav(vm: MainViewModel) {
                         }
                     },
                 ) {
-                    labels.forEachIndexed { i, l ->
-                        NavigationRailItem(if (drawerOpen) i == 0 else sel == i, {
-                            if (i == 0 && layout != Layout.LARGE) drawer = !drawer
+                    val inNotes = panes.overlay?.let(::kindOf) == "notes"
+                    // in notes "Lists" becomes "Collections" (the notes tree) and "Today" is left out
+                    val entries = if (inNotes) listOf(0, 2, 3) else listOf(0, 1, 2, 3)
+                    entries.forEach { i ->
+                        val collections = inNotes && i == 0
+                        NavigationRailItem(if (collections) true else if (drawerOpen) i == 0 else sel == i && !inNotes, {
+                            if (collections) { drawer = false; stack = "home|notes:" }
+                            else if (i == 0 && layout != Layout.LARGE) drawer = !drawer
                             else { drawer = false; stack = if (i == 0) "home" else if (i == 1) "home|smart:today" else "home|${TOP[i]}" }
-                        }, icon = { Ic(icons[i]) }, label = { Text(stringResource(l)) })
+                        }, icon = { Ic(if (collections) ic.folder else icons[i]) }, label = { Text(stringResource(if (collections) R.string.notes_collections else labels[i])) })
                     }
                 }
             }

@@ -376,4 +376,5 @@
     <string name="notes_style_none">Bez barvy</string>
     <string name="search_notes_group">Poznámky</string>
     <string name="search_notes_empty">Žádné poznámky</string>
+    <string name="notes_collections">Kolekce</string>
 </resources>
