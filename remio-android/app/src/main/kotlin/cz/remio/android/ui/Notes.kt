@@ -22,6 +22,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -98,7 +99,7 @@ fun NotesScreen(vm: MainViewModel, onBack: () -> Unit) {
     var stack by remember { mutableStateOf(listOf<Page>(Page.Tree)) }
     val page = stack.last()
     fun push(p: Page) { stack = stack + p }
-    fun pop() { stack = stack.dropLast(1).ifEmpty { listOf(Page.Tree) } }
+    fun pop() { stack = if (stack.size > 1) stack.dropLast(1) else listOf(Page.Tree) }
     var expanded by rememberSaveable { mutableStateOf(emptySet<String>().toList()) }
     val open = expanded.toSet()
     val tree by store.tree.collectAsState()
@@ -109,7 +110,7 @@ fun NotesScreen(vm: MainViewModel, onBack: () -> Unit) {
     LaunchedEffect(store) { runLiveSync(auth.conn, type = "notes") { store.refresh() } }
     val errText = error?.let { stringResource(errRes(it)) }
     LaunchedEffect(error) { errText?.let { snack.showSnackbar(it); store.clearError() } }
-    BackHandler(stack.size > 1) { pop() }
+    BackHandler(stack.size > 1 || page != Page.Tree) { pop() }
 
     fun toggle(id: String) { expanded = if (id in open) expanded - id else expanded + id }
     val undoLabel = stringResource(R.string.undo)
@@ -148,11 +149,6 @@ fun NotesScreen(vm: MainViewModel, onBack: () -> Unit) {
                 title = { Text(title.ifEmpty { stringResource(R.string.notes_untitled) }, maxLines = 1) },
                 navigationIcon = { IconButton({ if (stack.size == 1) onBack() else pop() }) { Ic(ic.back, description = stringResource(R.string.back)) } },
                 actions = {
-                    if (page == Page.Tree) {
-                        IconButton({ push(Page.Search) }) { Ic(ic.search, description = stringResource(R.string.notes_search)) }
-                        IconButton({ push(Page.PropSettings) }) { Ic(ic.tag, description = stringResource(R.string.notes_prop_settings)) }
-                        IconButton({ push(Page.Trash) }) { Ic(ic.trash, description = stringResource(R.string.trash)) }
-                    }
                     (page as? Page.Note)?.let { n -> Menu {
                         item(R.string.notes_comments) { push(Page.Comments(n.id)) }
                         item(R.string.notes_history) { push(Page.History(n.id)) }
@@ -161,6 +157,12 @@ fun NotesScreen(vm: MainViewModel, onBack: () -> Unit) {
                     } }
                 },
             )
+        },
+        bottomBar = {
+            val tabs = listOf(Page.Tree to (ic.folder to R.string.notes_title), Page.Search to (ic.search to R.string.search), Page.Trash to (ic.trash to R.string.trash), Page.PropSettings to (ic.tag to R.string.notes_prop_settings))
+            if (stack.size == 1 && tabs.any { it.first == page }) androidx.compose.material3.NavigationBar {
+                for ((p, v) in tabs) NavigationBarItem(page == p, { stack = listOf(p) }, icon = { Ic(v.first) }, label = { Text(stringResource(v.second), maxLines = 1) })
+            }
         },
         floatingActionButton = { if (page == Page.Tree) NewCollectionButton { name -> scope.launch { store.createCollection(name)?.let { expanded = expanded + it } } } },
     ) { pad ->
