@@ -83,12 +83,13 @@ fun PropsPanel(auth: Auth.LoggedIn, store: NotesStore, noteId: String, props: No
     val canDefine = collectionId != null && tree?.collection(collectionId)?.canEdit == true
     var info by remember(noteId) { mutableStateOf<NoteInfo?>(null) }
     var people by remember(noteId) { mutableStateOf<List<Person>>(emptyList()) }
-    var open by rememberSaveable { mutableStateOf(true) }
+    var open by rememberSaveable(noteId) { mutableStateOf(false) } // closed while the note has no properties, so an empty note shows its text area first
     var adding by remember { mutableStateOf(false) }
     var creating by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<Int?>(null) }
     var reload by remember { mutableStateOf(0) }
     val values = remember(version) { props.values() }
+    LaunchedEffect(noteId, values.isNotEmpty()) { if (values.isNotEmpty()) open = true }
 
     LaunchedEffect(noteId, tree, reload) { info = runCatching { store.api.info(noteId) }.getOrNull() ?: info }
     LaunchedEffect(collectionId) { if (collectionId != null) people = runCatching { store.api.people(true, collectionId) }.getOrDefault(emptyList()) }

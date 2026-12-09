@@ -3,6 +3,7 @@ package cz.remio.android.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.IconButton
@@ -155,7 +156,9 @@ private fun MainNav(vm: MainViewModel) {
                             var modules by remember { mutableStateOf(false) }
                             val inNotes = panes.overlay?.let(::kindOf) == "notes"
                             Box {
-                                IconButton({ modules = true }) { ModuleBadge(inNotes, 40.dp) }
+                                Column(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).clickable { modules = true }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    ModuleBadge(inNotes, 40.dp); Ic(ic.chevronDown, size = 14.dp, tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                                 androidx.compose.material3.DropdownMenu(modules, { modules = false }) {
                                     ModuleItems(inNotes, onTasks = { modules = false; drawer = false; stack = "home" }, onNotes = { modules = false; drawer = false; go("notes:") })
                                 }

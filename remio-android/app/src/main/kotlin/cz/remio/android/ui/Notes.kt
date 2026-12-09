@@ -12,8 +12,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.key
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -100,10 +104,10 @@ fun NotesScreen(vm: MainViewModel, initial: String = "", onBack: () -> Unit, onO
     val store = remember(auth.conn) { NotesStore(NotesApi(auth.conn)) }
     val scope = rememberCoroutineScope()
     val snack = remember { SnackbarHostState() }
-    var stack by remember { mutableStateOf(listOfNotNull(Page.Tree, initial.takeIf { it.isNotEmpty() }?.let(Page::Note))) }
+    var stack by remember { mutableStateOf(listOf(initial.takeIf { it.isNotEmpty() }?.let(Page::Note) ?: Page.Tree)) }
     val page = stack.last()
     fun push(p: Page) { stack = stack + p }
-    fun pop() { stack = if (stack.size > 1) stack.dropLast(1) else listOf(Page.Tree) }
+    fun pop() { if (stack.size > 1) stack = stack.dropLast(1) else if (initial.isNotEmpty() && page is Page.Note) onBack() else stack = listOf(Page.Tree) }
     var expanded by rememberSaveable { mutableStateOf(emptySet<String>().toList()) }
     val open = expanded.toSet()
     val tree by store.tree.collectAsState()
@@ -125,7 +129,7 @@ fun NotesScreen(vm: MainViewModel, initial: String = "", onBack: () -> Unit, onO
         seenGo = go.first
         stack = listOf(when (go.second) { "search" -> Page.Search; "trash" -> Page.Trash; "props" -> Page.PropSettings; else -> Page.Tree })
     }
-    val pageName = when (page) { Page.Search -> "search"; Page.Trash -> "trash"; Page.PropSettings -> "props"; Page.Tree -> "tree"; else -> "" }
+    val pageName = when (page) { Page.Search -> "search"; Page.Trash -> "trash"; Page.PropSettings -> "props"; Page.Tree, is Page.Note -> "tree"; else -> "" }
     LaunchedEffect(pageName) { onPage(pageName) }
     LaunchedEffect(store) { runLiveSync(auth.conn, type = "notes") { store.refresh() } }
     val errText = error?.let { stringResource(errRes(it)) }
@@ -166,7 +170,7 @@ fun NotesScreen(vm: MainViewModel, initial: String = "", onBack: () -> Unit, onO
         snackbarHost = { SnackbarHost(snack) },
         topBar = {
             if (page != Page.Search && !(bar && page == Page.Tree)) TopAppBar(
-                title = { if (page == Page.Tree) ModuleChip(true, onTasks = onBack, onNotes = {}) else Text(title.ifEmpty { stringResource(R.string.notes_untitled) }, maxLines = 1) },
+                title = { if (page == Page.Tree) Text(stringResource(R.string.notes_collections)) else Text(title.ifEmpty { stringResource(R.string.notes_untitled) }, maxLines = 1) },
                 navigationIcon = { if (page != Page.Tree) IconButton({ if (stack.size == 1) onBack() else pop() }) { Ic(ic.back, description = stringResource(R.string.back)) } },
                 actions = {
                     (page as? Page.Note)?.let { n -> Menu {
@@ -184,20 +188,31 @@ fun NotesScreen(vm: MainViewModel, initial: String = "", onBack: () -> Unit, onO
                 for ((p, v) in tabs) NavigationBarItem(page == p, { stack = listOf(p) }, icon = { Ic(v.first) }, label = { Text(stringResource(v.second), maxLines = 1) })
             }
         },
-        floatingActionButton = { if (page == Page.Tree && !bar) NewCollectionButton { name -> scope.launch { store.createCollection(name)?.let { expanded = expanded + it } } } },
     ) { pad ->
         val t = tree
+        val treePane: @Composable () -> Unit = {
+            if (t != null) TreePage(t, store, open, ::toggle, { if (bar) push(Page.Note(it)) else stack = listOf(Page.Tree, Page.Note(it)) }, ::trashed, { id -> expanded = expanded + id }, { coll, id -> push(Page.Share(coll, id)) }, { importInto = it; pickImport.launch("*/*") }, { c -> exportOf { store.api.exportCollection(c.id) to c.name } },
+                top = if (bar) ({ ModuleSearchBar(true, auth.name, rail = false, onTasks = onBack, onNotes = {}, onSearch = { stack = listOf(Page.Search) }, onSettings = onSettings) }) else null,
+                onNewCollection = { name -> scope.launch { store.createCollection(name)?.let { expanded = expanded + it } } },
+            )
+        }
+        val noteLink: (String) -> Unit = { push(Page.Note(it)) }
         Box(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize().imePadding()) { // the keyboard pushes the comment box and the toolbar up
             when (val p = page) {
-                Page.Tree -> if (t != null) TreePage(t, store, open, ::toggle, { push(Page.Note(it)) }, ::trashed, { id -> expanded = expanded + id }, { coll, id -> push(Page.Share(coll, id)) }, { importInto = it; pickImport.launch("*/*") }, { c -> exportOf { store.api.exportCollection(c.id) to c.name } },
-                    top = if (bar) ({ ModuleSearchBar(true, auth.name, rail = false, onTasks = onBack, onNotes = {}, onSearch = { stack = listOf(Page.Search) }, onSettings = onSettings) }) else null,
-                    onNewCollection = if (bar) ({ name -> scope.launch { store.createCollection(name)?.let { expanded = expanded + it } } }) else null,
-                )
+                // wide screens: the tree stays on the left, the open note (or a hint) on the right
+                Page.Tree, is Page.Note -> if (bar) { if (p is Page.Note) NoteView(auth, store, p.id, lists, { listId, title -> vm.addTask(listId, title) }, noteLink) else treePane() }
+                else Row(Modifier.fillMaxSize()) {
+                    Box(Modifier.width(340.dp).fillMaxHeight()) { treePane() }
+                    androidx.compose.material3.VerticalDivider()
+                    Box(Modifier.weight(1f).fillMaxHeight()) {
+                        if (p is Page.Note) key(p.id) { NoteView(auth, store, p.id, lists, { listId, title -> vm.addTask(listId, title) }, noteLink) }
+                        else Text(stringResource(R.string.notes_pick), Modifier.align(Alignment.Center), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 Page.Trash -> TrashPage(store)
-                is Page.Note -> NoteView(auth, store, p.id, lists, { listId, title -> vm.addTask(listId, title) }) { push(Page.Note(it)) }
                 is Page.History -> HistoryPage(store.api, p.id, canEdit = t?.roleOf(p.id)?.let { it != "viewer" } == true, failed = { store.report(it) })
                 is Page.Share -> SharePage(store.api, auth.api, auth.serverUrl, p.collection, p.id, auth.userId, canManage = if (p.collection) t?.collection(p.id)?.isOwner == true else t?.roleOf(p.id)?.let { it != "viewer" } == true, failed = { store.report(it) })
-                Page.Search -> SearchScreen(vm, onBack = { stack = listOf(Page.Tree) }, onOpen = { onOpenTask(it.substringAfter(":")) }, onOpenNote = { push(Page.Note(it)) })
+                Page.Search -> SearchScreen(vm, onBack = { stack = listOf(Page.Tree) }, onOpen = { onOpenTask(it.substringAfter(":")) }, onOpenNote = { push(Page.Note(it)) }, inNotes = true)
                 Page.PropSettings -> PropSettingsPage(store.api) { store.report(it) }
                 is Page.Comments -> CommentsPage(store.api, p.id, auth.userId, canResolve = t?.roleOf(p.id)?.let { it != "viewer" } == true, failed = { store.report(it) })
             }
@@ -211,13 +226,6 @@ private fun errRes(code: String) = when (code) {
     "cycle" -> R.string.notes_err_cycle
     "parent_trashed" -> R.string.notes_err_parent_trashed
     else -> R.string.notes_err_generic
-}
-
-@Composable
-private fun NewCollectionButton(onCreate: (String) -> Unit) {
-    var ask by remember { mutableStateOf(false) }
-    FloatingActionButton({ ask = true }) { Ic(ic.plus, description = stringResource(R.string.notes_new_collection)) }
-    if (ask) TextDialog(stringResource(R.string.notes_new_collection), "", { ask = false }) { onCreate(it) }
 }
 
 @Composable
@@ -240,7 +248,7 @@ private fun TreePage(
     var newColl by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize()) {
         top?.let { item("top") { it() } }
-        if (top != null && onNewCollection != null) item("mine") {
+        if (onNewCollection != null) item("mine") {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                 Text(stringResource(R.string.notes_my_collections), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 Text(stringResource(R.string.notes_new_collection), Modifier.clickable { newColl = true }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
@@ -255,8 +263,9 @@ private fun TreePage(
                     val c = row.c
                     Fr(
                         title = c.name, sub = if (c.canEdit) null else stringResource(R.string.notes_read_only), subColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        leading = { val i = tabler?.get(c.icon); val tint = parseColor(c.color, MaterialTheme.colorScheme.primary); if (i != null) TablerIcon(i, tint = tint) else Ic(ic.folder, tint = tint) }, onClick = { toggle(c.id) },
+                        leading = { val i = tabler?.get(c.icon); Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(parseColor(c.color, MaterialTheme.colorScheme.primary)), Alignment.Center) { if (i != null) TablerIcon(i, tint = Color.White, size = 22.dp) else Ic(ic.folder, tint = Color.White, size = 22.dp) } }, onClick = { toggle(c.id) },
                         trailing = {
+                            Ic(ic.chevron, Modifier.rotate(if (c.id in expanded) 90f else 0f), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             Menu {
                                 if (c.canEdit) {
                                     item(R.string.notes_new_note) { createIn(c.id, null, "note", "") }
@@ -311,10 +320,11 @@ private fun NodeRow(row: Row.Node, t: NoteTree, tabler: cz.remio.core.model.Tabl
         val tint = parseColor(n.color, MaterialTheme.colorScheme.onSurfaceVariant)
         when {
             icon != null -> TablerIcon(icon, tint = tint)
-            n.kind == "folder" -> Ic(if (row.open) ic.chevronDown else ic.folder, tint = tint)
+            n.kind == "folder" -> Ic(ic.folder, tint = tint)
             else -> Ic(if (n.template) ic.template else ic.file, tint = tint)
         }
         Text(n.title.ifEmpty { stringResource(R.string.notes_untitled) }, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+        if (n.kind == "folder") Ic(ic.chevron, Modifier.rotate(if (row.open) 90f else 0f), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         menu(n)
     }
 }

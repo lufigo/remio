@@ -379,4 +379,7 @@
     <string name="notes_collections">Kolekce</string>
     <string name="notes_my_collections">Moje kolekce</string>
     <string name="notes_shared_empty">Zatím nic nesdíleno</string>
+    <string name="notes_ph_text">Pište…</string>
+    <string name="quick_first_list">Vytvořit seznam „%1$s“</string>
+    <string name="notes_pick">Vyberte poznámku</string>
 </resources>

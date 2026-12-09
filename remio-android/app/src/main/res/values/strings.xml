@@ -379,4 +379,7 @@
     <string name="notes_collections">Collections</string>
     <string name="notes_my_collections">My collections</string>
     <string name="notes_shared_empty">Nothing shared with you yet</string>
+    <string name="notes_ph_text">Type here…</string>
+    <string name="quick_first_list">Create the list “%1$s”</string>
+    <string name="notes_pick">Pick a note</string>
 </resources>

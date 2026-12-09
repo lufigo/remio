@@ -66,12 +66,7 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit, rail: Boolean = fals
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = 96.dp)) {
             item {
-                ModuleSearchBar(notes = false, name = d.myName, rail = rail, onTasks = {}, onNotes = { onOpen("notes:") }, onSearch = { onOpen("search:") }, onSettings = { onOpen("settings:") }) {
-                    androidx.compose.material3.HorizontalDivider()
-                    DropdownMenuItem({ Text(stringResource(R.string.trash)) }, { onOpen("trash:") }, leadingIcon = { Ic(ic.trash) })
-                    DropdownMenuItem({ Text(stringResource(R.string.reminders_menu)) }, { onOpen("reminders:") }, leadingIcon = { Ic(ic.bell) })
-                    DropdownMenuItem({ Text(stringResource(R.string.sync_now)) }, { vm.sync() }, leadingIcon = { Ic(ic.refresh) })
-                }
+                ModuleSearchBar(notes = false, name = d.myName, rail = rail, onTasks = {}, onNotes = { onOpen("notes:") }, onSearch = { onOpen("search:") }, onSettings = { onOpen("settings:") })
             }
             item {
                 val counts = mapOf(
@@ -135,7 +130,7 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit, rail: Boolean = fals
         }
     }
 
-    if (newList) NewListDialog({ newList = false }) { name, color -> vm.createList(name, color); newList = false }
+    if (newList) NewListDialog({ newList = false }) { name, color, icon -> vm.createList(name, color, icon); newList = false }
     if (newTask) QuickAddSheet(vm, d, defaultListId = null, onDismiss = { newTask = false })
     @Suppress("UNUSED_VARIABLE") val unused = ctx
 }
@@ -183,9 +178,12 @@ fun SyncLine(sync: SyncState, pending: Int, onSync: () -> Unit) {
 }
 
 @Composable
-fun NewListDialog(onDismiss: () -> Unit, onCreate: (String, String) -> Unit) {
+fun NewListDialog(onDismiss: () -> Unit, onCreate: (String, String, String?) -> Unit) {
     var name by remember { mutableStateOf("") }
     var color by remember { mutableStateOf(ListColors[0]) }
+    var icon by remember { mutableStateOf<String?>(null) }
+    var picker by remember { mutableStateOf(false) }
+    val tabler = rememberTabler()
     AlertDialog(
         onDismissRequest = onDismiss, title = { Text(stringResource(R.string.new_list)) },
         text = {
@@ -196,11 +194,16 @@ fun NewListDialog(onDismiss: () -> Unit, onCreate: (String, String) -> Unit) {
                         Box(Modifier.size(32.dp).clip(CircleShape).background(parseColor(c, Color.Gray)).clickable { color = c }, Alignment.Center) { if (c == color) Ic(ic.check, tint = Color.White, size = 18.dp) }
                     }
                 }
+                Row(Modifier.fillMaxWidth().clickable { picker = true }, verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(parseColor(color, Color.Gray)), Alignment.Center) { ListIcon(tabler?.get(icon), 22.dp) }
+                    Text(stringResource(R.string.icon), Modifier.weight(1f).padding(start = 16.dp)); Text(icon ?: stringResource(R.string.icon_default), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         },
-        confirmButton = { TextButton({ onCreate(name, color) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.create)) } },
+        confirmButton = { TextButton({ onCreate(name, color, icon) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.create)) } },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
+    if (picker) IconPickerDialog(icon, parseColor(color, Color.Gray), { picker = false }) { icon = it; picker = false }
 }
 
 @Composable

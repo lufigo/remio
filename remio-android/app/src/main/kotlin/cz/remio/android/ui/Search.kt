@@ -50,7 +50,7 @@ import cz.remio.core.model.SearchScope
 import cz.remio.core.model.searchTasks
 
 @Composable
-fun SearchScreen(vm: MainViewModel, onBack: () -> Unit, onOpen: (String) -> Unit, onOpenNote: (String) -> Unit = {}) {
+fun SearchScreen(vm: MainViewModel, onBack: () -> Unit, onOpen: (String) -> Unit, onOpenNote: (String) -> Unit = {}, inNotes: Boolean = false) {
     val data by vm.data.collectAsStateWithLifecycle()
     val archive by vm.archive.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
@@ -97,7 +97,8 @@ fun SearchScreen(vm: MainViewModel, onBack: () -> Unit, onOpen: (String) -> Unit
             )
             if (query.isNotEmpty()) IconButton({ query = "" }) { Ic(ic.x, tint = onSv, description = stringResource(R.string.clear)) }
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // the filters are about tasks: in the notes they show only once tasks are among the results
+        if (!inNotes || found.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(scope == SearchScope.ALL, { scope = SearchScope.ALL }, colors = chipColors(), label = { Text(stringResource(R.string.all)) }, leadingIcon = { if (scope == SearchScope.ALL) Ic(ic.check, size = 18.dp) })
             FilterChip(scope == SearchScope.OPEN, { scope = SearchScope.OPEN }, colors = chipColors(), label = { Text(stringResource(R.string.not_done)) }, leadingIcon = { if (scope == SearchScope.OPEN) Ic(ic.check, size = 18.dp) })
             FilterChip(scope == SearchScope.DONE, { scope = SearchScope.DONE }, colors = chipColors(), label = { Text(stringResource(R.string.done)) }, leadingIcon = { if (scope == SearchScope.DONE) Ic(ic.check, size = 18.dp) })
@@ -130,7 +131,7 @@ fun SearchScreen(vm: MainViewModel, onBack: () -> Unit, onOpen: (String) -> Unit
                 item("d") { GroupHeader(stringResource(R.string.done_count, done.size)) }
                 items(done, key = { it.id }) { t -> androidx.compose.foundation.layout.Box(rowMotion()) { SearchRow(vm, d, t, query, listById, onOpen, readOnly = t.id in archived, last = t.id == done.last().id) } }
             }
-            item("a") {
+            if (!inNotes || found.isNotEmpty()) item("a") {
                 Column(Modifier.padding(16.dp)) {
                     FilledTonalButton({ withArchive = true; vm.loadArchive() }, Modifier.fillMaxWidth(), enabled = !archive.busy && archive.more) { Text(stringResource(R.string.search_archive), style = MaterialTheme.typography.labelLarge) }
                     Text(stringResource(R.string.archive_note_short), Modifier.padding(8.dp).fillMaxWidth(), style = MaterialTheme.typography.bodySmall, color = onSv, textAlign = androidx.compose.ui.text.style.TextAlign.Center)

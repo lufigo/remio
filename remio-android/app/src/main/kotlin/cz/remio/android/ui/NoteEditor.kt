@@ -26,7 +26,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import cz.remio.android.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
@@ -65,6 +68,8 @@ private class Ctx(val ops: NoteOps, val tree: List<XNode>, val editable: Boolean
 
 /** What the toolbar of a note needs from its editor: where the caret is last seen and how to put things there. */
 class EditorHandle(private val ops: NoteOps) {
+    /** Set after a block was inserted: the editor puts the caret there and clears it. */
+    var wantFocus by androidx.compose.runtime.mutableStateOf<List<Int>?>(null)
     private var caret: Pair<List<Int>, Int>? = null
     internal fun seen(path: List<Int>, offset: Int) { caret = path to offset }
 
@@ -87,7 +92,8 @@ class EditorHandle(private val ops: NoteOps) {
 
     /** An image or attachment after the block the caret is in (at the end when it was never in one). */
     fun insertBlock(tag: String, attrs: Map<String, kotlinx.serialization.json.JsonElement>) {
-        ops.insertBlockAfter(caret?.first ?: listOf(ops.tree().size - 1), tag, attrs)
+        val path = ops.insertBlockAfter(caret?.first ?: listOf(ops.tree().size - 1), tag, attrs)
+        if (tag in TEXT_BLOCKS) wantFocus = path
     }
 
     private fun lastTextBlock(nodes: List<XNode>, at: List<Int>): List<Int>? {
@@ -109,6 +115,7 @@ fun NoteEditor(ops: NoteOps, version: Long, editable: Boolean, handle: EditorHan
     val tree = remember(version) { ops.tree() }
     var focus by remember { mutableStateOf<CaretTarget?>(null) }
     val ctx = Ctx(ops, tree, editable, focus, handle) { focus = it }
+    LaunchedEffect(handle?.wantFocus, version) { handle?.wantFocus?.let { focus = CaretTarget(it, 0); handle.wantFocus = null } }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) { Blocks(tree, ctx) }
 }
 
@@ -124,13 +131,13 @@ private fun Blocks(nodes: List<XNode>, ctx: Ctx) {
 private fun Block(e: XEl, ctx: Ctx) {
     val outline = MaterialTheme.colorScheme.outlineVariant
     when (e.tag) {
-        "paragraph" -> TextBlock(e, MaterialTheme.typography.bodyLarge, ctx)
+        "paragraph" -> TextBlock(e, MaterialTheme.typography.bodyLarge, ctx, placeholder = R.string.notes_ph_text)
         "heading" -> TextBlock(e, when (e.int("level") ?: 1) {
             1 -> MaterialTheme.typography.headlineMedium
             2 -> MaterialTheme.typography.headlineSmall
             else -> MaterialTheme.typography.titleLarge
-        }, ctx)
-        "codeBlock" -> TextBlock(e, MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace), ctx, Modifier.background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp)).padding(12.dp), raw = true)
+        }, ctx, placeholder = R.string.notes_blk_heading)
+        "codeBlock" -> TextBlock(e, MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace), ctx, Modifier.background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp)).padding(12.dp), raw = true, placeholder = R.string.notes_blk_code)
         "bulletList", "orderedList" -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val start = e.int("start") ?: 1
             e.children.forEachIndexed { i, item ->
@@ -207,7 +214,8 @@ private fun annotate(inline: Inline): AnnotatedString {
  * (an edit that touches a chip is refused), and Enter and Backspace at the start change the structure.
  */
 @Composable
-private fun TextBlock(block: XEl, style: TextStyle, ctx: Ctx, modifier: Modifier = Modifier, raw: Boolean = false) {
+private fun TextBlock(block: XEl, style: TextStyle, ctx: Ctx, modifier: Modifier = Modifier, raw: Boolean = false, placeholder: Int = R.string.notes_ph_text) {
+    var focused by remember { mutableStateOf(false) }
     val inline = inlineOf(block)
     val shown = annotate(inline)
     var value by remember(block.path) { mutableStateOf(TextFieldValue(shown)) }
@@ -244,7 +252,7 @@ private fun TextBlock(block: XEl, style: TextStyle, ctx: Ctx, modifier: Modifier
                 }
             }
         },
-        modifier = modifier.fillMaxWidth().focusRequester(requester).onPreviewKeyEvent { ev ->
+        modifier = modifier.fillMaxWidth().focusRequester(requester).onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent { ev ->
             if (ev.type == KeyEventType.KeyDown && ev.key == Key.Backspace && value.selection.collapsed && value.selection.start == 0) {
                 ctx.ops.tree().let { t -> (t.at(block.path) as? XEl)?.let { b -> ctx.ops.backspaceAtStart(t, inlineOf(b)) } }?.let { (path, offset) -> ctx.setFocus(CaretTarget(path, offset)); true } ?: false
             } else false
@@ -252,5 +260,13 @@ private fun TextBlock(block: XEl, style: TextStyle, ctx: Ctx, modifier: Modifier
         readOnly = !ctx.editable,
         textStyle = style.copy(color = MaterialTheme.colorScheme.onSurface),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        decorationBox = { inner ->
+            Box {
+                // an empty block would be invisible: a heading or code block always says what it is, a paragraph when it is the only one or has the caret
+                if (shown.isEmpty() && ctx.editable && (block.tag != "paragraph" || focused || ctx.tree.size == 1))
+                    Text(stringResource(placeholder), style = style.copy(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .6f)))
+                inner()
+            }
+        },
     )
 }

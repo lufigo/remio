@@ -60,7 +60,8 @@ import kotlinx.serialization.json.jsonPrimitive
 fun QuickAddSheet(vm: MainViewModel, d: Data, defaultListId: String?, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     var text by remember { mutableStateOf("") }
-    var listId by remember { mutableStateOf(defaultListId ?: d.lists.firstOrNull()?.id) }
+    var chosen by remember { mutableStateOf(defaultListId) }
+    val listId = chosen ?: d.lists.firstOrNull()?.id
     var flagged by remember { mutableStateOf(false) }
     var urgent by remember { mutableStateOf(false) }
     var listMenu by remember { mutableStateOf(false) }
@@ -112,7 +113,13 @@ fun QuickAddSheet(vm: MainViewModel, d: Data, defaultListId: String?, onDismiss:
                 }
             }
             Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box {
+                if (d.lists.isEmpty()) {
+                    // a task lives in a list: with none yet, one tap makes the first
+                    val firstName = stringResource(R.string.tasks)
+                    androidx.compose.material3.OutlinedButton({ vm.createList(firstName, ListColors[0]) }, Modifier.height(32.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) {
+                        Ic(ic.plus, size = 16.dp); Text(stringResource(R.string.quick_first_list, firstName), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                    }
+                } else Box {
                     Row(
                         Modifier.height(32.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp)).clickable { listMenu = true }.padding(horizontal = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
@@ -121,7 +128,7 @@ fun QuickAddSheet(vm: MainViewModel, d: Data, defaultListId: String?, onDismiss:
                         Text(list?.name.orEmpty(), style = MaterialTheme.typography.labelLarge, maxLines = 1)
                     }
                     DropdownMenu(listMenu, { listMenu = false }) {
-                        d.lists.forEach { l -> DropdownMenuItem({ Text(l.name) }, { listId = l.id; listMenu = false }, leadingIcon = { ListCircle(parseColor(l.color, MaterialTheme.colorScheme.primary), tabler?.get(l.icon), 28.dp, 16.dp) }) }
+                        d.lists.forEach { l -> DropdownMenuItem({ Text(l.name) }, { chosen = l.id; listMenu = false }, leadingIcon = { ListCircle(parseColor(l.color, MaterialTheme.colorScheme.primary), tabler?.get(l.icon), 28.dp, 16.dp) }) }
                     }
                 }
                 IconButton({ flagged = !flagged }) { Ic(ic.flag, tint = if (flagged) FlagColor else MaterialTheme.colorScheme.onSurfaceVariant) }

@@ -222,10 +222,10 @@ class MainViewModel @Inject constructor(
     }
     fun restoreTasks(ts: List<Task>) = edit(*ts.map { Edit(Entities.TASK, it.id, it.listId, restore = true) }.toTypedArray()) // the parent first
 
-    fun createList(name: String, color: String) {
+    fun createList(name: String, color: String, icon: String? = null) {
         val d = data.value ?: return
         val id = Uuid7.generate()
-        edit(Edit(Entities.LIST, id, id, mapOf("name" to JsonPrimitive(name.trim()), "color" to JsonPrimitive(color), "position" to JsonPrimitive(FractionalIndex.between(d.lists.lastOrNull()?.position, null)))))
+        edit(Edit(Entities.LIST, id, id, mapOf("name" to JsonPrimitive(name.trim()), "color" to JsonPrimitive(color), "position" to JsonPrimitive(FractionalIndex.between(d.lists.lastOrNull()?.position, null))) + (icon?.let { mapOf("icon" to JsonPrimitive(it)) } ?: emptyMap())))
     }
     fun deleteList(l: TaskList) = edit(Edit(Entities.LIST, l.id, l.id, delete = true))
     fun restoreList(l: TaskList) = edit(Edit(Entities.LIST, l.id, l.id, restore = true))
