@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import cz.remio.core.notes.NotesApi
+import cz.remio.core.notes.UUID_FORMAT
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -40,17 +41,21 @@ val LocalNotesApi = compositionLocalOf<NotesApi?> { null }
  * Only files of our own server are fetched: the client sends the bearer token with every request, so a note that points an
  * image at another site must not make the app call it.
  */
-private val FILE_SRC = Regex("^/api/v1/notes/files/([0-9a-fA-F-]{36})$")
+private val FILE_SRC = Regex("^/api/v1/notes/files/($UUID_FORMAT)$")
 fun fileIdOf(src: String): String? = FILE_SRC.matchEntire(src)?.groupValues?.get(1)
 
 private val cache = object : LruCache<String, Bitmap>(24 * 1024 * 1024) { override fun sizeOf(key: String, value: Bitmap) = value.byteCount }
 
+private const val MAX_PIXELS = 16_000_000L
+
 private fun decode(bytes: ByteArray, maxWidth: Int = 1600): Bitmap? {
     val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+    if (o.outWidth <= 0 || o.outHeight <= 0) return null
     var sample = 1
-    while (o.outWidth / (sample * 2) >= maxWidth) sample *= 2
-    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+    // Width and total pixels are capped: a file of a few kB can claim a billion pixels.
+    while (o.outWidth / (sample * 2) >= maxWidth || o.outWidth.toLong() * o.outHeight / (sample.toLong() * sample) > MAX_PIXELS) sample *= 2
+    return try { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample }) } catch (_: OutOfMemoryError) { null }
 }
 
 @Composable
@@ -97,6 +102,7 @@ private fun sizeText(b: Long) = when { b >= 1 shl 20 -> "%.1f MB".format(b / 104
 
 /** Downloads to the cache and hands it to whatever app opens that kind of file. The name on disk is the id plus the extension, never the note's text. */
 private suspend fun openAttachment(ctx: Context, api: NotesApi, id: String, name: String) {
+    if (!UUID_FORMAT.matches(id)) return // the id comes from note text and becomes a file name
     val ext = name.substringAfterLast('.', "").filter { it.isLetterOrDigit() }.take(8)
     val file = withContext(Dispatchers.IO) {
         runCatching { File(ctx.cacheDir, "attachments").apply { mkdirs() }.let { File(it, if (ext.isEmpty()) id else "$id.$ext") }.also { it.writeBytes(api.fileBytes(id)) } }.getOrNull()

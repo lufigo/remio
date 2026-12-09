@@ -172,6 +172,9 @@ jobs:
           rustup target add aarch64-linux-android x86_64-linux-android
           cargo install cargo-ndk --locked --version 4.1.2
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" > /dev/null
+      - name: Build the native Yjs bridge before any secret exists
+        # The Rust build scripts of third-party crates run here, with no keystore and no passwords in reach; the signed build below finds the outputs up to date.
+        run: ./gradlew :core:yrsAndroidLibs :core:yrsKotlin --no-daemon
       - name: Decode the keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

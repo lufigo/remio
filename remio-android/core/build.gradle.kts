@@ -47,13 +47,13 @@ val crateInputs = fileTree(crateDir) { include("src/**", "Cargo.toml", "Cargo.lo
 val yrsHostLib = tasks.register<Exec>("yrsHostLib") {
     inputs.files(crateInputs)
     outputs.dir(cargoTarget.map { it.dir("release") })
-    cargo("build", "--release", "--lib")
+    cargo("build", "--locked", "--release", "--lib")
 }
 val yrsAndroidLibs = tasks.register<Exec>("yrsAndroidLibs") {
     val out = layout.buildDirectory.dir("yrs/jniLibs")
     inputs.files(crateInputs)
     outputs.dir(out)
-    cargo("ndk", "-t", "arm64-v8a", "-t", "x86_64", "-o", out.get().asFile.absolutePath, "build", "--release", "--lib")
+    cargo("ndk", "-t", "arm64-v8a", "-t", "x86_64", "-o", out.get().asFile.absolutePath, "build", "--locked", "--release", "--lib")
 }
 abstract class YrsKotlin : DefaultTask() {
     @get:InputDirectory abstract val hostLibDir: DirectoryProperty
@@ -74,7 +74,7 @@ val yrsKotlin = tasks.register<YrsKotlin>("yrsKotlin") {
             workingDir = crate
             environment("PATH", path)
             environment("CARGO_TARGET_DIR", target)
-            commandLine(cargoPath, "run", "-q", "--release", "--bin", "uniffi-bindgen", "generate",
+            commandLine(cargoPath, "run", "-q", "--locked", "--release", "--bin", "uniffi-bindgen", "generate",
                 "--library", "${hostLibDir.get().asFile}/libyrs_bridge.$ext", "--language", "kotlin",
                 "--no-format", "--out-dir", out.get().asFile.absolutePath)
         }

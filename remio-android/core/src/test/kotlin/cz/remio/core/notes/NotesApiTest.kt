@@ -36,6 +36,18 @@ class NotesApiTest {
         }
     }
 
+    @Test fun anIdWithDotsNeverReachesTheNetwork() = runBlocking {
+        MockWebServer().use { srv ->
+            srv.start()
+            val a = api(srv)
+            for (bad in listOf("../files/x", "a/../../b", "a b", "x/%2e%2e")) {
+                try { a.fileBytes(bad); fail(bad) } catch (e: NotesException) { assertEquals("bad_id", e.code) }
+            }
+            assertEquals(0, srv.requestCount)
+            assertTrue(UUID_FORMAT.matches("0190aaaa-0000-7000-8000-000000000001") && !UUID_FORMAT.matches("../../x"))
+        }
+    }
+
     @Test fun requestsHaveTheDocumentedShape() = runBlocking {
         MockWebServer().use { srv ->
             repeat(5) { srv.enqueue(MockResponse.Builder().code(201).body("""{"id":"i","token":"t","path":"/p/t","name":"a","kind":"image","size":2}""").build()) }

@@ -14,6 +14,7 @@ class RemioApp : Application() {
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
+        Thread { java.io.File(cacheDir, "attachments").deleteRecursively() }.start() // opened attachments and exports are private data, they do not outlive the process
         Channels.ensure(this)
         calendar.start()
         SyncWorker.schedule(this)

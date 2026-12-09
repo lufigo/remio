@@ -92,7 +92,7 @@ fun SharePage(notes: NotesApi, users: RemioApi, serverUrl: String, collection: B
             try {
                 val l = notes.createLink(id, password, days?.let { Instant.now().plus(it.toLong(), ChronoUnit.DAYS).toString() })
                 val url = serverUrl.trimEnd('/') + l.path
-                (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("link", url))
+                (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("link", url).apply { description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) } })
                 fresh = url
             } catch (e: NotesException) { failed(e) }
             reload++

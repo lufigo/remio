@@ -1,0 +1,5 @@
+# Pinned so the release build does not move with "stable" (security audit); raise on purpose.
+[toolchain]
+channel = "1.100.1"
+targets = ["aarch64-linux-android", "x86_64-linux-android"]
+profile = "minimal"

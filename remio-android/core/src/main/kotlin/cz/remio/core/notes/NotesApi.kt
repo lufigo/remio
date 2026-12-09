@@ -27,6 +27,8 @@ class NotesApi(private val conn: Connection) {
     private val json = "application/json".toMediaType()
 
     private suspend fun raw(method: String, path: String, body: RequestBody? = null): ByteArray = withContext(Dispatchers.IO) {
+        // Ids also come from note text a collaborator wrote: a `..` in one must not steer the bearer token to another endpoint.
+        if (!SAFE_PATH.matches(path.substringBefore('?'))) throw NotesException(400, "bad_id")
         val req = Request.Builder().url(base + path).method(method, body ?: if (method == "GET" || method == "DELETE") null else ByteArray(0).toRequestBody(null)).build()
         conn.client.newCall(req).execute().use { r ->
             val bytes = r.body?.bytes() ?: ByteArray(0)
@@ -100,5 +102,9 @@ class NotesApi(private val conn: Connection) {
     suspend fun exportNode(nodeId: String): ByteArray = raw("GET", "nodes/$nodeId/markdown")
     suspend fun exportCollection(collectionId: String): ByteArray = raw("GET", "collections/$collectionId/markdown")
     suspend fun import(collectionId: String, parentId: String?, name: String, bytes: ByteArray) =
-        raw("POST", "collections/$collectionId/import?name=${java.net.URLEncoder.encode(name, "UTF-8")}${parentId?.let { "&parent_id=$it" } ?: ""}", bytes.toRequestBody("application/octet-stream".toMediaType()))
+        raw("POST", "collections/$collectionId/import?name=${java.net.URLEncoder.encode(name, "UTF-8")}${parentId?.let { "&parent_id=${java.net.URLEncoder.encode(it, "UTF-8")}" } ?: ""}", bytes.toRequestBody("application/octet-stream".toMediaType()))
 }
+
+private val SAFE_PATH = Regex("[A-Za-z0-9/_-]+")
+/** A UUID as the server writes ids. */
+val UUID_FORMAT = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
