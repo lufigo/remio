@@ -127,7 +127,6 @@
     <string name="tags">Tags</string>
     <string name="all_tags">All tags</string>
     <string name="add_tag">Add tag</string>
-    <string name="notes_prototype">Notes (prototype)</string>
     <string name="notes_synced">Synced</string>
     <string name="notes_saving">Saving…</string>
     <string name="notes_offline">Connecting…</string>
@@ -267,4 +266,29 @@
     <string name="stop_sharing">Stop sharing</string>
     <string name="stop_sharing_title">Stop sharing \"%1$s\"?</string>
     <string name="stop_sharing_text">Everyone else loses access to the list and its tasks. You keep them and can invite people again.</string>
+    <string name="notes_title">Notes</string>
+    <string name="notes_new_note">New note</string>
+    <string name="notes_new_folder">New folder</string>
+    <string name="notes_new_collection">New collection</string>
+    <string name="notes_rename">Rename</string>
+    <string name="notes_move">Move to…</string>
+    <string name="notes_duplicate">Duplicate</string>
+    <string name="notes_copy_of">%1$s (copy)</string>
+    <string name="notes_shared_with_me">Shared with me</string>
+    <string name="notes_untitled">Untitled</string>
+    <string name="notes_name">Name</string>
+    <string name="notes_deleted">Moved to trash</string>
+    <string name="notes_trash_info">Deleted notes are removed for good after 30 days.</string>
+    <string name="notes_root">Top of the collection</string>
+    <string name="notes_template_on">Use as template</string>
+    <string name="notes_template_off">Stop being a template</string>
+    <string name="notes_from_template">New from this template</string>
+    <string name="notes_read_only">Read only</string>
+    <string name="notes_err_forbidden">You are not allowed to do that</string>
+    <string name="notes_err_network">No connection to the server</string>
+    <string name="notes_err_cycle">A folder cannot go into itself</string>
+    <string name="notes_err_parent_trashed">The folder it was in is in the trash, restore that first</string>
+    <string name="notes_err_generic">That did not work</string>
+    <string name="notes_collection">Collection</string>
+    <string name="notes_title_hint">Title</string>
 </resources>

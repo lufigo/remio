@@ -169,7 +169,7 @@ private fun MainNav(vm: MainViewModel) {
                             "search" -> SearchScreen(vm, onBack = { stack = "home" }, onOpen = ::go)
                             "settings" -> SettingsScreen(vm, onOpen = ::go)
                             "trash" -> TrashScreen(vm, onBack = ::back)
-                            "notes" -> NotesProtoScreen(vm, onBack = ::back)
+                            "notes" -> NotesScreen(vm, onBack = ::back)
                             "tags" -> TagsScreen(vm, onBack = ::back, notify = notify)
                             "share" -> ShareScreen(vm, arg, onBack = ::back)
                             "reminders" -> RemindersScreen(vm, arg == "onboarding") { ui.edit().putBoolean("onboarded", true).apply(); back() }
@@ -204,7 +204,7 @@ private fun MainNav(vm: MainViewModel) {
                         "search" -> SearchScreen(vm, onBack = { stack = "home" }, onOpen = { t -> stack = "home|smart:today|$t" })
                         "settings" -> SettingsScreen(vm, onOpen = ::go)
                         "trash" -> TrashScreen(vm, onBack = ::back)
-                        "notes" -> NotesProtoScreen(vm, onBack = ::back)
+                        "notes" -> NotesScreen(vm, onBack = ::back)
                         "tags" -> TagsScreen(vm, onBack = ::back, notify = notify)
                         "share" -> ShareScreen(vm, panes.overlay!!.substringAfter(":"), onBack = ::back)
                         "reminders" -> RemindersScreen(vm, panes.overlay!!.substringAfter(":") == "onboarding") { ui.edit().putBoolean("onboarded", true).apply(); back() }

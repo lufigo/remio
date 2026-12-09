@@ -127,7 +127,6 @@
     <string name="tags">Značky</string>
     <string name="all_tags">Všechny značky</string>
     <string name="add_tag">Přidat značku</string>
-    <string name="notes_prototype">Poznámky (prototyp)</string>
     <string name="notes_synced">Synchronizováno</string>
     <string name="notes_saving">Ukládám…</string>
     <string name="notes_offline">Připojuji…</string>
@@ -267,4 +266,29 @@
     <string name="stop_sharing">Přestat sdílet</string>
     <string name="stop_sharing_title">Přestat sdílet „%1$s“?</string>
     <string name="stop_sharing_text">Ostatní ztratí přístup k seznamu i jeho úkolům. Tobě zůstanou a můžeš lidi pozvat znovu.</string>
+    <string name="notes_title">Poznámky</string>
+    <string name="notes_new_note">Nová poznámka</string>
+    <string name="notes_new_folder">Nová složka</string>
+    <string name="notes_new_collection">Nová kolekce</string>
+    <string name="notes_rename">Přejmenovat</string>
+    <string name="notes_move">Přesunout do…</string>
+    <string name="notes_duplicate">Duplikovat</string>
+    <string name="notes_copy_of">%1$s (kopie)</string>
+    <string name="notes_shared_with_me">Sdíleno se mnou</string>
+    <string name="notes_untitled">Bez názvu</string>
+    <string name="notes_name">Název</string>
+    <string name="notes_deleted">Přesunuto do koše</string>
+    <string name="notes_trash_info">Smazané poznámky se po 30 dnech odstraní nadobro.</string>
+    <string name="notes_root">Začátek kolekce</string>
+    <string name="notes_template_on">Použít jako šablonu</string>
+    <string name="notes_template_off">Přestat být šablonou</string>
+    <string name="notes_from_template">Nová poznámka z šablony</string>
+    <string name="notes_read_only">Jen pro čtení</string>
+    <string name="notes_err_forbidden">Na to nemáte oprávnění</string>
+    <string name="notes_err_network">Server není dostupný</string>
+    <string name="notes_err_cycle">Složku nelze přesunout do sebe</string>
+    <string name="notes_err_parent_trashed">Složka, ve které byla, je v koši, nejdřív ji obnovte</string>
+    <string name="notes_err_generic">Nepovedlo se</string>
+    <string name="notes_collection">Kolekce</string>
+    <string name="notes_title_hint">Název</string>
 </resources>

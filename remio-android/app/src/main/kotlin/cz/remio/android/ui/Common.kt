@@ -22,4 +22,6 @@ object ic {
     val list = R.drawable.ic_list; val user = R.drawable.ic_user; val users = R.drawable.ic_users; val repeat = R.drawable.ic_repeat
     val refresh = R.drawable.ic_refresh; val x = R.drawable.ic_x; val trash = R.drawable.ic_trash; val checks = R.drawable.ic_checks
     val menu = R.drawable.ic_menu; val clock = R.drawable.ic_clock; val search = R.drawable.ic_search; val settings = R.drawable.ic_adjustments; val alert = R.drawable.ic_alert_triangle; val edit = R.drawable.ic_pencil; val bell = R.drawable.ic_bell; val battery = R.drawable.ic_battery; val circleCheck = R.drawable.ic_circle_check; val logout = R.drawable.ic_logout; val chevron = R.drawable.ic_chevron_right
+    val chevronDown = R.drawable.ic_chevron_down; val folder = R.drawable.ic_folder; val file = R.drawable.ic_file_text; val template = R.drawable.ic_template
+    val history = R.drawable.ic_history; val message = R.drawable.ic_message; val share = R.drawable.ic_share_3; val link = R.drawable.ic_link; val copy = R.drawable.ic_copy; val download = R.drawable.ic_download; val upload = R.drawable.ic_upload; val tag = R.drawable.ic_tag
 }

@@ -1,0 +1,84 @@
+package cz.remio.core.notes
+
+import cz.remio.core.sync.Uuid7
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+/**
+ * The tree, trash and every tree edit of the notes module (step 2). Edits go to the server first and the state is then
+ * reloaded: the server owns the rules (roles, cycles, trash), a failed write only surfaces its code in [error].
+ */
+class NotesStore(val api: NotesApi) {
+    private val _tree = MutableStateFlow<NoteTree?>(null)
+    private val _trash = MutableStateFlow(NotesTrash())
+    private val _error = MutableStateFlow<String?>(null)
+    val tree: StateFlow<NoteTree?> = _tree
+    val trash: StateFlow<NotesTrash> = _trash
+    /** Code of the last refused write (`forbidden`, `cycle`, `parent_trashed`, `network`...), cleared by [clearError]. */
+    val error: StateFlow<String?> = _error
+    fun clearError() { _error.value = null }
+
+    suspend fun refresh() {
+        try {
+            _tree.value = NoteTree(api.tree())
+            _trash.value = api.trash()
+        } catch (e: NotesException) { _error.value = e.code } catch (_: java.io.IOException) { _error.value = "network" }
+    }
+
+    /** Runs a write, reloads, and returns whether it went through. */
+    private suspend fun write(block: suspend () -> Unit): Boolean {
+        val ok = try { block(); true } catch (e: NotesException) { _error.value = e.code; false } catch (_: java.io.IOException) { _error.value = "network"; false }
+        refresh()
+        return ok
+    }
+
+    /** Creates a note or folder at the end of its parent; returns the new id, or null when refused. */
+    suspend fun create(collectionId: String, parentId: String?, kind: String, title: String): String? {
+        val t = _tree.value ?: return null
+        val id = Uuid7.generate()
+        return if (write { api.createNode(id, collectionId, parentId, kind, title, t.positionLast(collectionId, parentId)) }) id else null
+    }
+    suspend fun createCollection(name: String): String? {
+        val t = _tree.value ?: return null
+        val id = Uuid7.generate()
+        return if (write { api.createCollection(id, name, t.collectionPositionLast()) }) id else null
+    }
+    suspend fun rename(n: NNode, title: String) = write { api.patchNode(n.id, JsonObject(mapOf("title" to JsonPrimitive(title)))) }
+    suspend fun renameCollection(c: NColl, name: String) = write { api.patchCollection(c.id, JsonObject(mapOf("name" to JsonPrimitive(name)))) }
+    suspend fun setTemplate(n: NNode, on: Boolean) = write { api.patchNode(n.id, JsonObject(mapOf("template" to JsonPrimitive(on)))) }
+
+    /** Moves under another parent (null = collection root) at the end; only owners may change collection. */
+    suspend fun move(n: NNode, collectionId: String, parentId: String?): Boolean {
+        val t = _tree.value ?: return false
+        val body = mutableMapOf<String, kotlinx.serialization.json.JsonElement>(
+            "parent_id" to (parentId?.let(::JsonPrimitive) ?: JsonNull), "position" to JsonPrimitive(t.positionLast(collectionId, parentId)),
+        )
+        if (collectionId != n.collectionId) body["collection_id"] = JsonPrimitive(collectionId)
+        return write { api.patchNode(n.id, JsonObject(body)) }
+    }
+    /** Reorders among the current siblings (drop at `index`). */
+    suspend fun reorder(n: NNode, index: Int): Boolean {
+        val t = _tree.value ?: return false
+        return write { api.patchNode(n.id, JsonObject(mapOf("position" to JsonPrimitive(t.positionAt(n.collectionId, n.parentId, index, moving = n.id))))) }
+    }
+
+    suspend fun duplicate(n: NNode, title: String): String? {
+        val t = _tree.value ?: return null
+        val id = Uuid7.generate()
+        return if (write { api.duplicate(n.id, id, t.positionAfter(n), title) }) id else null
+    }
+    suspend fun fromTemplate(template: NNode, parentId: String?): String? {
+        val t = _tree.value ?: return null
+        val id = Uuid7.generate()
+        return if (write { api.instantiate(template.id, id, parentId, t.positionLast(template.collectionId, parentId)) }) id else null
+    }
+
+    suspend fun delete(n: NNode) = write { api.deleteNode(n.id) }
+    suspend fun deleteCollection(c: NColl) = write { api.deleteCollection(c.id) }
+    suspend fun restoreNode(id: String) = write { api.restoreNode(id) }
+    suspend fun restoreCollection(id: String) = write { api.restoreCollection(id) }
+}
+

@@ -15,12 +15,12 @@ import okhttp3.sse.EventSources
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-/** One SSE connection (SYNC.md): every `seq` event is a hint to pull. Ends when the server closes the stream (token expiry) or fails. */
-fun liveEvents(conn: Connection): Flow<Unit> = callbackFlow {
+/** One SSE connection (SYNC.md): every event of `type` (`seq` for tasks, `notes` for the notes tree) is a hint to pull. Ends when the server closes the stream (token expiry) or fails. */
+fun liveEvents(conn: Connection, type: String = "seq"): Flow<Unit> = callbackFlow {
     val client = conn.client.newBuilder().readTimeout(0, TimeUnit.MILLISECONDS).build() // the stream stays open, pings keep proxies awake
     val req = Request.Builder().url("${conn.base}sync/events").header("Accept", "text/event-stream").build()
     val source = EventSources.createFactory(client).newEventSource(req, object : EventSourceListener() {
-        override fun onEvent(eventSource: EventSource, id: String?, type: String?, data: String) { if (type == "seq") trySend(Unit) }
+        override fun onEvent(eventSource: EventSource, id: String?, t: String?, data: String) { if (t == type) trySend(Unit) }
         override fun onClosed(eventSource: EventSource) { close() }
         override fun onFailure(eventSource: EventSource, t: Throwable?, response: Response?) { close(t ?: IOException("sse ${response?.code}")) }
     })
@@ -28,9 +28,9 @@ fun liveEvents(conn: Connection): Flow<Unit> = callbackFlow {
 }
 
 /** Keeps a live connection while the caller is active: runs [onHint] for every event and reconnects after a pause. */
-suspend fun runLiveSync(conn: Connection, retryMs: Long = 5_000, onHint: suspend () -> Unit) {
+suspend fun runLiveSync(conn: Connection, retryMs: Long = 5_000, type: String = "seq", onHint: suspend () -> Unit) {
     while (currentCoroutineContext().isActive) {
-        try { liveEvents(conn).collect { onHint() } }
+        try { liveEvents(conn, type).collect { onHint() } }
         catch (e: kotlinx.coroutines.CancellationException) { throw e }
         catch (_: Exception) { /* offline, refused or a failed sync: try again below, the loop must not die */ }
         delay(retryMs)

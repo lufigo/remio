@@ -1,0 +1,305 @@
+package cz.remio.android.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import cz.remio.android.MainViewModel
+import cz.remio.android.R
+import cz.remio.android.auth.Auth
+import cz.remio.core.net.runLiveSync
+import cz.remio.core.notes.NColl
+import cz.remio.core.notes.NNode
+import cz.remio.core.notes.NoteTree
+import cz.remio.core.notes.NotesApi
+import cz.remio.core.notes.NotesStore
+import cz.remio.core.notes.SharedNote
+import kotlinx.coroutines.launch
+
+/** Where the notes module is: the tree, the trash, or a note (D-064). */
+private sealed interface Page {
+    data object Tree : Page
+    data object Trash : Page
+    data class Note(val id: String) : Page
+}
+
+private sealed interface Row {
+    val key: String
+    data class Coll(val c: NColl) : Row { override val key = "c${c.id}" }
+    data class Node(val n: NNode, val depth: Int, val open: Boolean) : Row { override val key = n.id }
+    data class Shared(val s: SharedNote) : Row { override val key = "s${s.id}" }
+    data object SharedHeader : Row { override val key = "sh" }
+}
+
+private fun rows(t: NoteTree, expanded: Set<String>): List<Row> = buildList {
+    fun walk(cid: String, parent: String?, depth: Int) {
+        for (n in t.kids(cid, parent)) {
+            val open = n.kind == "folder" && n.id in expanded
+            add(Row.Node(n, depth, open))
+            if (open) walk(cid, n.id, depth + 1)
+        }
+    }
+    for (c in t.collections) { add(Row.Coll(c)); if (c.id in expanded) walk(c.id, null, 0) }
+    if (t.data.shared.isNotEmpty()) { add(Row.SharedHeader); t.data.shared.forEach { add(Row.Shared(it)) } }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NotesScreen(vm: MainViewModel, onBack: () -> Unit) {
+    val auth = vm.auth.collectAsState().value as? Auth.LoggedIn ?: return
+    val store = remember(auth.conn) { NotesStore(NotesApi(auth.conn)) }
+    val scope = rememberCoroutineScope()
+    val snack = remember { SnackbarHostState() }
+    var page by remember { mutableStateOf<Page>(Page.Tree) }
+    var expanded by rememberSaveable { mutableStateOf(emptySet<String>().toList()) }
+    val open = expanded.toSet()
+    val tree by store.tree.collectAsState()
+    val error by store.error.collectAsState()
+
+    LaunchedEffect(store) { store.refresh() }
+    LaunchedEffect(store) { runLiveSync(auth.conn, type = "notes") { store.refresh() } }
+    val errText = error?.let { stringResource(errRes(it)) }
+    LaunchedEffect(error) { errText?.let { snack.showSnackbar(it); store.clearError() } }
+    BackHandler(page != Page.Tree) { page = Page.Tree }
+
+    fun toggle(id: String) { expanded = if (id in open) expanded - id else expanded + id }
+    val undoLabel = stringResource(R.string.undo)
+    val deletedText = stringResource(R.string.notes_deleted)
+    fun trashed(restore: suspend () -> Unit) = scope.launch {
+        if (snack.showSnackbar(deletedText, undoLabel, duration = androidx.compose.material3.SnackbarDuration.Long) == SnackbarResult.ActionPerformed) restore()
+    }
+
+    val title = when (val p = page) {
+        Page.Tree -> stringResource(R.string.notes_title)
+        Page.Trash -> stringResource(R.string.trash)
+        is Page.Note -> tree?.node(p.id)?.title ?: tree?.shared(p.id)?.title ?: ""
+    }
+    Scaffold(
+        snackbarHost = { SnackbarHost(snack) },
+        topBar = {
+            TopAppBar(
+                title = { Text(title.ifEmpty { stringResource(R.string.notes_untitled) }, maxLines = 1) },
+                navigationIcon = { IconButton({ if (page == Page.Tree) onBack() else page = Page.Tree }) { Ic(ic.back, description = stringResource(R.string.back)) } },
+                actions = {
+                    if (page == Page.Tree) IconButton({ page = Page.Trash }) { Ic(ic.trash, description = stringResource(R.string.trash)) }
+                },
+            )
+        },
+        floatingActionButton = { if (page == Page.Tree) NewCollectionButton { name -> scope.launch { store.createCollection(name)?.let { expanded = expanded + it } } } },
+    ) { pad ->
+        val t = tree
+        Box(Modifier.padding(pad).fillMaxSize()) {
+            when (val p = page) {
+                Page.Tree -> if (t != null) TreePage(t, store, open, ::toggle, { page = Page.Note(it) }, ::trashed) { id -> expanded = expanded + id }
+                Page.Trash -> TrashPage(store)
+                is Page.Note -> NoteView(auth, store, p.id)
+            }
+        }
+    }
+}
+
+private fun errRes(code: String) = when (code) {
+    "forbidden", "not_found" -> R.string.notes_err_forbidden
+    "network" -> R.string.notes_err_network
+    "cycle" -> R.string.notes_err_cycle
+    "parent_trashed" -> R.string.notes_err_parent_trashed
+    else -> R.string.notes_err_generic
+}
+
+@Composable
+private fun NewCollectionButton(onCreate: (String) -> Unit) {
+    var ask by remember { mutableStateOf(false) }
+    FloatingActionButton({ ask = true }) { Ic(ic.plus, description = stringResource(R.string.notes_new_collection)) }
+    if (ask) TextDialog(stringResource(R.string.notes_new_collection), "", { ask = false }) { onCreate(it) }
+}
+
+@Composable
+private fun TreePage(
+    t: NoteTree, store: NotesStore, expanded: Set<String>, toggle: (String) -> Unit, openNote: (String) -> Unit,
+    trashed: (suspend () -> Unit) -> Unit, expand: (String) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val tabler = rememberTabler()
+    val copyOf = stringResource(R.string.notes_copy_of, "%s")
+    var dialog by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
+    fun ask(title: String, initial: String = "", ok: (String) -> Unit) { dialog = { TextDialog(title, initial, { dialog = null }, ok) } }
+    fun createIn(cid: String, parent: String?, kind: String, title: String) = scope.launch {
+        val id = store.create(cid, parent, kind, title) ?: return@launch
+        expand(cid); parent?.let(expand)
+        if (kind == "note") openNote(id)
+    }
+    val items = rows(t, expanded)
+    LazyColumn(Modifier.fillMaxSize()) {
+        items(items, key = { it.key }) { row ->
+            when (row) {
+                Row.SharedHeader -> Text(stringResource(R.string.notes_shared_with_me), Modifier.padding(start = 16.dp, top = 24.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                is Row.Shared -> Fr(ic.file, row.s.title.ifEmpty { stringResource(R.string.notes_untitled) }, sub = row.s.sharedBy, onClick = { openNote(row.s.id) })
+                is Row.Coll -> {
+                    val c = row.c
+                    Fr(
+                        title = c.name, sub = if (c.canEdit) null else stringResource(R.string.notes_read_only), subColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        leading = { Ic(ic.folder, tint = c.color?.let(::hex) ?: MaterialTheme.colorScheme.primary) }, onClick = { toggle(c.id) },
+                        trailing = {
+                            Menu {
+                                if (c.canEdit) {
+                                    item(R.string.notes_new_note) { createIn(c.id, null, "note", "") }
+                                    item(R.string.notes_new_folder) { ask(it, "") { n -> createIn(c.id, null, "folder", n) } }
+                                }
+                                if (c.isOwner) {
+                                    item(R.string.notes_rename) { ask(it, c.name) { n -> scope.launch { store.renameCollection(c, n) } } }
+                                    item(R.string.delete) { scope.launch { if (store.deleteCollection(c)) trashed { store.restoreCollection(c.id) } } }
+                                }
+                            }
+                        },
+                    )
+                }
+                is Row.Node -> NodeRow(row, t, tabler, toggle, openNote) { n ->
+                    val writable = t.collection(n.collectionId)?.canEdit == true
+                    Menu {
+                        if (writable) {
+                            if (n.kind == "folder") {
+                                item(R.string.notes_new_note) { createIn(n.collectionId, n.id, "note", "") }
+                                item(R.string.notes_new_folder) { ask(it, "") { x -> createIn(n.collectionId, n.id, "folder", x) } }
+                            }
+                            if (n.isNote && n.template) item(R.string.notes_from_template) { scope.launch { store.fromTemplate(n, n.parentId)?.let(openNote) } }
+                            item(R.string.notes_rename) { ask(it, n.title) { x -> scope.launch { store.rename(n, x) } } }
+                            item(R.string.notes_move) { dialog = { MoveDialog(t, n, { dialog = null }) { cid, parent -> scope.launch { store.move(n, cid, parent) } } } }
+                            item(R.string.notes_duplicate) { scope.launch { store.duplicate(n, copyOf.format(n.title.ifEmpty { "…" })) } }
+                            if (n.isNote) item(if (n.template) R.string.notes_template_off else R.string.notes_template_on) { scope.launch { store.setTemplate(n, !n.template) } }
+                            item(R.string.delete) { scope.launch { if (store.delete(n)) trashed { store.restoreNode(n.id) } } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    dialog?.invoke()
+}
+
+@Composable
+private fun NodeRow(row: Row.Node, t: NoteTree, tabler: cz.remio.core.model.TablerIndex?, toggle: (String) -> Unit, openNote: (String) -> Unit, menu: @Composable (NNode) -> Unit) {
+    val n = row.n
+    val icon = tabler?.get(n.icon)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { if (n.kind == "folder") toggle(n.id) else openNote(n.id) }.padding(start = 16.dp + 20.dp * row.depth + 20.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        val tint = MaterialTheme.colorScheme.onSurfaceVariant
+        when {
+            icon != null -> TablerIcon(icon, tint = tint)
+            n.kind == "folder" -> Ic(if (row.open) ic.chevronDown else ic.folder, tint = tint)
+            else -> Ic(if (n.template) ic.template else ic.file, tint = tint)
+        }
+        Text(n.title.ifEmpty { stringResource(R.string.notes_untitled) }, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+        menu(n)
+    }
+}
+
+/** A "more" button with a dropdown; entries are added with [MenuScope.item]. */
+class MenuScope internal constructor(private val text: (Int) -> String) {
+    internal val entries = mutableListOf<Pair<Int, () -> Unit>>()
+    /** The action gets the entry's own label, handy as the title of the dialog it opens. */
+    fun item(label: Int, action: (String) -> Unit) { entries += label to { action(text(label)) } }
+}
+@Composable
+private fun Menu(build: MenuScope.() -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = MenuScope(ctx::getString).apply(build)
+    if (scope.entries.isEmpty()) return
+    Box {
+        IconButton({ open = true }) { Ic(ic.dots, tint = MaterialTheme.colorScheme.onSurfaceVariant, description = stringResource(R.string.more)) }
+        DropdownMenu(open, { open = false }) {
+            scope.entries.forEach { (label, action) -> DropdownMenuItem({ Text(stringResource(label)) }, { open = false; action() }) }
+        }
+    }
+}
+
+@Composable
+private fun TextDialog(title: String, initial: String, onDismiss: () -> Unit, onOk: (String) -> Unit) {
+    var text by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss, title = { Text(title) },
+        text = { OutlinedTextField(text, { text = it }, singleLine = true, label = { Text(stringResource(R.string.notes_name)) }) },
+        confirmButton = { TextButton({ onDismiss(); onOk(text.trim()) }, enabled = text.isNotBlank()) { Text(stringResource(R.string.ok)) } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** Pick a folder (or the top of a collection) to move a note or folder into. */
+@Composable
+private fun MoveDialog(t: NoteTree, moving: NNode, onDismiss: () -> Unit, onPick: (String, String?) -> Unit) {
+    val owner = t.collection(moving.collectionId)?.isOwner == true
+    AlertDialog(
+        onDismissRequest = onDismiss, title = { Text(stringResource(R.string.notes_move)) },
+        text = {
+            LazyColumn {
+                for (c in t.collections.filter { it.id == moving.collectionId || (owner && it.canEdit) }) {
+                    item("c${c.id}") { Text(c.name, Modifier.fillMaxWidth().clickable { onDismiss(); onPick(c.id, null) }.padding(vertical = 12.dp), style = MaterialTheme.typography.titleSmall) }
+                    fun folders(parent: String?, depth: Int): List<Pair<NNode, Int>> = t.kids(c.id, parent).filter { it.kind == "folder" && !t.descendsFrom(it.id, moving.id) }.flatMap { listOf(it to depth) + folders(it.id, depth + 1) }
+                    items(folders(null, 1), key = { it.first.id }) { (f, d) ->
+                        Text(f.title.ifEmpty { stringResource(R.string.notes_untitled) }, Modifier.fillMaxWidth().clickable { onDismiss(); onPick(c.id, f.id) }.padding(start = 16.dp * d, top = 12.dp, bottom = 12.dp))
+                    }
+                    item("d${c.id}") { HorizontalDivider() }
+                }
+            }
+        },
+        confirmButton = {}, dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun TrashPage(store: NotesStore) {
+    val trash by store.trash.collectAsState()
+    val scope = rememberCoroutineScope()
+    LazyColumn(Modifier.fillMaxSize()) {
+        item { Note(stringResource(R.string.notes_trash_info), Modifier.padding(top = 12.dp)) }
+        items(trash.collections, key = { "c" + it.id }) { c ->
+            Fr(ic.folder, c.name, trailing = { TextButton({ scope.launch { store.restoreCollection(c.id) } }) { Text(stringResource(R.string.restore)) } })
+        }
+        items(trash.nodes, key = { it.id }) { n ->
+            Fr(if (n.kind == "folder") ic.folder else ic.file, n.title.ifEmpty { stringResource(R.string.notes_untitled) }, trailing = { TextButton({ scope.launch { store.restoreNode(n.id) } }) { Text(stringResource(R.string.restore)) } })
+        }
+    }
+}
+
+private fun hex(s: String): Color = runCatching { Color(android.graphics.Color.parseColor(s)) }.getOrDefault(Color.Unspecified)
