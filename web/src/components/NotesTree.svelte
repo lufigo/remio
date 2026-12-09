@@ -4,9 +4,10 @@
   import { notes } from "../lib/notes.svelte";
   import { descendsFrom, type Coll, type NNode } from "../lib/notes-tree";
   import { store, type MenuItem } from "../lib/store.svelte";
+  import ListIcon from "./ListIcon.svelte";
   import Icon from "./Icon.svelte";
 
-  type Entry = { id: string; kind: "collection" | "folder" | "note"; name: string; depth: number; collectionId: string; role: Coll["role"]; color?: string | null };
+  type Entry = { id: string; kind: "collection" | "folder" | "note"; name: string; depth: number; collectionId: string; role: Coll["role"]; color?: string | null; icon?: string | null };
   type Zone = "before" | "after" | "into";
 
   $effect(() => { notes.ensure(); });
@@ -14,7 +15,7 @@
   let cancelled = false;
 
   const entryOf = (n: NNode, depth: number): Entry => ({ id: n.id, kind: n.kind, name: n.title, depth, collectionId: n.collection_id, role: notes.collectionOf(n)?.role ?? "viewer" });
-  const collEntry = (c: Coll): Entry => ({ id: c.id, kind: "collection", name: c.name, depth: 0, collectionId: c.id, role: c.role, color: c.color });
+  const collEntry = (c: Coll): Entry => ({ id: c.id, kind: "collection", name: c.name, depth: 0, collectionId: c.id, role: c.role, color: c.color, icon: c.icon });
   const writable = (e: Entry) => e.role !== "viewer";
 
   function menu(e: Entry): MenuItem[] {
@@ -29,6 +30,7 @@
     if (e.kind === "collection") {
       const own = e.role === "owner";
       return [...add(null), "sep" as const, members, ...(own ? [
+        { label: t("look"), icon: "palette", run: () => (notes.styleId = e.id) },
         { label: t("rename"), icon: "edit", run: () => (notes.renaming = e.id) },
         "sep" as const,
         { label: t("deleteCollection"), icon: "trash", danger: true, run: () => coll && notes.removeCollection(coll) }] : [{ label: t("leaveCollection"), icon: "leave", danger: true, run: () => void notes.leave({ kind: "collection", id: e.id }) }])];
@@ -110,7 +112,7 @@
       {:else}
         <button class="si" aria-expanded={e.kind === "note" ? undefined : isOpen} aria-current={cur ? "page" : undefined} onclick={() => click(e)} onkeydown={(ev) => key(ev, e)}>
           {#if e.kind === "note"}<span class="sp"></span>{:else}<span class="chev" class:open={isOpen}><Icon name="chev" size={14} /></span>{/if}
-          {#if e.kind === "collection"}<i class="badge" style:background={e.color ?? "#8e8e93"}><Icon name="notebook" size={14} /></i>
+          {#if e.kind === "collection"}<i class="badge" style:background={e.color ?? "#8e8e93"}>{#if e.icon}<ListIcon name={e.icon} size={14} />{:else}<Icon name="notebook" size={14} />{/if}</i>
           {:else}<Icon name={e.kind === "folder" ? "folder" : "file"} size={18} />{/if}
           <span class="name" class:ph={!e.name}>{e.name || t("untitled")}</span>
         </button>
@@ -162,10 +164,12 @@
   </ul>
 {/if}
 
+<div class="foot">
 <button class="si trash" onclick={() => notes.createCollection()}><Icon name="plus" size={18} /><span class="name">{t("newCollection")}</span></button>
 <button class="si trash" class:cur={store.view.kind === "notes-trash"} onclick={() => store.go({ kind: "notes-trash" })}>
   <Icon name="trash" size={18} /><span class="name">{t("trash")}</span>
 </button>
+</div>
 
 <style>
   .search{display:flex;align-items:center;gap:0.5rem;background:var(--fill);border-radius:10px;padding:0 0.625rem;color:var(--muted);font-size:0.875rem;margin:0 0 0.75rem}
@@ -202,6 +206,7 @@
   @media (pointer:coarse){.add{opacity:1}}
   .rn{flex:1;margin:0.125rem 0;padding:0.25rem 0.5rem}
   .none{color:var(--muted);font-size:0.8125rem;margin:0.5rem 0.375rem}
+  .foot{margin-top:auto;padding-top:0.5rem;display:grid;gap:1px;flex:none}
   .trash{flex:none;margin-top:0.25rem;color:var(--muted);padding:0.4375rem 0.5rem;width:100%}
   .trash.cur{background:color-mix(in srgb,var(--ink) 8%,transparent)}
   @media (prefers-reduced-motion:reduce){.si:active{transform:none}@starting-style{li{transform:none}}}

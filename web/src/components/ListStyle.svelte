@@ -4,8 +4,14 @@
   import { loadTabler, tabler } from "../lib/tabler.svelte";
   import { store } from "../lib/store.svelte";
   import { exit } from "../lib/motion";
+  import { notes } from "../lib/notes.svelte";
 
-  const list = $derived(store.lists.find((l) => l.id === store.styleListId));
+  // the same dialog styles a task list or a notes collection
+  const coll = $derived(notes.collections.find((c) => c.id === notes.styleId));
+  const task = $derived(store.lists.find((l) => l.id === store.styleListId));
+  const list = $derived(coll ?? task);
+  const apply = (f: { color?: string; icon?: string | null }) => { if (coll) notes.setCollectionStyle(coll, f); else if (task) store.setListStyle(task, f); };
+  const close = () => { store.styleListId = null; notes.styleId = null; };
   const PAGE = 240;
   let q = $state("");
   let shown = $state(PAGE);
@@ -28,25 +34,25 @@
   });
 </script>
 
-<svelte:window onkeydown={(e) => { if (e.key === "Escape") store.styleListId = null; }} />
+<svelte:window onkeydown={(e) => { if (e.key === "Escape") close(); }} />
 {#if list}
-  <div class="back" out:exit role="presentation" onclick={(e) => { if (e.target === e.currentTarget) store.styleListId = null; }}>
+  <div class="back" out:exit role="presentation" onclick={(e) => { if (e.target === e.currentTarget) close(); }}>
     <div class="dlg" out:exit={{ scale: 0.97 }} role="dialog" aria-modal="true" aria-label={`${t("look")}: ${list.name}`}>
       <h2>{t("look")}: {list.name}</h2>
       <div class="grp">{t("color")}
         <div class="sw">
-          {#each COLORS as c (c)}<button class="swatch" class:sel={list.color === c} style:--c={c} aria-label={c} aria-pressed={list.color === c} onclick={() => store.setListStyle(list, { color: c })}></button>{/each}
+          {#each COLORS as c (c)}<button class="swatch" class:sel={list.color === c} style:--c={c} aria-label={c} aria-pressed={list.color === c} onclick={() => apply({ color: c })}></button>{/each}
         </div>
       </div>
       <div class="grp">{t("icon")}
         <div class="bar">
           <input type="search" bind:value={q} placeholder={t("filterIcons")} aria-label={t("filterIcons")} maxlength="60" />
-          <button class="btn sm" class:sel={!list.icon} aria-pressed={!list.icon} onclick={() => store.setListStyle(list, { icon: null })}>{t("noIcon")}</button>
+          <button class="btn sm" class:sel={!list.icon} aria-pressed={!list.icon} onclick={() => apply({ icon: null })}>{t("noIcon")}</button>
         </div>
         <div class="count" aria-live="polite">{tabler.all ? t("iconCount", String(found.length)) : t("loading")}</div>
         <div class="icons" role="group" aria-label={t("icon")} style:--lc={list.color ?? "#8e8e93"}>
           {#each found.slice(0, shown) as [n, v] (n)}
-            <button class="ico" class:sel={list.icon === n} aria-pressed={list.icon === n} title={n} aria-label={n} onclick={() => store.setListStyle(list, { icon: n })}>
+            <button class="ico" class:sel={list.icon === n} aria-pressed={list.icon === n} title={n} aria-label={n} onclick={() => apply({ icon: n })}>
               <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">{@html v.svg}</svg>
             </button>
           {/each}
@@ -54,7 +60,7 @@
           <span class="end" bind:this={sentinel}></span>
         </div>
       </div>
-      <button class="btn primary close" onclick={() => (store.styleListId = null)}>{t("close")}</button>
+      <button class="btn primary close" onclick={() => close()}>{t("close")}</button>
     </div>
   </div>
 {/if}

@@ -89,7 +89,7 @@
 
   {/if}
 
-  <div class="sync" class:err={store.syncState === "error"}><i class="led"></i>{sync}<button title={t("syncNow")} onclick={() => void store.sync()}>{t("syncShort")}</button></div>
+  <div class="sync" class:err={store.syncState === "error"} class:tight={store.inNotes}><i class="led"></i>{sync}<button title={t("syncNow")} onclick={() => void store.sync()}>{t("syncShort")}</button></div>
   <div class="user">
     <span class="av" style:--c="var(--accent)">{initial}</span><span class="me">{store.me?.display_name}</span>
     {#if store.me?.role === "admin"}<a class="btn sm" href="#/admin/overview">{t("admin")}</a>{/if}
@@ -141,6 +141,7 @@
   .chip{background:color-mix(in srgb,var(--tc,var(--muted)) 16%,var(--bg));color:var(--tc,var(--ink));font-size:0.8125rem;font-weight:600;padding:0.3125rem 0.6875rem;border-radius:99px;display:inline-flex;gap:0.375rem}
   .chip.cur{background:var(--tc,var(--accent));color:#fff}
   .chip span{opacity:.7}
+  .sync.tight{margin-top:0} /* notes: the tree's own footer takes the free space, so the two sit together at the bottom */
   .sync{display:flex;align-items:center;gap:0.5rem;margin-top:auto;padding:1.125rem 0.375rem 0;font-size:0.75rem;color:var(--muted)}
   .led{width:7px;height:7px;border-radius:50%;background:var(--green)}
   .sync.err .led{background:var(--red)}

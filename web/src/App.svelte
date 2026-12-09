@@ -69,6 +69,6 @@
   <div class="banner" role="alert" out:exit={{ y: -8 }}>{t("offlineBanner")} <button class="btn" onclick={() => void store.sync()}>{t("retry")}</button></div>
 {/if}
 {#if store.me && store.settingsOpen}<Settings />{/if}
-{#if store.me && store.styleListId}<ListStyle />{/if}
+{#if store.me && (store.styleListId || notes.styleId)}<ListStyle />{/if}
 {#if store.me}<ContextMenu />{/if}
 {#if store.toast}<div class="toast" role="status" out:exit={{ y: 8 }}>{store.toast}{#if store.toastAction}{@const a = store.toastAction}<button class="undo" onclick={() => { a.run(); store.toast = null; store.toastAction = null; }}>{a.label}</button>{/if}</div>{/if}

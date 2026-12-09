@@ -211,4 +211,14 @@ describe("notes sharing", () => {
     await notes.leave({ kind: "collection", id: "C" });
     expect(sent()).toEqual(["DELETE /notes/collections/C/members/u1"]);
   });
+
+  it("changes the color and icon of a collection at once and tells the server", async () => {
+    tree = { collections: [coll], nodes: [], shared: [] } as any;
+    await notes.load(); calls.length = 0;
+    notes.setCollectionStyle(notes.collections[0]!, { color: "#34c759" });
+    notes.setCollectionStyle(notes.collections[0]!, { icon: "rocket" });
+    expect(notes.collections[0]).toMatchObject({ color: "#34c759", icon: "rocket" });
+    await Promise.resolve();
+    expect(calls.filter((c) => c.method === "PATCH").map((c) => c.body)).toEqual([{ color: "#34c759" }, { icon: "rocket" }]);
+  });
 });

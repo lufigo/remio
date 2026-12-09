@@ -178,6 +178,14 @@ class Notes {
     void this.send("POST", "/nodes", { id: n.id, collection_id: collectionId, parent_id: parentId, kind, title: n.title, position: n.position });
   }
 
+  // ---- look of a collection (color and Tabler icon, owner only) ----
+  styleId = $state<string | null>(null);
+  setCollectionStyle(c: Coll, f: { color?: string; icon?: string | null }) {
+    if (f.color !== undefined) c.color = f.color;
+    if (f.icon !== undefined) c.icon = f.icon;
+    void this.send("PATCH", `/collections/${c.id}`, f);
+  }
+
   // ---- rename ----
   renameCollection(id: string, name: string) {
     const c = this.collections.find((x) => x.id === id);
