@@ -3,7 +3,7 @@ import type { Db } from "../../db/index.js";
 import { devices, listMembers, users } from "../../db/schema.js";
 import type { PushKind, PushProvider, Pusher } from "../../lib/push/index.js";
 
-type Sub = { deviceId: string; send(seq: number): void; close(): void };
+type Sub = { deviceId: string; send(seq: number): void; notes?(): void; close(): void };
 type Dev = { id: string; provider: PushProvider; token: string };
 export type WriteEvent = {
   listIds?: Iterable<string>; users?: string[]; assigned?: { userId: string; listId: string }[]; origin?: string;
@@ -23,6 +23,7 @@ const MAX_STREAMS_PER_USER = 10;
 export class Notifier {
   private subs = new Map<string, Set<Sub>>(); // by user; tabs of one browser share a deviceId
   private gate = new Map<string, { last: number; timer?: NodeJS.Timeout }>();
+  private sockets = new Set<{ deviceId: string; close(): void }>();
 
   constructor(
     private db: Db, private pusher: Pusher | undefined,
@@ -40,8 +41,21 @@ export class Notifier {
     };
   }
 
+  /** Other long-lived connections of a device (note WebSockets): closed together with its SSE stream. */
+  attach(deviceId: string, close: () => void) {
+    const s = { deviceId, close };
+    this.sockets.add(s);
+    return () => { this.sockets.delete(s); };
+  }
+
   closeDevice(deviceId: string) {
+    for (const s of this.sockets) if (s.deviceId === deviceId) s.close();
     for (const m of [...this.subs.values()]) for (const s of [...m]) if (s.deviceId === deviceId) s.close();
+  }
+
+  /** The notes tree of these users changed. SSE only: no silent push, native clients have no notes yet. */
+  notesChanged(userIds: string[]) {
+    for (const u of userIds) for (const s of this.subs.get(u) ?? []) s.notes?.();
   }
 
   close() {

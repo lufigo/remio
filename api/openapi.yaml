@@ -17,6 +17,7 @@ tags:
   - { name: sync }
   - { name: lists }
   - { name: attachments }
+  - { name: notes }
   - { name: admin }
 
 paths:
@@ -232,6 +233,97 @@ paths:
       responses:
         "200": { description: Soubor, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
 
+  # Poznámky (docs/NOTES.md). Strom jde přes REST, ne přes /sync; obsah poznámky jde WebSocketem /notes/ws (Yjs, Hocuspocus).
+  /notes/tree:
+    get:
+      tags: [notes]
+      summary: Živé kolekce a uzly (složky, poznámky), které smí uživatel vidět, s jeho rolí
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/NotesTree" } } } }
+  /notes/trash:
+    get:
+      tags: [notes]
+      summary: Co jde samostatně obnovit (smazané kolekce vlastníka a nejvyšší smazané uzly), 30 dní
+      responses:
+        "200": { description: OK }
+  /notes/search:
+    get:
+      tags: [notes]
+      summary: Fulltext v názvech a textu poznámek (bez diakritiky, slova podle začátku, max 30 výsledků)
+      parameters: [{ name: q, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 200 } }]
+      responses:
+        "200": { description: Nalezené poznámky (názvy nejdřív), content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/NoteHit" } } } } }
+        "400": { $ref: "#/components/responses/Error" }
+  /notes/collections:
+    post:
+      tags: [notes]
+      summary: Založit kolekci (id vymyslí klient, UUIDv7), zakladatel je vlastník
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewCollection" } } } }
+      responses:
+        "201": { description: Založeno }
+        "409": { $ref: "#/components/responses/Error" }
+  /notes/collections/{id}:
+    patch:
+      tags: [notes]
+      summary: Změnit název, barvu, ikonu nebo pozici (vlastník)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "204": { description: Uloženo }, "403": { $ref: "#/components/responses/Error" }, "404": { $ref: "#/components/responses/Error" } }
+    delete:
+      tags: [notes]
+      summary: Do koše (vlastník)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "204": { description: V koši } }
+  /notes/collections/{id}/restore:
+    post:
+      tags: [notes]
+      summary: Vrátit z koše (vlastník)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "204": { description: Obnoveno } }
+  /notes/nodes:
+    post:
+      tags: [notes]
+      summary: Založit složku nebo poznámku (vlastník a editor)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewNode" } } } }
+      responses:
+        "201": { description: Založeno }
+        "409": { description: bad_parent, trashed nebo conflict, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /notes/nodes/{id}:
+    patch:
+      tags: [notes]
+      summary: Název, ikona, pozice nebo přesun (parent_id, collection_id jen vlastník); 409 cycle při smyčce
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "204": { description: Uloženo }, "409": { $ref: "#/components/responses/Error" } }
+    delete:
+      tags: [notes]
+      summary: Do koše i s obsahem (vlastník a editor)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "204": { description: V koši } }
+  /notes/nodes/{id}/restore:
+    post:
+      tags: [notes]
+      summary: Vrátit z koše; 409 parent_trashed, když je smazaný rodič
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "204": { description: Obnoveno }, "409": { $ref: "#/components/responses/Error" } }
+  /notes/nodes/{id}/files:
+    post:
+      tags: [notes]
+      summary: Nahrát obrázek nebo přílohu poznámky (max 25 MB; obrázek se pozná podle bajtů, SVG je vždy příloha)
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { name: name, in: query, required: true, schema: { type: string, maxLength: 255 } }
+      requestBody: { required: true, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+      responses:
+        "201": { description: Nahráno, content: { application/json: { schema: { $ref: "#/components/schemas/NoteFile" } } } }
+        "409": { description: Poznámka je v koši }
+        "413": { $ref: "#/components/responses/Error" }
+        "422": { description: Prázdný soubor }
+  /notes/files/{id}:
+    get:
+      tags: [notes]
+      summary: Obrázek inline s pravým typem, ostatní jako ke stažení (?download vynutí stažení); cizí a koš 404
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "200": { description: Soubor, content: { "*/*": { schema: { type: string, format: binary } } } } }
+
   /admin/stats:
     get:
       tags: [admin]
@@ -289,10 +381,32 @@ components:
   parameters:
     DeviceId: { name: deviceId, in: path, required: true, schema: { type: string, format: uuid } }
     ListId: { name: listId, in: path, required: true, schema: { type: string, format: uuid } }
+    Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
     AttachmentId: { name: attachmentId, in: path, required: true, schema: { type: string, format: uuid } }
   responses:
     Error: { description: Chyba, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   schemas:
+    NotesTree:
+      type: object
+      properties:
+        collections: { type: array, items: { type: object, required: [id, name, position, role], properties: { id: { type: string, format: uuid }, name: { type: string }, color: { type: [string, "null"] }, icon: { type: [string, "null"] }, position: { type: string }, role: { enum: [owner, editor, viewer] } } } }
+        nodes: { type: array, items: { type: object, required: [id, collection_id, kind, title, position], properties: { id: { type: string, format: uuid }, collection_id: { type: string, format: uuid }, parent_id: { type: [string, "null"], format: uuid }, kind: { enum: [folder, note] }, title: { type: string }, icon: { type: [string, "null"] }, position: { type: string, description: fractional index }, updated_at: { type: string, format: date-time } } } }
+    NewCollection:
+      type: object
+      required: [id, name, position]
+      properties: { id: { type: string, format: uuid }, name: { type: string, maxLength: 200 }, color: { type: string, pattern: "^#[0-9a-fA-F]{6}$" }, icon: { type: string, description: Tabler název }, position: { type: string } }
+    NewNode:
+      type: object
+      required: [id, collection_id, kind, title, position]
+      properties: { id: { type: string, format: uuid }, collection_id: { type: string, format: uuid }, parent_id: { type: [string, "null"], format: uuid }, kind: { enum: [folder, note] }, title: { type: string, maxLength: 500 }, icon: { type: string }, position: { type: string } }
+    NoteHit:
+      type: object
+      required: [id, title, collection_id, snippet]
+      properties: { id: { type: string, format: uuid }, title: { type: string }, collection_id: { type: string, format: uuid }, snippet: { type: string, description: Kousek textu kolem prvního nalezeného slova } }
+    NoteFile:
+      type: object
+      required: [id, name, kind, size]
+      properties: { id: { type: string, format: uuid }, name: { type: string }, kind: { enum: [image, file] }, size: { type: integer } }
     Error:
       type: object
       required: [code, message]

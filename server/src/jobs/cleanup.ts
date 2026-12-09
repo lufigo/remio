@@ -21,6 +21,7 @@ export async function runCleanup(db: Db, dataDir: string, now = new Date()): Pro
   const dueTags = sql`select id from tags where deleted_at < ${cut} or list_id in (${dueLists})`;
   const dueAtt = sql`deleted_at < ${cut} or list_id in (${dueLists}) or task_id in (${dueTasks})`;
 
+  let noteKeys: string[] = [];
   const { keys, rows } = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(2)`); // same lock as every seq-assigning write
     const tombstones = ["lists", "list_members", "tags", "tasks", "task_tags", "attachments"]
@@ -29,8 +30,18 @@ export async function runCleanup(db: Db, dataDir: string, now = new Date()): Pro
       ${sql.join(tombstones, sql` union all `)} union all select seq from list_removals where created_at < ${cut}) s`)).rows as { m: string | null }[];
     const keys = ((await tx.execute(sql`select storage_key from attachments where ${dueAtt}`)).rows as { storage_key: string }[]).map((r) => r.storage_key);
 
+    // notes: what was trashed more than 30 days ago, with everything below it (the foreign keys cascade to docs and file rows)
+    const dueColl = sql`select id from note_collections where deleted_at < ${cut}`;
+    noteKeys = ((await tx.execute(sql`
+      with recursive due as (
+        select id from note_nodes where deleted_at < ${cut} or collection_id in (${dueColl})
+        union select n.id from note_nodes n join due on n.parent_id = due.id)
+      select storage_key from note_files where note_id in (select id from due)`)).rows as { storage_key: string }[]).map((r) => r.storage_key);
+
     let rows = 0;
     const del = async (q: ReturnType<typeof sql>) => { rows += (await tx.execute(q)).rowCount ?? 0; };
+    await del(sql`delete from note_collections where id in (${dueColl})`);
+    await del(sql`delete from note_nodes where deleted_at < ${cut}`);
     await del(sql`delete from attachments where ${dueAtt}`);
     await del(sql`delete from completions where list_id in (${dueLists}) or task_id in (${dueTasks})`);
     await del(sql`delete from task_tags where deleted_at < ${cut} or list_id in (${dueLists}) or task_id in (${dueTasks}) or tag_id in (${dueTags})`);
@@ -49,7 +60,7 @@ export async function runCleanup(db: Db, dataDir: string, now = new Date()): Pro
 
   const root = path.resolve(dataDir, "attachments");
   let files = 0;
-  for (const k of keys) {
+  for (const k of [...keys, ...noteKeys]) {
     const p = path.resolve(root, k);
     if (p.startsWith(root + path.sep)) { await rm(p, { force: true }); files++; }
   }
@@ -58,7 +69,7 @@ export async function runCleanup(db: Db, dataDir: string, now = new Date()): Pro
 
 /** Files without a database row (a failed delete, a leftover temp upload) older than a day. A row always exists before its file. */
 export async function sweepOrphans(db: Db, root: string, now: Date) {
-  const known = new Set(((await db.execute(sql`select storage_key from attachments`)).rows as { storage_key: string }[]).map((r) => r.storage_key));
+  const known = new Set(((await db.execute(sql`select storage_key from attachments union all select storage_key from note_files`)).rows as { storage_key: string }[]).map((r) => r.storage_key));
   let removed = 0;
   for (const dir of await readdir(root).catch(() => [] as string[])) {
     for (const name of await readdir(path.join(root, dir)).catch(() => [] as string[])) {

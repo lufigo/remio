@@ -1,0 +1,144 @@
+<script lang="ts">
+  import { HocuspocusProvider } from "@hocuspocus/provider";
+  import { Editor } from "@tiptap/core";
+  import Collaboration from "@tiptap/extension-collaboration";
+  import CollaborationCaret from "@tiptap/extension-collaboration-caret";
+  import CodeBlockLowlight from "@tiptap/extension-code-block-lowlight";
+  import { Details, DetailsContent, DetailsSummary } from "@tiptap/extension-details";
+  import { Emoji, gitHubEmojis } from "@tiptap/extension-emoji";
+  import Placeholder from "@tiptap/extension-placeholder";
+  import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
+  import TaskItem from "@tiptap/extension-task-item";
+  import TaskList from "@tiptap/extension-task-list";
+  import StarterKit from "@tiptap/starter-kit";
+  import { common, createLowlight } from "lowlight";
+  import Image from "@tiptap/extension-image";
+  import { Attachment, Callout, emojiPicker, SlashCommand } from "./extensions";
+  import { insertFiles } from "./files";
+  import { api } from "../../lib/api";
+  import { t } from "../../lib/i18n.svelte";
+
+  let { name, user, editable = true }: { name: string; user: string; editable?: boolean } = $props();
+
+  // classes, not inline colors: the CSP (style-src 'self') blocks style attributes on selection decorations
+  const COLORS = ["#0a7aff", "#ff3b30", "#34c759", "#af52de", "#ff9500", "#00a3a3"];
+  let synced = $state(false);
+  let picker: HTMLInputElement;
+  let live: Editor | undefined;
+
+  function mount(element: HTMLElement) {
+    const color = COLORS[Math.floor(Math.random() * COLORS.length)]!;
+    const provider = new HocuspocusProvider({
+      url: `${location.origin.replace(/^http/, "ws")}/api/v1/notes/ws`,
+      name,
+      onSynced: () => { synced = true; },
+      // the server ends the socket when the access token expires; api() refreshes the cookie before the reconnect
+      onDisconnect: () => { synced = false; void api("/me").catch(() => {}); },
+    });
+    const editor: Editor = new Editor({
+      element,
+      editable,
+      injectCSS: false,
+      editorProps: {
+        handlePaste: (_v, ev) => { const f = [...(ev.clipboardData?.files ?? [])]; if (!f.length) return false; void insertFiles(editor, name, f); return true; },
+        handleDrop: (view, ev) => {
+          const f = [...(ev.dataTransfer?.files ?? [])];
+          if (!f.length) return false;
+          ev.preventDefault();
+          void insertFiles(editor, name, f, view.posAtCoords({ left: ev.clientX, top: ev.clientY })?.pos);
+          return true;
+        },
+      },
+      extensions: [
+        StarterKit.configure({ undoRedo: false, codeBlock: false, link: { openOnClick: false } }), // Collaboration brings its own history
+        CodeBlockLowlight.configure({ lowlight: createLowlight(common) }),
+        TaskList, TaskItem.configure({ nested: true }),
+        Table.configure({ resizable: false }), TableRow, TableHeader, TableCell,
+        Details.configure({ persist: true }), DetailsSummary, DetailsContent,
+        Image.configure({ allowBase64: false }), Attachment, Callout, SlashCommand,
+        Emoji.configure({ emojis: gitHubEmojis, enableEmoticons: false, suggestion: emojiPicker as never }),
+        Placeholder.configure({ placeholder: () => t("editorHint") }),
+        Collaboration.configure({ document: provider.document }),
+        CollaborationCaret.configure({
+          provider,
+          user: { name: user, color },
+          selectionRender: (u) => ({ class: `peer-sel peer-sel-${Math.max(0, COLORS.indexOf(u.color))}` }),
+        }),
+      ],
+    });
+    const onPick = (ev: Event) => {
+      picker.accept = (ev as CustomEvent<string>).detail === "image" ? "image/png,image/jpeg,image/gif,image/webp" : "";
+      picker.click();
+    };
+    live = editor;
+    element.addEventListener("pick-file", onPick);
+    return () => { element.removeEventListener("pick-file", onPick); editor.destroy(); provider.destroy(); };
+  }
+</script>
+
+<p class="state" role="status">{!editable ? t("readOnly") : synced ? t("editorSynced") : t("editorConnecting")}</p>
+<div class="body" {@attach mount}></div>
+<input bind:this={picker} type="file" multiple hidden onchange={() => { if (live) void insertFiles(live, name, [...(picker.files ?? [])]); picker.value = ""; }} />
+
+<style>
+  .state { font-size: 0.75rem; color: var(--muted); text-align: right; min-height: 1rem; }
+  /* what Tiptap would inject (injectCSS: false) */
+  .body :global(.ProseMirror) { position: relative; min-height: 50vh; outline: none; white-space: break-spaces; word-wrap: break-word; font-variant-ligatures: none; }
+  .body :global(.ProseMirror-separator) { display: inline !important; width: 0 !important; height: 0 !important; }
+  .body :global(.ProseMirror p) { margin: 0.5rem 0; }
+  .body :global(.ProseMirror h1) { font-size: 1.75rem; margin: 1.5rem 0 0.5rem; letter-spacing: -0.02em; }
+  .body :global(.ProseMirror h2) { font-size: 1.375rem; margin: 1.25rem 0 0.5rem; }
+  .body :global(.ProseMirror h3) { font-size: 1.125rem; margin: 1rem 0 0.5rem; }
+  .body :global(.ProseMirror ul), .body :global(.ProseMirror ol) { padding-left: 1.5rem; }
+  .body :global(.ProseMirror blockquote) { margin: 0.75rem 0; padding-left: 1rem; border-left: 3px solid var(--line); color: var(--muted); }
+  .body :global(.ProseMirror code) { background: var(--fill); border-radius: 0.3rem; padding: 0.1rem 0.3rem; font-size: 0.875em; }
+  .body :global(.ProseMirror pre) { background: var(--fill); border-radius: 0.6rem; padding: 0.75rem 1rem; overflow-x: auto; }
+  .body :global(.ProseMirror pre code) { background: none; padding: 0; }
+  .body :global(.ProseMirror hr) { border: 0; border-top: 1px solid var(--line); margin: 1.25rem 0; }
+  .body :global(.collaboration-carets__caret) { position: relative; margin: 0 -1px; border-left: 1px solid; border-right: 1px solid; pointer-events: none; }
+  .body :global(.collaboration-carets__label) { position: absolute; top: -1.4em; left: -1px; padding: 0 0.3rem; border-radius: 0.2rem 0.2rem 0.2rem 0; color: #fff; font-size: 0.75rem; white-space: nowrap; user-select: none; }
+  .body :global(.peer-sel-0) { background: #0a7aff40; }
+  .body :global(.peer-sel-1) { background: #ff3b3040; }
+  .body :global(.peer-sel-2) { background: #34c75940; }
+  .body :global(.peer-sel-3) { background: #af52de40; }
+  .body :global(.peer-sel-4) { background: #ff950040; }
+  .body :global(.peer-sel-5) { background: #00a3a340; }
+  .body :global(.ProseMirror p.is-editor-empty:first-child::before) { content: attr(data-placeholder); color: var(--check); float: left; height: 0; pointer-events: none; }
+  .body :global(ul[data-type="taskList"]) { list-style: none; padding-left: 0.25rem; }
+  .body :global(ul[data-type="taskList"] li) { display: flex; gap: 0.5rem; align-items: flex-start; }
+  .body :global(ul[data-type="taskList"] li > label) { margin-top: 0.15rem; flex: none; }
+  .body :global(ul[data-type="taskList"] li > div) { flex: 1; min-width: 0; }
+  .body :global(ul[data-type="taskList"] li[data-checked="true"] > div) { color: var(--muted); text-decoration: line-through; }
+  .body :global(table) { border-collapse: collapse; margin: 0.75rem 0; width: 100%; table-layout: fixed; overflow: hidden; }
+  .body :global(th), .body :global(td) { border: 1px solid var(--line); padding: 0.375rem 0.625rem; vertical-align: top; position: relative; }
+  .body :global(th) { background: var(--fill); text-align: left; }
+  .body :global(.selectedCell::after) { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--accent) 18%, transparent); pointer-events: none; }
+  .body :global(.callout) { margin: 0.75rem 0; padding: 0.5rem 1rem; border-radius: 0.6rem; background: color-mix(in srgb, var(--accent) 10%, var(--bg)); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); }
+  .body :global(.callout-warning) { border-color: color-mix(in srgb, var(--orange) 45%, var(--line)); background: color-mix(in srgb, var(--orange) 12%, var(--bg)); }
+  .body :global(.callout > :first-child) { margin-top: 0; }
+  .body :global(.callout > :last-child) { margin-bottom: 0; }
+  .body :global([data-type="details"]) { display: flex; gap: 0.25rem; margin: 0.5rem 0; }
+  .body :global([data-type="details"] > button) { flex: none; width: 1.5rem; height: 1.75rem; color: var(--muted); font-size: 1rem; }
+  .body :global([data-type="details"] > button::before) { content: "▸"; }
+  .body :global([data-type="details"].is-open > button::before) { content: "▾"; }
+  .body :global([data-type="details"] > div) { flex: 1; min-width: 0; }
+  .body :global([data-type="details"] > div > [data-type="detailsContent"]) { display: none; }
+  .body :global([data-type="details"].is-open > div > [data-type="detailsContent"]) { display: block; }
+  .body :global(.emoji) { font-style: normal; }
+  .body :global(a) { color: var(--accent); }
+  .body :global(.hljs-comment), .body :global(.hljs-quote) { color: var(--muted); }
+  .body :global(.hljs-keyword), .body :global(.hljs-selector-tag), .body :global(.hljs-built_in) { color: #af52de; }
+  .body :global(.hljs-string), .body :global(.hljs-attr), .body :global(.hljs-addition) { color: var(--green); }
+  .body :global(.hljs-number), .body :global(.hljs-literal), .body :global(.hljs-title), .body :global(.hljs-name) { color: var(--orange); }
+  .body :global(.hljs-deletion) { color: var(--red); }
+  .body :global(img) { max-width: 100%; height: auto; border-radius: 0.5rem; display: block; margin: 0.5rem 0; }
+  .body :global(img.ProseMirror-selectednode), .body :global(.attach.ProseMirror-selectednode) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .body :global(a.attach) { display: flex; align-items: center; gap: 0.5rem; width: fit-content; max-width: 100%; margin: 0.5rem 0; padding: 0.5rem 0.875rem; border-radius: 0.6rem; background: var(--fill); border: 1px solid var(--line); color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+  .body :global(a.attach::before) { content: "⎘"; color: var(--muted); }
+  /* slash menu and emoji picker live on <body> */
+  :global(.pop) { position: fixed; z-index: 40; min-width: 14rem; max-width: 20rem; max-height: 17rem; overflow: auto; padding: 0.375rem; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); box-shadow: 0 10px 32px rgba(0,0,0,.18); display: grid; gap: 1px; }
+  :global(.pop button) { display: flex; align-items: center; gap: 0.625rem; padding: 0.4375rem 0.625rem; border-radius: 9px; font-size: 0.875rem; width: 100%; }
+  :global(.pop button.on) { background: var(--fill); }
+  :global(.pop .ic) { width: 1.5rem; text-align: center; color: var(--muted); font-weight: 600; flex: none; }
+  :global(.pop .ht) { margin-left: auto; color: var(--muted); font-size: 0.75rem; }
+</style>

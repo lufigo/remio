@@ -33,5 +33,13 @@
   "palette": "palette",
   "leave": "logout",
   "done": "circle-check",
-  "undo": "arrow-back-up"
+  "undo": "arrow-back-up",
+  "notes": "notes",
+  "notebook": "notebook",
+  "folder": "folder",
+  "file": "file-text",
+  "chev": "chevron-right",
+  "chevdown": "chevron-down",
+  "newfolder": "folder-plus",
+  "newnote": "file-plus"
 }

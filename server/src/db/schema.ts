@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
-  bigint, boolean, date, index, integer, jsonb, pgSequence, pgTable, smallint,
-  text, time, timestamp, uniqueIndex, uuid,
+  bigint, customType, boolean, date, index, integer, jsonb, pgSequence, pgTable, smallint,
+  primaryKey, text, time, timestamp, uniqueIndex, uuid, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 // Shared sync columns (DATA-MODEL.md). seq must also be re-assigned on UPDATE: done in the sync layer (stage 3).
@@ -161,4 +161,60 @@ export const hlcState = pgTable("hlc_state", {
 export const syncState = pgTable("sync_state", {
   id: integer("id").primaryKey().default(1),
   purgedSeq: bigint("purged_seq", { mode: "bigint" }).notNull().default(sql`0`),
+});
+
+// Notes (D-054 to D-060). Plain REST, not part of /sync: access follows note_members, not list_members.
+export const noteCollections = pgTable("note_collections", {
+  id: uuid("id").primaryKey(),
+  ownerId: uuid("owner_id").notNull().references(() => users.id),
+  name: text("name").notNull(),
+  color: text("color"),
+  icon: text("icon"),
+  position: text("position").notNull(),
+  deletedAt: ts("deleted_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+export const noteMembers = pgTable("note_members", {
+  collectionId: uuid("collection_id").notNull().references(() => noteCollections.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  role: text("role", { enum: ["owner", "editor", "viewer"] }).notNull(),
+}, (c) => [primaryKey({ columns: [c.collectionId, c.userId] }), index("note_members_user_idx").on(c.userId)]);
+
+// folders and notes in one tree; a trashed folder hides its whole subtree without touching the rows below
+export const noteNodes = pgTable("note_nodes", {
+  id: uuid("id").primaryKey(),
+  collectionId: uuid("collection_id").notNull().references(() => noteCollections.id, { onDelete: "cascade" }),
+  parentId: uuid("parent_id").references((): AnyPgColumn => noteNodes.id, { onDelete: "cascade" }),
+  kind: text("kind", { enum: ["folder", "note"] }).notNull(),
+  title: text("title").notNull(),
+  icon: text("icon"),
+  position: text("position").notNull(),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  deletedAt: ts("deleted_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+}, (c) => [index("note_nodes_collection_idx").on(c.collectionId), index("note_nodes_parent_idx").on(c.parentId)]);
+
+// Files of a note (images shown inline, other files as downloads). Bytes live in DATA_DIR/attachments/notes/<id>.
+export const noteFiles = pgTable("note_files", {
+  id: uuid("id").primaryKey(),
+  noteId: uuid("note_id").notNull().references(() => noteNodes.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  mime: text("mime").notNull(), // detected from the bytes for images, never taken from the client
+  kind: text("kind", { enum: ["image", "file"] }).notNull(),
+  sizeBytes: integer("size_bytes").notNull(),
+  storageKey: text("storage_key").notNull().unique(),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: ts("created_at").notNull().defaultNow(),
+}, (c) => [index("note_files_note_idx").on(c.noteId)]);
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+// Yjs state of a note (the document itself) and its plain text for search; one row per note, written by the WebSocket
+export const noteDocs = pgTable("note_docs", {
+  noteId: uuid("note_id").primaryKey().references(() => noteNodes.id, { onDelete: "cascade" }),
+  state: bytea("state").notNull(),
+  text: text("text").notNull().default(""),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
 });

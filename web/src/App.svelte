@@ -13,8 +13,13 @@
   import Settings from "./components/Settings.svelte";
   import TaskDetail from "./components/TaskDetail.svelte";
   import TaskList from "./components/TaskList.svelte";
+  import NoteView from "./components/NoteView.svelte";
+  import NotesTrash from "./components/NotesTrash.svelte";
   import Trash from "./components/Trash.svelte";
+  import { notes } from "./lib/notes.svelte";
   import { store } from "./lib/store.svelte";
+
+  $effect(() => { if (!store.me) notes.reset(); }); // another account in the same tab must not see this tree
 
   // "auto" follows the system; the effect re-runs when the choice changes and the listener keeps up with system changes
   $effect(() => {
@@ -52,7 +57,7 @@
   {#if store.navOpen}<div class="navback" out:exit role="presentation" onclick={() => (store.navOpen = false)}></div>{/if}
   <div class="app" class:withDetail={store.selected || (store.shareListId && store.view.kind === "list")} class:navopen={store.navOpen}>
     <Sidebar />
-    {#if store.view.kind === "trash"}<Trash />{:else}<TaskList />{/if}
+    {#if store.view.kind === "notes"}<NoteView />{:else if store.view.kind === "notes-trash"}<NotesTrash />{:else if store.view.kind === "trash"}<Trash />{:else}<TaskList />{/if}
     {#if store.selected}
       {#key store.selected.id}<TaskDetail task={store.selected} />{/key}
     {:else if store.shareListId && store.view.kind === "list"}<ShareDialog />{/if}

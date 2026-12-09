@@ -1,4 +1,5 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
+import { existsSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import path from "node:path";
 import type { FastifyInstance } from "fastify";
@@ -6,7 +7,7 @@ import yazl from "yazl";
 import { z } from "zod";
 import type { Config } from "../../config.js";
 import type { Db } from "../../db/index.js";
-import { attachments, listMembers, lists, users } from "../../db/schema.js";
+import { attachments, listMembers, lists, noteCollections, noteDocs, noteFiles, noteMembers, noteNodes, users } from "../../db/schema.js";
 import { ApiError } from "../../lib/errors.js";
 import { ENTITIES } from "../sync/entities.js";
 
@@ -42,6 +43,21 @@ export async function buildExport(db: Db, userId?: string) {
     const files = (await tx.select({ id: attachments.id, listId: attachments.listId, key: attachments.storageKey, name: attachments.filename })
       .from(attachments).where(and(isNull(attachments.deletedAt), eq(attachments.status, "uploaded"))))
       .filter((a) => !ids || ids.includes(a.listId));
+    // notes: live collections the user is a member of (everything for the admin), without trashed subtrees
+    const colls = (await tx.select({ c: noteCollections }).from(noteCollections)
+      .innerJoin(noteMembers, and(eq(noteMembers.collectionId, noteCollections.id), userId ? eq(noteMembers.userId, userId) : undefined))
+      .where(isNull(noteCollections.deletedAt))).map((r) => r.c);
+    const collIds = [...new Set(colls.map((c) => c.id))];
+    const nodes = collIds.length ? await tx.select().from(noteNodes).where(inArray(noteNodes.collectionId, collIds)) : [];
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const live = (n: typeof nodes[number]): boolean => !n.deletedAt && (!n.parentId || (byId.has(n.parentId) && live(byId.get(n.parentId)!)));
+    const liveNodes = nodes.filter(live);
+    const noteIds = liveNodes.filter((n) => n.kind === "note").map((n) => n.id);
+    const texts = new Map((noteIds.length ? await tx.select({ id: noteDocs.noteId, text: noteDocs.text }).from(noteDocs).where(inArray(noteDocs.noteId, noteIds)) : []).map((d) => [d.id, d.text]));
+    const nfiles = noteIds.length ? await tx.select().from(noteFiles).where(inArray(noteFiles.noteId, noteIds)) : [];
+    out.note_collections = [...new Map(colls.map((c) => [c.id, c])).values()].map((c) => ({ id: c.id, name: c.name, color: c.color, icon: c.icon, position: c.position }));
+    out.note_nodes = liveNodes.map((n) => ({ id: n.id, collection_id: n.collectionId, parent_id: n.parentId, kind: n.kind, title: n.title, position: n.position, ...(n.kind === "note" ? { text: texts.get(n.id) ?? "" } : {}) }));
+    out.note_files = nfiles.map((f) => ({ id: f.id, note_id: f.noteId, name: f.name, kind: f.kind, size_bytes: f.sizeBytes, _key: f.storageKey }));
     return { people, out, files };
   }, { isolationLevel: "repeatable read", accessMode: "read only" });
 }
@@ -60,8 +76,12 @@ export function exportRoutes(app: FastifyInstance, o: { db: Db; config: Config; 
       entries[f.id] = `attachments/${f.id}/${safeName(f.name)}`;
       zip.addFile(p, entries[f.id]!);
     }
+    const noteFilesOut = (out.note_files as { id: string; name: string; _key: string }[]).map(({ _key, ...f }) => {
+      const p = path.resolve(root, _key);
+      return { ...f, file: p.startsWith(root + path.sep) && existsSync(p) ? (zip.addFile(p, `notes-files/${f.id}/${safeName(f.name)}`), `notes-files/${f.id}/${safeName(f.name)}`) : null };
+    });
     const attachmentsOut = (out.attachments as { id: string }[]).map((a) => ({ ...a, file: entries[a.id] ?? null }));
-    const data = { format: "remio-export", version: 1, exported_at: new Date().toISOString(), scope: userId ? "user" : "all", users: people, ...out, attachments: attachmentsOut };
+    const data = { format: "remio-export", version: 1, exported_at: new Date().toISOString(), scope: userId ? "user" : "all", users: people, ...out, note_files: noteFilesOut, attachments: attachmentsOut };
     zip.addBuffer(Buffer.from(JSON.stringify(data, null, 2)), "data.json");
     zip.end();
     return reply

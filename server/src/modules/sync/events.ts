@@ -21,7 +21,10 @@ export function eventRoutes(app: FastifyInstance, o: { notifier: Notifier; authe
       if (!raw.writableEnded) raw.end();
     };
     req.raw.on("close", end);
-    unsubscribe = o.notifier.subscribe(req.auth.userId, { deviceId: req.auth.deviceId, send: hint, close: end });
+    unsubscribe = o.notifier.subscribe(req.auth.userId, {
+      deviceId: req.auth.deviceId, send: hint, close: end,
+      notes: () => write("event: notes\ndata: {}\n\n"),
+    });
     write("retry: 5000\n\n");
     hint(await o.notifier.currentSeq()); // catches the client up after any gap
   });

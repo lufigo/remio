@@ -1,5 +1,6 @@
 import rateLimit from "@fastify/rate-limit";
 import fastifyStatic from "@fastify/static";
+import websocket from "@fastify/websocket";
 import { existsSync } from "node:fs";
 import Fastify from "fastify";
 import type { Pool } from "pg";
@@ -20,6 +21,9 @@ import { adminRoutes } from "./modules/admin/routes.js";
 import { attachmentRoutes } from "./modules/attachments/routes.js";
 import { listRoutes } from "./modules/lists/routes.js";
 import { meRoutes } from "./modules/me/routes.js";
+import { noteFileRoutes } from "./modules/notes/files.js";
+import { noteRoutes } from "./modules/notes/routes.js";
+import { noteSocketRoutes } from "./modules/notes/ws.js";
 import { syncRoutes } from "./modules/sync/routes.js";
 
 export type Deps = { pool: Pick<Pool, "query"> & Partial<Pool>; config: Config; oidc: Oidc; pusher?: Pusher; quiet?: boolean; jobs?: boolean };
@@ -45,6 +49,7 @@ export async function buildApp({ pool, config, oidc, pusher, quiet, jobs }: Deps
   });
 
   await app.register(rateLimit, { global: false });
+  await app.register(websocket, { options: { maxPayload: 1024 * 1024 } });
 
   // CSP for pages (not the API): our own scripts and styles only, no inline code, no framing
   const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
@@ -82,10 +87,13 @@ export async function buildApp({ pool, config, oidc, pusher, quiet, jobs }: Deps
     meRoutes(v1, { db, notifier, authenticate: auth });
     syncRoutes(v1, { db, config, notifier, authenticate: auth });
     eventRoutes(v1, { notifier, authenticate: auth });
+    noteRoutes(v1, { db, notifier, authenticate: auth });
+    noteSocketRoutes(v1, { db, config, notifier, authenticate: auth });
     listRoutes(v1, { db, notifier, authenticate: auth });
     adminRoutes(v1, { db, config, oidc, pusher, notifier, cleanup, authenticate: auth });
     exportRoutes(v1, { db, config, authenticate: auth });
     attachmentRoutes(v1, { db, config, notifier, authenticate: auth });
+    noteFileRoutes(v1, { db, config, authenticate: auth }); // after attachmentRoutes: shares its octet-stream parser
   }, { prefix: "/api/v1" });
 
   if (existsSync(config.WEB_DIR)) {

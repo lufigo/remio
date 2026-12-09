@@ -1,0 +1,172 @@
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { bySibling, descendsFrom, positionAt, type NNode } from "../src/lib/notes-tree";
+
+const node = (id: string, parent_id: string | null, position: string, kind: NNode["kind"] = "note", collection_id = "C"): NNode =>
+  ({ id, collection_id, parent_id, kind, title: id, icon: null, position });
+
+describe("tree helpers", () => {
+  it("sorts siblings by position and breaks ties by id", () => {
+    expect([node("b", null, "a1"), node("c", null, "a0"), node("a", null, "a1")].sort(bySibling).map((n) => n.id)).toEqual(["c", "a", "b"]);
+  });
+  it("knows what lies below a node, the node itself included", () => {
+    const all = [node("f", null, "a0", "folder"), node("g", "f", "a0", "folder"), node("n", "g", "a0"), node("x", null, "a1")];
+    expect(descendsFrom(all, "n", "f")).toBe(true);
+    expect(descendsFrom(all, "f", "f")).toBe(true);
+    expect(descendsFrom(all, "x", "f")).toBe(false);
+    expect(descendsFrom(all, null, "f")).toBe(false); // top level is below nothing
+  });
+  it("finds a key between neighbours, at both ends, and survives equal keys", () => {
+    const sib = [{ position: "a0" }, { position: "a1" }];
+    expect(positionAt([], 0)).toBe("a0");
+    expect(positionAt(sib, 0) < "a0").toBe(true);
+    expect(positionAt(sib, 1) > "a0" && positionAt(sib, 1) < "a1").toBe(true);
+    expect(positionAt(sib, 2) > "a1").toBe(true);
+    expect(() => positionAt([{ position: "a0" }, { position: "a0" }], 1)).not.toThrow();
+  });
+});
+
+let mod: typeof import("../src/lib/store.svelte");
+let notes: typeof import("../src/lib/notes.svelte").notes;
+const calls: { url: string; method: string; body: any }[] = [];
+let tree = { collections: [] as any[], nodes: [] as any[] };
+
+beforeAll(async () => {
+  const mem = new Map<string, string>();
+  vi.stubGlobal("location", { hash: "" });
+  vi.stubGlobal("localStorage", { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => mem.set(k, v), removeItem: (k: string) => mem.delete(k) });
+  vi.stubGlobal("navigator", { language: "en" });
+  vi.stubGlobal("fetch", async (url: string, init?: { body?: string; method?: string }) => {
+    calls.push({ url, method: init?.method ?? "GET", body: init?.body ? JSON.parse(init.body) : undefined });
+    const json = url.endsWith("/notes/tree") ? tree : url.endsWith("/notes/trash") ? { collections: [], nodes: [] } : null;
+    return { ok: true, status: json ? 200 : 204, json: async () => json };
+  });
+  mod = await import("../src/lib/store.svelte");
+  ({ notes } = await import("../src/lib/notes.svelte"));
+  mod.store.me = { id: "u1", display_name: "U", role: "user", device_id: "d1", prefs: { locale: "en", all_day_time: "09:00", notify_assigned: true } };
+});
+afterEach(() => { calls.length = 0; vi.useRealTimers(); });
+
+const coll = { id: "C", name: "Docs", color: "#0a84ff", icon: null, position: "a0", role: "owner" };
+const reload = async (nodes: NNode[]) => { tree = { collections: [coll], nodes }; await notes.load(); calls.length = 0; };
+const sent = () => calls.filter((c) => c.method !== "GET").map((c) => `${c.method} ${c.url.replace("/api/v1", "")}`);
+
+describe("notes routes", () => {
+  it("parses the notes hashes", () => {
+    expect(mod.parseHash("#/notes")).toEqual({ kind: "notes", id: null });
+    expect(mod.parseHash("#/notes/abc-1")).toEqual({ kind: "notes", id: "abc-1" });
+    expect(mod.parseHash("#/notes/trash")).toEqual({ kind: "notes-trash" });
+    expect(mod.parseHash("#/notes/a/b")).toEqual({ kind: "smart", smart: "today" });
+  });
+});
+
+describe("notes store", () => {
+  it("creates a note after its siblings and opens it, a folder in rename mode", async () => {
+    await reload([node("f", null, "a0", "folder"), node("n", "f", "a0")]);
+    notes.createNode("C", "f", "note");
+    const made = notes.kids("C", "f");
+    expect(made.map((x) => x.id)).toContain("n");
+    expect(made.at(-1)!.position > "a0").toBe(true);
+    expect(location.hash).toMatch(/^#\/notes\/.+/); // go() sets the hash, the view follows on hashchange
+    expect(calls[0]).toMatchObject({ method: "POST", url: "/api/v1/notes/nodes", body: { collection_id: "C", parent_id: "f", kind: "note", title: "" } });
+    notes.createNode("C", null, "folder");
+    expect(notes.renaming).toBe(notes.kids("C", null).at(-1)!.id);
+  });
+
+  it("moves a note into a folder with one request and refuses to put a folder into itself", async () => {
+    await reload([node("f", null, "a0", "folder"), node("g", "f", "a0", "folder"), node("n", null, "a1")]);
+    notes.move("n", "C", "g", 0);
+    expect(notes.node("n")).toMatchObject({ parent_id: "g" });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ method: "PATCH", url: "/api/v1/notes/nodes/n", body: { parent_id: "g" } });
+    calls.length = 0;
+    notes.move("f", "C", "g", 0);
+    notes.move("f", "C", "f", 0);
+    expect(calls).toHaveLength(0);
+    expect(notes.node("f")!.parent_id).toBeNull();
+  });
+
+  it("carries a subtree along when it changes collection", async () => {
+    await reload([node("f", null, "a0", "folder"), node("n", "f", "a0")]);
+    notes.move("f", "D", null, 0);
+    expect(notes.node("n")!.collection_id).toBe("D");
+    expect(calls[0]!.body).toMatchObject({ collection_id: "D", parent_id: null });
+  });
+
+  it("deletes without asking, offers Undo, and Undo restores", async () => {
+    await reload([node("f", null, "a0", "folder"), node("n", "f", "a0"), node("x", null, "a1")]);
+    notes.removeNode(notes.node("f")!);
+    expect(notes.nodes.map((x) => x.id)).toEqual(["x"]); // the folder takes what is inside along
+    expect(sent()).toEqual(["DELETE /notes/nodes/f"]);
+    expect(mod.store.toastAction?.label).toBe("Undo");
+    tree = { collections: [coll], nodes: [node("f", null, "a0", "folder"), node("n", "f", "a0"), node("x", null, "a1")] };
+    mod.store.toastAction!.run();
+    await vi.waitFor(() => expect(notes.nodes).toHaveLength(3));
+    expect(sent()).toContain("POST /notes/nodes/f/restore");
+  });
+
+  it("saves a typed title once after a pause and keeps it through a reload meanwhile", async () => {
+    await reload([node("n", null, "a0")]);
+    vi.useFakeTimers();
+    notes.setTitle("n", "H"); notes.setTitle("n", "Hel"); notes.setTitle("n", "Hello");
+    tree = { collections: [coll], nodes: [node("n", null, "a0")] }; // the server still has the old title
+    await notes.load();
+    expect(notes.node("n")!.title).toBe("Hello");
+    expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(0);
+    vi.advanceTimersByTime(600);
+    expect(calls.filter((c) => c.method === "PATCH").map((c) => c.body)).toEqual([{ title: "Hello" }]);
+  });
+
+  it("steps one place with the keyboard and stops at the ends", async () => {
+    await reload([node("a", null, "a0"), node("b", null, "a1"), node("c", null, "a2")]);
+    notes.nudge(notes.node("c")!, 1);
+    expect(calls).toHaveLength(0);
+    notes.nudge(notes.node("c")!, -1);
+    expect(notes.kids("C", null).map((x) => x.id)).toEqual(["a", "c", "b"]);
+  });
+});
+
+describe("slash menu", () => {
+  it("filters blocks by label or keyword and lists everything for a bare slash", async () => {
+    const { matchCommands, COMMANDS } = await import("../src/components/notes/extensions");
+    expect(matchCommands("")).toHaveLength(COMMANDS.length);
+    expect(matchCommands("tab").map((x) => x.id)).toEqual(["table"]);
+    expect(matchCommands("TODO").map((x) => x.id)).toEqual(["tasks"]);
+    expect(matchCommands("nadpis").map((x) => x.id)).toEqual(["h1", "h2", "h3"]);
+    expect(matchCommands("zzz")).toEqual([]);
+  });
+});
+
+describe("file blocks", () => {
+  it("offers image and file in the slash menu", async () => {
+    const { matchCommands } = await import("../src/components/notes/extensions");
+    expect(matchCommands("obraz").map((x) => x.id)).toEqual(["image"]);
+    expect(matchCommands("file").map((x) => x.id)).toEqual(["file"]);
+  });
+  it("rejects empty and oversized files before any request", async () => {
+    const { uploadFile } = await import("../src/components/notes/files");
+    calls.length = 0;
+    expect(await uploadFile("n", new File([], "e.txt"))).toBeNull();
+    expect(await uploadFile("n", { size: 26 * 1024 * 1024, name: "big" } as File)).toBeNull();
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe("notes search", () => {
+  it("waits for a pause, and only the latest query may show its answer", async () => {
+    vi.useFakeTimers();
+    const answers: Record<string, any[]> = { a: [{ id: "slow" }], ab: [{ id: "fast" }] };
+    const resolvers: (() => void)[] = [];
+    vi.stubGlobal("fetch", (url: string) => new Promise((res) => {
+      const q = decodeURIComponent(url.split("q=")[1]!);
+      resolvers.push(() => res({ ok: true, status: 200, json: async () => answers[q] }));
+    }));
+    notes.search("a"); vi.advanceTimersByTime(300);
+    notes.search("ab"); vi.advanceTimersByTime(300);
+    expect(resolvers).toHaveLength(2);
+    resolvers[1]!(); await vi.advanceTimersByTimeAsync(0);
+    resolvers[0]!(); await vi.advanceTimersByTimeAsync(0);
+    expect(notes.results).toEqual([{ id: "fast" }]);
+    notes.search("");
+    expect(notes.results).toBeNull();
+  });
+});

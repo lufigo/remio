@@ -12,7 +12,7 @@ export type Prefs = { locale: "cs" | "en"; all_day_time: string; notify_assigned
 export type Me = { id: string; display_name: string; role: "admin" | "user"; device_id: string; prefs: Prefs };
 export type MenuItem = { label: string; icon: string; run: () => void; danger?: boolean; disabled?: boolean } | "sep";
 export type Theme = "auto" | "light" | "dark";
-export type View = { kind: "smart"; smart: Smart } | { kind: "list"; id: string } | { kind: "tag"; key: string } | { kind: "trash" } | { kind: "admin"; page: "overview" | "users" | "devices" | "backup" };
+export type View = { kind: "smart"; smart: Smart } | { kind: "list"; id: string } | { kind: "tag"; key: string } | { kind: "trash" } | { kind: "notes"; id: string | null } | { kind: "notes-trash" } | { kind: "admin"; page: "overview" | "users" | "devices" | "backup" };
 export type TrashItem = { kind: "task" | "list"; id: string; title: string; where: string; deletedAt: number; daysLeft: number; subtasks: number };
 const TRASH_DAYS = 30; // D-015
 type Change = { change_id: string; entity: Entity; id: string; list_id: string; fields: Rec["fields"]; deleted: string | null; restored?: string | null };
@@ -22,6 +22,9 @@ const emptyRecs = () => Object.fromEntries(ENTITIES.map((e) => [e, {}])) as Reco
 
 export function parseHash(h: string): View {
   if (h === "#/trash") return { kind: "trash" };
+  if (h === "#/notes/trash") return { kind: "notes-trash" };
+  const nt = /^#\/notes(?:\/([\w-]+))?$/.exec(h);
+  if (nt) return { kind: "notes", id: nt[1] ?? null };
   const ad = /^#\/admin(?:\/(overview|users|devices|backup))?$/.exec(h);
   if (ad) return { kind: "admin", page: (ad[1] ?? "overview") as "overview" | "users" | "devices" | "backup" };
   const tg = /^#\/tag\/(.+)$/.exec(h);
@@ -148,7 +151,7 @@ class Store {
   /** Rows for the current view. Lists show top-level tasks with their subtasks underneath, smart lists show matching tasks flat. */
   rows = $derived.by(() => {
     const v = this.view;
-    if (v.kind === "trash" || v.kind === "admin") return [];
+    if (v.kind === "trash" || v.kind === "admin" || v.kind === "notes" || v.kind === "notes-trash") return [];
     const q = this.query.trim().toLowerCase();
     if (q) {
       const hit = (x: Task) => x.title.toLowerCase().includes(q) || x.notes.toLowerCase().includes(q)
@@ -213,13 +216,25 @@ class Store {
     this.shareListId = null;
   }
 
-  private onHash = () => { this.view = parseHash(location.hash); this.selectedId = null; this.query = ""; };
+  get inNotes() { return this.view.kind === "notes" || this.view.kind === "notes-trash"; }
+  /** Set by the notes store: the server says the notes tree changed (SSE `notes`). */
+  onNotes: (() => void) | null = null;
+  private lastHash = { tasks: "#/smart/today", notes: "#/notes" };
+  /** Switches between the modules of the suite, back to where the user was in the other one. */
+  switchModule(to: "tasks" | "notes") { location.hash = this.lastHash[to]; }
+
+  private onHash = () => {
+    this.view = parseHash(location.hash);
+    if (this.view.kind !== "admin" && location.hash) this.lastHash[this.inNotes ? "notes" : "tasks"] = location.hash;
+    this.selectedId = null;
+    this.query = "";
+  };
   private onVisible = () => { if (document.visibilityState === "visible" && this.me) void this.sync(); };
 
   go(v: View) {
     this.query = "";
     this.navOpen = false;
-    location.hash = v.kind === "smart" ? `#/smart/${v.smart}` : v.kind === "trash" ? "#/trash" : v.kind === "admin" ? `#/admin/${v.page}` : v.kind === "tag" ? `#/tag/${encodeURIComponent(v.key)}` : `#/list/${v.id}`;
+    location.hash = v.kind === "notes" ? (v.id ? `#/notes/${v.id}` : "#/notes") : v.kind === "notes-trash" ? "#/notes/trash" : v.kind === "smart" ? `#/smart/${v.smart}` : v.kind === "trash" ? "#/trash" : v.kind === "admin" ? `#/admin/${v.page}` : v.kind === "tag" ? `#/tag/${encodeURIComponent(v.key)}` : `#/list/${v.id}`;
   }
 
   toastAction = $state<{ label: string; run: () => void } | null>(null);
@@ -293,6 +308,7 @@ class Store {
     if (this.stopped) return;
     const es = (this.es = new EventSource("/api/v1/sync/events"));
     es.addEventListener("seq", () => void this.sync());
+    es.addEventListener("notes", () => this.onNotes?.());
     es.onerror = async () => { // the server ends the stream when the access token expires; the browser does not retry on its own after an error status
       es.close();
       if (this.stopped) return;

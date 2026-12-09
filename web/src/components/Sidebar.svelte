@@ -6,6 +6,7 @@
   import { store } from "../lib/store.svelte";
   import Icon from "./Icon.svelte";
   import ListIcon from "./ListIcon.svelte";
+  import NotesTree from "./NotesTree.svelte";
 
   const TILE_ICON = { today: "cal", scheduled: "calsched", all: "tray", urgent: "alarm", done: "check" } as const;
   let adding = $state(false);
@@ -19,12 +20,22 @@
     store.createList(n, color);
     name = ""; adding = false;
   }
+  function moduleMenu(e: MouseEvent) {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    store.menu = { x: r.left, y: r.bottom + 4, items: [
+      { label: t("modTasks"), icon: "check", run: () => store.switchModule("tasks") },
+      { label: t("modNotes"), icon: "notes", run: () => store.switchModule("notes") },
+    ] };
+  }
   const sync = $derived(store.syncState === "syncing" ? t("syncing") : store.syncState === "error" ? t("syncErr") : t("syncOk"));
   const initial = $derived((store.me?.display_name ?? "?").trim().charAt(0).toUpperCase());
 </script>
 
 <nav class="side" aria-label={t("sidebar")}>
-  <div class="brand"><span class="logo"><Icon name="check" size={14} /></span>remio</div>
+  <button class="brand" aria-haspopup="menu" aria-label={t("switchModule")} onclick={moduleMenu}>
+    <span class="logo"><Icon name={store.inNotes ? "notes" : "check"} size={14} /></span>remio<span class="bchev"><Icon name="chevdown" size={14} /></span>
+  </button>
+  {#if store.inNotes}<NotesTree />{:else}
   <div class="tiles">
     {#each SMART as k (k)}
       <button class="tile" class:span={k === "done"} class:cur={store.view.kind === "smart" && store.view.smart === k} style:--c={TILE[k]}
@@ -76,6 +87,8 @@
     </div>
   {/if}
 
+  {/if}
+
   <div class="sync" class:err={store.syncState === "error"}><i class="led"></i>{sync}<button title={t("syncNow")} onclick={() => void store.sync()}>{t("syncShort")}</button></div>
   <div class="user">
     <span class="av" style:--c="var(--accent)">{initial}</span><span class="me">{store.me?.display_name}</span>
@@ -91,6 +104,9 @@
   .side{background:var(--side);border-right:1px solid var(--line);padding:1rem 0.875rem;display:flex;flex-direction:column;overflow:auto;min-height:0}
   .brand{display:flex;align-items:center;gap:0.5rem;font-weight:700;font-size:1.0625rem;letter-spacing:-.02em;margin:2px 0.25rem 0.875rem}
   .brand .logo :global(.i){stroke-width:2.6}
+  .brand{width:fit-content;padding:0.125rem 0.25rem;border-radius:9px;transition:background-color 140ms ease}
+  .bchev{color:var(--muted);display:grid}
+  @media (hover:hover) and (pointer:fine){.brand:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}}
   .tiles{display:grid;grid-template-columns:1fr 1fr;gap:0.5rem}
   .tile{border-radius:12px;padding:0.625rem 0.75rem;color:#fff;background:var(--c);display:flex;flex-direction:column;gap:0.875rem;min-height:74px}
   .tile.span{grid-column:span 2;min-height:0;flex-direction:row;align-items:center;justify-content:space-between;gap:0.625rem}

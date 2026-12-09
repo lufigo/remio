@@ -1,0 +1,188 @@
+<script lang="ts">
+  import { t } from "../lib/i18n.svelte";
+  import { collapse } from "../lib/motion";
+  import { notes } from "../lib/notes.svelte";
+  import { descendsFrom, type Coll, type NNode } from "../lib/notes-tree";
+  import { store, type MenuItem } from "../lib/store.svelte";
+  import Icon from "./Icon.svelte";
+
+  type Entry = { id: string; kind: "collection" | "folder" | "note"; name: string; depth: number; collectionId: string; role: Coll["role"]; color?: string | null };
+  type Zone = "before" | "after" | "into";
+
+  $effect(() => { notes.ensure(); });
+  let hint = $state<{ id: string; zone: Zone } | null>(null);
+  let cancelled = false;
+
+  const entryOf = (n: NNode, depth: number): Entry => ({ id: n.id, kind: n.kind, name: n.title, depth, collectionId: n.collection_id, role: notes.collectionOf(n)?.role ?? "viewer" });
+  const collEntry = (c: Coll): Entry => ({ id: c.id, kind: "collection", name: c.name, depth: 0, collectionId: c.id, role: c.role, color: c.color });
+  const writable = (e: Entry) => e.role !== "viewer";
+
+  function menu(e: Entry): MenuItem[] {
+    const add = (parent: string | null): MenuItem[] => [
+      { label: t("newNote"), icon: "newnote", run: () => notes.createNode(e.collectionId, parent, "note") },
+      { label: t("newFolder"), icon: "newfolder", run: () => notes.createNode(e.collectionId, parent, "folder") },
+    ];
+    const coll = notes.collections.find((c) => c.id === e.id);
+    const node = notes.node(e.id);
+    if (!writable(e)) return [];
+    if (e.kind === "collection") {
+      const own = e.role === "owner";
+      return [...add(null), ...(own ? ["sep" as const,
+        { label: t("rename"), icon: "edit", run: () => (notes.renaming = e.id) },
+        { label: t("deleteCollection"), icon: "trash", danger: true, run: () => coll && notes.removeCollection(coll) }] : [])];
+    }
+    return [...(e.kind === "folder" ? [...add(e.id), "sep" as const] : []),
+      { label: t("rename"), icon: "edit", run: () => (e.kind === "note" ? store.go({ kind: "notes", id: e.id }) : (notes.renaming = e.id)) },
+      { label: t("deleteNode"), icon: "trash", danger: true, run: () => node && notes.removeNode(node) }];
+  }
+  const ctx = (ev: MouseEvent, e: Entry) => { const items = menu(e); if (items.length) store.openMenu(ev, items); else ev.preventDefault(); };
+  const addMenu = (ev: MouseEvent, e: Entry) => {
+    const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+    store.menu = { x: r.left, y: r.bottom + 4, items: menu(e).filter((i) => i === "sep" ? false : i.icon.startsWith("new")) };
+  };
+
+  function click(e: Entry) {
+    if (e.kind === "note") store.go({ kind: "notes", id: e.id }); else notes.toggle(e.id);
+  }
+  function key(ev: KeyboardEvent, e: Entry) {
+    const n = notes.node(e.id);
+    if (!ev.altKey || !n || !writable(e) || (ev.key !== "ArrowUp" && ev.key !== "ArrowDown")) return;
+    ev.preventDefault();
+    notes.nudge(n, ev.key === "ArrowUp" ? -1 : 1);
+  }
+
+  // ---- drag and drop: the row's height decides before / into / after ----
+  function over(ev: DragEvent, e: Entry) {
+    const drag = notes.dragId;
+    if (!drag || !writable(e) || (e.kind !== "collection" && descendsFrom(notes.nodes, e.id, drag))) return;
+    ev.preventDefault();
+    const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+    const y = (ev.clientY - r.top) / r.height;
+    const zone: Zone = e.kind === "collection" ? "into" : e.kind === "folder" ? (y < 0.25 ? "before" : y > 0.75 ? "after" : "into") : y < 0.5 ? "before" : "after";
+    if (hint?.id !== e.id || hint.zone !== zone) hint = { id: e.id, zone };
+  }
+  function drop(ev: DragEvent, e: Entry) {
+    ev.preventDefault();
+    const zone = hint?.id === e.id ? hint.zone : null, id = notes.dragId;
+    hint = null; notes.dragId = null;
+    if (!zone || !id) return;
+    const others = (c: string, p: string | null) => notes.kids(c, p).filter((x) => x.id !== id);
+    if (e.kind === "collection") return notes.move(id, e.id, null, others(e.id, null).length);
+    const n = notes.node(e.id)!;
+    if (zone === "into") return notes.move(id, n.collection_id, n.id, others(n.collection_id, n.id).length);
+    const at = others(n.collection_id, n.parent_id).findIndex((x) => x.id === n.id);
+    notes.move(id, n.collection_id, n.parent_id, zone === "before" ? at : at + 1);
+  }
+  const end = () => { hint = null; notes.dragId = null; };
+
+  function commit(ev: FocusEvent, e: Entry) {
+    const v = (ev.currentTarget as HTMLInputElement).value;
+    if (cancelled) { cancelled = false; notes.renaming = null; return; }
+    if (e.kind === "collection") notes.renameCollection(e.id, v); else notes.renameNode(e.id, v);
+  }
+  const selectAll = (el: HTMLInputElement) => { el.focus(); el.select(); };
+</script>
+
+{#snippet branch(collectionId: string, parentId: string | null, depth: number)}
+  {#each notes.kids(collectionId, parentId) as n (n.id)}
+    {@render item(entryOf(n, depth))}
+  {/each}
+{/snippet}
+
+{#snippet item(e: Entry)}
+  {@const isOpen = e.kind !== "note" && notes.isOpen(e.id)}
+  {@const editing = notes.renaming === e.id}
+  {@const cur = e.kind === "note" && store.view.kind === "notes" && store.view.id === e.id}
+  <li out:collapse|local>
+    <div class="row" class:cur class:drag={notes.dragId === e.id} class:into={hint?.id === e.id && hint.zone === "into"}
+      class:before={hint?.id === e.id && hint.zone === "before"} class:after={hint?.id === e.id && hint.zone === "after"}
+      style:padding-left="{0.25 + e.depth}rem" role="presentation"
+      draggable={e.kind !== "collection" && writable(e) && !editing}
+      ondragstart={(ev) => { notes.dragId = e.id; ev.dataTransfer!.effectAllowed = "move"; ev.dataTransfer!.setData("text/plain", e.id); }}
+      ondragover={(ev) => over(ev, e)} ondragleave={() => { if (hint?.id === e.id) hint = null; }} ondrop={(ev) => drop(ev, e)} ondragend={end}
+      oncontextmenu={(ev) => ctx(ev, e)}>
+      {#if editing}
+        <input class="rn" value={e.name} maxlength="200" aria-label={t("rename")} {@attach selectAll} onblur={(ev) => commit(ev, e)}
+          onkeydown={(ev) => { if (ev.key === "Enter") ev.currentTarget.blur(); else if (ev.key === "Escape") { cancelled = true; ev.currentTarget.blur(); } }} />
+      {:else}
+        <button class="si" aria-expanded={e.kind === "note" ? undefined : isOpen} aria-current={cur ? "page" : undefined} onclick={() => click(e)} onkeydown={(ev) => key(ev, e)}>
+          {#if e.kind === "note"}<span class="sp"></span>{:else}<span class="chev" class:open={isOpen}><Icon name="chev" size={14} /></span>{/if}
+          {#if e.kind === "collection"}<i class="badge" style:background={e.color ?? "#8e8e93"}><Icon name="notebook" size={14} /></i>
+          {:else}<Icon name={e.kind === "folder" ? "folder" : "file"} size={18} />{/if}
+          <span class="name" class:ph={!e.name}>{e.name || t("untitled")}</span>
+        </button>
+        {#if e.kind !== "note" && writable(e)}<button class="add" aria-label={t("addInside")} onclick={(ev) => addMenu(ev, e)}><Icon name="plus" size={14} /></button>{/if}
+      {/if}
+    </div>
+    {#if isOpen}<ul>{@render branch(e.collectionId, e.kind === "collection" ? null : e.id, e.depth + 1)}</ul>{/if}
+  </li>
+{/snippet}
+
+<label class="search"><Icon name="search" size={16} />
+  <input type="search" value={notes.query} placeholder={t("notesSearchPh")} aria-label={t("search")} maxlength="200"
+    oninput={(e) => notes.search(e.currentTarget.value)} onkeydown={(e) => { if (e.key === "Escape") notes.clearSearch(); }} />
+</label>
+
+{#if notes.results}
+  <ul class="hits">
+    {#each notes.results as r (r.id)}
+      <li><button class="hit" onclick={() => { store.go({ kind: "notes", id: r.id }); notes.clearSearch(); }}>
+        <span class="ht">{r.title || t("untitled")}</span>
+        {#if r.snippet}<span class="sn">{r.snippet}</span>{/if}
+        <span class="cl">{notes.collections.find((c) => c.id === r.collection_id)?.name ?? ""}</span>
+      </button></li>
+    {/each}
+  </ul>
+  {#if !notes.results.length}<p class="none">{t("notesNoHits")}</p>{/if}
+{:else}
+<h2>{t("collections")}</h2>
+<ul class="tree">
+  {#each notes.sortedCollections as c (c.id)}{@render item(collEntry(c))}{/each}
+</ul>
+{#if notes.loaded && !notes.collections.length}<p class="none">{t("notesNone")}</p>{/if}
+
+{/if}
+
+<button class="si trash" onclick={() => notes.createCollection()}><Icon name="plus" size={18} /><span class="name">{t("newCollection")}</span></button>
+<button class="si trash" class:cur={store.view.kind === "notes-trash"} onclick={() => store.go({ kind: "notes-trash" })}>
+  <Icon name="trash" size={18} /><span class="name">{t("trash")}</span>
+</button>
+
+<style>
+  .search{display:flex;align-items:center;gap:0.5rem;background:var(--fill);border-radius:10px;padding:0 0.625rem;color:var(--muted);font-size:0.875rem;margin:0 0 0.75rem}
+  .search input{border:0;background:none;padding:0.4375rem 0;flex:1;min-width:0;outline:none}
+  .hit{display:grid;gap:1px;width:100%;padding:0.4375rem 0.5rem;border-radius:9px;text-align:left}
+  .hit .ht{font-weight:600;font-size:0.875rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hit .sn{font-size:0.8125rem;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+  .hit .cl{font-size:0.75rem;color:var(--muted)}
+  @media (hover:hover) and (pointer:fine){.hit:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}}
+  h2{font-size:0.75rem;font-weight:600;color:var(--muted);margin:0.25rem 0.375rem 0.375rem}
+  ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:1px}
+  li{transition:opacity 160ms var(--ease-out),transform 160ms var(--ease-out)}
+  @starting-style{li{opacity:0;transform:translateY(-4px)}}
+  .row{display:flex;align-items:center;border-radius:9px;position:relative;padding-right:0.25rem;transition:background-color 140ms ease}
+  .row.cur{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+  .row.drag{opacity:.4}
+  .row.into{background:var(--sel);box-shadow:inset 0 0 0 2px var(--accent)}
+  .row.before::before,.row.after::after{content:"";position:absolute;left:0.5rem;right:0.5rem;height:2px;border-radius:1px;background:var(--accent)}
+  .row.before::before{top:-1px}
+  .row.after::after{bottom:-1px}
+  @media (hover:hover) and (pointer:fine){.row:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}.row:hover .add{opacity:1}}
+  .si{flex:1;display:flex;align-items:center;gap:0.5rem;min-width:0;padding:0.375rem 0.25rem;border-radius:9px;font-size:0.875rem;font-weight:500}
+  .si:active{transform:scale(.98)}
+  .chev,.sp{width:14px;height:14px;display:grid;place-items:center;flex:none;color:var(--muted)}
+  .chev{transition:transform 140ms var(--ease-out)}
+  .chev.open{transform:rotate(90deg)}
+  .badge{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;color:#fff;flex:none;font-style:normal}
+  .badge :global(svg){stroke:#fff}
+  .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+  .name.ph{color:var(--muted)}
+  .add{opacity:0;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;color:var(--muted);flex:none}
+  .add:focus-visible{opacity:1}
+  @media (pointer:coarse){.add{opacity:1}}
+  .rn{flex:1;margin:0.125rem 0;padding:0.25rem 0.5rem}
+  .none{color:var(--muted);font-size:0.8125rem;margin:0.5rem 0.375rem}
+  .trash{margin-top:0.25rem;color:var(--muted);padding:0.4375rem 0.5rem;width:100%}
+  .trash.cur{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+  @media (prefers-reduced-motion:reduce){.si:active{transform:none}@starting-style{li{transform:none}}}
+</style>

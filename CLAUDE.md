@@ -11,7 +11,8 @@
 **Cíl fáze:** Ověřit Android na skutečných zařízeních, opravit nastavení vydání na GitHubu a vydat první verzi, pak Apple klienty. Naplánované jsou i poznámky na webu (D-054).
 
 ### Rozpracováno
-- [ ] Poznámky, etapa 1: plán o 7 krocích v `docs/NOTES.md` čeká na schválení, kód zatím nezačal. Pořadí vůči Apple klientům ?
+- [ ] Poznámky, etapa 1 (`docs/NOTES.md`): kroky 1 (zkouška), 2 (server: strom), 3 (server: obsah) 4 (web: kostra, přepínač modulů, strom, menu, přetahování, koš) 5 (editor: slash menu, bloky, emoji) 6 (soubory, obrázky) a 7 (hledání, export, úklid po 30 dnech, OpenAPI) hotové, tedy etapa 1 je kompletní na větvi `notes-spike`, zatím necommitnuto; zkušební trasa `#/notes-spike/` zmizela, editor je zatím jen holý text se sdílenými kurzory (krok 5). Pořadí vůči Apple klientům ?
+- [ ] Oprava odhlašování při dvou oknech webu je v `main` (`7436581`), na server zatím nenasazená.
 - [ ] GitHub, jen v UI (zjištěno 2026-12-07): ruleset `Release tags` má `v-*` místo `v*`, takže tagy `vX.Y.Z` nejsou chráněné; v environmentu `release` je `v*` zapsané jako větev, ne jako tag, takže vydání tagem `v…` neprojde.
 - [ ] Ověření na zařízení: push FCM, připomínky a naléhavý alarm, kalendář, skládací rozložení na Z Fold (tmavý režim, plynulost).
 - [ ] Ověření serveru naostro: push APNs a FCM, zkušební obnova ze zálohy, „Zkušební prohlídka webu“ v `docs/OPERATIONS.md`, SSE přes NPM.
