@@ -36,5 +36,5 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
     throw new AuthError();
   }
   if (!res.ok) throw new ApiError(res.status, (await res.json().catch(() => ({}))).code ?? "error");
-  return (res.status === 204 ? null : await res.json()) as T;
+  return (res.status === 204 || res.headers?.get("content-length") === "0" ? null : await res.json()) as T; // 201 from the notes routes has no body
 }

@@ -1,0 +1,1 @@
+ALTER TABLE "note_nodes" ADD COLUMN "is_template" boolean DEFAULT false NOT NULL;

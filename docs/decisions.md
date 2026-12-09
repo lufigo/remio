@@ -481,3 +481,17 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Rozhodnutí:** Editor Tiptap (ProseMirror), slučování Yjs přes WebSocket na stávajícím serveru, stav dokumentů v Postgresu. Nová kolekce je soukromá. Smazání jde do koše na 30 dní (D-015, D-042). Soubory na disku s limitem 25 MB (D-008). Jednotlivě nasdílená poznámka je v sekci „Sdíleno se mnou“ a nasdílený uživatel ji nemůže zveřejnit. Veřejný odkaz zruší jeho autor, vlastník kolekce nebo admin; admin může veřejné odkazy vypnout a vidí jejich přehled.
 - **Alternativy:** Vlastní slučování nad stávajícím syncem, obsah v souborech.
 - **Důsledky:** Nové závislosti na webu i serveru, reverzní proxy musí propouštět WebSocket.
+
+## D-061 – Poznámky: pravidla sdílení v etapě 2
+- **Datum:** 2026-12-09
+- **Stav:** Platné
+- **Rozhodnutí:** Sdílí se kolekce nebo jednotlivá poznámka (ne složka samostatně); efektivní role je vyšší z role v kolekci a role na poznámce. Členy kolekce zve jen její vlastník, poznámku smí nasdílet vlastník i editor kolekce, bez potvrzení druhé strany; vlastník z kolekce neodchází, ostatní ano. Veřejný odkaz (token v databázi jen jako hash, heslo scrypt, stejné 404 pro vše neplatné) vytvoří vlastník a editor kolekce, ne nasdílený uživatel; ukazuje aktuální obsah jen ke čtení bez WebSocketu. Odkaz na složku a na poznámku v ní jsou nezávislé. Při změně přístupu se dotčená WebSocket spojení zavřou a přístup se vyhodnotí znovu.
+- **Alternativy:** Pozvání s potvrzením, zvaní editory, veřejný snímek místo živého obsahu, sdílení složek.
+- **Důsledky:** Nová tabulka `note_shares` a `note_links`, veřejný modul bez přihlášení vyžaduje omezení požadavků a před vydáním bezpečnostní audit. Detaily a kroky jsou v `docs/NOTES.md`.
+
+## D-062 – Poznámky: vlastnosti a rozsah etapy 3
+- **Datum:** 2026-12-09
+- **Stav:** Platné
+- **Rozhodnutí:** Poznámka má v hlavičce sbalitelný panel vlastností: systémové řádky (vytvořeno, změněno, autor, cesta, zpětné odkazy, slova) a vlastní vlastnosti (text, číslo, datum, zaškrtnutí, výběr, více výběrů, odkaz, uživatel, poznámka). Definice patří kolekci, hodnoty jsou v dokumentu poznámky (Yjs mapa `props`) a server je kopíruje do `note_docs.props`. Čtenář komentuje, historie se drží 24 h vše, 30 dní denně, rok týdně, vlastnosti se na veřejné stránce nezobrazují. Etapa 3 dále obsahuje historii verzí, odkazy a zpětné odkazy, zmínky, komentáře, šablony, úkol z textu (D-058), Markdown s YAML hlavičkou a vložení webu s přepínačem pro admina. Tabulkový pohled a filtry podle vlastností jsou etapa 4.
+- **Alternativy:** Hodnoty v tabulce, definice globální pro uživatele, komentáře jen pro editory, tabulkový pohled už v etapě 3.
+- **Důsledky:** Hodnoty vlastností se slučují a vracejí s historií a exportem zdarma. Smazání definice maže hodnoty ve všech poznámkách kolekce (potvrzení). Vložení webu uvolňuje CSP o `frame-src https:`.

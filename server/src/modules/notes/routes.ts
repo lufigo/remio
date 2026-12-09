@@ -1,197 +1,260 @@
-import { randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
+import { embedsEnabled } from "./links.js";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { Db } from "../../db/index.js";
-import { noteCollections, noteMembers, noteNodes } from "../../db/schema.js";
+import { noteCollections, noteMembers, noteNodes, noteShares, users } from "../../db/schema.js";
 import { ApiError } from "../../lib/errors.js";
 import type { Notifier } from "../sync/notifier.js";
-import { collectionAccess, noteAccess } from "./access.js";
+import type { LiveAccess } from "./ws.js";
+import { collectionAccess, need, needMember, noteAccess, type Exec, revokeLinksAfterMove } from "./access.js";
 
-const id = z.string().uuid();
-const name = z.string().trim().min(1).max(200);
-const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
-const icon = z.string().regex(/^[a-z0-9-]{1,40}$/);
-const position = z.number().finite();
+const uuid = z.string().uuid();
+const meta = {
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable(),
+  icon: z.string().regex(/^[a-z0-9-]{1,64}$/).nullable(), // Tabler name (D-046)
+  position: z.string().min(1).max(100),
+};
+const collectionFields = { name: z.string().trim().min(1).max(200), ...meta };
+const nodeFields = { title: z.string().max(500), icon: meta.icon, position: meta.position };
 
-/** Ids of a node and everything below it (live or not), for delete, restore and the move cycle check. */
-const subtree = (nodeId: string) => sql`with recursive t(id) as (
-  select id from note_nodes where id = ${nodeId}
-  union all select n.id from note_nodes n join t on n.parent_id = t.id) select id from t`;
+const newCollection = z.strictObject({ id: uuid, ...collectionFields, color: meta.color.optional(), icon: meta.icon.optional() });
+const collectionPatch = z.strictObject(collectionFields).partial();
+const newNode = z.strictObject({
+  id: uuid, collection_id: uuid, parent_id: uuid.nullable().default(null), kind: z.enum(["folder", "note"]),
+  ...nodeFields, icon: meta.icon.optional(),
+});
+const nodePatch = z.strictObject({ ...nodeFields, parent_id: uuid.nullable(), collection_id: uuid, template: z.boolean() }).partial();
+const byId = z.object({ id: uuid });
 
-export function noteRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier; authenticate: any }) {
+const nodeOut = (n: typeof noteNodes.$inferSelect) => ({
+  id: n.id, collection_id: n.collectionId, parent_id: n.parentId, kind: n.kind, title: n.title, icon: n.icon,
+  position: n.position, template: n.isTemplate, updated_at: n.updatedAt.toISOString(),
+});
+
+const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+/** A short piece of the text around the first word that matches, as plain text (the client highlights nothing). */
+export function snippet(text: string, words: string[]) {
+  const flat = text.replace(/\s+/g, " ");
+  const hay = fold(flat); // folding only drops combining marks, so offsets stay aligned for precomposed letters
+  const at = Math.min(...words.map((w) => { const i = hay.indexOf(fold(w)); return i < 0 ? Infinity : i; }));
+  if (!Number.isFinite(at) || flat.length !== hay.length) return flat.slice(0, 120);
+  const from = Math.max(0, at - 40);
+  return `${from > 0 ? "…" : ""}${flat.slice(from, from + 120)}${from + 120 < flat.length ? "…" : ""}`;
+}
+
+export function noteRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier; authenticate: any; live: LiveAccess }) {
   const { db } = o;
   const pre = { preHandler: o.authenticate };
-  // other tabs and devices of the same user get the hint, the writer already knows (stage 1: owner only)
-  const changed = (req: any) => void o.notifier.afterWrite({ users: [req.auth.userId], origin: req.auth.deviceId }).catch(() => {});
-  const nextPos = async (tx: Pick<Db, "execute">, table: "note_nodes" | "note_collections", where: ReturnType<typeof sql>) =>
-    Number(((await tx.execute(sql`select coalesce(max(position), 0) + 1 as p from ${sql.identifier(table)} where ${where} and deleted_at is null`)).rows[0] as { p: string }).p);
+
+  /** One tree writer at a time, so two concurrent moves cannot build a cycle. Tells members after the commit. */
+  async function write(work: (tx: Exec) => Promise<string[]>, revoke: boolean | (() => boolean) = false) {
+    const touched = await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(3)`);
+      return work(tx);
+    });
+    const members = await db.selectDistinct({ u: noteMembers.userId }).from(noteMembers).where(inArray(noteMembers.collectionId, touched));
+    o.notifier.notesChanged(members.map((m) => m.u));
+    if (typeof revoke === "function" ? revoke() : revoke) o.live.revalidate(); // open editors of what just went away are disconnected
+  }
+
+  /** A place something may be put into: a live collection, optionally a live folder in it, that the user may write. */
+  async function checkTarget(tx: Exec, userId: string, collectionId: string, parentId: string | null, moving?: string) {
+    const c = need(await collectionAccess(tx, userId, collectionId), "owner", "editor");
+    if (c.trashed) throw new ApiError(409, "trashed");
+    if (!parentId) return;
+    const p = needMember(await noteAccess(tx, userId, parentId), "owner", "editor");
+    if (p.collectionId !== collectionId || p.kind !== "folder") throw new ApiError(409, "bad_parent");
+    if (p.trashed) throw new ApiError(409, "trashed");
+    if (moving && p.path.includes(moving)) throw new ApiError(409, "cycle");
+  }
+
+  async function myTree(userId: string) {
+    const collections = await db.select({ c: noteCollections, role: noteMembers.role }).from(noteMembers)
+      .innerJoin(noteCollections, eq(noteCollections.id, noteMembers.collectionId))
+      .where(eq(noteMembers.userId, userId));
+    const ids = collections.map((r) => r.c.id);
+    const nodes = ids.length ? await db.select().from(noteNodes).where(inArray(noteNodes.collectionId, ids)) : [];
+    const all = new Map(nodes.map((n) => [n.id, n]));
+    const hidden = (id: string | null): boolean => {
+      const n = id ? all.get(id) : undefined;
+      return !!n && (n.deletedAt !== null || hidden(n.parentId));
+    };
+    return { collections, nodes, hidden };
+  }
+  const collectionOut = ({ c, role }: Awaited<ReturnType<typeof myTree>>["collections"][number]) =>
+    ({ id: c.id, name: c.name, color: c.color, icon: c.icon, position: c.position, role });
+
+  /** Notes shared with the user one by one (not through a collection) that are not in the trash. Only the note itself is revealed. */
+  async function sharedWith(userId: string) {
+    const rows = await db.select({ n: noteNodes, role: noteShares.role, by: users.displayName }).from(noteShares)
+      .innerJoin(noteNodes, eq(noteNodes.id, noteShares.noteId)).innerJoin(users, eq(users.id, noteShares.createdBy))
+      .where(eq(noteShares.userId, userId));
+    const out: typeof rows = [];
+    for (const r of rows) {
+      const a = await noteAccess(db, userId, r.n.id);
+      if (a && !a.trashed && !a.memberRole) out.push(r); // a member sees it in the tree already
+    }
+    return out;
+  }
 
   app.get("/notes/tree", pre, async (req) => {
-    const collections = await db.select({ id: noteCollections.id, name: noteCollections.name, color: noteCollections.color, icon: noteCollections.icon, position: noteCollections.position, role: noteMembers.role })
-      .from(noteCollections).innerJoin(noteMembers, eq(noteMembers.collectionId, noteCollections.id))
-      .where(and(eq(noteMembers.userId, req.auth.userId), isNull(noteCollections.deletedAt))).orderBy(noteCollections.position);
-    const ids = collections.map((c) => c.id);
-    const nodes = ids.length ? await db.select({ id: noteNodes.id, collection_id: noteNodes.collectionId, parent_id: noteNodes.parentId, kind: noteNodes.kind, name: noteNodes.name, icon: noteNodes.icon, position: noteNodes.position, updated_at: noteNodes.updatedAt })
-      .from(noteNodes).where(and(inArray(noteNodes.collectionId, ids), isNull(noteNodes.deletedAt))).orderBy(noteNodes.position) : [];
-    return { collections, nodes };
+    const { collections, nodes, hidden } = await myTree(req.auth.userId);
+    const live = new Set(collections.filter((r) => !r.c.deletedAt).map((r) => r.c.id));
+    return {
+      collections: collections.filter((r) => live.has(r.c.id)).map(collectionOut),
+      nodes: nodes.filter((n) => live.has(n.collectionId) && !hidden(n.id)).map(nodeOut),
+      embeds: await embedsEnabled(db),
+      shared: (await sharedWith(req.auth.userId)).map((r) => ({ id: r.n.id, title: r.n.title, icon: r.n.icon, role: r.role, shared_by: r.by, updated_at: r.n.updatedAt.toISOString() })),
+    };
+  });
+
+  // Full text over titles and the plain text of notes. `simple` config + unaccent, words match by prefix (Postgres has no Czech stemmer).
+  // shortcut: sequential scan over the user's notes, add a GIN index on a stored tsvector when a tree grows past some thousands of notes
+  app.get("/notes/search", pre, async (req) => {
+    const { q } = z.object({ q: z.string().trim().min(1).max(200) }).parse(req.query);
+    const words = q.match(/[\p{L}\p{N}]+/gu)?.slice(0, 8) ?? [];
+    if (!words.length) return [];
+    const tsq = words.map((w) => `${w}:*`).join(" & ");
+    const sharedIds = (await sharedWith(req.auth.userId)).map((r) => r.n.id);
+    const { rows } = await db.execute(sql`
+      with recursive live as (
+        select n.id from note_nodes n
+        join note_members m on m.collection_id = n.collection_id and m.user_id = ${req.auth.userId}
+        join note_collections c on c.id = n.collection_id and c.deleted_at is null
+        where n.parent_id is null and n.deleted_at is null
+        union all
+        select n.id from note_nodes n join live l on n.parent_id = l.id where n.deleted_at is null
+      ), q as (select to_tsquery('simple', unaccent(${tsq})) as q)
+      select n.id, n.title, n.collection_id, d.text,
+        to_tsvector('simple', unaccent(n.title)) @@ q.q as in_title
+      from note_nodes n
+      left join live on live.id = n.id
+      left join note_docs d on d.note_id = n.id, q
+      where n.kind = 'note' and (live.id is not null or n.id::text in (select jsonb_array_elements_text(${JSON.stringify(sharedIds)}::jsonb)))
+        and to_tsvector('simple', unaccent(n.title || ' ' || coalesce(d.text, ''))) @@ q.q
+      order by in_title desc, n.updated_at desc limit 30`);
+    return (rows as { id: string; title: string; collection_id: string; text: string | null }[])
+      .map((r) => ({ id: r.id, title: r.title, collection_id: r.collection_id, snippet: snippet(r.text ?? "", words) }));
+  });
+
+  // what can be restored: only what was deleted itself and is not buried under another deleted thing
+  app.get("/notes/trash", pre, async (req) => {
+    const { collections, nodes, hidden } = await myTree(req.auth.userId);
+    const writable = new Map(collections.filter((r) => r.role !== "viewer").map((r) => [r.c.id, r]));
+    return {
+      collections: [...writable.values()].filter((r) => r.role === "owner" && r.c.deletedAt)
+        .map((r) => ({ ...collectionOut(r), deleted_at: r.c.deletedAt!.toISOString() })),
+      nodes: nodes.filter((n) => n.deletedAt && !hidden(n.parentId) && writable.get(n.collectionId)?.c.deletedAt === null)
+        .map((n) => ({ ...nodeOut(n), deleted_at: n.deletedAt!.toISOString() })),
+    };
   });
 
   app.post("/notes/collections", pre, async (req, reply) => {
-    const b = z.object({ name, color: color.optional(), icon: icon.optional() }).parse(req.body);
-    const cid = randomUUID();
-    await db.transaction(async (tx) => {
-      const pos = await nextPos(tx, "note_collections", sql`id in (select collection_id from note_members where user_id = ${req.auth.userId})`);
-      await tx.insert(noteCollections).values({ id: cid, ownerId: req.auth.userId, name: b.name, color: b.color, icon: b.icon, position: pos });
-      await tx.insert(noteMembers).values({ collectionId: cid, userId: req.auth.userId, role: "owner" }); // new collections are private (D-060)
+    const b = newCollection.parse(req.body);
+    await write(async (tx) => {
+      const made = await tx.insert(noteCollections).values({ ...b, ownerId: req.auth.userId }).onConflictDoNothing().returning();
+      if (!made.length) throw new ApiError(409, "conflict");
+      await tx.insert(noteMembers).values({ collectionId: b.id, userId: req.auth.userId, role: "owner" });
+      return [b.id];
     });
-    changed(req);
-    return reply.code(201).send({ id: cid });
+    return reply.code(201).send();
   });
+
+  const onCollection = (req: FastifyRequest, change: (tx: Exec, id: string, trashed: boolean) => Promise<unknown>, revoke = false) => {
+    const { id } = byId.parse(req.params);
+    return write(async (tx) => {
+      const c = need(await collectionAccess(tx, req.auth.userId, id), "owner");
+      await change(tx, id, c.trashed);
+      return [id];
+    }, revoke);
+  };
+  const setCollection = (tx: Exec, id: string, set: Partial<typeof noteCollections.$inferInsert>) =>
+    tx.update(noteCollections).set({ ...set, updatedAt: new Date() }).where(eq(noteCollections.id, id));
 
   app.patch("/notes/collections/:id", pre, async (req, reply) => {
-    const { id: cid } = z.object({ id }).parse(req.params);
-    const b = z.object({ name: name.optional(), color: color.optional(), icon: icon.optional(), position: position.optional() }).parse(req.body);
-    await collectionAccess(db, req.auth.userId, cid, { owner: true });
-    await db.update(noteCollections).set({ ...b, updatedAt: new Date() }).where(eq(noteCollections.id, cid));
-    changed(req);
+    const b = collectionPatch.parse(req.body);
+    await onCollection(req, async (tx, id, trashed) => {
+      if (trashed) throw new ApiError(409, "trashed");
+      await setCollection(tx, id, b);
+    });
     return reply.code(204).send();
   });
-
+  // repeating a delete keeps the first date, so it never extends the 30 days
   app.delete("/notes/collections/:id", pre, async (req, reply) => {
-    const { id: cid } = z.object({ id }).parse(req.params);
-    await collectionAccess(db, req.auth.userId, cid, { owner: true });
-    const now = new Date();
-    await db.transaction(async (tx) => { // one timestamp for all, so restore brings back exactly what this delete took
-      await tx.update(noteNodes).set({ deletedAt: now }).where(and(eq(noteNodes.collectionId, cid), isNull(noteNodes.deletedAt)));
-      await tx.update(noteCollections).set({ deletedAt: now }).where(eq(noteCollections.id, cid));
-    });
-    changed(req);
+    await onCollection(req, async (tx, id, trashed) => { if (!trashed) await setCollection(tx, id, { deletedAt: new Date() }); }, true);
+    return reply.code(204).send();
+  });
+  app.post("/notes/collections/:id/restore", pre, async (req, reply) => {
+    await onCollection(req, (tx, id) => setCollection(tx, id, { deletedAt: null }));
     return reply.code(204).send();
   });
 
   app.post("/notes/nodes", pre, async (req, reply) => {
-    const b = z.object({ collection_id: id, parent_id: id.nullable().optional(), kind: z.enum(["folder", "note"]), name: name.default("Nová poznámka"), icon: icon.optional() }).parse(req.body);
-    await collectionAccess(db, req.auth.userId, b.collection_id, { write: true });
-    if (b.parent_id) {
-      const p = await noteAccess(db, req.auth.userId, b.parent_id, { write: true });
-      if (p.node.collectionId !== b.collection_id || p.node.kind !== "folder") throw new ApiError(400, "bad_parent");
-    }
-    const nid = randomUUID();
-    await db.transaction(async (tx) => {
-      const pos = await nextPos(tx, "note_nodes", sql`collection_id = ${b.collection_id} and parent_id is not distinct from ${b.parent_id ?? null}`);
-      await tx.insert(noteNodes).values({ id: nid, collectionId: b.collection_id, parentId: b.parent_id ?? null, kind: b.kind, name: b.name, icon: b.icon, position: pos });
+    const b = newNode.parse(req.body);
+    await write(async (tx) => {
+      await checkTarget(tx, req.auth.userId, b.collection_id, b.parent_id);
+      const made = await tx.insert(noteNodes).values({
+        id: b.id, collectionId: b.collection_id, parentId: b.parent_id, kind: b.kind, title: b.title, icon: b.icon,
+        position: b.position, createdBy: req.auth.userId,
+      }).onConflictDoNothing().returning();
+      if (!made.length) throw new ApiError(409, "conflict");
+      return [b.collection_id];
     });
-    changed(req);
-    return reply.code(201).send({ id: nid });
+    return reply.code(201).send();
   });
 
-  // rename, icon, reorder and move (also into another collection the caller may write to)
   app.patch("/notes/nodes/:id", pre, async (req, reply) => {
-    const { id: nid } = z.object({ id }).parse(req.params);
-    const b = z.object({ name: name.optional(), icon: icon.nullable().optional(), position: position.optional(), parent_id: id.nullable().optional(), collection_id: id.optional() }).parse(req.body);
-    const { node } = await noteAccess(db, req.auth.userId, nid, { write: true });
-    const set: Partial<typeof noteNodes.$inferInsert> = { updatedAt: new Date() };
-    if (b.name !== undefined) set.name = b.name;
-    if (b.icon !== undefined) set.icon = b.icon;
-    if (b.position !== undefined) set.position = b.position;
-    const moving = b.parent_id !== undefined || b.collection_id !== undefined;
-    await db.transaction(async (tx) => {
-      if (moving) {
-        const cid = b.collection_id ?? node.collectionId;
-        const parent = b.parent_id === undefined ? (cid === node.collectionId ? node.parentId : null) : b.parent_id;
-        if (cid !== node.collectionId) await collectionAccess(tx, req.auth.userId, cid, { write: true });
-        if (parent) {
-          const p = await noteAccess(tx, req.auth.userId, parent, { write: true });
-          if (p.node.collectionId !== cid || p.node.kind !== "folder") throw new ApiError(400, "bad_parent");
-          const below = (await tx.execute(subtree(nid))).rows as { id: string }[];
-          if (below.some((r) => r.id === parent)) throw new ApiError(400, "cycle"); // a folder cannot go into itself
-        }
-        set.parentId = parent; set.collectionId = cid;
-        if (b.position === undefined) set.position = await nextPos(tx, "note_nodes", sql`collection_id = ${cid} and parent_id is not distinct from ${parent}`);
-        if (cid !== node.collectionId) await tx.update(noteNodes).set({ collectionId: cid }).where(sql`id in (${subtree(nid)})`);
+    const { id } = byId.parse(req.params);
+    const b = nodePatch.parse(req.body);
+    let moved = false;
+    await write(async (tx) => {
+      const n = needMember(await noteAccess(tx, req.auth.userId, id), "owner", "editor");
+      if (n.trashed) throw new ApiError(409, "trashed");
+      if (b.template !== undefined && n.kind !== "note") throw new ApiError(422, "not_a_note");
+      const collectionId = b.collection_id ?? n.collectionId;
+      moved = collectionId !== n.collectionId;
+      // taking something out of a collection takes it away from its members: the owner's call
+      if (moved) needMember(n, "owner");
+      // moving to another collection without naming a folder lands at its top
+      const parentId = b.parent_id !== undefined ? b.parent_id : moved ? null : n.parentId;
+      if (moved || parentId !== n.parentId) await checkTarget(tx, req.auth.userId, collectionId, parentId, id);
+      await tx.update(noteNodes)
+        .set({ title: b.title, icon: b.icon, position: b.position, isTemplate: b.template, parentId, collectionId, updatedAt: new Date() })
+        .where(eq(noteNodes.id, id));
+      if (moved) {
+        await tx.execute(sql`
+          with recursive down as (
+            select id from note_nodes where parent_id = ${id}
+            union all select c.id from note_nodes c join down on c.parent_id = down.id
+          )
+          update note_nodes set collection_id = ${collectionId} where id in (select id from down)`);
+        await revokeLinksAfterMove(tx, id, collectionId);
       }
-      await tx.update(noteNodes).set(set).where(eq(noteNodes.id, nid));
-    });
-    changed(req);
+      return [n.collectionId, collectionId];
+    }, () => moved);
     return reply.code(204).send();
   });
 
   app.delete("/notes/nodes/:id", pre, async (req, reply) => {
-    const { id: nid } = z.object({ id }).parse(req.params);
-    await noteAccess(db, req.auth.userId, nid, { write: true });
-    await db.update(noteNodes).set({ deletedAt: new Date() }).where(and(sql`id in (${subtree(nid)})`, isNull(noteNodes.deletedAt)));
-    changed(req);
+    const { id } = byId.parse(req.params);
+    await write(async (tx) => {
+      const n = needMember(await noteAccess(tx, req.auth.userId, id), "owner", "editor");
+      await tx.update(noteNodes).set({ deletedAt: new Date() }).where(and(eq(noteNodes.id, id), isNull(noteNodes.deletedAt)));
+      return [n.collectionId];
+}, true);
     return reply.code(204).send();
   });
 
-  // the trash lists what the user deleted, not what went with it: top-level deleted items only
-  app.get("/notes/trash", pre, async (req) => {
-    const r = await db.execute(sql`
-      select 'collection' as kind, c.id, c.name, null::text as where_, c.deleted_at from note_collections c
-        join note_members m on m.collection_id = c.id and m.user_id = ${req.auth.userId}
-        where c.deleted_at is not null
-      union all
-      select n.kind, n.id, n.name, c.name as where_, n.deleted_at from note_nodes n
-        join note_collections c on c.id = n.collection_id
-        join note_members m on m.collection_id = c.id and m.user_id = ${req.auth.userId}
-        left join note_nodes p on p.id = n.parent_id
-        where n.deleted_at is not null and c.deleted_at is null and (p.id is null or p.deleted_at is null)
-      order by deleted_at desc`);
-    return r.rows;
-  });
-
-  app.post("/notes/trash/:kind/:id/restore", pre, async (req, reply) => {
-    const { kind, id: rid } = z.object({ kind: z.enum(["collection", "node"]), id }).parse(req.params);
-    await db.transaction(async (tx) => {
-      if (kind === "collection") {
-        await collectionAccess(tx, req.auth.userId, rid, { owner: true, deleted: true });
-        const [c] = await tx.select({ d: noteCollections.deletedAt }).from(noteCollections).where(eq(noteCollections.id, rid));
-        if (!c?.d) throw new ApiError(404, "not_found");
-        await tx.update(noteNodes).set({ deletedAt: null }).where(and(eq(noteNodes.collectionId, rid), eq(noteNodes.deletedAt, c.d)));
-        await tx.update(noteCollections).set({ deletedAt: null }).where(eq(noteCollections.id, rid));
-        return;
-      }
-      const { node } = await noteAccess(tx, req.auth.userId, rid, { write: true, deleted: true });
-      if (!node.deletedAt) throw new ApiError(404, "not_found");
-      const [c] = await tx.select({ d: noteCollections.deletedAt }).from(noteCollections).where(eq(noteCollections.id, node.collectionId));
-      if (c?.d) throw new ApiError(409, "collection_deleted", "restore the collection first");
-      let parent = node.parentId;
-      if (parent) { // the folder it lived in may have been deleted since: then it returns to the top of its collection
-        const [p] = await tx.select({ d: noteNodes.deletedAt }).from(noteNodes).where(eq(noteNodes.id, parent));
-        if (!p || p.d) parent = null;
-      }
-      await tx.update(noteNodes).set({ deletedAt: null }).where(and(sql`id in (${subtree(rid)})`, eq(noteNodes.deletedAt, node.deletedAt)));
-      if (parent !== node.parentId) await tx.update(noteNodes).set({ parentId: parent }).where(eq(noteNodes.id, rid));
+  app.post("/notes/nodes/:id/restore", pre, async (req, reply) => {
+    const { id } = byId.parse(req.params);
+    await write(async (tx) => {
+      const n = needMember(await noteAccess(tx, req.auth.userId, id), "owner", "editor");
+      await tx.update(noteNodes).set({ deletedAt: null, updatedAt: new Date() }).where(eq(noteNodes.id, id));
+      // still hidden by something above: say so and roll back, that one has to be restored first
+      if ((await noteAccess(tx, req.auth.userId, id))!.trashed) throw new ApiError(409, "parent_trashed");
+      return [n.collectionId];
     });
-    changed(req);
     return reply.code(204).send();
-  });
-
-  // prefix search on words, accent-insensitive (Postgres has no Czech stemmer): "plan vyd" finds "Plán vydání"
-  app.get("/notes/search", pre, async (req) => {
-    const { q } = z.object({ q: z.string().trim().min(1).max(100) }).parse(req.query);
-    const words = [...new Set(q.normalize("NFKC").split(/[^\p{L}\p{N}]+/u).filter(Boolean))].slice(0, 8);
-    if (!words.length) return [];
-    const tsq = words.map((w) => `${w}:*`).join(" & ");
-    const r = await db.execute(sql`
-      select n.id, n.name, n.collection_id, n.parent_id, c.name as collection_name, d.text,
-        ts_rank(to_tsvector('simple', unaccent(n.name || ' ' || coalesce(d.text, ''))), to_tsquery('simple', unaccent(${tsq}))) as rank
-      from note_nodes n
-        join note_collections c on c.id = n.collection_id and c.deleted_at is null
-        join note_members m on m.collection_id = c.id and m.user_id = ${req.auth.userId}
-        left join note_docs d on d.node_id = n.id
-      where n.kind = 'note' and n.deleted_at is null
-        and to_tsvector('simple', unaccent(n.name || ' ' || coalesce(d.text, ''))) @@ to_tsquery('simple', unaccent(${tsq}))
-      order by rank desc, n.updated_at desc limit 20`);
-    const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(); // same length for Latin text, so offsets carry over
-    const wf = words.map(fold);
-    return (r.rows as { id: string; name: string; collection_id: string; parent_id: string | null; collection_name: string; text: string | null }[]).map((n) => {
-      const text = n.text ?? "";
-      const f = fold(text);
-      const at = text.length === f.length ? Math.min(...wf.map((w) => (f.indexOf(w) < 0 ? Infinity : f.indexOf(w)))) : Infinity;
-      const snippet = text ? (at === Infinity ? text.slice(0, 140) : `${at > 40 ? "…" : ""}${text.slice(Math.max(0, at - 40), at + 100)}`).replace(/\s+/g, " ") : "";
-      return { id: n.id, name: n.name, collection_id: n.collection_id, parent_id: n.parent_id, collection_name: n.collection_name, snippet };
-    });
   });
 }

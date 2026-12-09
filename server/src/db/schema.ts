@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
-  bigint, boolean, customType, date, doublePrecision, index, integer, jsonb, pgSequence, pgTable, primaryKey, smallint,
-  text, time, timestamp, uniqueIndex, uuid,
+  bigint, customType, boolean, date, index, integer, jsonb, pgSequence, pgTable, smallint,
+  primaryKey, text, time, timestamp, uniqueIndex, uuid, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 // Shared sync columns (DATA-MODEL.md). seq must also be re-assigned on UPDATE: done in the sync layer (stage 3).
@@ -163,44 +163,131 @@ export const syncState = pgTable("sync_state", {
   purgedSeq: bigint("purged_seq", { mode: "bigint" }).notNull().default(sql`0`),
 });
 
-// Notes (D-054 to D-060, docs/NOTES.md). A plain REST tree, not part of /sync; the text of a note is a Yjs document.
-const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
-
+// Notes (D-054 to D-060). Plain REST, not part of /sync: access follows note_members, not list_members.
 export const noteCollections = pgTable("note_collections", {
   id: uuid("id").primaryKey(),
   ownerId: uuid("owner_id").notNull().references(() => users.id),
   name: text("name").notNull(),
-  color: text("color").notNull().default("#0071e3"),
-  icon: text("icon").notNull().default("file"),
-  position: doublePrecision("position").notNull().default(0),
+  color: text("color"),
+  icon: text("icon"),
+  position: text("position").notNull(),
   deletedAt: ts("deleted_at"),
   createdAt: ts("created_at").notNull().defaultNow(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });
 
-// Stage 1 has only the owner row; stage 2 adds editors and viewers (D-056) without touching the access function.
 export const noteMembers = pgTable("note_members", {
-  collectionId: uuid("collection_id").notNull().references(() => noteCollections.id),
+  collectionId: uuid("collection_id").notNull().references(() => noteCollections.id, { onDelete: "cascade" }),
   userId: uuid("user_id").notNull().references(() => users.id),
   role: text("role", { enum: ["owner", "editor", "viewer"] }).notNull(),
 }, (c) => [primaryKey({ columns: [c.collectionId, c.userId] }), index("note_members_user_idx").on(c.userId)]);
 
+// a single note shared with one user outside (or inside) its collection; the effective role is the higher of this and the membership
+export const noteShares = pgTable("note_shares", {
+  noteId: uuid("note_id").notNull().references(() => noteNodes.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  role: text("role", { enum: ["editor", "viewer"] }).notNull(),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: ts("created_at").notNull().defaultNow(),
+}, (c) => [primaryKey({ columns: [c.noteId, c.userId] }), index("note_shares_user_idx").on(c.userId)]);
+
+// folders and notes in one tree; a trashed folder hides its whole subtree without touching the rows below
 export const noteNodes = pgTable("note_nodes", {
   id: uuid("id").primaryKey(),
-  collectionId: uuid("collection_id").notNull().references(() => noteCollections.id),
-  parentId: uuid("parent_id"),
+  collectionId: uuid("collection_id").notNull().references(() => noteCollections.id, { onDelete: "cascade" }),
+  parentId: uuid("parent_id").references((): AnyPgColumn => noteNodes.id, { onDelete: "cascade" }),
   kind: text("kind", { enum: ["folder", "note"] }).notNull(),
-  name: text("name").notNull(),
+  title: text("title").notNull(),
   icon: text("icon"),
-  position: doublePrecision("position").notNull().default(0),
+  position: text("position").notNull(),
+  isTemplate: boolean("is_template").notNull().default(false), // a note that "new from template" copies (D-062)
+  createdBy: uuid("created_by").notNull().references(() => users.id),
   deletedAt: ts("deleted_at"),
   createdAt: ts("created_at").notNull().defaultNow(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
-}, (c) => [index("note_nodes_coll_idx").on(c.collectionId), index("note_nodes_parent_idx").on(c.parentId)]);
+}, (c) => [index("note_nodes_collection_idx").on(c.collectionId), index("note_nodes_parent_idx").on(c.parentId)]);
 
+// Files of a note (images shown inline, other files as downloads). Bytes live in DATA_DIR/attachments/notes/<id>.
+export const noteFiles = pgTable("note_files", {
+  id: uuid("id").primaryKey(),
+  noteId: uuid("note_id").notNull().references(() => noteNodes.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  mime: text("mime").notNull(), // detected from the bytes for images, never taken from the client
+  kind: text("kind", { enum: ["image", "file"] }).notNull(),
+  sizeBytes: integer("size_bytes").notNull(),
+  storageKey: text("storage_key").notNull().unique(),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: ts("created_at").notNull().defaultNow(),
+}, (c) => [index("note_files_note_idx").on(c.noteId)]);
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+// Yjs state of a note (the document itself) and its plain text for search; one row per note, written by the WebSocket
 export const noteDocs = pgTable("note_docs", {
-  nodeId: uuid("node_id").primaryKey().references(() => noteNodes.id),
+  noteId: uuid("note_id").primaryKey().references(() => noteNodes.id, { onDelete: "cascade" }),
   state: bytea("state").notNull(),
-  text: text("text").notNull().default(""), // plain text for search
+  text: text("text").notNull().default(""),
+  props: jsonb("props").$type<Record<string, unknown>>().notNull().default({}), // values of the note's properties (D-062), a validated copy of the Yjs map
   updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+// comments on a note (D-062): a thread is a root (parent null) with replies; the anchor is a pair of Yjs relative positions (base64)
+// kept outside the document, so a reader of the note can comment without being able to edit it
+export const noteComments = pgTable("note_comments", {
+  id: uuid("id").primaryKey(),
+  noteId: uuid("note_id").notNull().references(() => noteNodes.id, { onDelete: "cascade" }),
+  parentId: uuid("parent_id").references((): AnyPgColumn => noteComments.id, { onDelete: "cascade" }),
+  authorId: uuid("author_id").references(() => users.id, { onDelete: "set null" }),
+  body: text("body").notNull(),
+  quote: text("quote").notNull().default(""),
+  anchor: jsonb("anchor").$type<{ from: string; to: string } | null>(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  resolvedAt: ts("resolved_at"),
+}, (c) => [index("note_comments_note_idx").on(c.noteId, c.createdAt)]);
+
+// snapshots of a note's document (D-062): "auto" while it is edited, "manual" by a person, "restore" the state a restore replaced
+export const noteVersions = pgTable("note_versions", {
+  id: uuid("id").primaryKey(),
+  noteId: uuid("note_id").notNull().references(() => noteNodes.id, { onDelete: "cascade" }),
+  state: bytea("state").notNull(),
+  text: text("text").notNull().default(""),
+  reason: text("reason", { enum: ["auto", "manual", "restore"] }).notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: ts("created_at").notNull().defaultNow(),
+}, (c) => [index("note_versions_note_idx").on(c.noteId, c.createdAt)]);
+
+// what a note points at (D-062), read from its document by the WebSocket store: kind "note" is a link to a note, "user" a mention, "task" a task made from a line of the note
+export const noteRefs = pgTable("note_refs", {
+  fromNote: uuid("from_note").notNull().references(() => noteNodes.id, { onDelete: "cascade" }),
+  kind: text("kind", { enum: ["note", "user", "task"] }).notNull(),
+  target: uuid("target").notNull(),
+}, (c) => [primaryKey({ columns: [c.fromNote, c.kind, c.target] }), index("note_refs_target_idx").on(c.kind, c.target)]);
+
+// property definitions belong to a collection (D-062); the values live in the note document under the definition id
+export const PROPERTY_TYPES = ["text", "number", "date", "checkbox", "select", "multi", "url", "user", "note"] as const;
+export const noteProperties = pgTable("note_properties", {
+  id: uuid("id").primaryKey(),
+  collectionId: uuid("collection_id").notNull().references(() => noteCollections.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  type: text("type", { enum: PROPERTY_TYPES }).notNull(),
+  options: jsonb("options").$type<string[]>().notNull().default([]),
+  position: text("position").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+}, (c) => [uniqueIndex("note_properties_name_idx").on(c.collectionId, sql`lower(${c.name})`)]);
+
+// Public read-only links to a note or folder (D-061). Only the SHA-256 of the token is kept, so a link cannot be shown again.
+export const noteLinks = pgTable("note_links", {
+  id: uuid("id").primaryKey(),
+  nodeId: uuid("node_id").notNull().references(() => noteNodes.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  passwordHash: text("password_hash"), // scrypt, "salt:hash" in hex
+  expiresAt: ts("expires_at"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  revokedAt: ts("revoked_at"),
+}, (c) => [index("note_links_node_idx").on(c.nodeId)]);
+
+// small instance-wide switches an admin can flip at runtime
+export const appSettings = pgTable("app_settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
 });

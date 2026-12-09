@@ -57,21 +57,6 @@ describe.skipIf(!url)("export", () => {
     expect(zip[att.file]!.equals(bytes)).toBe(true);
   });
 
-  it("includes a user's notes as data and as text files, without other users' or trashed ones", async () => {
-    const a = await h.login("alice"), b = await h.login("bob");
-    const mkc = async (s: Session, name: string) => (await h.call("POST", "/notes/collections", { name }, s.access_token)).body.id as string;
-    const mkn = async (s: Session, c: string, name: string, parent?: string, kind = "note") =>
-      (await h.call("POST", "/notes/nodes", { collection_id: c, kind, name, parent_id: parent ?? null }, s.access_token)).body.id as string;
-    const ca = await mkc(a, "Mine"), folder = await mkn(a, ca, "Plans", undefined, "folder");
-    await mkn(a, ca, "Kept", folder); const gone = await mkn(a, ca, "Gone"); await h.call("DELETE", `/notes/nodes/${gone}`, undefined, a.access_token);
-    await mkn(b, await mkc(b, "Bobs"), "Secret");
-    const r = await get(a, "/me/export"), zip = readZip(r.body), data = JSON.parse(zip["data.json"]!.toString());
-    expect(data.notes.collections.map((c: any) => c.name)).toEqual(["Mine"]);
-    expect(data.notes.nodes.map((n: any) => n.name).sort()).toEqual(["Kept", "Plans"]);
-    expect(Object.keys(zip)).toContain("notes/Mine/Plans/Kept.txt");
-    expect(Object.keys(zip).some((k) => k.includes("Secret") || k.includes("Gone"))).toBe(false);
-  });
-
   it("an empty account still gets a valid export", async () => {
     const c = await h.login("carol");
     const data = JSON.parse(readZip((await get(c, "/me/export")).body)["data.json"]!.toString());

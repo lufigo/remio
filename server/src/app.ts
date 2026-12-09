@@ -20,10 +20,22 @@ import { exportRoutes } from "./modules/export/routes.js";
 import { adminRoutes } from "./modules/admin/routes.js";
 import { attachmentRoutes } from "./modules/attachments/routes.js";
 import { listRoutes } from "./modules/lists/routes.js";
-import { collabRoutes } from "./modules/notes/collab.js";
-import { noteRoutes } from "./modules/notes/routes.js";
 import { meRoutes } from "./modules/me/routes.js";
+import { noteFileRoutes } from "./modules/notes/files.js";
+import { noteMarkdownRoutes } from "./modules/notes/markdown-io.js";
+import { noteRoutes } from "./modules/notes/routes.js";
+import { noteCommentRoutes } from "./modules/notes/comments.js";
+import { noteTemplateRoutes } from "./modules/notes/templates.js";
+import { noteHistoryRoutes } from "./modules/notes/history.js";
+import { noteRefRoutes } from "./modules/notes/refs.js";
+import { notePropertyRoutes } from "./modules/notes/props.js";
+import { noteLinkRoutes } from "./modules/notes/links.js";
+import { liveAccess, noteSocketRoutes } from "./modules/notes/ws.js";
+import { noteSharingRoutes } from "./modules/notes/sharing.js";
 import { syncRoutes } from "./modules/sync/routes.js";
+
+/** The path without query string, and without the token of a public link. */
+export const logUrl = (u: string) => u.split("?")[0]!.replace(/(\/p\/|\/public\/notes\/)[\w-]+/, "$1:token");
 
 export type Deps = { pool: Pick<Pool, "query"> & Partial<Pool>; config: Config; oidc: Oidc; pusher?: Pusher; quiet?: boolean; jobs?: boolean };
 
@@ -32,7 +44,8 @@ export async function buildApp({ pool, config, oidc, pusher, quiet, jobs }: Deps
     logger: quiet ? false : {
       redact: ["req.headers.authorization", "req.headers.cookie"],
       // drop query strings: OIDC code/state must never reach the logs
-      serializers: { req: (r) => ({ method: r.method, url: r.url.split("?")[0], remoteAddress: r.ip }) },
+      // and public link tokens: they are the whole secret of a link, so only a hash is kept in the database and none may sit in a log
+      serializers: { req: (r) => ({ method: r.method, url: logUrl(r.url), remoteAddress: r.ip }) },
     },
     bodyLimit: 1024 * 1024, // JSON 1 MB, see SERVER.md
     trustProxy: config.TRUST_PROXY,
@@ -48,10 +61,10 @@ export async function buildApp({ pool, config, oidc, pusher, quiet, jobs }: Deps
   });
 
   await app.register(rateLimit, { global: false });
-  await app.register(websocket, { options: { maxPayload: 4 * 1024 * 1024 } });
+  await app.register(websocket, { options: { maxPayload: 1024 * 1024 } });
 
   // CSP for pages (not the API): our own scripts and styles only, no inline code, no framing
-  const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+  const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src https:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
   app.addHook("onSend", (req, reply, _payload, done) => {
     reply.header("x-content-type-options", "nosniff").header("referrer-policy", "no-referrer");
     if (!req.url.startsWith("/api") && req.url !== "/health") reply.header("content-security-policy", CSP).header("x-frame-options", "DENY");
@@ -86,16 +99,33 @@ export async function buildApp({ pool, config, oidc, pusher, quiet, jobs }: Deps
     meRoutes(v1, { db, notifier, authenticate: auth });
     syncRoutes(v1, { db, config, notifier, authenticate: auth });
     eventRoutes(v1, { notifier, authenticate: auth });
+    const live = liveAccess();
+    noteRoutes(v1, { db, notifier, authenticate: auth, live });
+    noteSharingRoutes(v1, { db, notifier, authenticate: auth, live });
+    noteSocketRoutes(v1, { db, config, notifier, authenticate: auth, live });
     listRoutes(v1, { db, notifier, authenticate: auth });
-    noteRoutes(v1, { db, notifier, authenticate: auth });
-    collabRoutes(v1, { db, config });
     adminRoutes(v1, { db, config, oidc, pusher, notifier, cleanup, authenticate: auth });
     exportRoutes(v1, { db, config, authenticate: auth });
     attachmentRoutes(v1, { db, config, notifier, authenticate: auth });
+    noteFileRoutes(v1, { db, config, authenticate: auth });
+    noteCommentRoutes(v1, { db, notifier, authenticate: auth });
+    noteTemplateRoutes(v1, { db, config, notifier, authenticate: auth });
+    noteHistoryRoutes(v1, { db, authenticate: auth, live });
+    noteRefRoutes(v1, { db, authenticate: auth });
+    notePropertyRoutes(v1, { db, notifier, authenticate: auth });
+    noteMarkdownRoutes(v1, { db, config, notifier, authenticate: auth }); // after attachmentRoutes: shares its octet-stream parser
+    noteLinkRoutes(v1, { db, config, authenticate: auth }); // after attachmentRoutes: shares its octet-stream parser
   }, { prefix: "/api/v1" });
 
   if (existsSync(config.WEB_DIR)) {
     await app.register(fastifyStatic, { root: config.WEB_DIR, redirect: true, cacheControl: true, maxAge: "5m" });
+    // the public page of a note link lives at /p/<token>; the web app takes over from the index (not for search engines, no referrer)
+    app.setNotFoundHandler((req, reply) => {
+      if (req.method === "GET" && /^\/p\/[\w-]{1,100}\/?$/.test(req.url.split("?")[0]!)) {
+        return reply.header("referrer-policy", "no-referrer").header("x-robots-tag", "noindex, nofollow").header("cache-control", "no-store").sendFile("index.html");
+      }
+      return reply.code(404).send({ message: `Route ${req.method}:${req.url} not found`, error: "Not Found", statusCode: 404 });
+    });
   } else app.log.warn({ dir: config.WEB_DIR }, "web directory not found, static files are not served");
 
   return app;

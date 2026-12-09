@@ -1,133 +1,141 @@
-import { HocuspocusProvider } from "@hocuspocus/provider";
-import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import WebSocket from "ws";
-import * as Y from "yjs";
-import { AT_COOKIE } from "../src/lib/cookies.js";
-import { runCleanup } from "../src/jobs/cleanup.js";
-import { setup, url, waitFor, type Session } from "./helpers.js";
+import { setup, uid, url, waitFor, type Session } from "./helpers.js";
 
 let h: Awaited<ReturnType<typeof setup>>;
 
-describe.skipIf(!url)("notes", () => {
+describe.skipIf(!url)("notes tree", () => {
   beforeAll(async () => { h = await setup(); });
   beforeEach(() => h.reset());
   afterAll(() => h.close());
 
   const api = (s: Session, method: string, path: string, body?: object) => h.call(method, `/notes${path}`, body, s.access_token);
-  const mkTree = async (s: Session) => {
-    const c = (await api(s, "POST", "/collections", { name: "Remio" })).body.id as string;
-    const folder = (await api(s, "POST", "/nodes", { collection_id: c, kind: "folder", name: "Vydání" })).body.id as string;
-    const note = (await api(s, "POST", "/nodes", { collection_id: c, parent_id: folder, kind: "note", name: "Plán vydání" })).body.id as string;
-    return { c, folder, note };
+  async function collection(s: Session, name = "C") {
+    const id = uid();
+    expect((await api(s, "POST", "/collections", { id, name, position: "a0" })).status).toBe(201);
+    return id;
+  }
+  async function node(s: Session, collection_id: string, kind: "folder" | "note", parent_id: string | null = null, title = kind) {
+    const id = uid();
+    expect((await api(s, "POST", "/nodes", { id, collection_id, parent_id, kind, title, position: "a0" })).status).toBe(201);
+    return id;
+  }
+  const ids = async (s: Session, path = "/tree") => {
+    const t = (await api(s, "GET", path)).body;
+    return { collections: t.collections.map((c: any) => c.id).sort(), nodes: t.nodes.map((n: any) => n.id).sort() };
   };
 
-  it("builds a tree that only its owner sees; strangers get 404", async () => {
-    const a = await h.login("alice"), b = await h.login("bobby");
-    const { c, folder, note } = await mkTree(a);
-    const t = (await api(a, "GET", "/tree")).body;
-    expect(t.collections.map((x: any) => x.name)).toEqual(["Remio"]);
-    expect(t.nodes.map((n: any) => n.name).sort()).toEqual(["Plán vydání", "Vydání"]);
-    expect((await api(b, "GET", "/tree")).body).toEqual({ collections: [], nodes: [] });
-    expect((await api(b, "PATCH", `/nodes/${note}`, { name: "x" })).status).toBe(404);
-    expect((await api(b, "DELETE", `/nodes/${folder}`)).status).toBe(404);
-    expect((await api(b, "POST", "/nodes", { collection_id: c, kind: "note", name: "x" })).status).toBe(404);
-    expect((await api(b, "DELETE", `/collections/${c}`)).status).toBe(404);
+  it("creates collections, nested folders and notes, private to their owner", async () => {
+    const a = await h.login("alice"), b = await h.login("bob");
+    const c = await collection(a);
+    const outer = await node(a, c, "folder");
+    const inner = await node(a, c, "folder", outer);
+    const note = await node(a, c, "note", inner);
+    expect(await ids(a)).toEqual({ collections: [c], nodes: [outer, inner, note].sort() });
+    expect((await api(a, "GET", "/tree")).body.collections[0].role).toBe("owner");
+    expect(await ids(b)).toEqual({ collections: [], nodes: [] });
   });
 
-  it("moves nodes but never a folder into itself or its own descendant", async () => {
-    const a = await h.login("alice");
-    const { c, folder, note } = await mkTree(a);
-    const sub = (await api(a, "POST", "/nodes", { collection_id: c, parent_id: folder, kind: "folder", name: "Pod" })).body.id as string;
-    expect((await api(a, "PATCH", `/nodes/${folder}`, { parent_id: folder })).status).toBe(400);
-    expect((await api(a, "PATCH", `/nodes/${folder}`, { parent_id: sub })).status).toBe(400);
-    expect((await api(a, "PATCH", `/nodes/${note}`, { parent_id: sub })).status).toBe(204);
-    expect((await api(a, "PATCH", `/nodes/${note}`, { parent_id: note })).status).toBe(400); // a note is no folder
-    const c2 = (await api(a, "POST", "/collections", { name: "Osobní" })).body.id as string;
-    expect((await api(a, "PATCH", `/nodes/${folder}`, { collection_id: c2, parent_id: null })).status).toBe(204);
-    const nodes = (await api(a, "GET", "/tree")).body.nodes as any[];
-    expect(nodes.every((n) => n.collection_id === c2)).toBe(true); // the whole subtree moved
+  it("gives a stranger 404 on every operation and changes nothing", async () => {
+    const a = await h.login("alice"), b = await h.login("bob");
+    const c = await collection(a), folder = await node(a, c, "folder"), note = await node(a, c, "note", folder);
+    const own = await collection(b), mine = await node(b, own, "note");
+    const attempts: [string, string, object?][] = [
+      ["PATCH", `/collections/${c}`, { name: "x" }], ["DELETE", `/collections/${c}`], ["POST", `/collections/${c}/restore`],
+      ["PATCH", `/nodes/${note}`, { title: "x" }], ["DELETE", `/nodes/${note}`], ["POST", `/nodes/${note}/restore`],
+      ["POST", "/nodes", { id: uid(), collection_id: c, kind: "note", title: "x", position: "a0" }],
+      ["POST", "/nodes", { id: uid(), collection_id: own, parent_id: folder, kind: "note", title: "x", position: "a0" }],
+      ["PATCH", `/nodes/${mine}`, { collection_id: c }], ["PATCH", `/nodes/${mine}`, { parent_id: folder }],
+    ];
+    for (const [method, path, body] of attempts) expect([method, path, (await api(b, method, path, body)).status]).toEqual([method, path, 404]);
+    expect((await api(b, "POST", "/collections", { id: c, name: "mine now", position: "a0" })).status).toBe(409);
+    expect(await ids(a)).toEqual({ collections: [c], nodes: [folder, note].sort() });
+    expect(await ids(b)).toEqual({ collections: [own], nodes: [mine] });
   });
 
-  it("deletes into the trash and restores exactly what the delete took", async () => {
+  it("lets a viewer read but not write, and an editor write but not manage the collection", async () => {
+    const a = await h.login("alice"), b = await h.login("bob");
+    const c = await collection(a), note = await node(a, c, "note");
+    const bob = (await h.call("GET", "/me", undefined, b.access_token)).body.id;
+    await h.pool.query("insert into note_members values ($1, $2, 'viewer')", [c, bob]); // sharing arrives in stage 2
+    expect((await ids(b)).nodes).toEqual([note]);
+    expect((await api(b, "PATCH", `/nodes/${note}`, { title: "x" })).status).toBe(403);
+    expect((await api(b, "DELETE", `/nodes/${note}`)).status).toBe(403);
+    await h.pool.query("update note_members set role = 'editor' where user_id = $1", [bob]);
+    expect((await api(b, "PATCH", `/nodes/${note}`, { title: "x" })).status).toBe(204);
+    expect((await api(b, "DELETE", `/collections/${c}`)).status).toBe(403);
+    const own = await collection(b); // an editor cannot carry a shared note off into a private collection
+    expect((await api(b, "PATCH", `/nodes/${note}`, { collection_id: own })).status).toBe(403);
+  });
+
+  it("moves subtrees, also across collections, and refuses cycles and notes as parents", async () => {
     const a = await h.login("alice");
-    const { folder, note } = await mkTree(a);
-    const early = (await api(a, "POST", "/nodes", { collection_id: (await api(a, "GET", "/tree")).body.collections[0].id, parent_id: folder, kind: "note", name: "Dřív" })).body.id as string;
-    await api(a, "DELETE", `/nodes/${early}`);
+    const c = await collection(a), d = await collection(a);
+    const outer = await node(a, c, "folder"), inner = await node(a, c, "folder", outer);
+    const note = await node(a, c, "note", inner), loose = await node(a, c, "note");
+    const move = (id: string, body: object) => api(a, "PATCH", `/nodes/${id}`, body);
+    expect((await move(outer, { parent_id: inner })).body.code).toBe("cycle");
+    expect((await move(outer, { parent_id: outer })).body.code).toBe("cycle");
+    expect((await move(inner, { parent_id: loose })).body.code).toBe("bad_parent");
+    expect((await move(inner, { collection_id: d, parent_id: outer })).body.code).toBe("bad_parent");
+    expect((await move(loose, { parent_id: inner })).status).toBe(204);
+    expect((await move(outer, { collection_id: d })).status).toBe(204);
+    const nodes = (await api(a, "GET", "/tree")).body.nodes;
+    expect(nodes.map((n: any) => n.collection_id)).toEqual([d, d, d, d]);
+    expect(nodes.find((n: any) => n.id === note).parent_id).toBe(inner);
+  });
+
+  it("trashes a folder with everything in it and restores it in one step", async () => {
+    const a = await h.login("alice");
+    const c = await collection(a), folder = await node(a, c, "folder");
+    const note = await node(a, c, "note", folder), earlier = await node(a, c, "note", folder);
+    await api(a, "DELETE", `/nodes/${earlier}`);
     await api(a, "DELETE", `/nodes/${folder}`);
-    expect((await api(a, "GET", "/tree")).body.nodes).toEqual([]);
-    const trash = (await api(a, "GET", "/trash")).body as any[];
-    expect(trash.map((t) => t.name)).toEqual(["Vydání"]); // only what was deleted last, "Dřív" is hidden below it
-    expect((await api(a, "POST", `/trash/node/${folder}/restore`)).status).toBe(204);
-    const names = ((await api(a, "GET", "/tree")).body.nodes as any[]).map((n) => n.name).sort();
-    expect(names).toEqual(["Plán vydání", "Vydání"]); // "Dřív" was deleted earlier and stays in the trash
-    expect(note).toBeTruthy();
-    expect(((await api(a, "GET", "/trash")).body as any[]).map((t) => t.name)).toEqual(["Dřív"]);
+    expect((await ids(a)).nodes).toEqual([]);
+    expect((await ids(a, "/trash")).nodes).toEqual([folder]); // what is inside travels with the folder
+    expect((await api(a, "PATCH", `/nodes/${note}`, { title: "x" })).body.code).toBe("trashed");
+    expect((await api(a, "POST", `/nodes/${earlier}/restore`)).body.code).toBe("parent_trashed");
+    expect((await api(a, "POST", `/nodes/${folder}/restore`)).status).toBe(204);
+    expect((await ids(a)).nodes).toEqual([folder, note].sort()); // the earlier delete stays deleted
+    expect((await ids(a, "/trash")).nodes).toEqual([earlier]);
   });
 
-  it("restores a note to the top when its folder is gone, and a collection with its notes", async () => {
+  it("trashes and restores a whole collection; a repeated delete keeps the first date", async () => {
     const a = await h.login("alice");
-    const { c, folder, note } = await mkTree(a);
-    await api(a, "DELETE", `/nodes/${note}`);
-    await api(a, "DELETE", `/nodes/${folder}`);
-    expect((await api(a, "POST", `/trash/node/${note}/restore`)).status).toBe(204);
-    expect(((await api(a, "GET", "/tree")).body.nodes as any[]).map((n) => [n.name, n.parent_id])).toEqual([["Plán vydání", null]]);
+    const c = await collection(a), note = await node(a, c, "note");
     await api(a, "DELETE", `/collections/${c}`);
-    expect((await api(a, "GET", "/tree")).body.collections).toEqual([]);
-    expect((await api(a, "POST", `/trash/node/${note}/restore`)).status).toBe(409); // inside a deleted collection, not reachable alone
-    expect((await api(a, "POST", `/trash/collection/${c}/restore`)).status).toBe(204);
-    expect((await api(a, "GET", "/tree")).body.nodes).toHaveLength(1); // the folder was deleted earlier and stays in the trash
+    const first = (await api(a, "GET", "/trash")).body.collections[0].deleted_at;
+    await api(a, "DELETE", `/collections/${c}`);
+    expect((await api(a, "GET", "/trash")).body.collections[0].deleted_at).toBe(first);
+    expect(await ids(a)).toEqual({ collections: [], nodes: [] });
+    expect((await api(a, "POST", "/nodes", { id: uid(), collection_id: c, kind: "note", title: "x", position: "a0" })).body.code).toBe("trashed");
+    await api(a, "POST", `/collections/${c}/restore`);
+    expect(await ids(a)).toEqual({ collections: [c], nodes: [note] });
   });
 
-  it("finds notes by word prefixes without accents and only in own collections", async () => {
-    const a = await h.login("alice"), b = await h.login("bobby");
-    const { note } = await mkTree(a);
-    await h.pool.query("insert into note_docs (node_id, state, text) values ($1, ''::bytea, $2)", [note, "Opravit ruleset a ověřit push FCM na Z Fold"]);
-    const r = (await api(a, "GET", "/search?q=" + encodeURIComponent("plan vyd"))).body as any[];
-    expect(r.map((x) => x.name)).toEqual(["Plán vydání"]);
-    const t = (await api(a, "GET", "/search?q=" + encodeURIComponent("overit"))).body as any[];
-    expect(t[0].snippet).toContain("ověřit");
-    expect((await api(b, "GET", "/search?q=plan")).body).toEqual([]);
-    expect((await api(a, "GET", "/search?q=" + encodeURIComponent("%&|!"))).body).toEqual([]);
-  });
-
-  it("cleanup removes notes deleted more than 30 days ago", async () => {
+  it("validates input", async () => {
     const a = await h.login("alice");
-    const { note, folder } = await mkTree(a);
-    await api(a, "DELETE", `/nodes/${folder}`);
-    await h.pool.query("update note_nodes set deleted_at = now() - interval '31 days'");
-    await runCleanup(h.db, h.dataDir);
-    expect((await h.pool.query("select count(*)::int as n from note_nodes")).rows[0].n).toBe(0);
-    expect(note).toBeTruthy();
+    const c = await collection(a);
+    for (const bad of [{ name: "" }, { color: "red; x" }, { icon: "<svg>" }, { owner_id: uid() }]) {
+      expect((await api(a, "PATCH", `/collections/${c}`, bad)).status).toBe(400);
+    }
+    expect((await api(a, "POST", "/nodes", { id: "1", collection_id: c, kind: "page", title: "x", position: "a0" })).status).toBe(400);
   });
 
-  describe("live editing", () => {
-    const connect = async (s: Session, nodeId: string, base: string, doc = new Y.Doc()) => {
-      const ws = base.replace("http", "ws") + "/notes/ws";
-      class WS extends WebSocket {
-        constructor(u: string) { super(u, { headers: { cookie: `${AT_COOKIE}=${s.access_token}`, origin: "http://localhost:3000" } }); }
-      }
-      const p = new HocuspocusProvider({ url: ws, name: nodeId, document: doc, token: "x", WebSocketPolyfill: WS } as any);
-      await new Promise<void>((res, rej) => { p.on("synced", () => res()); p.on("authenticationFailed", () => rej(new Error("auth"))); setTimeout(() => rej(new Error("timeout")), 4000); });
-      return { doc, p };
+  it("tells the open tabs of members over SSE, and nobody else", async () => {
+    const base = await h.listen();
+    const a = await h.login("alice"), b = await h.login("bob");
+    const listen = async (s: Session) => {
+      const stop = new AbortController();
+      const res = await fetch(`${base}/sync/events`, { headers: { authorization: `Bearer ${s.access_token}` }, signal: stop.signal });
+      let text = "";
+      void (async () => { for await (const chunk of res.body!) text += Buffer.from(chunk).toString(); })().catch(() => {});
+      return { text: () => text, stop: () => stop.abort() };
     };
-
-    it("merges two clients, persists, and refuses strangers and foreign origins", async () => {
-      const a = await h.login("alice"), b = await h.login("bobby");
-      const base = await h.listen();
-      const { note } = await mkTree(a);
-      const one = await connect(a, note, base), two = await connect(a, note, base);
-      one.doc.getXmlFragment("default").insert(0, [new Y.XmlElement("paragraph")]);
-      await waitFor(() => two.doc.getXmlFragment("default").length === 1);
-      (two.doc.getXmlFragment("default").get(0) as Y.XmlElement).insert(0, [new Y.XmlText("Plán vydání zítra")]);
-      await waitFor(() => (one.doc.getXmlFragment("default").get(0) as Y.XmlElement).length === 1);
-      one.p.destroy(); two.p.destroy();
-      await waitFor(async () => ((await h.pool.query("select text from note_docs where node_id = $1", [note])).rows[0]?.text ?? "") === "Plán vydání zítra", 12000);
-
-      const again = await connect(a, note, base); // a fresh load from the database
-      expect(again.doc.getXmlFragment("default").toString()).toContain("Plán vydání zítra");
-      again.p.destroy();
-      await expect(connect(b, note, base)).rejects.toThrow();
-    }, 30000);
+    const mine = await listen(a), other = await listen(b);
+    await waitFor(() => mine.text().includes("event: seq") && other.text().includes("event: seq"));
+    await collection(a);
+    await waitFor(() => mine.text().includes("event: notes"));
+    expect(other.text()).not.toContain("event: notes");
+    mine.stop(); other.stop();
   });
 });

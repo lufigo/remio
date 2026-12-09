@@ -1,5 +1,5 @@
 {
-  "id": "85780fa5-72f1-4284-bdce-bec02c90ee5c",
+  "id": "2cb27b78-b17e-4356-9b6a-03cdcdcc8c32",
   "prevId": "29f3097d-9780-4c22-8639-bf17431cc597",
   "version": "7",
   "dialect": "postgresql",
@@ -842,22 +842,19 @@
           "name": "color",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "default": "'#0071e3'"
+          "notNull": false
         },
         "icon": {
           "name": "icon",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "default": "'file'"
+          "notNull": false
         },
         "position": {
           "name": "position",
-          "type": "double precision",
+          "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "default": 0
+          "notNull": true
         },
         "deleted_at": {
           "name": "deleted_at",
@@ -888,59 +885,6 @@
           "tableTo": "users",
           "columnsFrom": [
             "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.note_docs": {
-      "name": "note_docs",
-      "schema": "",
-      "columns": {
-        "node_id": {
-          "name": "node_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "text": {
-          "name": "text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "note_docs_node_id_note_nodes_id_fk": {
-          "name": "note_docs_node_id_note_nodes_id_fk",
-          "tableFrom": "note_docs",
-          "tableTo": "note_nodes",
-          "columnsFrom": [
-            "node_id"
           ],
           "columnsTo": [
             "id"
@@ -1006,7 +950,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         },
         "note_members_user_id_users_id_fk": {
@@ -1065,8 +1009,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "name": {
-          "name": "name",
+        "title": {
+          "name": "title",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -1079,10 +1023,15 @@
         },
         "position": {
           "name": "position",
-          "type": "double precision",
+          "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "default": 0
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
         },
         "deleted_at": {
           "name": "deleted_at",
@@ -1106,8 +1055,8 @@
         }
       },
       "indexes": {
-        "note_nodes_coll_idx": {
-          "name": "note_nodes_coll_idx",
+        "note_nodes_collection_idx": {
+          "name": "note_nodes_collection_idx",
           "columns": [
             {
               "expression": "collection_id",
@@ -1144,6 +1093,32 @@
           "tableTo": "note_collections",
           "columnsFrom": [
             "collection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "note_nodes_parent_id_note_nodes_id_fk": {
+          "name": "note_nodes_parent_id_note_nodes_id_fk",
+          "tableFrom": "note_nodes",
+          "tableTo": "note_nodes",
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "note_nodes_created_by_users_id_fk": {
+          "name": "note_nodes_created_by_users_id_fk",
+          "tableFrom": "note_nodes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
           ],
           "columnsTo": [
             "id"
