@@ -220,7 +220,7 @@ private fun TreePage(
                     val c = row.c
                     Fr(
                         title = c.name, sub = if (c.canEdit) null else stringResource(R.string.notes_read_only), subColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        leading = { Ic(ic.folder, tint = c.color?.let(::hex) ?: MaterialTheme.colorScheme.primary) }, onClick = { toggle(c.id) },
+                        leading = { Ic(ic.folder, tint = parseColor(c.color, MaterialTheme.colorScheme.primary)) }, onClick = { toggle(c.id) },
                         trailing = {
                             Menu {
                                 if (c.canEdit) {
