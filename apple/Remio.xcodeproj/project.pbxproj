@@ -199,6 +199,8 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Remio-Info.plist";
+				CODE_SIGN_ENTITLEMENTS = Config/Remio.entitlements;
 				INFOPLIST_KEY_CFBundleDisplayName = remio;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
@@ -234,6 +236,8 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Remio-Info.plist";
+				CODE_SIGN_ENTITLEMENTS = Config/Remio.entitlements;
 				INFOPLIST_KEY_CFBundleDisplayName = remio;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";

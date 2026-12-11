@@ -55,7 +55,17 @@ final class AppModel {
         serverURL = defaults.url(forKey: Keys.server)
     }
 
+    /// Runs once; the scene and a notification answered from the background (the app launched without a window) both wait for it.
     func start() async {
+        if let starting { return await starting.value }
+        let t = Task { await load() }
+        starting = t
+        await t.value
+    }
+
+    private var starting: Task<Void, Never>?
+
+    private func load() async {
         database = try? AppDatabase.onDisk(at: URL.applicationSupportDirectory.appending(path: "remio/remio.sqlite"))
         guard let url = serverURL, tokens.load() != nil else {
             phase = .signedOut
@@ -122,6 +132,8 @@ final class AppModel {
     /// Signs this device out and forgets the account's local data, unsent changes too.
     func signOut() async {
         await stopSync()
+        replanTask?.cancel()
+        await reminders.clear()
         await api?.logout()
         tokens.save(nil)
         try? database?.eraseAll()
@@ -178,6 +190,7 @@ final class AppModel {
         }
         syncNow()
         if active { startLive() }
+        Task { await registerPush() }
     }
 
     private func startLive() {
@@ -209,6 +222,68 @@ final class AppModel {
     private func rebuild() {
         let next = Library(records: lastRecords, today: Day.today().description)
         if next != library { library = next }
+        scheduleReplan()
+    }
+
+    // MARK: reminders (D-006, D-070)
+
+    let reminders = ReminderScheduler()
+    private var replanTask: Task<Void, Never>?
+    private var pushToken: String?
+
+    /// Re-plans a moment after the last change, so a sync page or typing does not re-plan for every record.
+    func scheduleReplan() {
+        replanTask?.cancel()
+        replanTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(800))
+            guard !Task.isCancelled else { return }
+            await self?.replanNow()
+        }
+    }
+
+    func replanNow() async {
+        guard let userId, engine != nil else { return } // an expired session keeps what was planned
+        await reminders.apply(Reminders.plan(library.allTasks, userId: userId, now: Date()))
+    }
+
+    /// Complete or Snooze on a notification, or the notification opened. Waits until the change is stored and sent,
+    /// because an action answered from the lock screen may run with the app in the background.
+    func answerReminder(taskId: String, key: String, kind: ReminderKind, at: Int, action: String) async {
+        reminders.acknowledge(key: key, at: at)
+        await start()
+        guard let userId, let engine else { return }
+        if lastRecords.isEmpty, let recs = try? await database?.allRecords() { lastRecords = recs; rebuild() }
+        guard let task = library.task(taskId) else { return }
+        var edits: [Edit] = []
+        switch action {
+        case ReminderScheduler.completeAction:
+            if !task.isDone { edits = Edits.toggleDone(task, userId: userId, today: Day.today().description) } // a stale one must not reopen it
+        case ReminderScheduler.snoozeAction:
+            if kind == .due && !task.isDone { edits = [Edits.snooze(task)] } // snoozing the early reminder only dismisses it
+        default:
+            break
+        }
+        if !edits.isEmpty { try? await engine.commit(edits) }
+        await engine.sync()
+    }
+
+    /// A silent push or a background refresh: pull, then re-plan with what came.
+    func backgroundSync() async {
+        await start()
+        guard let engine else { return }
+        await engine.sync()
+        if let recs = try? await database?.allRecords() { lastRecords = recs; rebuild() }
+        await replanNow()
+    }
+
+    func setPushToken(_ token: String) {
+        pushToken = token
+        Task { await registerPush() }
+    }
+
+    private func registerPush() async {
+        guard let pushToken, let api, case .signedIn(let me) = phase, let deviceId = tokens.load()?.deviceId ?? me.deviceId else { return }
+        try? await api.registerPush(deviceId: deviceId, token: pushToken)
     }
 
     /// Stores the edits locally (visible at once through the records stream) and syncs.

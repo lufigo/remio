@@ -261,6 +261,16 @@
         }
       }
     },
+    "Complete": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hotovo"
+          }
+        }
+      }
+    },
     "Completed": {
       "localizations": {
         "cs": {
@@ -397,6 +407,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hotovo"
+          }
+        }
+      }
+    },
+    "Early reminder": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Předběžná připomínka"
           }
         }
       }
@@ -1191,6 +1211,16 @@
         }
       }
     },
+    "Reminder": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Připomínka"
+          }
+        }
+      }
+    },
     "Repeat": {
       "localizations": {
         "cs": {
@@ -1387,6 +1417,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Přihlášení e-mailem a heslem je na tomto serveru vypnuté."
+          }
+        }
+      }
+    },
+    "Snooze 10 min": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odložit o 10 min"
           }
         }
       }
@@ -1657,6 +1697,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Naléhavé"
+          }
+        }
+      }
+    },
+    "Urgent reminder": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Naléhavá připomínka"
           }
         }
       }

@@ -26,6 +26,8 @@ public struct TaskItem: Identifiable, Hashable, Sendable {
     public var recurring: Bool
     public var rule: RepeatRule?
     public var assigneeId: String?
+    public var createdBy: String?
+    public var earlyOffsetMin: Int?
 
     public var isDone: Bool { completedAt != nil }
 }
@@ -57,7 +59,8 @@ extension Rec {
                  priority: value("priority")?.int ?? 0, completedAt: value("completed_at")?.string,
                  position: value("position")?.string ?? "", parentId: value("parent_id")?.string,
                  recurring: value("repeat_rule") != nil, rule: RepeatRule.parse(value("repeat_rule")),
-                 assigneeId: value("assignee_id")?.string)
+                 assigneeId: value("assignee_id")?.string, createdBy: value("created_by")?.string,
+                 earlyOffsetMin: value("early_offset_min")?.int)
     }
 }
 
@@ -111,6 +114,11 @@ public struct Library: Sendable, Equatable {
     }
 
     public func list(_ id: String) -> TaskList? { lists.first { $0.id == id } }
+
+    /// Every live task including subtasks, for reminders.
+    public var allTasks: [TaskItem] { tasks + subtasks.values.flatMap { $0 } }
+
+    public func task(_ id: String) -> TaskItem? { allTasks.first { $0.id == id } }
 
     /// Tasks of a smart list, in the order the web shows them: by date and time, done ones newest first.
     public func tasks(in smart: Smart) -> [TaskItem] {

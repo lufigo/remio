@@ -94,6 +94,12 @@ public actor APIClient {
         let _: Empty = try await send("POST", "me/password", body: Body(current: current, new: new))
     }
 
+    /// Tells the server where to send silent pushes for this device (APNs device token in hex).
+    public func registerPush(deviceId: String, token: String) async throws(APIError) {
+        guard UUID(uuidString: deviceId) != nil else { throw .server(status: 400, code: "bad_id") } // never put an unchecked id in a path
+        let _: Empty = try await send("PUT", "me/devices/\(deviceId)/push-token", body: ["provider": "apns", "token": token])
+    }
+
     /// Signs this device out on the server (best effort) and forgets the tokens.
     public func logout() async {
         do { let _: Empty = try await send("POST", "auth/logout") } catch {}

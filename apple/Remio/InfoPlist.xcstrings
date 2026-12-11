@@ -1,0 +1,13 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSAlarmKitUsageDescription" : {
+      "comment" : "Why remio asks to schedule alarms.",
+      "localizations" : {
+        "cs" : { "stringUnit" : { "state" : "translated", "value" : "Naléhavé úkoly zvoní jako budík, dokud ho nevypneš, i v tichém režimu." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Urgent tasks ring as an alarm until you stop it, even in silent mode." } }
+      }
+    }
+  },
+  "version" : "1.0"
+}

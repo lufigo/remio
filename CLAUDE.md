@@ -11,7 +11,7 @@
 **Cíl fáze:** Místní účty v remiu, pak Apple klient pro iPad a iPhone (D-066 až D-075, plán v `docs/APPLE.md`), souběžně ověřit Android a poznámky na zařízeních.
 
 ### Rozpracováno
-- [ ] Apple klient (D-066 až D-075): v `apple/` kostra, přihlášení heslem, sync (pull/push, SSE) a UI kroku 4 (panel, chytré seznamy, seznamy, úkoly, detail) ověřené na iPhonu v simulátoru proti serveru v dockeru. Další: připomínky (krok 5); neověřeno OIDC, registrace v aplikaci a rozložení na iPadu (stav v `docs/APPLE.md`).
+- [ ] Apple klient (D-066 až D-075): v `apple/` kostra, přihlášení heslem, sync (pull/push, SSE) UI kroku 4 a připomínky kroku 5 ověřené na iPhonu v simulátoru proti serveru v dockeru. Další: server `DELETE /me`, pak krok 6; neověřeno OIDC, registrace v aplikaci, rozložení na iPadu, AlarmKit, tichý push a akce na oznámení (stav v `docs/APPLE.md`).
 - [ ] Místní účty (D-075): server, web a Android v `main`, nasazené na weby-de (2026-12-11, migrace 0017 a 0018 prošly, starý účet má doplněného vydavatele). Zbývá: majitel ověří přihlášení přes PocketID na webu i v Androidu, SMTP pro odkazy e-mailem. `OIDC_NAME=PocketID` je v `.env` nastavené.
 - [ ] Android poznámky (D-064): kroky 2 až 5 a bezpečnostní opravy v `main`, offline cache ve verzi 0.1.14. Offline cache hotová (strom a otevřené poznámky v Roomu, viz `docs/ANDROID.md`), ale neověřená na zařízení ani emulátoru (včetně migrace Room 1 na 2). Zbývá zapínání značek, ukotvené komentáře, vzdálené kurzory; neověřeno nahrání obrázku a souboru, import a export, tmavý režim, skládací rozložení, Backspace na softwarové klávesnici.
 - [ ] Poznámky na webu a serveru (etapy 1 až 3) jsou v `main`: zbývá `security-audit` nových ploch etapy 3 a zkouška ve dvou prohlížečích (stav v `docs/NOTES.md`).
@@ -28,6 +28,7 @@
 5. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-12-11 – Apple: připomínky (lokální notifikace v okně 64, naléhavé přes AlarmKit nebo 5 opakování, akce Hotovo a Odložit, tichý push a sync na pozadí)
 - 2026-12-11 – Apple: UI kroku 4 (panel s chytrými seznamy, seznamy, úkoly, detail, Vrátit po smazání), model a opakování v `RemioCore` s testy
 - 2026-12-11 – Apple: sync (`SyncEngine`, pull/push, SSE), testy převzaté z Androidu, živá aktualizace ověřená v simulátoru
 - 2026-12-11 – Apple: projekt v `apple/` (iOS 18, `RemioCore`, GRDB), přihlášení e-mailem a heslem ověřené v simulátoru; v artefaktu dokreslené chybějící obrazovky iPadu a iPhonu
@@ -50,7 +51,7 @@
 - `google-services.json` a podpisový keystore nikdy v repu ani v chatu.
 - Ikony jen z Tabler Icons (D-046), žádné emoji. Smazání úkolu a seznamu jde do koše s hláškou Vrátit, bez potvrzení.
 - Rizika: spolehlivost připomínek (iOS 64 slotů, tichý push, Android baterie), sync ve třech jazycích (sdílené testovací vektory), auto-založení účtů z PocketID a první přihlášený jako admin.
-- iOS má limit 64 lokálních notifikací, klient plánuje jen okno nejbližších.
+- iOS má limit 64 lokálních notifikací, klient plánuje jen okno nejbližších. Apple build pro zařízení potřebuje tým s capability Push Notifications a Time Sensitive Notifications (`apple/Config/Remio.entitlements`).
 - Apple v App Store: smazání účtu v aplikaci je podmínka review, server `DELETE /me` zatím nemá (D-069). App Review se přihlašuje demo účtem na ostré instanci (D-068). Apple buildy jdou ručně z Xcode, `release.yml` je nevydává.
 - Import z Apple Reminders zatím mimo plán. Ruční vysypání koše před 30 dny záměrně chybí (D-015).
 - Design: artefakt [remio – návrh](https://claude.ai/artifact/G7u6CY93djfNkSDHm5bFKc) (Android, Web, iPad, iPhone), není v repu; export v `design/artifact/` je starý. Chování pro nativní klienty je v `docs/DESIGN.md`.

@@ -151,3 +151,74 @@ struct EditsTests {
         #expect(Edits.setDate(t, nil).fields == ["remind_date": .null, "remind_time": .null])
     }
 }
+
+struct ReminderTests {
+    let prague: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "Europe/Prague")!
+        return c
+    }()
+
+    func at(_ s: String, _ cal: Calendar) -> Date {
+        let p = s.split(whereSeparator: { "- :".contains($0) }).map { Int($0)! }
+        return cal.date(from: DateComponents(year: p[0], month: p[1], day: p[2], hour: p[3], minute: p[4]))!
+    }
+
+    func t(_ id: String, _ f: [String: JSONValue]) -> TaskItem { task(id, f).asTask }
+
+    @Test func plansFloatingTimesAndSkipsWhatIsNotOurs() {
+        let now = at("2026-12-11 10:00", prague)
+        let r = Reminders.plan([
+            t("a", ["remind_date": .string("2026-12-11"), "remind_time": .string("12:00"), "urgent": .bool(true)]),
+            t("b", ["remind_date": .string("2026-12-12")]), // all-day: 09:00
+            t("past", ["remind_date": .string("2026-12-11"), "remind_time": .string("08:00")]),
+            t("done", ["remind_date": .string("2026-12-12"), "completed_at": .string("x")]),
+            t("theirs", ["remind_date": .string("2026-12-12"), "assignee_id": .string("u2")]),
+            t("byOther", ["remind_date": .string("2026-12-12"), "created_by": .string("u2")]),
+            t("assignedToMe", ["remind_date": .string("2026-12-12"), "created_by": .string("u2"), "assignee_id": .string("u1")]),
+            t("far", ["remind_date": .string("2027-01-30")]),
+        ], userId: "u1", now: now, calendar: prague)
+        #expect(r.map(\.key) == ["a:due", "assignedToMe:due", "b:due"])
+        #expect(r[0].at == at("2026-12-11 12:00", prague) && r[0].urgent)
+        #expect(r[2].at == at("2026-12-12 09:00", prague))
+    }
+
+    @Test func theSameStoredTimeRingsAtLocalTimeInAnotherZone() {
+        var ny = Calendar(identifier: .gregorian)
+        ny.timeZone = TimeZone(identifier: "America/New_York")!
+        let task = t("a", ["remind_date": .string("2026-12-12"), "remind_time": .string("12:00")])
+        let r = Reminders.plan([task], userId: "u1", now: at("2026-12-11 10:00", ny), calendar: ny)
+        #expect(r.first?.at == at("2026-12-12 12:00", ny))
+    }
+
+    @Test func aRingingUrgentReminderStaysPlannedUntilItIsDone() {
+        let now = at("2026-12-11 12:05", prague)
+        let f: [String: JSONValue] = ["remind_date": .string("2026-12-11"), "remind_time": .string("12:00"), "urgent": .bool(true)]
+        #expect(Reminders.plan([t("a", f)], userId: "u1", now: now, calendar: prague).map(\.key) == ["a:due"])
+        var done = f
+        done["completed_at"] = .string("x")
+        #expect(Reminders.plan([t("a", done)], userId: "u1", now: now, calendar: prague).isEmpty)
+        #expect(Reminders.plan([t("a", f)], userId: "u1", now: at("2026-12-11 12:30", prague), calendar: prague).isEmpty)
+    }
+
+    @Test func earlyReminderComesBeforeAndIsNeverUrgent() {
+        let now = at("2026-12-11 10:00", prague)
+        let r = Reminders.plan([t("a", ["remind_date": .string("2026-12-11"), "remind_time": .string("12:00"), "urgent": .bool(true), "early_offset_min": .number(30)])],
+                               userId: "u1", now: now, calendar: prague)
+        #expect(r.map(\.key) == ["a:early", "a:due"])
+        #expect(r[0].at == at("2026-12-11 11:30", prague) && !r[0].urgent)
+    }
+
+    @Test func fitStopsAtTheFirstReminderThatDoesNotFit() {
+        let base = Date(timeIntervalSince1970: 0)
+        let rs = (0..<5).map { Reminder(key: "\($0)", taskId: "\($0)", kind: .due, at: base.addingTimeInterval(Double($0)), urgent: $0 == 2, title: "") }
+        let kept = Reminders.fit(rs, slots: 7) { $0.urgent ? 6 : 1 }
+        #expect(kept.map(\.key) == ["0", "1"])
+        #expect(Reminders.fit(rs, slots: 64) { $0.urgent ? 6 : 1 }.count == 5)
+    }
+
+    @Test func snoozeWritesALocalDateAndTime() {
+        let e = Edits.snooze(t("a", [:]), minutes: 10, now: at("2026-12-31 23:55", prague), calendar: prague)
+        #expect(e.fields == ["remind_date": .string("2027-01-01"), "remind_time": .string("00:05")])
+    }
+}

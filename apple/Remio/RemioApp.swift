@@ -2,8 +2,9 @@ import SwiftUI
 
 @main
 struct RemioApp: App {
-    @State private var model = AppModel()
+    @UIApplicationDelegateAdaptor private var delegate: AppDelegate
     @Environment(\.scenePhase) private var scenePhase
+    private var model: AppModel { delegate.model }
 
     var body: some Scene {
         WindowGroup {
@@ -11,7 +12,10 @@ struct RemioApp: App {
                 .environment(model)
                 .task { await model.start() }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { model.setActive(true) } else if phase == .background { model.setActive(false) }
+                    if phase == .active { model.setActive(true) } else if phase == .background {
+                        model.setActive(false)
+                        delegate.scheduleRefresh()
+                    }
                 }
         }
     }

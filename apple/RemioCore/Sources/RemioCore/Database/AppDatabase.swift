@@ -162,6 +162,11 @@ public final class AppDatabase: Sendable {
         }
     }
 
+    /// Every record once, for work outside the screens (a notification action, a background sync).
+    public func allRecords() async throws -> [Rec] {
+        try await writer.read { db in try Row.fetchAll(db, sql: "SELECT * FROM records").map(Self.rec) }
+    }
+
     /// Every record, again after each write: the task screens build their `Library` from it.
     public func recordChanges() -> AsyncThrowingStream<[Rec], any Error> {
         let values = ValueObservation.tracking { db in try Row.fetchAll(db, sql: "SELECT * FROM records").map(Self.rec) }.values(in: writer)
