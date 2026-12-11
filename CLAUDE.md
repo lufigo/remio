@@ -8,7 +8,7 @@
 
 **Aktualizováno:** 2026-12-11
 **Fáze:** Server a web nasazené, Android klient funguje (včetně skládacího telefonu a poznámek), vydané verze 0.1.2 a 0.1.3
-**Cíl fáze:** Apple klient pro iPad a iPhone, etapa 1 (D-066 až D-071, plán v `docs/APPLE.md`), souběžně ověřit Android a poznámky na zařízeních.
+**Cíl fáze:** Účty přes Keycloak, pak Apple klient pro iPad a iPhone (D-066 až D-073, plán v `docs/APPLE.md`), souběžně ověřit Android a poznámky na zařízeních.
 
 ### Rozpracováno
 - [ ] Android poznámky (D-064): kroky 2 až 5 a bezpečnostní opravy v `main`, offline cache ve verzi 0.1.14. Offline cache hotová (strom a otevřené poznámky v Roomu, viz `docs/ANDROID.md`), ale neověřená na zařízení ani emulátoru (včetně migrace Room 1 na 2). Zbývá zapínání značek, ukotvené komentáře, vzdálené kurzory; neověřeno nahrání obrázku a souboru, import a export, tmavý režim, skládací rozložení, Backspace na softwarové klávesnici.
@@ -19,13 +19,14 @@
 - [ ] Organizace `lufigo` (jen UI): 2FA, rozpočet 0 $ pro Actions a Packages, seznam povolených akcí (GitHub a `docker/*`).
 
 ### Další kroky
-1. Apple klient, etapa 1, krok 1 (kostra, `RemioCore`, GRDB, HLC, UUIDv7, fractional index), plán v `docs/APPLE.md`. Majitel: App ID `cz.remio.app` s pushem a App Group, demo účet pro App Review. Později Windows a Linux (D-052).
+1. Pořadí podle D-073: Keycloak, přihlášení e-mailem a registrace (server, web, Android, D-072), pak Apple klient (plán v `docs/APPLE.md`), nakonec App Store. Předtím dokreslit chybějící Apple obrazovky do artefaktu. Později Windows a Linux (D-052).
 2. Na weby-de přejít z buildu ze zdrojáků na `docker compose pull && up -d` z ghcr.io (D-044), pokud se tak ještě nestalo (?).
 3. Dependabot upozornění č. 2 (`minimatch`, nízká závažnost).
-4. Rozhodnout otevřené: politika přijímání nových uživatelů, výchozí seznam při rychlém zadání, server push pro floating time, rotace podpisového klíče tokenů.
+4. Rozhodnout otevřené: výchozí seznam při rychlém zadání, server push pro floating time, rotace podpisového klíče tokenů.
 5. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-12-11 – Rozhodnuto: registrace přes Keycloak vedle PocketID, nové pořadí (D-072, D-073)
 - 2026-12-11 – Apple klient rozhodnut: jeden projekt pro iPad, iPhone a později Mac, iOS 18, GRDB, App Store, smazání účtu, AlarmKit (D-066 až D-071)
 - 2026-12-11 – Návrh iPad a iPhone: poznámky a přepínač aplikací v artefaktu (D-065)
 - 2026-12-09 – Android: vydání 0.1.2 a 0.1.3 z `release.yml`, offline cache poznámek (0.1.14, D-064)
@@ -46,7 +47,7 @@
 - Import z Apple Reminders zatím mimo plán. Ruční vysypání koše před 30 dny záměrně chybí (D-015).
 - Design: artefakt [remio – návrh](https://claude.ai/artifact/G7u6CY93djfNkSDHm5bFKc) (Android, Web, iPad, iPhone), není v repu; export v `design/artifact/` je starý. Chování pro nativní klienty je v `docs/DESIGN.md`.
 - Nepotvrzené návrhy v SERVER.md: access token 15 min a otáčený refresh token, členové do seznamu bez potvrzení, web přes cookie.
-- Místní účty a registrace přijdou později, tlačítko v administraci je vypnuté se štítkem Brzy.
+- Místní účty: Keycloak vedle PocketID, otevřená registrace (D-072), tlačítko v administraci je zatím vypnuté se štítkem Brzy. Zjišťování poskytovatele podle e-mailu nesmí prozradit, že účet existuje.
 
 ### Klíčová platná rozhodnutí
 - D-001 – Offline-first klienty
@@ -87,6 +88,8 @@
 - D-069 – Smazání účtu v aplikaci (`DELETE /me`, sdílené přejde na člena)
 - D-070 – Naléhavé na Apple: AlarmKit na 26+, jinak 5 opakování po 2 minutách (nahrazuje D-039)
 - D-071 – Apple etapa 1: úkoly, sdílení, iPad klávesnice a drag & drop, přístupnost; poznámky v etapě 2
+- D-072 – Místní účty přes Keycloak vedle PocketID, přihlášení e-mailem, otevřená registrace
+- D-073 – Pořadí: Keycloak, Apple klient, App Store; chytré zadání a přílohy ve v1
 - D-065 – Apple: poznámky jako Apple Notes, přepínač klikem na remio, bez kreslení
 
 ## Údržba dokumentace

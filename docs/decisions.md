@@ -562,8 +562,24 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 
 ## D-071 – Apple klient: rozsah první verze
 - **Datum:** 2026-12-11
-- **Stav:** Platné
+- **Stav:** Platné, rozsah rozšířen D-073
 - **Kontext:** Android šel nejdřív úkoly, pak poznámky.
 - **Rozhodnutí:** Etapa 1 (iPad a iPhone): přihlášení, sync s SSE a tichým pushem, seznamy, úkoly se všemi poli, chytré seznamy, značky, podúkoly, připomínky a naléhavé, koš, hledání, nastavení, smazání účtu, sdílení seznamů a přiřazování, klávesové zkratky a drag & drop na iPadu, tmavý režim, Dynamic Type, VoiceOver a Reduce Motion, čeština a angličtina. Rozložení iPad-first podle artefaktu (D-040), iPhone jako kompaktní varianta. Etapa 2: poznámky (D-065). Potom Mac.
 - **Alternativy:** Úkoly i poznámky naráz, jen úkoly.
 - **Důsledky:** Chytré zadání, přílohy, widgety, App Intents, share extension (D-038) a zrcadlení do kalendáře (jako D-050) přijdou po první verzi. Testuje se v simulátoru a na iPadu a iPhonu majitele.
+
+## D-072 – Místní účty přes Keycloak vedle PocketID
+- **Datum:** 2026-12-11
+- **Stav:** Platné
+- **Kontext:** Aplikace bude veřejně v App Store s předvyplněnou instancí majitele (D-068) a mají se přihlásit i lidé bez účtu v PocketID. PocketID umí jen passkeys a účty zakládá admin. Dosud platilo „místní účty a registrace později“.
+- **Rozhodnutí:** Instance může mít víc OIDC poskytovatelů. Na instanci majitele zůstává PocketID pro majitele a nové účty se registrují v Keycloaku (e-mail a heslo s ověřením e-mailu, volitelně 2FA, bez přihlášení přes Google nebo Apple). Registrace je otevřená komukoli s ověřeným e-mailem. Přihlášení začíná e-mailem: remio podle svých uživatelů zjistí, u kterého poskytovatele účet je, a přesměruje tam; neznámý e-mail jde do registrace v Keycloaku. Uživatel se pozná podle dvojice vydavatel a `sub`, účty různých poskytovatelů se nespojují. Hesla remio nikdy nevidí. Provozovatel instance majitele je jeho organizace.
+- **Alternativy:** Keycloak místo PocketID, účty přímo v serveru remio, dvě tlačítka nebo výběr poskytovatele, spojování účtů podle e-mailu, registrace jen pozvánkou, přihlášení přes Google a Apple.
+- **Důsledky:** Změna schématu (`users` dostane vydavatele), `/auth/config` a přihlašovací obrazovky na webu, Androidu i Apple. Zjišťování poskytovatele podle e-mailu prozrazuje, zda účet existuje: odpověď musí být pro neznámý a cizí e-mail stejná a omezená rychlostí. Keycloak potřebuje paměť na serveru, SMTP pro ověřovací e-maily a vlastní vzhled v barvách remio. Otevřená registrace vyžaduje podmínky užití, zásady ochrany soukromí, ochranu proti zneužití a limity. Bez Google přihlášení se nevyžaduje Sign in with Apple (App Store 4.8). Je to první krok před Apple klientem (D-073).
+
+## D-073 – Pořadí: účty, Apple klient, App Store
+- **Datum:** 2026-12-11
+- **Stav:** Platné
+- **Kontext:** D-072 a kontrola plánu a návrhu mění rozsah první Apple verze (D-071) a pořadí práce.
+- **Rozhodnutí:** 1) Keycloak, přihlášení e-mailem a registrace (server, web, Android), 2) Apple klient, 3) App Store. První Apple verze (D-071) navíc obsahuje chytré zadání a přílohy. Chybějící Apple obrazovky (přihlášení e-mailem, registrace, oprávnění, nastavení se smazáním účtu, koš, hledání, prázdné stavy, stav synchronizace) se nejdřív dokreslí do artefaktu a majitel je schválí.
+- **Alternativy:** Apple klient hned a účty souběžně.
+- **Důsledky:** Apple klient začne později. PROJECT.md už nemá registraci cizích lidí mimo rozsah.
