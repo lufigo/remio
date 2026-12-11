@@ -100,6 +100,14 @@ final class FakeServer: URLProtocol, @unchecked Sendable {
 
 @Suite(.serialized)
 struct APIClientTests {
+    @Test func endpointsHaveOneSlashAndTheQuery() async {
+        for server in ["http://localhost:3000", "https://remio.test/sub"] {
+            let api = APIClient(server: URL(string: server)!, tokens: MemoryTokenStore())
+            let url = await api.endpoint("sync/pull", query: [URLQueryItem(name: "cursor", value: "0")])
+            #expect(url.absoluteString == server + "/api/v1/sync/pull?cursor=0")
+        }
+    }
+
     let device = DeviceInfo(name: "iPhone", platform: "ios", appVersion: "0.1.0")
 
     @Test func loginStoresTokensAndSendsThem() async throws {

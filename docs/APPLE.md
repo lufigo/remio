@@ -1,6 +1,6 @@
 # remio – Apple (iPad, iPhone, později Mac)
 
-Klient v `apple/` (D-066 až D-071). Obrazovky jsou v designovém artefaktu (iPad a iPhone, D-040, D-065), chování sjednocené s webem v [DESIGN.md](DESIGN.md). Stav: 2026-12-11 hotová kostra a přihlášení (krok 1 a přihlášení z kroku 3), sync zatím ne.
+Klient v `apple/` (D-066 až D-071). Obrazovky jsou v designovém artefaktu (iPad a iPhone, D-040, D-065), chování sjednocené s webem v [DESIGN.md](DESIGN.md). Stav: 2026-12-11 hotová kostra, přihlášení a sync (krok 1 a 3), další je UI kroku 4.
 
 ## Stack (D-066)
 - Jeden `.xcodeproj` se synchronizovanými složkami, jeden multiplatformní SwiftUI target. Minimum iOS a iPadOS 18, Mac (macOS 15, nativně) se později zapne jako další destinace.
@@ -17,7 +17,8 @@ Klient v `apple/` (D-066 až D-071). Obrazovky jsou v designovém artefaktu (iPa
 ## Stav a postup
 - Pořadí dohodnuté 2026-12-11: krok 1 a k němu hned přihlášení z kroku 3, pak sync (pull/push, SSE), pak UI kroku 4. Server `DELETE /me` (krok 2) nejpozději před krokem 6.
 - Hotovo: `RemioCore` (HLC, UUIDv7, fractional index, `Rec` s HLC po polích, schéma GRDB `records`, `outbox`, `meta`, API klient se single-flight refresh, tokeny v Keychainu, PKCE), aplikace se zadáním serveru, přihlášením heslem, registrací, zapomenutým heslem, opětovným odesláním potvrzení, tlačítkem OIDC a zatím jednoduchou obrazovkou účtu s odhlášením. Čeština a angličtina v `Localizable.xcstrings`, `PrivacyInfo.xcprivacy`.
-- Ověřeno v simulátoru (iPhone) proti serveru v dockeru: nalezení serveru, chybné heslo, přihlášení, relace přežije restart. Neověřeno: tlačítko OIDC (redirect `cz.remio.app:/oauth`), registrace v aplikaci, rozložení na iPadu.
+- Sync (krok 3): `SyncEngine` v `RemioCore` je převod `SyncRepo` z Androidu se stejnými testy (merge po polích, koš, `list_removed` podle `seq`, `410 cursor_expired` s plným resyncem, zamítnutá změna vrátí lokální úpravu resynchronizací, duplicitní `completion` se zahodí, hodiny HLC se ukládají a po restartu nejdou zpět). Stránka pullu i lokální úprava se zapisují v jedné transakci GRDB. SSE (`GET /sync/events`) běží jen s aplikací v popředí, na pozadí přijde tichý push v kroku 5. Obrazovka účtu zatím ukazuje stav syncu, počty seznamů a úkolů a tlačítko Synchronizovat.
+- Ověřeno v simulátoru (iPhone) proti serveru v dockeru: nalezení serveru, chybné heslo, přihlášení, relace přežije restart, pull a živá aktualizace přes SSE po změně z jiného zařízení (nový úkol i smazání do koše). Push z aplikace ověřují jen testy, UI pro úpravy přijde v kroku 4. Neověřeno: tlačítko OIDC (redirect `cz.remio.app:/oauth`), registrace v aplikaci, rozložení na iPadu.
 - HTTP jen na `localhost`, `127.0.0.1` a `::1` a jen v Debug buildu (kvůli lokálnímu serveru), jinak jen HTTPS (D-022).
 - Příkazy: testy `cd apple/RemioCore && swift test`, build `xcodebuild -project apple/Remio.xcodeproj -scheme Remio -destination 'generic/platform=iOS Simulator' build`.
 - Simulátor: psaní textu nástrojem může narazit na dotaz „Allow Paste“, obchází se `xcrun simctl pbcopy <udid>` a vložením přes dlouhý stisk pole.

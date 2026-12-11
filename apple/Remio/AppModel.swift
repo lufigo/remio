@@ -23,10 +23,17 @@ final class AppModel {
     private(set) var expired = false
     private(set) var serverURL: URL?
     private(set) var api: APIClient?
+    /// Sync (SYNC.md): state of the last round and live counts of the local database.
+    private(set) var syncState: SyncState = .idle
+    private(set) var summary = SyncSummary()
 
     private let tokens: TokenStore = KeychainTokenStore()
     private let defaults = UserDefaults.standard
     private var database: AppDatabase?
+    private var engine: SyncEngine?
+    private var liveTask: Task<Void, Never>?
+    private var summaryTask: Task<Void, Never>?
+    private var active = true
 
     /// Plain HTTP only to this machine and only in Debug builds, to test against `docker compose` (D-022).
     static var allowLocalHTTP: Bool {
@@ -49,11 +56,15 @@ final class AppModel {
         }
         let api = client(for: url)
         self.api = api
-        if let cached = cachedMe { phase = .signedIn(cached) } // offline-first: the last known account
+        if let cached = cachedMe { // offline-first: the last known account, local data at once
+            phase = .signedIn(cached)
+            startSync(api, me: cached)
+        }
         do {
             let me = try await api.me()
             remember(me)
             phase = .signedIn(me)
+            if engine == nil { startSync(api, me: me) }
         } catch .signedOut {
             sessionEnded()
         } catch {
@@ -103,6 +114,7 @@ final class AppModel {
 
     /// Signs this device out and forgets the account's local data, unsent changes too.
     func signOut() async {
+        await stopSync()
         await api?.logout()
         tokens.save(nil)
         try? database?.eraseAll()
@@ -110,6 +122,63 @@ final class AppModel {
         api = nil
         expired = false
         phase = .signedOut
+    }
+
+    // MARK: sync
+
+    /// Sync now: the Sync button, pull to refresh, the app coming to the foreground.
+    func syncNow() {
+        guard let engine else { return }
+        Task { await engine.sync() }
+    }
+
+    /// The app is in front: sync and keep the SSE connection. In the background it closes (silent push comes later, step 5).
+    func setActive(_ isActive: Bool) {
+        active = isActive
+        guard engine != nil else { return }
+        if isActive {
+            syncNow()
+            startLive()
+        } else {
+            liveTask?.cancel()
+            liveTask = nil
+        }
+    }
+
+    private func startSync(_ api: APIClient, me: Me) {
+        guard engine == nil, let database, let deviceId = tokens.load()?.deviceId ?? me.deviceId else { return }
+        do {
+            engine = try SyncEngine.open(db: database, api: api, deviceId: deviceId, onState: { [weak self] s in
+                Task { @MainActor in self?.syncState = s }
+            })
+        } catch {
+            syncState = .failed("storage")
+            return
+        }
+        summaryTask = Task { [weak self] in
+            do {
+                for try await s in database.summaries() { self?.summary = s }
+            } catch {}
+        }
+        syncNow()
+        if active { startLive() }
+    }
+
+    private func startLive() {
+        guard liveTask == nil, let engine else { return }
+        liveTask = Task { await engine.runLive() }
+    }
+
+    private func stopSync() async {
+        liveTask?.cancel()
+        summaryTask?.cancel()
+        liveTask = nil
+        summaryTask = nil
+        let engine = self.engine
+        self.engine = nil
+        await engine?.finish()
+        syncState = .idle
+        summary = SyncSummary()
     }
 
     // MARK: private
@@ -134,10 +203,13 @@ final class AppModel {
         self.api = api
         expired = false
         phase = .signedIn(me)
+        await stopSync()
+        startSync(api, me: me)
     }
 
     private func sessionEnded() {
         guard phase != .signedOut else { return }
+        Task { await stopSync() } // unsent changes stay queued for the next sign-in to the same server
         expired = true
         api = nil
         phase = .signedOut

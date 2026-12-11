@@ -11,7 +11,7 @@
 **Cíl fáze:** Místní účty v remiu, pak Apple klient pro iPad a iPhone (D-066 až D-075, plán v `docs/APPLE.md`), souběžně ověřit Android a poznámky na zařízeních.
 
 ### Rozpracováno
-- [ ] Apple klient (D-066 až D-075): v `apple/` kostra, `RemioCore` s testy a přihlášení heslem ověřené v simulátoru proti serveru v dockeru. Další: sync (pull/push, SSE), pak UI kroku 4; neověřeno OIDC, registrace v aplikaci a iPad (stav v `docs/APPLE.md`).
+- [ ] Apple klient (D-066 až D-075): v `apple/` kostra, přihlášení heslem a sync (pull/push, SSE) ověřené v simulátoru proti serveru v dockeru. Další: UI kroku 4; neověřeno OIDC, registrace v aplikaci, push z aplikace a iPad (stav v `docs/APPLE.md`).
 - [ ] Místní účty (D-075): server, web a Android v `main`, nasazené na weby-de (2026-12-11, migrace 0017 a 0018 prošly, starý účet má doplněného vydavatele). Zbývá: majitel ověří přihlášení přes PocketID na webu i v Androidu, SMTP pro odkazy e-mailem. `OIDC_NAME=PocketID` je v `.env` nastavené.
 - [ ] Android poznámky (D-064): kroky 2 až 5 a bezpečnostní opravy v `main`, offline cache ve verzi 0.1.14. Offline cache hotová (strom a otevřené poznámky v Roomu, viz `docs/ANDROID.md`), ale neověřená na zařízení ani emulátoru (včetně migrace Room 1 na 2). Zbývá zapínání značek, ukotvené komentáře, vzdálené kurzory; neověřeno nahrání obrázku a souboru, import a export, tmavý režim, skládací rozložení, Backspace na softwarové klávesnici.
 - [ ] Poznámky na webu a serveru (etapy 1 až 3) jsou v `main`: zbývá `security-audit` nových ploch etapy 3 a zkouška ve dvou prohlížečích (stav v `docs/NOTES.md`).
@@ -28,6 +28,7 @@
 5. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-12-11 – Apple: sync (`SyncEngine`, pull/push, SSE), testy převzaté z Androidu, živá aktualizace ověřená v simulátoru
 - 2026-12-11 – Apple: projekt v `apple/` (iOS 18, `RemioCore`, GRDB), přihlášení e-mailem a heslem ověřené v simulátoru; v artefaktu dokreslené chybějící obrazovky iPadu a iPhonu
 - 2026-12-11 – Místní účty nasazené na weby-de (image postavený přímo na serveru z `main` 5ab77c2)
 - 2026-12-11 – Android: místní účty (přihlášení heslem, registrace, zapomenuté heslo, účet a změna hesla), ověřeno na emulátoru proti serveru v dockeru (D-075)

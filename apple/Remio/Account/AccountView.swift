@@ -27,6 +27,13 @@ struct AccountView: View {
                     if let url = model.serverURL { LabeledContent("Server") { Text(verbatim: ServerAddress.display(url)) } }
                     if me.role == "admin" { LabeledContent("Role", value: String(localized: "Administrator")) }
                 }
+                Section("Sync") {
+                    LabeledContent("Status") { SyncStatusLabel(state: model.syncState, pending: model.summary.pending) }
+                    LabeledContent("Lists") { Text(model.summary.lists, format: .number) }
+                    LabeledContent("Tasks") { Text(model.summary.tasks, format: .number) }
+                    Button("Sync now") { model.syncNow() }
+                        .disabled(model.syncState == .syncing)
+                }
                 Section {
                     Button("Sign out") {
                         signingOut = true
@@ -34,10 +41,48 @@ struct AccountView: View {
                     }
                     .disabled(signingOut)
                 } footer: {
-                    Text("Lists and tasks arrive in the next step of stage 1.")
+                    Text("Task screens arrive in the next step of stage 1.")
                 }
             }
             .navigationTitle("Account")
+            .refreshable { model.syncNow() }
+        }
+    }
+}
+
+/// The sync dot (SYNC.md): synced, syncing, N changes waiting, offline or an error.
+struct SyncStatusLabel: View {
+    let state: SyncState
+    let pending: Int
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if state == .syncing {
+                ProgressView().controlSize(.mini)
+            } else {
+                Circle().fill(color).frame(width: 8, height: 8).accessibilityHidden(true)
+            }
+            Text(text)
+        }
+        .foregroundStyle(.secondary)
+    }
+
+    private var text: LocalizedStringResource {
+        switch state {
+        case .syncing: "Syncing…"
+        case .offline: pending > 0 ? "Offline, \(pending) changes waiting" : "Offline"
+        case .authRequired: "Sign in again"
+        case .failed(let code): "Sync failed (\(code))"
+        case .idle: pending > 0 ? "\(pending) changes waiting" : "Synced"
+        }
+    }
+
+    private var color: Color {
+        switch state {
+        case .idle: pending > 0 ? .orange : .green
+        case .offline: .gray
+        case .syncing: .accentColor
+        case .authRequired, .failed: .red
         }
     }
 }

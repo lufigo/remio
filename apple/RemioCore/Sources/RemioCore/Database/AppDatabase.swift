@@ -66,29 +66,145 @@ public final class AppDatabase: Sendable {
     // MARK: records
 
     public func put(_ recs: [Rec]) throws {
-        let enc = JSONEncoder()
-        enc.outputFormatting = .sortedKeys
-        try writer.write { db in
-            for r in recs {
-                let fields = String(decoding: try enc.encode(r.fields), as: UTF8.self)
-                try db.execute(
-                    sql: "INSERT OR REPLACE INTO records (entity, id, list_id, seq, fields, deleted, restored) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    arguments: [r.entity, r.id, r.listId, r.seq, fields, r.deleted, r.restored])
-            }
-        }
+        try writer.write { db in for r in recs { try Self.put(r, db) } }
     }
 
     public func records(entity: String? = nil) throws -> [Rec] {
-        let dec = JSONDecoder()
-        return try writer.read { db in
+        try writer.read { db in
             let rows = try entity.map { try Row.fetchAll(db, sql: "SELECT * FROM records WHERE entity = ?", arguments: [$0]) }
                 ?? Row.fetchAll(db, sql: "SELECT * FROM records")
-            return try rows.map { row in
-                let fields: String = row["fields"]
-                return Rec(entity: row["entity"], id: row["id"], listId: row["list_id"], seq: row["seq"],
-                           fields: try dec.decode([String: Field].self, from: Data(fields.utf8)), deleted: row["deleted"], restored: row["restored"])
-            }
+            return try rows.map(Self.rec)
         }
+    }
+
+    public func record(_ entity: String, _ id: String) throws -> Rec? {
+        try writer.read { db in try Self.record(entity, id, db) }
+    }
+
+    // MARK: sync
+
+    /// Stores local edits: queued first, then merged into the records, and the clock, in one transaction.
+    public func commit(_ changes: [Change], clock: String) throws {
+        try writer.write { db in
+            for c in changes {
+                try db.execute(sql: "INSERT INTO outbox (change_id, json) VALUES (?, ?)", arguments: [c.changeId, try Self.json(c)])
+                try Self.put(mergeRec(try Self.record(c.entity, c.id, db), c.asRec), db)
+            }
+            try Self.setMeta(MetaKey.hlc, clock, db)
+        }
+    }
+
+    public func outbox(limit: Int) throws -> [Change] {
+        try writer.read { db in
+            try String.fetchAll(db, sql: "SELECT json FROM outbox ORDER BY n LIMIT ?", arguments: [limit])
+                .map { try JSONDecoder().decode(Change.self, from: Data($0.utf8)) }
+        }
+    }
+
+    public func outboxCount() throws -> Int {
+        try writer.read { db in try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM outbox") ?? 0 }
+    }
+
+    /// After a push: drops the sent changes, and records the server already has from another device (a duplicate completion).
+    public func finishPush(sent: [String], drop: [(entity: String, id: String)]) throws {
+        try writer.write { db in
+            for id in sent { try db.execute(sql: "DELETE FROM outbox WHERE change_id = ?", arguments: [id]) }
+            for r in drop { try db.execute(sql: "DELETE FROM records WHERE entity = ? AND id = ?", arguments: [r.entity, r.id]) }
+        }
+    }
+
+    /// One pull page in one transaction, with its cursor. Records and list removals interleave by `seq`,
+    /// so a re-added list is not wiped by an older removal.
+    public func apply(_ page: PullResponse, clock: String) throws {
+        try writer.write { db in
+            enum Item { case rec(Rec), removed(String) }
+            let items = (page.records.map { ($0.seq, Item.rec($0)) } + page.listRemoved.map { ($0.seq, Item.removed($0.listId)) })
+                .enumerated().sorted { ($0.element.0, $0.offset) < ($1.element.0, $1.offset) }.map(\.element.1)
+            for item in items {
+                switch item {
+                case .rec(let r): try Self.put(mergeRec(try Self.record(r.entity, r.id, db), r), db)
+                case .removed(let listId): try db.execute(sql: "DELETE FROM records WHERE list_id = ?", arguments: [listId])
+                }
+            }
+            try Self.setMeta(MetaKey.cursor, String(page.nextCursor), db)
+            try Self.setMeta(MetaKey.hlc, clock, db)
+        }
+    }
+
+    /// Forgets the records and the cursor, then lays still-queued edits back on top of what the server will send (D-037).
+    public func resetForResync() throws {
+        try writer.write { db in
+            try db.execute(sql: "DELETE FROM records")
+            try Self.setMeta(MetaKey.cursor, "0", db)
+            var queued: [String: Rec] = [:]
+            for json in try String.fetchAll(db, sql: "SELECT json FROM outbox ORDER BY n") {
+                let c = try JSONDecoder().decode(Change.self, from: Data(json.utf8))
+                let key = c.entity + "/" + c.id
+                queued[key] = mergeRec(queued[key], c.asRec)
+            }
+            for r in queued.values { try Self.put(r, db) }
+        }
+    }
+
+    /// Live counts for the sync status: changes it re-reads after every write (GRDB ValueObservation).
+    public func summaries() -> AsyncThrowingStream<SyncSummary, any Error> {
+        let values = ValueObservation.tracking { db in try Self.summary(db) }.removeDuplicates().values(in: writer)
+        return AsyncThrowingStream { cont in
+            let task = Task {
+                do {
+                    for try await v in values { cont.yield(v) }
+                    cont.finish()
+                } catch {
+                    cont.finish(throwing: error)
+                }
+            }
+            cont.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    static func summary(_ db: Database) throws -> SyncSummary {
+        var s = SyncSummary()
+        let rows = try Row.fetchAll(db, sql: "SELECT entity, deleted, restored FROM records WHERE entity IN ('list', 'task')")
+        for row in rows {
+            let r = Rec(entity: row["entity"], id: "", listId: "", deleted: row["deleted"], restored: row["restored"])
+            if r.isDeleted { continue }
+            if r.entity == Entities.list { s.lists += 1 } else { s.tasks += 1 }
+        }
+        s.pending = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM outbox") ?? 0
+        return s
+    }
+
+    public enum MetaKey {
+        public static let cursor = "cursor"
+        public static let hlc = "hlc"
+    }
+
+    // MARK: helpers
+
+    private static func json(_ value: some Encodable) throws -> String {
+        let enc = JSONEncoder()
+        enc.outputFormatting = .sortedKeys
+        return String(decoding: try enc.encode(value), as: UTF8.self)
+    }
+
+    private static func put(_ r: Rec, _ db: Database) throws {
+        try db.execute(
+            sql: "INSERT OR REPLACE INTO records (entity, id, list_id, seq, fields, deleted, restored) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            arguments: [r.entity, r.id, r.listId, r.seq, try json(r.fields), r.deleted, r.restored])
+    }
+
+    private static func record(_ entity: String, _ id: String, _ db: Database) throws -> Rec? {
+        try Row.fetchOne(db, sql: "SELECT * FROM records WHERE entity = ? AND id = ?", arguments: [entity, id]).map(rec)
+    }
+
+    private static func rec(_ row: Row) throws -> Rec {
+        let fields: String = row["fields"]
+        return Rec(entity: row["entity"], id: row["id"], listId: row["list_id"], seq: row["seq"],
+                   fields: try JSONDecoder().decode([String: Field].self, from: Data(fields.utf8)), deleted: row["deleted"], restored: row["restored"])
+    }
+
+    private static func setMeta(_ key: String, _ value: String, _ db: Database) throws {
+        try db.execute(sql: "INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)", arguments: [key, value])
     }
 
     /// Signing out forgets everything of the account, unsent changes too.
@@ -97,4 +213,12 @@ public final class AppDatabase: Sendable {
             try db.execute(sql: "DELETE FROM records; DELETE FROM outbox; DELETE FROM meta")
         }
     }
+}
+
+/// What the sync status shows until the task screens arrive: live lists and tasks, unsent changes.
+public struct SyncSummary: Equatable, Sendable {
+    public var lists = 0
+    public var tasks = 0
+    public var pending = 0
+    public init() {}
 }

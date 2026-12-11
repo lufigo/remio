@@ -24,15 +24,13 @@ public enum APIError: Error, Equatable, Sendable {
 /// would revoke the device (SERVER.md).
 public actor APIClient {
     public nonisolated let server: URL
-    private let base: URL
-    private let session: URLSession
-    private let tokens: TokenStore
+    let session: URLSession
+    let tokens: TokenStore
     private var refreshing: Task<Bool, Never>?
     private let onSignedOut: @Sendable () -> Void
 
     public init(server: URL, tokens: TokenStore, session: URLSession = .shared, onSignedOut: @escaping @Sendable () -> Void = {}) {
         self.server = server
-        self.base = server.appending(path: "api/v1/")
         self.tokens = tokens
         self.session = session
         self.onSignedOut = onSignedOut
@@ -106,18 +104,27 @@ public actor APIClient {
 
     // MARK: plumbing
 
-    private struct Empty: Decodable {}
+    struct Empty: Decodable {}
+
+    /// `<server>/api/v1/<path>?<query>`, joined by hand: `appending(path:)` after a path ending in `/` doubled the slash.
+    func endpoint(_ path: String, query: [URLQueryItem] = []) -> URL {
+        var c = URLComponents(url: server, resolvingAgainstBaseURL: false)!
+        let prefix = c.path.hasSuffix("/") ? String(c.path.dropLast()) : c.path
+        c.path = prefix + "/api/v1/" + path
+        c.queryItems = query.isEmpty ? nil : query
+        return c.url!
+    }
 
     private func keep(_ t: TokenResponse) throws(APIError) {
         guard let a = t.accessToken, let r = t.refreshToken else { throw .decoding("missing tokens") }
         tokens.save(Tokens(access: a, refresh: r, deviceId: t.deviceId))
     }
 
-    private func send<T: Decodable>(_ method: String, _ path: String, body: (any Encodable)? = nil, auth: Bool = true) async throws(APIError) -> T {
-        var (data, status) = try await perform(method, path, body: body, auth: auth)
+    func send<T: Decodable>(_ method: String, _ path: String, query: [URLQueryItem] = [], body: (any Encodable)? = nil, auth: Bool = true) async throws(APIError) -> T {
+        var (data, status) = try await perform(method, path, query: query, body: body, auth: auth)
         if status == 401 && auth {
             guard await refresh() else { throw .signedOut }
-            (data, status) = try await perform(method, path, body: body, auth: auth)
+            (data, status) = try await perform(method, path, query: query, body: body, auth: auth)
             if status == 401 { throw .signedOut }
         }
         guard (200..<300).contains(status) else {
@@ -133,8 +140,8 @@ public actor APIClient {
         do { return try JSONDecoder().decode(type, from: data) } catch { throw .decoding(String(describing: error)) }
     }
 
-    private func perform(_ method: String, _ path: String, body: (any Encodable)?, auth: Bool) async throws(APIError) -> (Data, Int) {
-        var req = URLRequest(url: base.appending(path: path))
+    private func perform(_ method: String, _ path: String, query: [URLQueryItem] = [], body: (any Encodable)?, auth: Bool) async throws(APIError) -> (Data, Int) {
+        var req = URLRequest(url: endpoint(path, query: query))
         req.httpMethod = method
         req.timeoutInterval = 30
         req.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -152,7 +159,7 @@ public actor APIClient {
     }
 
     /// True when new tokens are stored. A rejected refresh token signs the device out; a network failure does not.
-    private func refresh() async -> Bool {
+    func refresh() async -> Bool {
         if let refreshing { return await refreshing.value }
         let task = Task { await doRefresh() }
         refreshing = task
