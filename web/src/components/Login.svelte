@@ -101,6 +101,15 @@
 <svelte:window onhashchange={() => (store.view = parseHash(location.hash))} />
 
 <div class="wrap">
+  {#if store.accountDeleted}
+    <!-- after DELETE /me (D-069, artifact board WebUcetSmazan) -->
+    <div class="card" role="status">
+      <span class="logo big"><Icon name="check" size={30} /></span>
+      <h1>{t("del_doneTitle")}</h1>
+      <p class="hint">{t("del_doneText", location.host)}</p>
+      <button class="go pri" style="margin-top:1.5rem" onclick={() => { store.accountDeleted = false; location.hash = "#/login"; }}>{t("del_back")}</button>
+    </div>
+  {:else}
   <div class="card">
     <span class="logo big"><Icon name="check" size={30} /></span>
     <h1>{t(TITLE[mode])}</h1>
@@ -161,6 +170,7 @@
       <p class="foot"><a href="#/login">{t("au_back")}</a></p>
     {/if}
   </div>
+{/if}
 </div>
 
 <style>

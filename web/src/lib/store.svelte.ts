@@ -232,6 +232,16 @@ class Store {
     this.stop();
     this.clear();
   }
+  /** Set after `DELETE /me` (D-069): the sign-in screen says the account is gone until the user goes on. */
+  accountDeleted = $state(false);
+  /** Deletes the account; the server has already ended every session, this one included. Throws ApiError. */
+  async deleteAccount(password: string | null) {
+    await api("/me", { method: "DELETE", body: password !== null ? { password } : {} });
+    this.stop();
+    this.clear();
+    this.settingsOpen = false;
+    this.accountDeleted = true;
+  }
   private clear() {
     this.me = null;
     this.recs = emptyRecs();

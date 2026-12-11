@@ -60,5 +60,6 @@
   "mail": "mail",
   "invite": "user-plus",
   "eye": "eye",
-  "eyeoff": "eye-off"
+  "eyeoff": "eye-off",
+  "alert": "alert-triangle"
 }

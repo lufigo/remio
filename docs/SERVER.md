@@ -69,7 +69,7 @@ Server a web jsou hotové (2026-12-11), Android a Apple zatím ne.
 - **Poznámky:** sdílená kolekce přejde na člena, přednost má editor, pak nejstarší účet (`note_members` čas připojení nemá). Definice vlastností, které kolekce používá, přejdou s ní (globální se změní na připojenou k té kolekci), pokud nový vlastník nemá vlastnost stejného jména. Nesdílená kolekce se smaže i se soubory, a to i když jednotlivé poznámky z ní byly sdílené jednotlivě. Členství a sdílení jinde se smažou, veřejné odkazy uživatele se zneplatní.
 - **Účet:** všechna zařízení se odhlásí (bez push tokenů a jmen), smažou se jednorázové odkazy a zámky přihlášení. Řádek `users` zůstane jako anonymní záznam se stavem `deleted` a jménem „Deleted account“ (bez e-mailu, hesla, OIDC identity a předvoleb), protože na něj odkazují sdílené úkoly, poznámky a komentáře. Administrace ho nezobrazuje ani nepočítá. Přihlášení stejnou identitou založí nový prázdný účet.
 - **Potvrzení:** účet s heslem musí poslat `password` (jinak `403 wrong_password`), OIDC účet potvrzuje jen v aplikaci. Poslední aktivní administrátor dostane `409 last_admin`.
-- **Zbývá:** tlačítko na webu, v Androidu a v Apple klientu (Apple krok 6).
+- **Klienty:** web (Nastavení → Účet → Smazat účet, dialog s exportem dat, hláška pro posledního administrátora s odkazem do Uživatelů, po smazání obrazovka „Účet je smazaný“) a Android (Účet → Smazat účet). Zbývá Apple klient (Apple krok 6).
 
 ## Bezpečnostní minimum
 - Pouze HTTPS za reverse proxy (Caddy), HSTS (D-022). Server sám naslouchá jen na interní síti.
