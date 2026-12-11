@@ -189,3 +189,27 @@ public enum Edits {
         tasks.map { Edit(entity: Entities.task, id: $0.id, listId: $0.listId, restore: true) }
     }
 }
+
+// MARK: reordering
+
+/// Drag & drop and Move Up/Down (D-071): a new fractional position for one item, its neighbours stay as they are (like `store.move` on the web).
+public enum Reorder {
+    /// The item at `from` dropped at `to` in SwiftUI `onMove` terms (the index before which it lands, counted before removal).
+    /// Nil when nothing moves or the neighbours have no room between them.
+    public static func position(from: Int, to: Int, in positions: [String]) -> String? {
+        guard positions.indices.contains(from), (0...positions.count).contains(to), to != from, to != from + 1 else { return nil }
+        var rest = positions
+        rest.remove(at: from)
+        let at = to > from ? to - 1 : to
+        return try? FractionalIndex.between(at > 0 ? rest[at - 1] : nil, at < rest.count ? rest[at] : nil)
+    }
+
+    /// One step up (-1) or down (+1), for the keyboard and VoiceOver.
+    public static func nudge(_ index: Int, by step: Int, in positions: [String]) -> String? {
+        position(from: index, to: step < 0 ? index - 1 : index + 2, in: positions)
+    }
+}
+
+extension Edits {
+    public static func move(_ t: TaskItem, to position: String) -> Edit { set(t, ["position": .string(position)]) }
+}

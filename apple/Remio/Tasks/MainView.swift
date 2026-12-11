@@ -11,6 +11,9 @@ struct MainView: View {
     @State private var columns = NavigationSplitViewVisibility.all
     @State private var query = ""
     @State private var searchHit: String?
+    @State private var newList = false
+    @State private var addRequest = 0
+    @FocusState private var searchFocused: Bool
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var searching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -26,11 +29,12 @@ struct MainView: View {
                             if let task = model.library.tasks.first(where: { $0.id == id }) { TaskDetailView(task: task) }
                         }
                 } else {
-                    SidebarView(me: me, destination: $destination)
+                    SidebarView(me: me, destination: $destination, newList: $newList)
                 }
             }
             .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 360)
             .searchable(text: $query, placement: .sidebar, prompt: Text("Search tasks"))
+            .searchFocused($searchFocused)
         } content: {
             if searching {
                 SearchResultsView(query: query, selection: $selectedTask)
@@ -38,7 +42,7 @@ struct MainView: View {
             } else if destination == .trash {
                 TrashView().navigationSplitViewColumnWidth(min: 320, ideal: 420)
             } else if let destination {
-                TaskListView(destination: destination, selection: $selectedTask)
+                TaskListView(destination: destination, selection: $selectedTask, addRequest: addRequest)
                     .navigationSplitViewColumnWidth(min: 320, ideal: 420)
             } else {
                 ContentUnavailableView("Choose a list", systemImage: "list.bullet")
@@ -59,6 +63,28 @@ struct MainView: View {
         // iPhone starts on the home screen with tiles and lists (IphoneSeznamy), iPad opens Today next to the sidebar.
         .onAppear { if sizeClass == .compact { destination = nil } }
         .overlay(alignment: .bottom) { UndoBar() }
+        .focusedSceneValue(\.remioActions, actions)
+    }
+
+    /// The menu bar and keyboard shortcuts (RemioCommands).
+    private var actions: RemioActions {
+        let task = selectedTask.flatMap { model.library.task($0) }
+        var a = RemioActions(
+            newList: { newList = true },
+            search: { searchFocused = true },
+            sync: { model.syncNow() },
+            show: { destination = .smart($0) })
+        if destination != nil && destination != .trash && !searching { a.newTask = { addRequest += 1 } }
+        if let task {
+            a.selectedIsDone = task.isDone
+            a.toggleDone = { model.toggleDone(task) }
+            a.delete = { selectedTask = nil; model.delete(task) }
+            if case .list = destination {
+                if model.canNudge(task, by: -1) { a.moveUp = { model.nudge(task, by: -1) } }
+                if model.canNudge(task, by: 1) { a.moveDown = { model.nudge(task, by: 1) } }
+            }
+        }
+        return a
     }
 }
 
@@ -82,7 +108,7 @@ struct UndoBar: View {
                 .onAppear { AccessibilityNotification.Announcement(offer.message).post() }
             }
         }
-        .animation(.easeOut(duration: 0.2), value: model.undo)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: model.undo)
     }
 }
 
@@ -90,15 +116,17 @@ struct SidebarView: View {
     @Environment(AppModel.self) private var model
     let me: Me
     @Binding var destination: Destination?
+    @Binding var newList: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var account = false
-    @State private var newList = false
     @State private var editing: TaskList?
     @State private var sharing: TaskList?
 
     var body: some View {
         List(selection: $destination) {
             Section {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                // Large accessibility text gets one tile per row, two would cut the names.
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 10) {
                     ForEach(Smart.allCases) { smart in
                         SmartTile(smart: smart, count: smart == .done ? nil : model.library.count(smart),
                                   selected: destination == .smart(smart)) { destination = .smart(smart) }
@@ -167,15 +195,16 @@ struct SmartTile: View {
     let count: Int?
     let selected: Bool
     let action: () -> Void
+    @ScaledMetric(relativeTo: .subheadline) private var icon: CGFloat = 30
 
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Image(systemName: smart.symbol)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(size: icon / 2, weight: .semibold))
                         .foregroundStyle(selected ? smart.color : .white)
-                        .frame(width: 30, height: 30)
+                        .frame(width: icon, height: icon)
                         .background(selected ? Color.white : smart.color, in: .circle)
                     Spacer()
                     if let count {
@@ -202,13 +231,14 @@ struct ListRow: View {
     let list: TaskList
     let count: Int
     var shared = false
+    @ScaledMetric(relativeTo: .body) private var icon: CGFloat = 28
 
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: "list.bullet")
-                .font(.system(size: 13, weight: .bold))
+                .font(.system(size: icon * 0.46, weight: .bold))
                 .foregroundStyle(.white)
-                .frame(width: 28, height: 28)
+                .frame(width: icon, height: icon)
                 .background(Color(hex: list.color), in: .circle)
                 .accessibilityHidden(true)
             Text(verbatim: list.name).lineLimit(1)
@@ -253,7 +283,7 @@ struct ListEditor: View {
                                     .overlay { if c == color { Circle().strokeBorder(Color(hex: c), lineWidth: 2) } }
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel(Text(verbatim: c))
+                            .accessibilityLabel(Text(colorName(c)))
                             .accessibilityAddTraits(c == color ? .isSelected : [])
                         }
                     }
@@ -280,5 +310,20 @@ struct ListEditor: View {
         guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         save(name, color)
         dismiss()
+    }
+}
+
+/// Spoken names of the list colours (`listColors`), VoiceOver should not read hex codes.
+func colorName(_ hex: String) -> LocalizedStringResource {
+    switch hex.lowercased() {
+    case "#0a84ff": "Blue"
+    case "#34c759": "Green"
+    case "#ff9f0a": "Orange"
+    case "#ff375f": "Pink"
+    case "#af52de": "Purple"
+    case "#5e5ce6": "Indigo"
+    case "#64d2ff": "Light Blue"
+    case "#8e8e93": "Grey"
+    default: "Colour"
     }
 }

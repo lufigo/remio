@@ -18,6 +18,7 @@ struct RemioApp: App {
                     }
                 }
         }
+        .commands { RemioCommands() }
     }
 }
 

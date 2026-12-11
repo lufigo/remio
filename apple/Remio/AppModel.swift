@@ -339,6 +339,26 @@ final class AppModel {
         offerUndo(String(localized: "Task deleted"), Edits.restore(all))
     }
 
+    /// Drag & drop among the rows as shown (open tasks of one list), `to` in `onMove` terms.
+    func move(_ rows: [TaskItem], from: Int, to: Int) {
+        guard rows.indices.contains(from), let pos = Reorder.position(from: from, to: to, in: rows.map(\.position)) else { return }
+        commit([Edits.move(rows[from], to: pos)])
+    }
+
+    /// Move Up (-1) or Down (+1) among the open tasks of its list, for the keyboard and VoiceOver.
+    func nudge(_ task: TaskItem, by step: Int) {
+        let rows = library.open(in: task.listId)
+        guard let i = rows.firstIndex(where: { $0.id == task.id }) else { return }
+        move(rows, from: i, to: step < 0 ? i - 1 : i + 2)
+    }
+
+    func canNudge(_ task: TaskItem, by step: Int) -> Bool {
+        guard task.parentId == nil, !task.isDone else { return false }
+        let rows = library.open(in: task.listId)
+        guard let i = rows.firstIndex(where: { $0.id == task.id }) else { return false }
+        return step < 0 ? i > 0 : i < rows.count - 1
+    }
+
     @discardableResult
     func createList(name: String, color: String) -> String? {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }

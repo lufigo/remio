@@ -321,6 +321,16 @@
         }
       }
     },
+    "Blue": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modrá"
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "cs": {
@@ -969,6 +979,26 @@
         }
       }
     },
+    "Green": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zelená"
+          }
+        }
+      }
+    },
+    "Grey": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Šedá"
+          }
+        }
+      }
+    },
     "Hide password": {
       "localizations": {
         "cs": {
@@ -1019,6 +1049,16 @@
         }
       }
     },
+    "Indigo": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indigová"
+          }
+        }
+      }
+    },
     "Leave List": {
       "localizations": {
         "cs": {
@@ -1035,6 +1075,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Opustit seznam? Jeho úkoly z tohoto zařízení zmizí."
+          }
+        }
+      }
+    },
+    "Light Blue": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Světle modrá"
           }
         }
       }
@@ -1159,6 +1209,26 @@
         }
       }
     },
+    "Move Down": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posunout dolů"
+          }
+        }
+      }
+    },
+    "Move Up": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posunout nahoru"
+          }
+        }
+      }
+    },
     "My Lists": {
       "localizations": {
         "cs": {
@@ -1195,6 +1265,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nový seznam"
+          }
+        }
+      }
+    },
+    "New Task": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nový úkol"
           }
         }
       }
@@ -1421,6 +1501,16 @@
         }
       }
     },
+    "Orange": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oranžová"
+          }
+        }
+      }
+    },
     "Organisation": {
       "localizations": {
         "cs": {
@@ -1481,6 +1571,16 @@
         }
       }
     },
+    "Pink": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Růžová"
+          }
+        }
+      }
+    },
     "Priority": {
       "localizations": {
         "cs": {
@@ -1507,6 +1607,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zásady ochrany soukromí"
+          }
+        }
+      }
+    },
+    "Purple": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fialová"
           }
         }
       }
@@ -1871,6 +1981,16 @@
         }
       }
     },
+    "Sync Now": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchronizovat"
+          }
+        }
+      }
+    },
     "Sync failed (%@)": {
       "localizations": {
         "cs": {
@@ -1917,6 +2037,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Značky"
+          }
+        }
+      }
+    },
+    "Task": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Úkol"
           }
         }
       }

@@ -6,7 +6,10 @@ struct TaskListView: View {
     @Environment(AppModel.self) private var model
     let destination: Destination
     @Binding var selection: String?
+    /// Bumped by New Task (⌘N) to put the cursor in the new task line.
+    var addRequest = 0
     @State private var showDone = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var newTitle = ""
     @FocusState private var adding: Bool
     @State private var sharing: TaskList?
@@ -64,7 +67,11 @@ struct TaskListView: View {
         List(selection: $selection) {
             ForEach(groups) { g in
                 Section {
+                    // Only a list has its own order; smart lists sort by date (drag to reorder, D-071).
                     ForEach(g.tasks) { row($0) }
+                        .onMove(perform: list == nil ? nil : { from, to in
+                            if let i = from.first { model.move(g.tasks, from: i, to: to) }
+                        })
                 } header: {
                     if let h = g.header {
                         Text(h).foregroundStyle(g.id == "late" ? Color.red : .secondary)
@@ -93,7 +100,7 @@ struct TaskListView: View {
                 Section {
                     if showDone { ForEach(done) { row($0) } }
                 } header: {
-                    Button { withAnimation(.easeOut(duration: 0.2)) { showDone.toggle() } } label: {
+                    Button { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { showDone.toggle() } } label: {
                         HStack {
                             Text("Completed \(done.count)")
                             Spacer()
@@ -124,6 +131,7 @@ struct TaskListView: View {
         }
         .sheet(item: $sharing) { ShareListView(list: $0) }
         .task(id: list?.id) { if let list, model.extras.isShared(list.id) { await model.loadMembers(list.id) } }
+        .onChange(of: addRequest) { if target != nil { adding = true } }
     }
 
     @ViewBuilder private var emptyState: some View {
@@ -158,8 +166,22 @@ struct TaskListView: View {
                     model.toggleDone(task)
                 }
                 Button("Edit", systemImage: "info.circle") { selection = task.id }
+                if list != nil && (model.canNudge(task, by: -1) || model.canNudge(task, by: 1)) {
+                    Divider()
+                    Button("Move Up", systemImage: "arrow.up") { model.nudge(task, by: -1) }
+                        .disabled(!model.canNudge(task, by: -1))
+                    Button("Move Down", systemImage: "arrow.down") { model.nudge(task, by: 1) }
+                        .disabled(!model.canNudge(task, by: 1))
+                }
                 Divider()
                 Button("Delete", systemImage: "trash", role: .destructive) { delete(task) }
+            }
+            // VoiceOver: the same as the swipes, plus moving without dragging.
+            .accessibilityActions {
+                Button(task.isDone ? "Mark as Not Completed" : "Mark as Completed") { model.toggleDone(task) }
+                if list != nil && model.canNudge(task, by: -1) { Button("Move Up") { model.nudge(task, by: -1) } }
+                if list != nil && model.canNudge(task, by: 1) { Button("Move Down") { model.nudge(task, by: 1) } }
+                Button("Delete") { delete(task) }
             }
     }
 
