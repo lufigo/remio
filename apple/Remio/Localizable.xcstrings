@@ -1,0 +1,626 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Account": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Účet"
+          }
+        }
+      }
+    },
+    "Account on the server %@.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Účet na serveru %@."
+          }
+        }
+      }
+    },
+    "Administrator": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Administrátor"
+          }
+        }
+      }
+    },
+    "An account with this email already exists.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Účet s tímto e-mailem už existuje."
+          }
+        }
+      }
+    },
+    "At least 10 characters": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aspoň 10 znaků"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zrušit"
+          }
+        }
+      }
+    },
+    "Change": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Změnit"
+          }
+        }
+      }
+    },
+    "Change server": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Změnit server"
+          }
+        }
+      }
+    },
+    "Check the details. The password needs at least 10 characters.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zkontroluj údaje. Heslo musí mít aspoň 10 znaků."
+          }
+        }
+      }
+    },
+    "Confirm your email with the link we sent you first.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nejdřív potvrď e-mail odkazem, který ti přišel."
+          }
+        }
+      }
+    },
+    "Connect to your server": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Připoj se ke svému serveru"
+          }
+        }
+      }
+    },
+    "Continue": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pokračovat"
+          }
+        }
+      }
+    },
+    "Create account": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vytvořit účet"
+          }
+        }
+      }
+    },
+    "Email": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-mail"
+          }
+        }
+      }
+    },
+    "Email and password": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-mail a heslo"
+          }
+        }
+      }
+    },
+    "Encrypted connection only (HTTPS). The app remembers the address.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jen šifrované spojení (HTTPS). Adresu si aplikace zapamatuje."
+          }
+        }
+      }
+    },
+    "Enter the address of your remio server.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zadej adresu svého serveru remio."
+          }
+        }
+      }
+    },
+    "Fill in the email of your account first.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nejdřív vyplň e-mail, na který máš účet."
+          }
+        }
+      }
+    },
+    "Forgot password": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapomenuté heslo"
+          }
+        }
+      }
+    },
+    "Forgot password?": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapomenuté heslo?"
+          }
+        }
+      }
+    },
+    "Hide password": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skrýt heslo"
+          }
+        }
+      }
+    },
+    "If the address has an account, a link to set a new password is on its way. It is valid for 24 hours.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pokud k adrese existuje účet, přišel na ni odkaz na nové heslo. Platí 24 hodin."
+          }
+        }
+      }
+    },
+    "If the server confirms emails, you get a link and can sign in after confirming.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Když server ověřuje e-mail, přijde odkaz a přihlásíš se až po ověření."
+          }
+        }
+      }
+    },
+    "Lists and tasks arrive in the next step of stage 1.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seznamy a úkoly přibudou v dalším kroku etapy 1."
+          }
+        }
+      }
+    },
+    "Name": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jméno"
+          }
+        }
+      }
+    },
+    "No account?": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nemáš účet?"
+          }
+        }
+      }
+    },
+    "No server? How to install one": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nemáš server? Jak si ho nainstalovat"
+          }
+        }
+      }
+    },
+    "OK": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
+    "Password": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heslo"
+          }
+        }
+      }
+    },
+    "Registration is turned off on this server.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrace je na tomto serveru vypnutá."
+          }
+        }
+      }
+    },
+    "Role": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Role"
+          }
+        }
+      }
+    },
+    "Send link": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poslat odkaz"
+          }
+        }
+      }
+    },
+    "Send the confirmation link again": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poslat ověřovací odkaz znovu"
+          }
+        }
+      }
+    },
+    "Server": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server"
+          }
+        }
+      }
+    },
+    "Server address": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adresa serveru"
+          }
+        }
+      }
+    },
+    "Server found": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server nalezen"
+          }
+        }
+      }
+    },
+    "Server found · version %@": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server nalezen · verze %@"
+          }
+        }
+      }
+    },
+    "Show password": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zobrazit heslo"
+          }
+        }
+      }
+    },
+    "Sign in": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Přihlásit se"
+          }
+        }
+      }
+    },
+    "Sign in again": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Přihlas se znovu"
+          }
+        }
+      }
+    },
+    "Sign in with %@": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Přihlásit přes %@"
+          }
+        }
+      }
+    },
+    "Sign out": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odhlásit se"
+          }
+        }
+      }
+    },
+    "Sign-in": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Přihlášení"
+          }
+        }
+      }
+    },
+    "Sign-in provider": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poskytovatel přihlášení"
+          }
+        }
+      }
+    },
+    "Signing in failed. Try again.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Přihlášení se nepodařilo. Zkus to znovu."
+          }
+        }
+      }
+    },
+    "Signing in with email and password is turned off on this server.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Přihlášení e-mailem a heslem je na tomto serveru vypnuté."
+          }
+        }
+      }
+    },
+    "The address must start with https://. remio does not accept unencrypted connections.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adresa musí začínat https://. Nešifrované spojení remio nepřijímá."
+          }
+        }
+      }
+    },
+    "The confirmation link is on its way.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ověřovací odkaz je odeslaný."
+          }
+        }
+      }
+    },
+    "The first account on the server becomes its administrator.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "První účet na serveru bude administrátor."
+          }
+        }
+      }
+    },
+    "The server does not answer. Check the address and your internet connection.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server neodpovídá. Zkontroluj adresu a připojení k internetu."
+          }
+        }
+      }
+    },
+    "The sign-in provider refused the sign-in. Ask the administrator to allow your account.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poskytovatel přihlášení přihlášení zamítl. Požádej správce, aby tvůj účet povolil."
+          }
+        }
+      }
+    },
+    "This account is blocked.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Účet je zablokovaný."
+          }
+        }
+      }
+    },
+    "This is not a valid server address.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tohle není platná adresa serveru."
+          }
+        }
+      }
+    },
+    "This server offers no way to sign in from the app. Contact its administrator.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tento server nenabízí přihlášení z aplikace. Obrať se na jeho správce."
+          }
+        }
+      }
+    },
+    "This server sends no emails. Ask its administrator for a link to set a new password.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tento server neposílá e-maily. O odkaz na nové heslo požádej správce."
+          }
+        }
+      }
+    },
+    "Too many attempts, try again in a minute.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Příliš mnoho pokusů, zkus to za minutu."
+          }
+        }
+      }
+    },
+    "We sent you a confirmation link. Open it, then sign in.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na e-mail ti přišel odkaz k ověření. Po kliknutí se přihlas."
+          }
+        }
+      }
+    },
+    "We'll send a link to set a new password to %@ if it has an account. The link is valid for 24 hours.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pošleme odkaz na nové heslo na %@, pokud k němu existuje účet. Odkaz platí 24 hodin."
+          }
+        }
+      }
+    },
+    "Wrong email or password.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nesprávný e-mail nebo heslo."
+          }
+        }
+      }
+    },
+    "Your session has ended. Changes saved on this device are sent after you sign in.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relace vypršela. Změny uložené v zařízení se odešlou po přihlášení."
+          }
+        }
+      }
+    },
+    "or": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "nebo"
+          }
+        }
+      }
+    },
+    "remio keeps your data on your own remio server. Its administrator gives you the address.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "remio ukládá data na tvém vlastním serveru remio. Adresu ti dá jeho správce."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

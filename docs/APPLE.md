@@ -1,6 +1,6 @@
 # remio – Apple (iPad, iPhone, později Mac)
 
-Klient v `apple/` (D-066 až D-071). Obrazovky jsou v designovém artefaktu (iPad a iPhone, D-040, D-065), chování sjednocené s webem v [DESIGN.md](DESIGN.md). Stav: rozhodnuto 2026-12-11, implementace nezačala. Před Apple klientem jsou na řadě místní účty (D-073, D-075).
+Klient v `apple/` (D-066 až D-071). Obrazovky jsou v designovém artefaktu (iPad a iPhone, D-040, D-065), chování sjednocené s webem v [DESIGN.md](DESIGN.md). Stav: 2026-12-11 hotová kostra a přihlášení (krok 1 a přihlášení z kroku 3), sync zatím ne.
 
 ## Stack (D-066)
 - Jeden `.xcodeproj` se synchronizovanými složkami, jeden multiplatformní SwiftUI target. Minimum iOS a iPadOS 18, Mac (macOS 15, nativně) se později zapne jako další destinace.
@@ -11,8 +11,16 @@ Klient v `apple/` (D-066 až D-071). Obrazovky jsou v designovém artefaktu (iPa
 - Identifikátory: bundle `cz.remio.app`, App Group `group.cz.remio`, účet Apple Developer na organizaci.
 
 ## Předtím (D-073)
-- Server, web, Android: místní účty, přihlášení e-mailem, registrace a pozvánky, volitelný OIDC a SMTP (D-075).
-- Artefakt: dokreslit Apple obrazovky přihlášení (e-mail a heslo, tlačítko OIDC) a registrace, oprávnění, nastavení se smazáním účtu, koš, hledání, prázdné stavy, stav synchronizace. Majitel schválí.
+- Hotovo: server, web a Android mají místní účty (D-075).
+- Hotovo: artefakt má Apple obrazovky přihlášení, registrace, chyby přihlášení, oprávnění (notifikace, naléhavé s textem pro iOS 18 až 25), účtu se smazáním, koše, hledání, prázdných stavů a stavu synchronizace pro iPad i iPhone (schváleno 2026-12-11).
+
+## Stav a postup
+- Pořadí dohodnuté 2026-12-11: krok 1 a k němu hned přihlášení z kroku 3, pak sync (pull/push, SSE), pak UI kroku 4. Server `DELETE /me` (krok 2) nejpozději před krokem 6.
+- Hotovo: `RemioCore` (HLC, UUIDv7, fractional index, `Rec` s HLC po polích, schéma GRDB `records`, `outbox`, `meta`, API klient se single-flight refresh, tokeny v Keychainu, PKCE), aplikace se zadáním serveru, přihlášením heslem, registrací, zapomenutým heslem, opětovným odesláním potvrzení, tlačítkem OIDC a zatím jednoduchou obrazovkou účtu s odhlášením. Čeština a angličtina v `Localizable.xcstrings`, `PrivacyInfo.xcprivacy`.
+- Ověřeno v simulátoru (iPhone) proti serveru v dockeru: nalezení serveru, chybné heslo, přihlášení, relace přežije restart. Neověřeno: tlačítko OIDC (redirect `cz.remio.app:/oauth`), registrace v aplikaci, rozložení na iPadu.
+- HTTP jen na `localhost`, `127.0.0.1` a `::1` a jen v Debug buildu (kvůli lokálnímu serveru), jinak jen HTTPS (D-022).
+- Příkazy: testy `cd apple/RemioCore && swift test`, build `xcodebuild -project apple/Remio.xcodeproj -scheme Remio -destination 'generic/platform=iOS Simulator' build`.
+- Simulátor: psaní textu nástrojem může narazit na dotaz „Allow Paste“, obchází se `xcrun simctl pbcopy <udid>` a vložením přes dlouhý stisk pole.
 
 ## Etapa 1 (D-071, rozšířeno D-073)
 1. Kostra: projekt, `RemioCore`, schéma GRDB, HLC, UUIDv7, fractional index s testy.
@@ -35,7 +43,7 @@ Po každém kroku commit v `main` a kontrola s majitelem. Etapa 2 jsou poznámky
 - Oprávnění žádat až v kontextu (notifikace při první připomínce, AlarmKit při prvním naléhavém úkolu) s vysvětlujícím textem.
 
 ## Před začátkem potřebuje majitel
-- Pro OIDC přihlášení v PocketID povolit redirect aplikace (přesný tvar doplní krok 3).
+- Pro OIDC přihlášení v PocketID povolit redirect aplikace `cz.remio.app:/oauth`.
 - V Apple Developer založit App ID `cz.remio.app` s Push Notifications, Time Sensitive Notifications a App Group `group.cz.remio`. APNs klíč `.p8` na server (`docs/OPERATIONS.md`).
 - Demo účet pro App Review, před každým odesláním zkontrolovat, že existuje a má ukázková data (recenzent může zkusit smazání účtu).
 - V App Store Connect rezervovat název aplikace, podepsat Paid Applications Agreement, vyplnit daně a banku, zvolit cenu.
@@ -43,7 +51,7 @@ Po každém kroku commit v `main` a kontrola s majitelem. Etapa 2 jsou poznámky
 ## Nesrovnalosti v návrhu (artefakt, ke srovnání při dokreslování)
 - Domovská obrazovka iPhonu nemá chytrý seznam Naléhavé ani Značky, iPad sidebar je má.
 - Přepínač Úkoly a Poznámky je v návrhu iPadu i iPhonu, poznámky ale přijdou v etapě 2: v první verzi skrytý.
-- Text „Naléhavá připomínka zazní jako alarm i při tichém režimu, dokud ji nepotvrdíš“ platí jen pro iOS 26+ (AlarmKit), na iOS 18 až 25 musí znít jinak (D-070).
+- Text „Naléhavá připomínka zazní jako alarm i při tichém režimu, dokud ji nepotvrdíš“ platí jen pro iOS 26+ (AlarmKit); obrazovka `IphoneOpravneniAlarm` má i text pro iOS 18 až 25 (D-070).
 - Detail na iPhonu nemá řádky Předběžná připomínka, Značky, Podúkoly a Přílohy, které iPad má.
 
 ## Po první verzi

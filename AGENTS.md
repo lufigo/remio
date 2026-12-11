@@ -3,7 +3,7 @@
 Pravidla pro AI agenty i lidi pracující v tomto repozitáři. Stav projektu je v `CLAUDE.md`, účel v `docs/PROJECT.md`, architektura v `docs/DESIGN.md`.
 
 ## Přehled
-remio – aplikace na úkoly a připomínky ve stylu Apple Reminders. Server (API + administrace) v TypeScriptu, offline-first nativní klienty (Swift, Kotlin). Server a web jsou hotové a nasazené, Android klient je funkční, Apple, Windows a Linux zatím nezačaly.
+remio – aplikace na úkoly a připomínky ve stylu Apple Reminders. Server (API + administrace) v TypeScriptu, offline-first nativní klienty (Swift, Kotlin). Server a web jsou hotové a nasazené, Android klient je funkční, Apple klient začal (přihlášení), Windows a Linux zatím ne.
 
 ## Struktura repa (monorepo)
 ```
@@ -35,6 +35,11 @@ Vše běží v dockeru, lokální Node ani pnpm není potřeba.
 - Čas připomínky je floating (místní čas bez pásma), viz D-009.
 - Web: ikony jen z Tabler Icons (D-046), žádné emoji. Velikosti písma i rozestupy v `rem`. Třídy komponent nesmí kolidovat s globálními z `app.css` (např. `.menu`). Smazání jde do koše a nabízí Vrátit, potvrzení jen u nevratných akcí.
 - Commity: _(doplnit)_
+
+## Apple
+- Projekt `apple/Remio.xcodeproj` (synchronizované složky, D-066), logika v lokálním balíčku `apple/RemioCore`. Testy bez simulátoru: `cd apple/RemioCore && swift test`. Build: `xcodebuild -project apple/Remio.xcodeproj -scheme Remio -destination 'generic/platform=iOS Simulator' build`.
+- Texty UI v `apple/Remio/Localizable.xcstrings` (zdroj angličtina, překlad čeština), nový klíč vždy s českým překladem.
+- HTTP jen pro `localhost` v Debug buildu, jinak HTTPS (D-022). Tokeny jen v Keychainu.
 
 ## Android
 - Build lokálně přes JBR z Android Studia (Docker image s Android SDK zatím není): `cd remio-android && JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew :core:testDebugUnitTest :app:assembleDebug`. SDK cestu drží `local.properties` (v `.gitignore`).
