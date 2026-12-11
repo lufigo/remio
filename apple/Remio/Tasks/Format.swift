@@ -34,15 +34,27 @@ extension Smart {
     }
 
     /// The same colours as the web tiles (`SMART_COLOR`).
+    /// Light mode as in the design, dark mode brighter so the icons stand out on the dark panel.
     var color: Color {
         switch self {
-        case .today: Color(hex: "#0071e3")
-        case .scheduled: Color(hex: "#b3261e")
-        case .all: Color(hex: "#3a3a3c")
-        case .urgent: Color(hex: "#d92b50")
-        case .done: Color(hex: "#6b7785")
+        case .today: .adaptive(light: "#0071e3", dark: "#0a84ff")
+        case .scheduled: .adaptive(light: "#b3261e", dark: "#ff453a")
+        case .all: .adaptive(light: "#3a3a3c", dark: "#8e8e93")
+        case .urgent: .adaptive(light: "#d92b50", dark: "#ff375f")
+        case .done: .adaptive(light: "#6b7785", dark: "#98a2ae")
         }
     }
+}
+
+extension Color {
+    /// One colour for light and another for dark mode.
+    static func adaptive(light: String, dark: String) -> Color {
+        let l = UIColor(Color(hex: light)), d = UIColor(Color(hex: dark))
+        return Color(UIColor { $0.userInterfaceStyle == .dark ? d : l })
+    }
+
+    /// Smart list tiles: white cards in light mode, a lighter grey than the panel in dark mode.
+    static let tile = Color(UIColor { $0.userInterfaceStyle == .dark ? .tertiarySystemBackground : .secondarySystemGroupedBackground })
 }
 
 /// Where the middle column points: a smart list or one of the user's lists.

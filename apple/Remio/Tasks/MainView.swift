@@ -224,7 +224,7 @@ struct SmartTile: View {
             .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .foregroundStyle(selected ? Color.white : .primary)
-            .background(selected ? smart.color : Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 12))
+            .background(selected ? smart.color : Color.tile, in: .rect(cornerRadius: 12))
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
