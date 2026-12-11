@@ -49,7 +49,13 @@ Všechny kategorie obsahu „žádné“. Obsah od uživatelů a komunikace: apl
 - Kontaktní údaje pro review vyplní majitel.
 
 ## Screenshoty
-Zatím chybí. App Store vyžaduje iPhone 6,9" (1320 × 2868 nebo 1290 × 2796) a iPad 13" (2064 × 2752 nebo 2048 × 2732), česky i anglicky; menší velikosti si odvodí. Postup jako u Google Play: simulátor iPhone Pro Max a iPad Pro 13", ukázkové účty a data přes `/sync/push`, čas 9:41 (`xcrun simctl status_bar <udid> override --time 9:41`), popisky přes `design/store/frame.html`.
+Hotové v `apple/fastlane/screenshots/<cs|en-US>/` (rozložení pro fastlane `deliver`), na každý jazyk 5× iPhone 6,9" (1320 × 2868) a 2× iPad 13" na šířku (2752 × 2064), PNG bez alfy. Menší velikosti si App Store odvodí. Při ručním nahrávání v App Store Connect: iPhone soubory do 6,9", iPad do 13".
+
+- Popisky a pořadí jsou v `SHOTS` v `apple/Tools/screenshots.py`, rámeček v `apple/Tools/screenshot-frame.html` (gradient jako ikona). Znovu vyrenderovat: `python3 apple/Tools/screenshots.py` (potřebuje Chrome a Pillow).
+- Surové snímky jsou v `apple/Tools/shots/raw/<cs|en>/`: simulátor iPhone 18 Pro Max a iPad Pro 13" (M5), Debug build proti serveru v dockeru, čas 9:41 (`xcrun simctl status_bar <udid> override --time 9:41 ...`), snímek přes `xcrun simctl io <udid> screenshot`, aplikace spuštěná s `-AppleLanguages (cs)` nebo `(en)`.
+- Data: ukázkové účty `jana.cs@demo.test` a `emma.en@demo.test` s vymyšlenými seznamy, nahrané přes `/sync/push` jen na lokálním serveru. Heslo ani skript v repu nejsou.
+- Přihlášení obstaral dočasný kód v `AppModel.load()` (e-mail a heslo z proměnných prostředí), který se do repa necommituje.
+- iPad: stavový řádek ukazuje datum v jazyce systému, proto má simulátor pro anglické snímky systémový jazyk angličtinu. Úchyt pro změnu velikosti okna vpravo dole skript přemaluje.
 
 ## Build a TestFlight (dělá majitel)
 1. V Xcode u targetu Remio zvolit tým (Signing & Capabilities). App ID `cz.remio.app` s Push Notifications a Time Sensitive Notifications; `aps-environment` se při exportu pro App Store přepne na produkci sám.
@@ -61,6 +67,5 @@ Zatím chybí. App Store vyžaduje iPhone 6,9" (1320 × 2868 nebo 1290 × 2796) 
 Kontrola bez podpisu (ověřeno 2026-12-12): `xcodebuild -project apple/Remio.xcodeproj -scheme Remio -configuration Release -destination 'generic/platform=iOS' -archivePath /tmp/Remio.xcarchive archive CODE_SIGNING_ALLOWED=NO`.
 
 ## Před odesláním chybí
-- Screenshoty (viz výše).
 - Ověření na skutečném zařízení: připomínky, AlarmKit, push APNs, VoiceOver a Dynamic Type.
 - Majitel: Paid Applications Agreement, daně a banka, rezervace názvu, demo účet, APNs klíč na serveru (`docs/OPERATIONS.md`).

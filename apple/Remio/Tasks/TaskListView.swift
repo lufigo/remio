@@ -121,8 +121,9 @@ struct TaskListView: View {
         }
         .refreshable { model.syncNow() }
         .toolbar {
-            if let list {
-                ToolbarItem(placement: .primaryAction) {
+            // The condition stays inside the item: a conditional item hid the large title on iPhone.
+            ToolbarItem(placement: .topBarTrailing) {
+                if let list {
                     Button { sharing = list } label: {
                         Label("Share", systemImage: model.extras.isShared(list.id) ? "person.2.fill" : "person.badge.plus")
                     }
