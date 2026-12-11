@@ -53,6 +53,74 @@
         }
       }
     },
+    "%lld of %lld subtasks completed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld subtasks completed"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hotovo %1$lld z %2$lld podúkolů"
+          }
+        }
+      }
+    },
+    "%lld tasks": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld task"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld tasks"
+                }
+              }
+            }
+          }
+        },
+        "cs": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld úkol"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld úkoly"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld úkolu"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld úkolů"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Account": {
       "localizations": {
         "cs": {
@@ -73,6 +141,16 @@
         }
       }
     },
+    "Add List": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Přidat seznam"
+          }
+        }
+      }
+    },
     "Administrator": {
       "localizations": {
         "cs": {
@@ -83,12 +161,32 @@
         }
       }
     },
+    "All": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vše"
+          }
+        }
+      }
+    },
     "An account with this email already exists.": {
       "localizations": {
         "cs": {
           "stringUnit": {
             "state": "translated",
             "value": "Účet s tímto e-mailem už existuje."
+          }
+        }
+      }
+    },
+    "An urgent reminder rings like an alarm until you confirm it.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Naléhavá připomínka zvoní jako budík, dokud ji nepotvrdíš."
           }
         }
       }
@@ -143,6 +241,46 @@
         }
       }
     },
+    "Choose a list": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vyber seznam"
+          }
+        }
+      }
+    },
+    "Colour": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Barva"
+          }
+        }
+      }
+    },
+    "Completed": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vyřízené"
+          }
+        }
+      }
+    },
+    "Completed %lld": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vyřízené (%lld)"
+          }
+        }
+      }
+    },
     "Confirm your email with the link we sent you first.": {
       "localizations": {
         "cs": {
@@ -173,12 +311,112 @@
         }
       }
     },
+    "Create a list in the sidebar, then add tasks to it.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vytvoř seznam v postranním panelu a přidej do něj úkoly."
+          }
+        }
+      }
+    },
     "Create account": {
       "localizations": {
         "cs": {
           "stringUnit": {
             "state": "translated",
             "value": "Vytvořit účet"
+          }
+        }
+      }
+    },
+    "Date": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datum"
+          }
+        }
+      }
+    },
+    "Date and Time": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datum a čas"
+          }
+        }
+      }
+    },
+    "Delete": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smazat"
+          }
+        }
+      }
+    },
+    "Delete List": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smazat seznam"
+          }
+        }
+      }
+    },
+    "Delete Task": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smazat úkol"
+          }
+        }
+      }
+    },
+    "Details": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detail"
+          }
+        }
+      }
+    },
+    "Done": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hotovo"
+          }
+        }
+      }
+    },
+    "Edit": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upravit"
+          }
+        }
+      }
+    },
+    "Edit List": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upravit seznam"
           }
         }
       }
@@ -223,12 +461,280 @@
         }
       }
     },
+    "Every %lld days": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Every %lld day"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Every %lld days"
+                }
+              }
+            }
+          }
+        },
+        "cs": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Každý %lld den"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Každé %lld dny"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Každého %lld dne"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Každých %lld dní"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Every %lld months": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Every %lld month"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Every %lld months"
+                }
+              }
+            }
+          }
+        },
+        "cs": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Každý %lld měsíc"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Každé %lld měsíce"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Každého %lld měsíce"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Každých %lld měsíců"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Every %lld weeks": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Every %lld week"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Every %lld weeks"
+                }
+              }
+            }
+          }
+        },
+        "cs": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Každý %lld týden"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Každé %lld týdny"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Každého %lld týdne"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Každých %lld týdnů"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Every %lld years": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Every %lld year"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Every %lld years"
+                }
+              }
+            }
+          }
+        },
+        "cs": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Každý %lld rok"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Každé %lld roky"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Každého %lld roku"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Každých %lld let"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Every day": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Každý den"
+          }
+        }
+      }
+    },
+    "Every month": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Každý měsíc"
+          }
+        }
+      }
+    },
+    "Every week": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Každý týden"
+          }
+        }
+      }
+    },
+    "Every year": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Každý rok"
+          }
+        }
+      }
+    },
     "Fill in the email of your account first.": {
       "localizations": {
         "cs": {
           "stringUnit": {
             "state": "translated",
             "value": "Nejdřív vyplň e-mail, na který máš účet."
+          }
+        }
+      }
+    },
+    "Flag": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Označit"
+          }
+        }
+      }
+    },
+    "Flagged": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Označeno"
           }
         }
       }
@@ -263,6 +769,26 @@
         }
       }
     },
+    "Hides completed tasks": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skryje vyřízené úkoly"
+          }
+        }
+      }
+    },
+    "High": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vysoká"
+          }
+        }
+      }
+    },
     "If the address has an account, a link to set a new password is on its way. It is valid for 24 hours.": {
       "localizations": {
         "cs": {
@@ -283,12 +809,102 @@
         }
       }
     },
+    "List": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seznam"
+          }
+        }
+      }
+    },
+    "List deleted": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seznam smazán"
+          }
+        }
+      }
+    },
+    "List name": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Název seznamu"
+          }
+        }
+      }
+    },
     "Lists": {
       "localizations": {
         "cs": {
           "stringUnit": {
             "state": "translated",
             "value": "Seznamy"
+          }
+        }
+      }
+    },
+    "Low": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nízká"
+          }
+        }
+      }
+    },
+    "Mark All as Completed": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Označit vše jako dokončené"
+          }
+        }
+      }
+    },
+    "Mark as Completed": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Označit jako dokončené"
+          }
+        }
+      }
+    },
+    "Mark as Not Completed": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Označit jako nedokončené"
+          }
+        }
+      }
+    },
+    "Medium": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Střední"
+          }
+        }
+      }
+    },
+    "My Lists": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moje seznamy"
           }
         }
       }
@@ -303,6 +919,36 @@
         }
       }
     },
+    "Never": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nikdy"
+          }
+        }
+      }
+    },
+    "New List": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nový seznam"
+          }
+        }
+      }
+    },
+    "New task": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nový úkol"
+          }
+        }
+      }
+    },
     "No account?": {
       "localizations": {
         "cs": {
@@ -313,12 +959,92 @@
         }
       }
     },
+    "No completed tasks": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Žádné vyřízené úkoly"
+          }
+        }
+      }
+    },
+    "No lists yet": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zatím žádné seznamy"
+          }
+        }
+      }
+    },
     "No server? How to install one": {
       "localizations": {
         "cs": {
           "stringUnit": {
             "state": "translated",
             "value": "Nemáš server? Jak si ho nainstalovat"
+          }
+        }
+      }
+    },
+    "No task selected": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Není vybraný úkol"
+          }
+        }
+      }
+    },
+    "No tasks": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Žádné úkoly"
+          }
+        }
+      }
+    },
+    "None": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Žádná"
+          }
+        }
+      }
+    },
+    "Not Completed": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nevyřízené"
+          }
+        }
+      }
+    },
+    "Notes": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poznámky"
+          }
+        }
+      }
+    },
+    "Nothing for today": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na dnešek nic"
           }
         }
       }
@@ -395,12 +1121,62 @@
         }
       }
     },
+    "Organisation": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organizace"
+          }
+        }
+      }
+    },
+    "Overdue": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Po termínu"
+          }
+        }
+      }
+    },
     "Password": {
       "localizations": {
         "cs": {
           "stringUnit": {
             "state": "translated",
             "value": "Heslo"
+          }
+        }
+      }
+    },
+    "Pick a task to see its details.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vyber úkol a uvidíš jeho detail."
+          }
+        }
+      }
+    },
+    "Priority": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Priorita"
+          }
+        }
+      }
+    },
+    "Priority %lld": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Priorita %lld"
           }
         }
       }
@@ -415,12 +1191,42 @@
         }
       }
     },
+    "Repeat": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opakování"
+          }
+        }
+      }
+    },
+    "Repeats": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opakuje se"
+          }
+        }
+      }
+    },
     "Role": {
       "localizations": {
         "cs": {
           "stringUnit": {
             "state": "translated",
             "value": "Role"
+          }
+        }
+      }
+    },
+    "Scheduled": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Naplánované"
           }
         }
       }
@@ -491,6 +1297,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zobrazit heslo"
+          }
+        }
+      }
+    },
+    "Shows completed tasks": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ukáže vyřízené úkoly"
           }
         }
       }
@@ -635,6 +1451,16 @@
         }
       }
     },
+    "Task deleted": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Úkol smazán"
+          }
+        }
+      }
+    },
     "Task screens arrive in the next step of stage 1.": {
       "localizations": {
         "cs": {
@@ -651,6 +1477,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Úkoly"
+          }
+        }
+      }
+    },
+    "Tasks with today's date or overdue appear here.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tady se ukážou úkoly s dnešním datem a úkoly po termínu."
           }
         }
       }
@@ -745,12 +1581,82 @@
         }
       }
     },
+    "Time": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Čas"
+          }
+        }
+      }
+    },
+    "Title": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Název"
+          }
+        }
+      }
+    },
+    "Today": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dnes"
+          }
+        }
+      }
+    },
+    "Tomorrow": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zítra"
+          }
+        }
+      }
+    },
     "Too many attempts, try again in a minute.": {
       "localizations": {
         "cs": {
           "stringUnit": {
             "state": "translated",
             "value": "Příliš mnoho pokusů, zkus to za minutu."
+          }
+        }
+      }
+    },
+    "Type a new task below.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nový úkol napiš dole."
+          }
+        }
+      }
+    },
+    "Undo": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vrátit"
+          }
+        }
+      }
+    },
+    "Urgent": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Naléhavé"
           }
         }
       }
@@ -781,6 +1687,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nesprávný e-mail nebo heslo."
+          }
+        }
+      }
+    },
+    "Yesterday": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Včera"
           }
         }
       }

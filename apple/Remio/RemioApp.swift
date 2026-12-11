@@ -27,7 +27,7 @@ struct RootView: View {
         case .signedOut:
             LoginView()
         case .signedIn(let me):
-            AccountView(me: me)
+            MainView(me: me)
         }
     }
 }

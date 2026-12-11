@@ -1,9 +1,10 @@
 import RemioCore
 import SwiftUI
 
-/// Signed in. Until the task screens arrive (stage 1, step 4) this is the account screen (artifact IphoneUcet, IpadUcet).
+/// The account sheet (artifact IphoneUcet, IpadUcet): who is signed in, where, the sync state and signing out.
 struct AccountView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     let me: Me
     @State private var signingOut = false
 
@@ -40,12 +41,13 @@ struct AccountView: View {
                         Task { await model.signOut() }
                     }
                     .disabled(signingOut)
-                } footer: {
-                    Text("Task screens arrive in the next step of stage 1.")
                 }
             }
             .navigationTitle("Account")
             .refreshable { model.syncNow() }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
         }
     }
 }

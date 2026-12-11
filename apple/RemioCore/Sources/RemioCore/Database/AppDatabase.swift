@@ -162,6 +162,22 @@ public final class AppDatabase: Sendable {
         }
     }
 
+    /// Every record, again after each write: the task screens build their `Library` from it.
+    public func recordChanges() -> AsyncThrowingStream<[Rec], any Error> {
+        let values = ValueObservation.tracking { db in try Row.fetchAll(db, sql: "SELECT * FROM records").map(Self.rec) }.values(in: writer)
+        return AsyncThrowingStream { cont in
+            let task = Task {
+                do {
+                    for try await v in values { cont.yield(v) }
+                    cont.finish()
+                } catch {
+                    cont.finish(throwing: error)
+                }
+            }
+            cont.onTermination = { _ in task.cancel() }
+        }
+    }
+
     static func summary(_ db: Database) throws -> SyncSummary {
         var s = SyncSummary()
         let rows = try Row.fetchAll(db, sql: "SELECT entity, deleted, restored FROM records WHERE entity IN ('list', 'task')")

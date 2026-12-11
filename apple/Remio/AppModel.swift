@@ -26,6 +26,11 @@ final class AppModel {
     /// Sync (SYNC.md): state of the last round and live counts of the local database.
     private(set) var syncState: SyncState = .idle
     private(set) var summary = SyncSummary()
+    /// Lists and tasks for the screens, rebuilt after every local write.
+    private(set) var library = Library(today: Day.today().description)
+    /// The last deletion, offered back for a few seconds (D-042: no confirmation, Undo instead).
+    private(set) var undo: UndoOffer?
+    private var undoTimer: Task<Void, Never>?
 
     private let tokens: TokenStore = KeychainTokenStore()
     private let defaults = UserDefaults.standard
@@ -33,6 +38,8 @@ final class AppModel {
     private var engine: SyncEngine?
     private var liveTask: Task<Void, Never>?
     private var summaryTask: Task<Void, Never>?
+    private var recordsTask: Task<Void, Never>?
+    private var lastRecords: [Rec] = []
     private var active = true
 
     /// Plain HTTP only to this machine and only in Debug builds, to test against `docker compose` (D-022).
@@ -137,6 +144,7 @@ final class AppModel {
         active = isActive
         guard engine != nil else { return }
         if isActive {
+            rebuild() // the day may have changed while the app was away
             syncNow()
             startLive()
         } else {
@@ -160,6 +168,14 @@ final class AppModel {
                 for try await s in database.summaries() { self?.summary = s }
             } catch {}
         }
+        recordsTask = Task { [weak self] in
+            do {
+                for try await recs in database.recordChanges() {
+                    self?.lastRecords = recs
+                    self?.rebuild()
+                }
+            } catch {}
+        }
         syncNow()
         if active { startLive() }
     }
@@ -172,13 +188,102 @@ final class AppModel {
     private func stopSync() async {
         liveTask?.cancel()
         summaryTask?.cancel()
+        recordsTask?.cancel()
         liveTask = nil
         summaryTask = nil
+        recordsTask = nil
+        lastRecords = []
+        library = Library(today: Day.today().description)
+        undo = nil
         let engine = self.engine
         self.engine = nil
         await engine?.finish()
         syncState = .idle
         summary = SyncSummary()
+    }
+
+    // MARK: tasks and lists
+
+    var userId: String? { if case .signedIn(let me) = phase { me.id } else { nil } }
+
+    private func rebuild() {
+        let next = Library(records: lastRecords, today: Day.today().description)
+        if next != library { library = next }
+    }
+
+    /// Stores the edits locally (visible at once through the records stream) and syncs.
+    func commit(_ edits: [Edit]) {
+        guard let engine, !edits.isEmpty else { return }
+        Task {
+            do {
+                try await engine.commit(edits)
+                await engine.sync()
+            } catch {
+                syncState = .failed("storage")
+            }
+        }
+    }
+
+    /// Returns the new task's id, nil for a blank title.
+    @discardableResult
+    func addTask(_ title: String, to listId: String, fields: [String: JSONValue] = [:]) -> String? {
+        guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        let id = Uuid7.generate()
+        commit([Edits.newTask(id: id, listId: listId, title: title, position: library.nextTaskPosition(in: listId), fields: fields)])
+        return id
+    }
+
+    func update(_ task: TaskItem, _ fields: [String: JSONValue]) { commit([Edits.set(task, fields)]) }
+
+    func toggleDone(_ task: TaskItem) {
+        guard let userId else { return }
+        commit(Edits.toggleDone(task, userId: userId, today: library.today))
+    }
+
+    func delete(_ task: TaskItem) {
+        let all = [task] + (library.subtasks[task.id] ?? [])
+        commit(Edits.delete(all))
+        offerUndo(String(localized: "Task deleted"), Edits.restore(all))
+    }
+
+    @discardableResult
+    func createList(name: String, color: String) -> String? {
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        let id = Uuid7.generate()
+        commit([Edits.newList(id: id, name: name, color: color, position: library.nextListPosition)])
+        return id
+    }
+
+    func updateList(_ list: TaskList, name: String, color: String) {
+        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !n.isEmpty, n != list.name || color != list.color else { return }
+        commit([Edit(entity: Entities.list, id: list.id, listId: list.id, fields: ["name": .string(n), "color": .string(color)])])
+    }
+
+    func delete(_ list: TaskList) {
+        commit([Edit(entity: Entities.list, id: list.id, listId: list.id, delete: true)])
+        offerUndo(String(localized: "List deleted"), [Edit(entity: Entities.list, id: list.id, listId: list.id, restore: true)])
+    }
+
+    func completeAll(in listId: String) {
+        guard let userId else { return }
+        commit(library.open(in: listId).flatMap { Edits.toggleDone($0, userId: userId, today: library.today) })
+    }
+
+    func undoLast() {
+        guard let offer = undo else { return }
+        undo = nil
+        undoTimer?.cancel()
+        commit(offer.edits)
+    }
+
+    private func offerUndo(_ message: String, _ edits: [Edit]) {
+        undo = UndoOffer(message: message, edits: edits)
+        undoTimer?.cancel()
+        undoTimer = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(8))
+            if !Task.isCancelled { self?.undo = nil }
+        }
     }
 
     // MARK: private
@@ -232,4 +337,10 @@ final class AppModel {
         #endif
         return DeviceInfo(name: name, platform: "ios", appVersion: version)
     }
+}
+
+struct UndoOffer: Identifiable, Equatable {
+    let id = UUID()
+    let message: String
+    let edits: [Edit]
 }
