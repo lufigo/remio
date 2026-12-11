@@ -11,6 +11,7 @@
 **Cíl fáze:** Místní účty v remiu, pak Apple klient pro iPad a iPhone (D-066 až D-075, plán v `docs/APPLE.md`), souběžně ověřit Android a poznámky na zařízeních.
 
 ### Rozpracováno
+- [ ] Místní účty (D-075): server a web hotové, necommitnuté. Integrační testy (`server/test/local-auth.test.ts`) zatím neběžely, chybí Docker s Postgresem. Zbývá spustit je, `security-audit`, Android obrazovky, nasazení.
 - [ ] Android poznámky (D-064): kroky 2 až 5 a bezpečnostní opravy v `main`, offline cache ve verzi 0.1.14. Offline cache hotová (strom a otevřené poznámky v Roomu, viz `docs/ANDROID.md`), ale neověřená na zařízení ani emulátoru (včetně migrace Room 1 na 2). Zbývá zapínání značek, ukotvené komentáře, vzdálené kurzory; neověřeno nahrání obrázku a souboru, import a export, tmavý režim, skládací rozložení, Backspace na softwarové klávesnici.
 - [ ] Poznámky na webu a serveru (etapy 1 až 3) jsou v `main`: zbývá `security-audit` nových ploch etapy 3 a zkouška ve dvou prohlížečích (stav v `docs/NOTES.md`).
 - [ ] GitHub, jen v UI: ruleset `Release tags` má `refs/tags/v-*` místo `v*`, takže tagy `vX.Y.Z` nejsou chráněné (ověřeno 2026-12-11).
@@ -47,7 +48,7 @@
 - Import z Apple Reminders zatím mimo plán. Ruční vysypání koše před 30 dny záměrně chybí (D-015).
 - Design: artefakt [remio – návrh](https://claude.ai/artifact/G7u6CY93djfNkSDHm5bFKc) (Android, Web, iPad, iPhone), není v repu; export v `design/artifact/` je starý. Chování pro nativní klienty je v `docs/DESIGN.md`.
 - Nepotvrzené návrhy v SERVER.md: access token 15 min a otáčený refresh token, členové do seznamu bez potvrzení, web přes cookie.
-- Místní účty (D-075): zatím neimplementované, tlačítko v administraci je vypnuté se štítkem Brzy. Chybné přihlášení nesmí odlišit neznámý e-mail od špatného hesla. Místní účty jde vypnout jen tak, aby se admin nezamkl. Před nasazením `security-audit`.
+- Místní účty (D-075): migrace 0017 mění `users` (identita OIDC je vydavatel a `sub`, starým účtům doplní vydavatele start serveru z `OIDC_ISSUER`, proto při nasazení nesmí `OIDC_ISSUER` chybět ani se změnit). Chybné přihlášení nesmí odlišit neznámý e-mail od špatného hesla. Místní účty jde vypnout jen tak, aby se admin nezamkl. OIDC účtům jméno přepisuje poskytovatel při každém přihlášení, web jim jméno měnit nedá. Před nasazením `security-audit`.
 
 ### Klíčová platná rozhodnutí
 - D-001 – Offline-first klienty

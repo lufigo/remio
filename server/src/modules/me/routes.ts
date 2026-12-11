@@ -1,10 +1,12 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { Db } from "../../db/index.js";
 import { devices, users } from "../../db/schema.js";
 import { ApiError } from "../../lib/errors.js";
 import type { Notifier } from "../sync/notifier.js";
+import { checkPassword, hashPassword, PASSWORD_MAX } from "../../lib/password.js";
+import { newPassword } from "../auth/routes.js";
 
 const prefsPatch = z
   .object({
@@ -14,6 +16,9 @@ const prefsPatch = z
   })
   .partial()
   .strict();
+// display_name sits next to the prefs in the same PATCH
+const mePatch = prefsPatch.extend({ display_name: z.string().trim().min(1).max(100) }).partial().strict();
+const passwordBody = z.object({ current_password: z.string().max(PASSWORD_MAX).optional(), new_password: newPassword });
 const defaults = { all_day_time: "09:00", notify_assigned: true, locale: "cs" };
 const pushBody = z.object({ provider: z.enum(["apns", "fcm"]), token: z.string().min(1).max(4096) }).refine(
   (b) => (b.provider === "apns" ? /^[0-9a-fA-F]{32,200}$/.test(b.token) : /^[\w:.-]{20,4096}$/.test(b.token)),
@@ -30,17 +35,38 @@ export function meRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier; 
   };
   const me = async (userId: string, deviceId?: string) => {
     const [u] = await db.select().from(users).where(eq(users.id, userId));
-    return { id: u!.id, display_name: u!.displayName, role: u!.role, device_id: deviceId, prefs: { ...defaults, ...(u!.prefs as object) } };
+    return {
+      id: u!.id, display_name: u!.displayName, role: u!.role, device_id: deviceId, prefs: { ...defaults, ...(u!.prefs as object) },
+      email: u!.email, has_password: !!u!.passwordHash, oidc: !!u!.oidcSub,
+    };
   };
 
   app.get("/me", pre, (req) => me(req.auth.userId, req.auth.deviceId));
 
   app.patch("/me", pre, async (req) => {
-    const patch = prefsPatch.parse(req.body);
+    const { display_name, ...patch } = mePatch.parse(req.body);
     await db.update(users)
-      .set({ prefs: sql`${users.prefs} || ${JSON.stringify(patch)}::jsonb` })
+      .set({ prefs: sql`${users.prefs} || ${JSON.stringify(patch)}::jsonb`, ...(display_name ? { displayName: display_name } : {}) })
       .where(eq(users.id, req.auth.userId));
     return me(req.auth.userId, req.auth.deviceId);
+  });
+
+  // Changing the password signs out every other device: a thief who knew the old one loses access (D-075).
+  // An OIDC user without a password may set a first one, which adds email and password sign-in.
+  app.post("/me/password", { ...pre, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const b = passwordBody.parse(req.body);
+    const [u] = await db.select().from(users).where(eq(users.id, req.auth.userId));
+    if (u!.passwordHash ? !(await checkPassword(u!.passwordHash, b.current_password ?? "")) : !u!.email) {
+      throw new ApiError(u!.passwordHash ? 403 : 409, u!.passwordHash ? "wrong_password" : "no_email");
+    }
+    await db.update(users).set({ passwordHash: await hashPassword(b.new_password), failedLogins: 0, lockedUntil: null })
+      .where(eq(users.id, u!.id));
+    const others = await db.update(devices)
+      .set({ revokedAt: new Date(), refreshTokenHash: null, pushToken: null })
+      .where(and(eq(devices.userId, u!.id), ne(devices.id, req.auth.deviceId), isNull(devices.revokedAt)))
+      .returning({ id: devices.id });
+    for (const d of others) o.notifier.closeDevice(d.id);
+    return reply.code(204).send();
   });
 
   app.get("/me/devices", pre, async (req) => {

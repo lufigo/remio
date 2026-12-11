@@ -4,6 +4,7 @@ import { createDb } from "../src/db/index.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { inflateRawSync } from "node:zlib";
 import type { Oidc } from "../src/lib/oidc.js";
+import type { Mailer } from "../src/lib/mail.js";
 import type { Pusher, PushResult } from "../src/lib/push/index.js";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync } from "node:fs";
@@ -18,11 +19,13 @@ const config: any = {
   DATA_DIR: mkdtempSync(path.join(tmpdir(), "remio-test-")), MAX_ATTACHMENT_BYTES: 1000,
   TRUST_PROXY: false, PUSH_MIN_GAP_MS: 0, AUTH_RATE_LIMIT_MAX: 100000, SYNC_RATE_LIMIT_MAX: 100000, EXPORT_RATE_LIMIT_MAX: 100000,
 };
-// fake IdP: the code is the subject
+// fake IdP: the code is the subject, "<sub>:<email>" also sets a verified email
 export const oidc: Oidc = {
+  name: "TestID", issuer: "https://id.example", clientId: "remio",
   exchange: async ({ code }) => {
     if (code === "bad") throw new Error("invalid");
-    return { sub: code, name: code };
+    const [sub, email] = code.split(":") as [string, string | undefined];
+    return { issuer: "https://id.example", sub, name: sub, email: email ?? null };
   },
   authUrl: async ({ state, challenge, redirectUri }) =>
     `https://idp.example/authorize?state=${state}&code_challenge=${challenge}&redirect_uri=${encodeURIComponent(redirectUri)}`,
@@ -46,10 +49,12 @@ export async function waitFor(fn: () => boolean | Promise<boolean>, ms = 3000) {
   throw new Error("waitFor timed out");
 }
 
-export async function setup(opts: { pusher?: Pusher; config?: object } = {}) {
+export async function setup(opts: { pusher?: Pusher; config?: object; mailer?: Mailer; oidc?: Oidc | null } = {}) {
   const pool = new pg.Pool({ connectionString: url });
   await runMigrations(pool);
-  const app = await buildApp({ pool, config: { ...config, ...opts.config }, oidc, pusher: opts.pusher, quiet: true });
+  const app = await buildApp({
+    pool, config: { ...config, ...opts.config }, oidc: opts.oidc === undefined ? oidc : opts.oidc, mailer: opts.mailer, pusher: opts.pusher, quiet: true,
+  });
   const call = async (method: any, path: string, body?: object, token?: string) => {
     const r = await app.inject({ method, url: `/api/v1${path}`, payload: body as any, headers: token ? { authorization: `Bearer ${token}` } : {} });
     return { status: r.statusCode, body: r.body ? r.json() : null };

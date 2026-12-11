@@ -1,24 +1,29 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { readFile, statfs } from "node:fs/promises";
 import path from "node:path";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { Config } from "../../config.js";
 import type { Db } from "../../db/index.js";
-import { devices, users } from "../../db/schema.js";
+import { authTokens, devices, users } from "../../db/schema.js";
 import { ApiError } from "../../lib/errors.js";
 import type { Cleanup } from "../../jobs/cleanup.js";
-import type { Oidc } from "../../lib/oidc.js";
+import type { Mailer } from "../../lib/mail.js";
+import { normalizeEmail, type Oidc } from "../../lib/oidc.js";
+import { createLink, linkMail, linkUrl } from "../auth/links.js";
+import { authSettings, setAuthSettings } from "../auth/settings.js";
 import type { Pusher } from "../../lib/push/index.js";
 import type { Notifier } from "../sync/notifier.js";
 
 type Svc = "ok" | "warn" | "down";
 const patchBody = z.object({ role: z.enum(["admin", "user"]).optional(), status: z.enum(["active", "blocked"]).optional() })
   .strict().refine((b) => b.role || b.status, "nothing to change");
+const authPatch = z.object({ local: z.boolean(), registration: z.boolean(), verify_email: z.boolean() }).partial().strict();
+const inviteBody = z.object({ email: z.string().max(254), name: z.string().trim().min(1).max(100).optional() });
 const TOMBSTONE_TABLES = ["lists", "list_members", "tags", "tasks", "task_tags", "completions", "attachments"];
 
 export function adminRoutes(app: FastifyInstance, o: {
-  db: Db; config: Config; oidc: Oidc; pusher?: Pusher; notifier: Notifier; cleanup: Cleanup; authenticate: any;
+  db: Db; config: Config; oidc: Oidc | null; mailer: Mailer; pusher?: Pusher; notifier: Notifier; cleanup: Cleanup; authenticate: any;
 }) {
   const { db } = o;
   const guard = {
@@ -26,7 +31,8 @@ export function adminRoutes(app: FastifyInstance, o: {
   };
   const userRow = async (q: any, id?: string) =>
     (await q.execute(sql`
-      select u.id, u.display_name, u.role, u.status, u.last_seen_at,
+      select u.id, u.display_name, u.email, u.role, u.status, u.last_seen_at,
+        u.password_hash is not null as has_password, u.oidc_sub is not null as oidc,
         (select count(*) from list_members m where m.user_id = u.id and m.deleted_at is null)::int as lists,
         (select count(*) from devices d where d.user_id = u.id and d.revoked_at is null)::int as devices
       from users u ${id ? sql`where u.id = ${id}` : sql``} order by u.created_at`)).rows as any[];
@@ -58,9 +64,9 @@ export function adminRoutes(app: FastifyInstance, o: {
            from devices d join users u on u.id = d.user_id where d.last_sync_at is not null order by d.last_sync_at desc limit 1) as last_sync`)).rows as any[];
 
     const database: Svc = await db.execute(sql`select 1`).then(() => "ok" as const, () => "down" as const);
-    const idp: Svc = (await o.oidc.ping()) ? "ok" : "down";
     const disk = await statfs(o.config.DATA_DIR).catch(() => null);
-    const services: Record<string, Svc> = { api: "ok", database, idp };
+    const services: Record<string, Svc> = { api: "ok", database };
+    if (o.oidc) services.idp = (await o.oidc.ping()) ? "ok" : "down";
     for (const p of ["apns", "fcm"] as const) {
       const s = o.pusher?.status[p];
       if (s && s !== "off") services[p] = s;
@@ -122,5 +128,77 @@ export function adminRoutes(app: FastifyInstance, o: {
     o.notifier.closeDevice(deviceId);
     req.log.info({ admin: req.auth.userId, device: deviceId }, "admin revoked device");
     return reply.code(204).send();
+  });
+
+  // Sign-in methods (D-075): local accounts, open sign-up, email verification
+  const settings = () => authSettings(db, { oidc: !!o.oidc, mail: o.mailer.enabled });
+  const authState = async (adminId: string) => {
+    const s = await settings();
+    const [me] = await db.select({ oidc: users.oidcSub }).from(users).where(eq(users.id, adminId));
+    return {
+      local: s.local, registration: s.registration, verify_email: s.verifyEmail,
+      oidc: o.oidc ? { name: o.oidc.name, issuer: o.oidc.issuer } : null,
+      smtp: o.mailer.enabled,
+      // switching local accounts off must not lock this admin out
+      can_disable_local: !!o.oidc && !!me?.oidc,
+    };
+  };
+
+  app.get("/admin/auth", guard, async (req) => authState(req.auth.userId));
+
+  app.patch("/admin/auth", guard, async (req) => {
+    const b = authPatch.parse(req.body);
+    const now = await authState(req.auth.userId);
+    if (b.local === false && !now.can_disable_local) throw new ApiError(409, "local_required", "sign in with OIDC first");
+    if (b.verify_email && !now.smtp) throw new ApiError(409, "smtp_required");
+    await setAuthSettings(db, { local: b.local, registration: b.registration, verifyEmail: b.verify_email });
+    req.log.info({ admin: req.auth.userId, change: b }, "admin changed sign-in settings");
+    return authState(req.auth.userId);
+  });
+
+  const inviteRow = (r: typeof authTokens.$inferSelect) => ({ id: r.id, email: r.email, name: r.name, expires_at: r.expiresAt, created_at: r.createdAt });
+
+  app.get("/admin/invites", guard, async () => {
+    const rows = await db.select().from(authTokens)
+      .where(and(eq(authTokens.kind, "invite"), isNull(authTokens.usedAt), gt(authTokens.expiresAt, sql`now()`)))
+      .orderBy(desc(authTokens.createdAt));
+    return rows.map(inviteRow);
+  });
+
+  // The link is returned to the admin every time; with SMTP it also goes out by email.
+  app.post("/admin/invites", guard, async (req, reply) => {
+    const b = inviteBody.parse(req.body);
+    const email = normalizeEmail(b.email);
+    if (!email) throw new ApiError(400, "validation", "invalid email");
+    if ((await db.select({ id: users.id }).from(users).where(eq(users.email, email))).length) throw new ApiError(409, "email_taken");
+    const link = await createLink(db, { kind: "invite", email, name: b.name, createdBy: req.auth.userId });
+    const url = linkUrl(o.config, "invite", link.token);
+    let sent = false;
+    if (o.mailer.enabled) {
+      const [me] = await db.select({ name: users.displayName }).from(users).where(eq(users.id, req.auth.userId));
+      const m = linkMail(o.config, "invite", url, { inviter: me?.name });
+      sent = await o.mailer.send(email, m.subject, m.text).then(() => true, (e) => { req.log.warn({ err: (e as Error).message }, "invite mail not sent"); return false; });
+    }
+    req.log.info({ admin: req.auth.userId, invite: link.id }, "admin invited user");
+    return reply.code(201).send({ id: link.id, email, name: b.name ?? null, url, expires_at: link.expiresAt, sent });
+  });
+
+  app.delete("/admin/invites/:inviteId", guard, async (req, reply) => {
+    const { inviteId } = z.object({ inviteId: z.string().uuid() }).parse(req.params);
+    const rows = await db.update(authTokens).set({ usedAt: new Date() })
+      .where(and(eq(authTokens.id, inviteId), eq(authTokens.kind, "invite"), isNull(authTokens.usedAt))).returning({ id: authTokens.id });
+    if (!rows.length) throw new ApiError(404, "not_found");
+    return reply.code(204).send();
+  });
+
+  // Without SMTP the admin hands this link over; it is valid for 24 hours and replaces any older one.
+  app.post("/admin/users/:userId/reset-link", guard, async (req) => {
+    const { userId } = z.object({ userId: z.string().uuid() }).parse(req.params);
+    const [u] = await db.select().from(users).where(eq(users.id, userId));
+    if (!u) throw new ApiError(404, "not_found");
+    if (!u.email) throw new ApiError(409, "no_email");
+    const link = await createLink(db, { kind: "reset", userId, createdBy: req.auth.userId });
+    req.log.info({ admin: req.auth.userId, target: userId }, "admin created password reset link");
+    return { url: linkUrl(o.config, "reset", link.token), expires_at: link.expiresAt };
   });
 }

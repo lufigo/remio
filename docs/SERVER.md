@@ -50,13 +50,16 @@ web/                        – webový klient a administrace (zatím jen admini
 
 Tajemství se nikdy nedávají do repa (AGENTS.md).
 
-## Místní účty (D-075, plán)
-1. **Schéma a migrace:** `users` dostane `oidc_issuer` (stávajícím se doplní `OIDC_ISSUER`, unikátní je dvojice vydavatel a `sub`), `email` (malými písmeny, unikátní, u OIDC z claimu `email`), `password_hash` (Argon2id), `email_verified_at`. Tabulka `auth_tokens` (druh pozvánka, reset, ověření; jen hash, platnost, jednorázové). Nastavení instance v DB: registrace, ověřování e-mailu, místní účty zapnuté.
-2. **Konfigurace:** OIDC volitelný (všechny tři proměnné, nebo žádná) a `OIDC_NAME`, volitelné SMTP. `/auth/config` vrátí `oidc` (název, vydavatel, client id, nebo nic), `registration`, `local`.
-3. **API:** `POST /auth/login` (nativní: tokeny a zařízení, web: cookie), `POST /auth/register`, `POST /auth/invite/accept`, `POST /auth/password/forgot`, `POST /auth/password/reset`, `POST /auth/verify`. `/me`: změna hesla (odhlásí ostatní zařízení), změna jména. Admin: pozvánka, odkaz na reset hesla, přepínače. První uživatel je admin, registrace je otevřená, dokud žádný není. OIDC přihlášení odmítne e-mail, který už má místní účet (`409 email_taken`). Limity rychlosti na účet i IP, dočasné zablokování po opakovaných chybách, odpovědi bez rozdílu časování (hash i pro neznámý e-mail).
-4. **Web:** přihlášení e-mailem a heslem a tlačítko OIDC, registrace, pozvánka, zapomenuté a nové heslo, ověření e-mailu, změna hesla v Nastavení, administrace (přepínače, pozvat, odkaz na reset, upozornění bez SMTP).
-5. **Android:** stejné obrazovky nativně, OIDC dál přes AppAuth.
-6. **OpenAPI, testy (integrační s Postgresem), `security-audit`, nasazení:** na weby-de zůstává PocketID jako OIDC pro majitele, místní účty pro ostatní.
+## Místní účty (D-075)
+Server a web jsou hotové (2026-12-11), Android a Apple zatím ne.
+- **Schéma (migrace 0017):** `users` má `oidc_issuer` a `oidc_sub` (unikátní dvojice, obojí volitelné), `email` (malými písmeny, unikátní), `email_verified_at`, `password_hash` (Argon2id přes `@node-rs/argon2`, 19 MiB, 2 průchody), `failed_logins`, `locked_until`. Stávajícím OIDC účtům doplní server při startu `oidc_issuer` z `OIDC_ISSUER`. Tabulka `auth_tokens` drží jednorázové odkazy (`invite` 7 dní, `reset` a `verify` 24 h) jen jako SHA-256 hash, nový odkaz stejného druhu ruší starší nepoužitý.
+- **Nastavení instance** v `app_settings`: `auth_local` (výchozí zapnuto), `auth_registration` a `auth_verify_email` (výchozí vypnuto). Bez OIDC jsou místní účty vždy zapnuté, bez SMTP je ověřování vždy vypnuté.
+- **Konfigurace:** `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` všechny, nebo žádná; `OIDC_NAME` (text tlačítka, výchozí „SSO“); `SMTP_HOST`, `SMTP_PORT` (587), `SMTP_USER` a `SMTP_PASSWORD` spolu, `SMTP_FROM`. Port 465 je TLS hned, jiný musí umět STARTTLS (D-022). OIDC scope je `openid profile email`, e-mail se bere jen ověřený.
+- **API:** `POST /auth/login`, `/auth/register`, `/auth/invite/check`, `/auth/invite/accept`, `/auth/password/forgot`, `/auth/password/reset`, `/auth/verify`, `/auth/verify/resend`; `POST /me/password`, `PATCH /me` s `display_name`; admin `GET`/`PATCH /admin/auth`, `GET`/`POST /admin/invites`, `DELETE /admin/invites/{id}`, `POST /admin/users/{id}/reset-link`. Detaily v `api/openapi.yaml`. S polem `device` vrací tokeny (nativní klient), bez něj nastaví cookie a chce `X-Remio-Csrf` (web).
+- **Ochrana:** chybné heslo i neznámý e-mail dávají `401 invalid_credentials` a vždy proběhne ověření Argon2 (u neznámého proti náhradnímu hashi). Po 5 chybách je účet 15 minut zamčený se stejnou odpovědí. `blocked` a `email_unverified` se ukážou jen po správném hesle. Zapomenuté heslo a nové ověření vrací vždy 202 a e-mail odchází mimo odpověď. Nové heslo z odkazu odhlásí všechna zařízení, změna v Nastavení ostatní. Limit rychlosti je dál `AUTH_RATE_LIMIT_MAX` na IP.
+- **Odkazy** mají token ve fragmentu (`/#/invite/…`, `/#/reset/…`, `/#/verify/…`), takže se nedostane do logů ani do hlavičky Referer.
+- **OIDC:** identita je vydavatel a `sub`. Nový OIDC účet s e-mailem, který už patří jinému účtu, dostane `409 email_taken` (web ho ukáže na přihlášení). OIDC účty se zakládají i s vypnutou registrací, přístup řídí poskytovatel. `/auth/config` vrací `oidc`, `local`, `registration`, `mail`, `setup` a kvůli Androidu 0.1.x i staré `issuer`, `client_id`, `scopes`.
+- **Zbývá:** integrační testy proti Postgresu (`server/test/local-auth.test.ts`), `security-audit`, Android (obrazovky jako na webu, OIDC dál přes AppAuth), nasazení na weby-de (PocketID zůstává pro majitele).
 
 ## Bezpečnostní minimum
 - Pouze HTTPS za reverse proxy (Caddy), HSTS (D-022). Server sám naslouchá jen na interní síti.

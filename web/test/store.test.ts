@@ -31,7 +31,7 @@ beforeAll(async () => {
   });
   mod = await import("../src/lib/store.svelte");
   const s = mod.store;
-  s.me = { id: "u1", display_name: "U", role: "user", device_id: "d1", prefs: { locale: "en", all_day_time: "09:00", notify_assigned: true } };
+  s.me = { id: "u1", display_name: "U", role: "user", device_id: "d1", prefs: { locale: "en", all_day_time: "09:00", notify_assigned: true }, email: null, has_password: false, oidc: true };
   s.recs.list.L1 = rec("list", "L1", "L1", { name: "Home", position: "a" });
   s.recs.list.L2 = rec("list", "L2", "L2", { name: "Work", position: "b" });
   s.recs.task.T1 = rec("task", "T1", "L1", { title: "Buy milk", notes: "organic", position: "a" });

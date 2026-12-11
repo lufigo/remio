@@ -54,7 +54,7 @@
 
 {#if !store.started}
   <Skeleton />
-{:else if !store.me}
+{:else if !store.me || store.view.kind === "auth"}
   <Login />
 {:else if store.view.kind === "admin"}
   <Admin page={store.view.page} />

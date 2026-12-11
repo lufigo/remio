@@ -10,10 +10,13 @@ import { byPosition, inSmart, MAX_UPLOAD, SMART, toAttachment, toList, toTag, to
 import { uuid7 } from "./uuid";
 
 export type Prefs = { locale: "cs" | "en"; all_day_time: string; notify_assigned: boolean };
-export type Me = { id: string; display_name: string; role: "admin" | "user"; device_id: string; prefs: Prefs };
+export type Me = {
+  id: string; display_name: string; role: "admin" | "user"; device_id: string; prefs: Prefs; email: string | null; has_password: boolean; oidc: boolean;
+};
+export type AuthMode = "login" | "register" | "forgot" | "invite" | "reset" | "verify";
 export type MenuItem = { label: string; icon: string; run: () => void; danger?: boolean; disabled?: boolean; kbd?: string } | "sep";
 export type Theme = "auto" | "light" | "dark";
-export type View = { kind: "smart"; smart: Smart } | { kind: "list"; id: string } | { kind: "tag"; key: string } | { kind: "trash" } | { kind: "notes"; id: string | null } | { kind: "notes-trash" } | { kind: "notes-mentions" } | { kind: "admin"; page: Page };
+export type View = { kind: "smart"; smart: Smart } | { kind: "list"; id: string } | { kind: "tag"; key: string } | { kind: "trash" } | { kind: "notes"; id: string | null } | { kind: "notes-trash" } | { kind: "notes-mentions" } | { kind: "admin"; page: Page } | { kind: "auth"; mode: AuthMode; token: string | null; error: string | null };
 export type TrashItem = { kind: "task" | "list"; id: string; title: string; where: string; deletedAt: number; daysLeft: number; subtasks: number };
 const TRASH_DAYS = 30; // D-015
 type Change = { change_id: string; entity: Entity; id: string; list_id: string; fields: Rec["fields"]; deleted: string | null; restored?: string | null };
@@ -22,12 +25,17 @@ const ENTITIES: Entity[] = ["list", "list_member", "tag", "task", "task_tag", "c
 const emptyRecs = () => Object.fromEntries(ENTITIES.map((e) => [e, {}])) as Record<Entity, Record<string, Rec>>;
 
 export function parseHash(h: string): View {
+  // one-time links from emails and the administration, the token rides in the fragment (D-075)
+  const lk = /^#\/(invite|reset|verify)\/([\w-]{20,100})$/.exec(h);
+  if (lk) return { kind: "auth", mode: lk[1] as AuthMode, token: lk[2]!, error: null };
+  const au = /^#\/(login|register|forgot)(?:\?error=(\w{1,40}))?$/.exec(h);
+  if (au) return { kind: "auth", mode: au[1] as AuthMode, token: null, error: au[2] ?? null };
   if (h === "#/trash") return { kind: "trash" };
   if (h === "#/notes/trash") return { kind: "notes-trash" };
   if (h === "#/notes/mentions") return { kind: "notes-mentions" };
   const nt = /^#\/notes(?:\/([\w-]+))?$/.exec(h);
   if (nt) return { kind: "notes", id: nt[1] ?? null };
-  const ad = /^#\/admin(?:\/(overview|users|devices|links|backup))?$/.exec(h);
+  const ad = /^#\/admin(?:\/(overview|users|auth|devices|links|backup))?$/.exec(h);
   if (ad) return { kind: "admin", page: (ad[1] ?? "overview") as Page };
   const tg = /^#\/tag\/(.+)$/.exec(h);
   if (tg) { try { return { kind: "tag", key: decodeURIComponent(tg[1]!) }; } catch { /* fall through to the default view */ } }
@@ -171,6 +179,7 @@ class Store {
       if (v.smart === "done") list.sort((a, b) => (b.completedAt ?? "").localeCompare(a.completedAt ?? "")); else list.sort(byPosition);
       return list.map((task) => ({ task, depth: 0 }));
     }
+    if (v.kind !== "list") return [];
     const mine = this.tasks.filter((x) => x.listId === v.id && (this.showDone || !x.completedAt));
     const kids = new Map<string, Task[]>();
     for (const x of mine) if (x.parentId) kids.set(x.parentId, [...(kids.get(x.parentId) ?? []), x]);
@@ -209,9 +218,21 @@ class Store {
     this.timers = [];
   }
 
+  /** After a sign-in in this tab: the cookies are set, load the account from scratch. */
+  async signedIn() {
+    this.stop();
+    this.clear();
+    history.replaceState(null, "", "#/smart/today");
+    this.view = parseHash(location.hash);
+    await this.start();
+  }
+
   async logout() {
     await api("/auth/logout", { method: "POST" }).catch(() => {});
     this.stop();
+    this.clear();
+  }
+  private clear() {
     this.me = null;
     this.recs = emptyRecs();
     this.members = {};
@@ -229,7 +250,7 @@ class Store {
 
   private onHash = () => {
     this.view = parseHash(location.hash);
-    if (this.view.kind !== "admin" && location.hash) this.lastHash[this.inNotes ? "notes" : "tasks"] = location.hash;
+    if (this.view.kind !== "admin" && this.view.kind !== "auth" && location.hash) this.lastHash[this.inNotes ? "notes" : "tasks"] = location.hash;
     this.selectedId = null;
     this.query = "";
   };
@@ -238,7 +259,7 @@ class Store {
   go(v: View) {
     this.query = "";
     this.navOpen = false;
-    location.hash = v.kind === "notes" ? (v.id ? `#/notes/${v.id}` : "#/notes") : v.kind === "notes-trash" ? "#/notes/trash" : v.kind === "notes-mentions" ? "#/notes/mentions" : v.kind === "smart" ? `#/smart/${v.smart}` : v.kind === "trash" ? "#/trash" : v.kind === "admin" ? `#/admin/${v.page}` : v.kind === "tag" ? `#/tag/${encodeURIComponent(v.key)}` : `#/list/${v.id}`;
+    location.hash = v.kind === "notes" ? (v.id ? `#/notes/${v.id}` : "#/notes") : v.kind === "notes-trash" ? "#/notes/trash" : v.kind === "notes-mentions" ? "#/notes/mentions" : v.kind === "smart" ? `#/smart/${v.smart}` : v.kind === "trash" ? "#/trash" : v.kind === "admin" ? `#/admin/${v.page}` : v.kind === "tag" ? `#/tag/${encodeURIComponent(v.key)}` : v.kind === "auth" ? `#/${v.mode}` : `#/list/${v.id}`;
   }
 
   toastAction = $state<{ label: string; run: () => void } | null>(null);
@@ -445,6 +466,9 @@ class Store {
   setTheme(v: Theme) {
     this.theme = v;
     if (v === "auto") localStorage.removeItem("remio.theme"); else localStorage.setItem("remio.theme", v);
+  }
+  async saveName(name: string) {
+    try { this.me = await api<Me>("/me", { method: "PATCH", body: { display_name: name } }); return true; } catch (e) { this.fail(e); return false; }
   }
   async savePrefs(patch: Partial<Prefs>) {
     try {

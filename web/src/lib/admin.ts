@@ -1,8 +1,8 @@
 import { i18n, t } from "./i18n.svelte";
 
 export const ta = (k: string, ...a: string[]) => t(`adm_${k}` as never, ...a);
-export type Page = "overview" | "users" | "devices" | "links" | "backup";
-export const PAGES: Page[] = ["overview", "users", "devices", "links", "backup"];
+export type Page = "overview" | "users" | "auth" | "devices" | "links" | "backup";
+export const PAGES: Page[] = ["overview", "users", "auth", "devices", "links", "backup"];
 
 export type Stats = {
   users: number; users_active: number; users_blocked: number; tasks: number; done_tasks: number;
@@ -10,7 +10,14 @@ export type Stats = {
   last_sync: { at: string; device: string; user: string } | null; last_cleanup: { at: string; rows: number } | null;
   last_backup_at: string | null; services: Record<string, "ok" | "warn" | "down">; version: string;
 };
-export type AdminUser = { id: string; display_name: string; role: "admin" | "user"; status: "active" | "blocked"; lists: number; devices: number; last_seen_at: string | null };
+export type AdminUser = {
+  id: string; display_name: string; email: string | null; has_password: boolean; oidc: boolean;
+  role: "admin" | "user"; status: "active" | "blocked"; lists: number; devices: number; last_seen_at: string | null;
+};
+export type AuthState = { local: boolean; registration: boolean; verify_email: boolean; oidc: { name: string; issuer: string } | null; smtp: boolean; can_disable_local: boolean };
+export type Invite = { id: string; email: string; name: string | null; expires_at: string; created_at: string };
+/** Admin error message for an API error code, with a generic fallback. */
+export const errText = (code: string) => (t(`adm_err_${code}` as never) as string | undefined) ?? ta("error");
 export type AdminDevice = { id: string; name: string; platform: string; user_display_name: string; push_provider: string; app_version: string | null; last_sync_at: string | null };
 
 export function bytes(n: number | null) {

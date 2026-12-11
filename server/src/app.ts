@@ -9,6 +9,7 @@ import type { Config } from "./config.js";
 import { createDb } from "./db/index.js";
 import { ApiError } from "./lib/errors.js";
 import type { Oidc } from "./lib/oidc.js";
+import { noMail, type Mailer } from "./lib/mail.js";
 import { Cleanup } from "./jobs/cleanup.js";
 import { startJobs } from "./jobs/scheduler.js";
 import type { Pusher } from "./lib/push/index.js";
@@ -38,9 +39,11 @@ import { syncRoutes } from "./modules/sync/routes.js";
 /** The path without query string, and without the token of a public link. */
 export const logUrl = (u: string) => u.split("?")[0]!.replace(/(\/p\/|\/public\/notes\/)[\w-]+/, "$1:token");
 
-export type Deps = { pool: Pick<Pool, "query"> & Partial<Pool>; config: Config; oidc: Oidc; pusher?: Pusher; quiet?: boolean; jobs?: boolean };
+export type Deps = {
+  pool: Pick<Pool, "query"> & Partial<Pool>; config: Config; oidc: Oidc | null; mailer?: Mailer; pusher?: Pusher; quiet?: boolean; jobs?: boolean;
+};
 
-export async function buildApp({ pool, config, oidc, pusher, quiet, jobs }: Deps) {
+export async function buildApp({ pool, config, oidc, mailer = noMail, pusher, quiet, jobs }: Deps) {
   const app = Fastify({
     logger: quiet ? false : {
       redact: ["req.headers.authorization", "req.headers.cookie"],
@@ -96,7 +99,7 @@ export async function buildApp({ pool, config, oidc, pusher, quiet, jobs }: Deps
   }
   await app.register(async (v1) => {
     v1.get("/health", health);
-    authRoutes(v1, { db, config, oidc, notifier, authenticate: auth });
+    authRoutes(v1, { db, config, oidc, mailer, notifier, authenticate: auth });
     meRoutes(v1, { db, notifier, authenticate: auth });
     syncRoutes(v1, { db, config, notifier, authenticate: auth });
     eventRoutes(v1, { notifier, authenticate: auth });
@@ -105,7 +108,7 @@ export async function buildApp({ pool, config, oidc, pusher, quiet, jobs }: Deps
     noteSharingRoutes(v1, { db, notifier, authenticate: auth, live });
     noteSocketRoutes(v1, { db, config, notifier, authenticate: auth, live });
     listRoutes(v1, { db, notifier, authenticate: auth });
-    adminRoutes(v1, { db, config, oidc, pusher, notifier, cleanup, authenticate: auth });
+    adminRoutes(v1, { db, config, oidc, mailer, pusher, notifier, cleanup, authenticate: auth });
     exportRoutes(v1, { db, config, authenticate: auth });
     attachmentRoutes(v1, { db, config, notifier, authenticate: auth });
     noteFileRoutes(v1, { db, config, authenticate: auth });

@@ -32,7 +32,7 @@ paths:
   /auth/config:
     get:
       tags: [auth]
-      summary: Údaje pro přihlášení přes PocketID (issuer, client_id, scopes)
+      summary: Jak se k serveru přihlásit (D-075). oidc je null bez OIDC; issuer, client_id a scopes nahoře jen pro starší klienty
       security: []
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AuthConfig" } } } }
@@ -49,11 +49,97 @@ paths:
         "200": { description: Tokeny, content: { application/json: { schema: { $ref: "#/components/schemas/TokenResponse" } } } }
         "401": { $ref: "#/components/responses/Error" }
         "403": { description: Uživatel je zablokován, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "OIDC není nastavené (oidc_disabled)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "E-mail už má místní účet (email_taken)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  # Místní účty (D-075). S device vrací tokeny v těle (nativní klient), bez device nastaví cookie jako /auth/web/callback
+  # a vyžaduje hlavičku X-Remio-Csrf: 1 (web). Chybné heslo i neznámý e-mail dávají stejné 401 invalid_credentials,
+  # po 5 chybách je účet 15 minut zamčený (odpověď je stejná). 403 local_disabled, když jsou místní účty vypnuté.
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: Přihlášení e-mailem a heslem
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [email, password], properties: { email: { type: string }, password: { type: string }, device: { $ref: "#/components/schemas/DeviceInfo" } } } } }
+      responses:
+        "200": { description: "Tokeny (s device) nebo {expires_in, device_id} a cookie (web)", content: { application/json: { schema: { $ref: "#/components/schemas/TokenResponse" } } } }
+        "401": { description: invalid_credentials, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "403": { description: "blocked, email_unverified (jen po správném hesle), local_disabled, csrf", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /auth/register:
+    post:
+      tags: [auth]
+      summary: Registrace. Jen se zapnutou registrací, nebo dokud server nemá žádný účet (ten bude administrátor)
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [name, email, password], properties: { name: { type: string, maxLength: 100 }, email: { type: string, format: email }, password: { type: string, minLength: 10, maxLength: 200 }, device: { $ref: "#/components/schemas/DeviceInfo" } } } } }
+      responses:
+        "200": { description: Přihlášeno jako u /auth/login, content: { application/json: { schema: { $ref: "#/components/schemas/TokenResponse" } } } }
+        "202": { description: "Účet čeká na ověření e-mailu: {status: verify_email}" }
+        "403": { description: "registration_closed, local_disabled", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: email_taken, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /auth/invite/check:
+    post:
+      tags: [auth]
+      summary: Údaje pozvánky před jejím přijetím
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/LinkToken" } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { email: { type: string }, name: { type: [string, "null"] }, expires_at: { type: string, format: date-time } } } } } }
+        "400": { description: invalid_token, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /auth/invite/accept:
+    post:
+      tags: [auth]
+      summary: Přijetí pozvánky, založí ověřený účet a přihlásí (funguje i s vypnutou registrací)
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [token, name, password], properties: { token: { type: string }, name: { type: string }, password: { type: string, minLength: 10 }, device: { $ref: "#/components/schemas/DeviceInfo" } } } } }
+      responses:
+        "200": { description: Přihlášeno jako u /auth/login, content: { application/json: { schema: { $ref: "#/components/schemas/TokenResponse" } } } }
+        "400": { description: invalid_token, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: email_taken, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /auth/password/forgot:
+    post:
+      tags: [auth]
+      summary: Pošle odkaz na nové heslo (jen se SMTP). Vždy 202, neprozradí, jestli účet existuje
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email], properties: { email: { type: string } } } } } }
+      responses:
+        "202": { description: "{mail: bool}, false = server e-maily neposílá" }
+  /auth/password/reset:
+    post:
+      tags: [auth]
+      summary: Nové heslo z jednorázového odkazu (24 h). Odhlásí všechna zařízení a zruší zámek
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [token, password], properties: { token: { type: string }, password: { type: string, minLength: 10 } } } } } }
+      responses:
+        "204": { description: Heslo změněno }
+        "400": { description: invalid_token, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /auth/verify:
+    post:
+      tags: [auth]
+      summary: Ověření e-mailu odkazem
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/LinkToken" } } } }
+      responses:
+        "204": { description: Ověřeno }
+        "400": { description: invalid_token, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /auth/verify/resend:
+    post:
+      tags: [auth]
+      summary: Znovu poslat ověřovací odkaz. Vždy 202
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email], properties: { email: { type: string } } } } } }
+      responses:
+        "202": { description: Přijato }
 
   /auth/web/login:
     get:
       tags: [auth]
-      summary: Přihlášení webu, přesměruje na PocketID (PKCE, stav v podepsaném cookie)
+      summary: Přihlášení webu přes OIDC, přesměruje na poskytovatele (PKCE, stav v podepsaném cookie). 404 oidc_disabled bez OIDC
       security: []
       parameters:
         - { name: return, in: query, description: Relativní cesta, kam se vrátit (jinak /), schema: { type: string } }
@@ -99,12 +185,22 @@ paths:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
     patch:
       tags: [me]
-      summary: Změna předvoleb (čas celodenních připomínek, oznámení přiřazených, jazyk)
+      summary: Změna předvoleb (čas celodenních připomínek, oznámení přiřazených, jazyk) a jména
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: "#/components/schemas/Prefs" } } }
+        content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Prefs" }, { type: object, properties: { display_name: { type: string, maxLength: 100 } } }] } } }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
+
+  /me/password:
+    post:
+      tags: [me]
+      summary: Změna hesla (s current_password), nebo první heslo účtu z OIDC. Odhlásí ostatní zařízení
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [new_password], properties: { current_password: { type: string }, new_password: { type: string, minLength: 10, maxLength: 200 } } } } } }
+      responses:
+        "204": { description: Změněno }
+        "403": { description: wrong_password, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "no_email: účet bez e-mailu heslo mít nemůže", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
 
   /me/devices:
     get:
@@ -563,6 +659,47 @@ paths:
         content: { application/json: { schema: { type: object, properties: { role: { enum: [admin, user] }, status: { enum: [active, blocked] } } } } }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AdminUser" } } } }
+  /admin/users/{userId}/reset-link:
+    post:
+      tags: [admin]
+      summary: Jednorázový odkaz na nové heslo (24 h, ruší starší), správce ho předá sám
+      parameters: [{ name: userId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "200": { description: "{url, expires_at}" }
+        "409": { description: no_email, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /admin/auth:
+    get:
+      tags: [admin]
+      summary: Způsoby přihlášení a registrace (D-075)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AdminAuth" } } } }
+    patch:
+      tags: [admin]
+      summary: Zapnout nebo vypnout místní účty, registraci a ověřování e-mailu
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { local: { type: boolean }, registration: { type: boolean }, verify_email: { type: boolean } } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AdminAuth" } } } }
+        "409": { description: "local_required (vypnout místní účty jde jen s OIDC a přihlášený přes něj), smtp_required", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /admin/invites:
+    get:
+      tags: [admin]
+      summary: Čekající pozvánky
+      responses:
+        "200": { description: "[{id, email, name, expires_at, created_at}]" }
+    post:
+      tags: [admin]
+      summary: Nová pozvánka (7 dní, jednorázová). Odkaz se vrací vždy, se SMTP odejde i e-mailem
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email], properties: { email: { type: string }, name: { type: string } } } } } }
+      responses:
+        "201": { description: "{id, email, name, url, expires_at, sent}" }
+        "409": { description: email_taken, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /admin/invites/{inviteId}:
+    delete:
+      tags: [admin]
+      summary: Zrušit pozvánku
+      parameters: [{ name: inviteId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "204": { description: Zrušeno }
   /admin/devices:
     get:
       tags: [admin]
@@ -676,7 +813,30 @@ components:
       properties: { status: { enum: [ok] }, version: { type: string } }
     AuthConfig:
       type: object
-      properties: { issuer: { type: string }, client_id: { type: string }, scopes: { type: array, items: { type: string } } }
+      properties:
+        oidc:
+          type: [object, "null"]
+          properties: { name: { type: string, description: Text tlačítka }, issuer: { type: string }, client_id: { type: string }, scopes: { type: array, items: { type: string } } }
+        local: { type: boolean, description: Přihlášení e-mailem a heslem }
+        registration: { type: boolean, description: Nabídnout registraci }
+        mail: { type: boolean, description: Server posílá e-maily (zapomenuté heslo) }
+        setup: { type: boolean, description: Server ještě nemá účet, první registrace bude administrátor }
+        issuer: { type: string, deprecated: true }
+        client_id: { type: string, deprecated: true }
+        scopes: { type: array, items: { type: string }, deprecated: true }
+    LinkToken:
+      type: object
+      required: [token]
+      properties: { token: { type: string } }
+    AdminAuth:
+      type: object
+      properties:
+        local: { type: boolean }
+        registration: { type: boolean }
+        verify_email: { type: boolean }
+        oidc: { type: [object, "null"], properties: { name: { type: string }, issuer: { type: string } } }
+        smtp: { type: boolean }
+        can_disable_local: { type: boolean }
     TokenRequest:
       type: object
       required: [code, code_verifier, redirect_uri, device]
@@ -714,6 +874,9 @@ components:
         role: { enum: [admin, user] }
         device_id: { type: string, format: uuid, description: Zařízení, kterému patří použitý token }
         prefs: { $ref: "#/components/schemas/Prefs" }
+        email: { type: [string, "null"] }
+        has_password: { type: boolean }
+        oidc: { type: boolean, description: Účet má identitu z OIDC (jméno se bere od poskytovatele) }
     UserRef:
       type: object
       properties: { id: { type: string, format: uuid }, display_name: { type: string } }
@@ -802,6 +965,9 @@ components:
       properties:
         id: { type: string, format: uuid }
         display_name: { type: string }
+        email: { type: [string, "null"] }
+        has_password: { type: boolean }
+        oidc: { type: boolean }
         role: { enum: [admin, user] }
         status: { enum: [active, blocked] }
         lists: { type: integer }

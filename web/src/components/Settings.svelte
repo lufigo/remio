@@ -4,13 +4,14 @@
   import { exit } from "../lib/motion";
 
   import PropsSettings from "./settings/PropsSettings.svelte";
+  import AccountSettings from "./settings/AccountSettings.svelte";
   import Icon from "./Icon.svelte";
 
   const prefs = $derived(store.me!.prefs);
-  type Section = "general" | "tasks" | "notes";
+  type Section = "general" | "account" | "tasks" | "notes";
   let section = $state<Section>("general");
-  const SECTIONS: { id: Section; label: "setGeneral" | "setTasks" | "setNotes"; icon: "settings" | "check" | "file" }[] = [
-    { id: "general", label: "setGeneral", icon: "settings" }, { id: "tasks", label: "setTasks", icon: "check" }, { id: "notes", label: "setNotes", icon: "file" },
+  const SECTIONS: { id: Section; label: "setGeneral" | "account" | "setTasks" | "setNotes"; icon: "settings" | "person" | "check" | "file" }[] = [
+    { id: "general", label: "setGeneral", icon: "settings" }, { id: "account", label: "account", icon: "person" }, { id: "tasks", label: "setTasks", icon: "check" }, { id: "notes", label: "setNotes", icon: "file" },
   ];
 </script>
 
@@ -44,6 +45,8 @@
           </div>
           <small>{t("exportHint")}</small>
         </div>
+      {:else if section === "account"}
+        <AccountSettings />
       {:else if section === "tasks"}
         <label>{t("allDay")}
           <input type="time" value={prefs.all_day_time} required onchange={(e) => { if (e.currentTarget.value) void store.savePrefs({ all_day_time: e.currentTarget.value }); }} />

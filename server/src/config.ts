@@ -17,9 +17,18 @@ const schema = z.object({
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
   DATABASE_URL: z.string().url(),
   PUBLIC_URL: httpsUrl,
-  OIDC_ISSUER: httpsUrl,
-  OIDC_CLIENT_ID: z.string().min(1),
-  OIDC_CLIENT_SECRET: secret(),
+  // OIDC is optional (D-075): all three or none; without it only local accounts exist
+  OIDC_ISSUER: httpsUrl.optional(),
+  OIDC_CLIENT_ID: z.string().min(1).optional(),
+  OIDC_CLIENT_SECRET: secret().optional(),
+  OIDC_NAME: z.string().min(1).max(40).default("SSO"), // button text: "Sign in with <name>"
+  // SMTP is optional (D-075): invitations, email verification and password reset links by email.
+  // Port 465 is TLS from the start, any other port must upgrade with STARTTLS (D-022).
+  SMTP_HOST: z.string().min(1).optional(),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_USER: z.string().min(1).optional(),
+  SMTP_PASSWORD: secret().optional(),
+  SMTP_FROM: z.string().min(3).optional(),
   TOKEN_SIGNING_KEY: secret(32),
   DATA_DIR: z.string().default("/data"),
   WEB_DIR: z.string().default("/app/web"), // static web client and administration
@@ -36,12 +45,18 @@ const schema = z.object({
 });
 
 const apnsKeys = ["APNS_KEY_ID", "APNS_TEAM_ID", "APNS_KEY_FILE", "APNS_BUNDLE_ID"] as const;
+const oidcKeys = ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET"] as const;
+const together = (env: NodeJS.ProcessEnv, keys: readonly string[]) => keys.filter((k) => env[k]).length % keys.length === 0;
 export type Config = z.infer<typeof schema>;
+export const oidcEnabled = (c: Config) => !!(c.OIDC_ISSUER && c.OIDC_CLIENT_ID && c.OIDC_CLIENT_SECRET);
 
 /** Throws with a readable message on invalid env, so the process fails at startup. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const partial = apnsKeys.filter((k) => env[k]).length % apnsKeys.length !== 0;
-  if (partial) throw new Error(`Invalid configuration: ${apnsKeys.join(", ")} must be set together`);
+  for (const keys of [apnsKeys, oidcKeys]) {
+    if (!together(env, keys)) throw new Error(`Invalid configuration: ${keys.join(", ")} must be set together`);
+  }
+  if (env.SMTP_HOST && !env.SMTP_FROM) throw new Error("Invalid configuration: SMTP_FROM is required with SMTP_HOST");
+  if (!!env.SMTP_USER !== !!env.SMTP_PASSWORD) throw new Error("Invalid configuration: SMTP_USER and SMTP_PASSWORD must be set together");
   const r = schema.safeParse(env);
   if (!r.success) {
     const bad = r.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");

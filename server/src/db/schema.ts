@@ -19,16 +19,38 @@ const sync = () => ({
 });
 const seqIdx = (t: string) => (c: { seq: any }) => [index(`${t}_seq_idx`).on(c.seq)];
 
+// D-075: a user signs in with an OIDC identity (issuer + sub), a local password, or both. The email is unique
+// across methods (stored lower-case); OIDC users get it from the `email` claim at each login.
 export const users = pgTable("users", {
   id: uuid("id").primaryKey(),
-  oidcSub: text("oidc_sub").notNull().unique(),
+  oidcIssuer: text("oidc_issuer"),
+  oidcSub: text("oidc_sub"),
+  email: text("email").unique(),
+  emailVerifiedAt: ts("email_verified_at"),
+  passwordHash: text("password_hash"), // Argon2id, PHC string
+  failedLogins: smallint("failed_logins").notNull().default(0),
+  lockedUntil: ts("locked_until"),
   displayName: text("display_name").notNull(),
   role: text("role", { enum: ["admin", "user"] }).notNull().default("user"),
   status: text("status", { enum: ["active", "blocked"] }).notNull().default("active"),
   prefs: jsonb("prefs").notNull().default({}),
   createdAt: ts("created_at").notNull().defaultNow(),
   lastSeenAt: ts("last_seen_at"),
-});
+}, (c) => [uniqueIndex("users_oidc_identity").on(c.oidcIssuer, c.oidcSub)]);
+
+// One-time links (D-075): invitation, password reset, email verification. Only the sha256 of the token is stored.
+export const authTokens = pgTable("auth_tokens", {
+  id: uuid("id").primaryKey(),
+  kind: text("kind", { enum: ["invite", "reset", "verify"] }).notNull(),
+  tokenHash: text("token_hash").notNull().unique(),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+  email: text("email"), // invitation: the address it was sent to
+  name: text("name"),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  expiresAt: ts("expires_at").notNull(),
+  usedAt: ts("used_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+}, (c) => [index("auth_tokens_user_idx").on(c.userId)]);
 
 export const devices = pgTable("devices", {
   id: uuid("id").primaryKey(),

@@ -42,7 +42,7 @@ beforeAll(async () => {
   });
   mod = await import("../src/lib/store.svelte");
   ({ notes } = await import("../src/lib/notes.svelte"));
-  mod.store.me = { id: "u1", display_name: "U", role: "user", device_id: "d1", prefs: { locale: "en", all_day_time: "09:00", notify_assigned: true } };
+  mod.store.me = { id: "u1", display_name: "U", role: "user", device_id: "d1", prefs: { locale: "en", all_day_time: "09:00", notify_assigned: true }, email: null, has_password: false, oidc: true };
 });
 afterEach(() => { calls.length = 0; vi.useRealTimers(); });
 

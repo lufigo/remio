@@ -55,5 +55,10 @@
   "history": "history",
   "newtemplate": "template",
   "upload": "upload",
-  "move": "folder-symlink"
+  "move": "folder-symlink",
+  "key": "key",
+  "mail": "mail",
+  "invite": "user-plus",
+  "eye": "eye",
+  "eyeoff": "eye-off"
 }
