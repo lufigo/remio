@@ -311,7 +311,7 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 
 ## D-039 – Critical Alerts požádat včas
 - **Datum:** 2026-11-28
-- **Stav:** Platné
+- **Stav:** Nahrazeno D-070
 - **Kontext:** Alarm přerušující tichý režim na iOS vyžaduje entitlement Critical Alerts, který Apple schvaluje ručně a bez záruky.
 - **Rozhodnutí:** Požádat o entitlement před začátkem iPad klienta. Bez schválení použít time-sensitive a v UI to říct.
 - **Alternativy:** Spoléhat jen na time-sensitive.
@@ -367,7 +367,7 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 
 ## D-046 – Ikony jen z Tabler Icons
 - **Datum:** 2026-11-29
-- **Stav:** Platné
+- **Stav:** Platné, pro Apple upraveno D-067
 - **Kontext:** Web používal emoji a vlastní SVG, vzhled byl nejednotný.
 - **Rozhodnutí:** Ikony webu jsou výhradně z Tabler Icons (outline), emoji se nepoužívají. Malá sada pro rozhraní se přibaluje přes Vite plugin (`virtual:tabler-ui`, mapování v `web/src/lib/ui-icons.json`), celá sada (5 509 ikon) se načítá líně jen pro výběr ikony seznamu a pro seznamy s ikonou. Výběr ikony je filtrovatelný seznam všech ikon, v bílé barvě na barvě seznamu.
 - **Alternativy:** Emoji (původní stav), SF Symbols jen pro Apple.
@@ -411,7 +411,7 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 
 ## D-051 – Jedno vydání pro všechny platformy
 - **Datum:** 2026-11-30
-- **Stav:** Platné
+- **Stav:** Platné, pro Apple upraveno D-068
 - **Kontext:** Majitel chce vydávat server a klienty (Android, Mac, iPhone, Windows) naráz do jednoho vydání.
 - **Rozhodnutí:** Jediný workflow `release.yml` (nahrazuje `image.yml` a `android.yml`) se spouští třemi tagy: `vX.Y.Z` vydá všechno, `server-vX.Y.Z` jen server, `android-vX.Y.Z` jen Android (druhá část se nemění, verze se pak mohou lišit). Image serveru se označí verzí bez předpony `server-`. Další platformy dostanou vlastní předponu (`apple-v…`, `windows-v…`). Po testech serveru a Androidu následuje jedno schválení v environmentu `release`, pak paralelně image serveru (ghcr.io, amd64 a arm64) a podepsaný Android, nakonec job `publish` vytvoří jeden GitHub Release se soubory všech platforem. Podpisové secrets jsou v environmentu `release` (schvalovatel majitel, jen tagy `v*`). Job `android` na něj odkazuje a čeká paralelně s `gate` (obojí `needs` jen testy), takže GitHub je schvaluje jedním kliknutím a klíče nikdy nejsou dostupné bez schválení. Apple joby (Mac, iPad, iPhone) a případně Windows se přidají jako další joby, které nahrají soubor jako artefakt.
 - **Alternativy:** Samostatné tagy a verze pro každou platformu (víc práce, nesladěné verze), podpisové secrets jako repo secrets (čitelné z každého workflow), druhé environment bez schvalovatele (secrets by chránil jen seznam tagů).
@@ -519,3 +519,51 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Rozhodnutí:** iPad má tři sloupce jako Apple Notes (kolekce a složky, seznam poznámek s náhledem, editor), iPhone totéž po jednotlivých obrazovkách. Mezi Úkoly a Poznámkami se přepíná klikem na „remio“ (jako D-054). Editor má Apple styl s bloky jako web: plovoucí sklené lišty (na iPadOS/iOS 26 systémový Liquid Glass), lišta nad klávesnicí, bez kreslení Apple Pencil. Vlastnosti jsou sbalené v řádku pod nadpisem. Barvy a písmo zůstávají jako u iPad obrazovek úkolů.
 - **Alternativy:** Strom jako na webu, segmentový přepínač nebo spodní lišta, kreslení Pencil, jen slash menu, žlutý vzhled Apple Notes, panel vlastností vpravo.
 - **Důsledky:** Apple klient potřebuje v seznamu poznámek náhled textu, který API stromu zatím nevrací.
+
+## D-066 – Apple klient: projekt, stack a umístění
+- **Datum:** 2026-12-11
+- **Stav:** Platné
+- **Kontext:** Začíná Apple klient (iPad, iPhone, později Mac). Před začátkem bylo nutné rozhodnout lokální DB a knihovny HLC, UUIDv7 a fractional index pro Swift.
+- **Rozhodnutí:** Jeden Xcode projekt v `apple/` s jedním multiplatformním SwiftUI targetem (iOS a iPadOS 18, později nativní macOS 15 jako další destinace téhož targetu, ne Catalyst ani nový projekt). Projekt je běžný `.xcodeproj` se synchronizovanými složkami, sdílená logika (model, GRDB, sync, síť, parser opakování) je v lokálním Swift package `RemioCore` testovaném bez simulátoru (Swift Testing). Swift 6 se striktní souběžností, `@Observable`. Lokální DB je GRDB, jediná cizí závislost. HLC, UUIDv7, fractional index a opakování se píšou ručně podle serveru a webu s přenesenými testy (jako Android), API vrstva je ručně psaná nad `URLSession` s `Codable` podle `api/openapi.yaml` (jako Retrofit na Androidu). Přihlášení přes `ASWebAuthenticationSession` (OIDC PKCE, D-017), bez AppAuth. Bundle ID `cz.remio.app`, App Group `group.cz.remio`, účet Apple Developer na organizaci. Práce přímo v `main`.
+- **Alternativy:** Catalyst nebo samostatný Mac projekt; SwiftData nebo Core Data; XcodeGen nebo Tuist; iOS 26 jako minimum; AppAuth-iOS a hotové knihovny; generovaný klient ze `swift-openapi-generator`.
+- **Důsledky:** Na iOS 18 až 25 se místo Liquid Glass (D-065) použijí systémové materiály. Kód se píše tak, aby se přeložil i pro macOS. Poznámky (etapa 2) převezmou `yrs-bridge` přes UniFFI pro Swift. V PocketID je potřeba povolit redirect aplikace.
+
+## D-067 – Apple: SF Symbols v rozhraní, Tabler u ikon seznamů
+- **Datum:** 2026-12-11
+- **Stav:** Platné
+- **Kontext:** D-046 dovolovalo jen Tabler. SF Symbols se na Apple lépe škálují s Dynamic Type, váhou písma a Liquid Glass.
+- **Rozhodnutí:** Ovládání Apple klienta (toolbar, swipe akce, menu, nastavení) používá SF Symbols. Ikony seznamů a kolekcí jsou data uživatele (pole `icon` s názvem Tabler) a zobrazují se z přibalené sady Tabler jako na Androidu, výběr ikony nabízí stejnou sadu.
+- **Alternativy:** Tabler všude (D-046), mapovat názvy Tabler na SF Symbols.
+- **Důsledky:** D-046 platí dál pro web a Android, pro Apple jen u ikon seznamů a kolekcí. Emoji se nepoužívají ani na Apple.
+
+## D-068 – Apple: distribuce přes App Store
+- **Datum:** 2026-12-11
+- **Stav:** Platné
+- **Kontext:** Aplikace má být veřejně dostupná, takže musí projít App Review.
+- **Rozhodnutí:** Veřejně v App Store, předtím TestFlight. Buildy nahrává majitel ručně z Xcode (Archive, upload), bez Apple jobu v `release.yml`. Pole adresy serveru je předvyplněné `remio.bitori.cz`, dá se změnit. App Review dostane demo účet v PocketID na ostrém serveru. Stránky zásad ochrany soukromí a podpory (`/privacy`, `/support`, česky a anglicky) servíruje server remio, takže je má každá instance; text schvaluje majitel. Privacy štítky: kontaktní údaje, obsah od uživatele, identifikátory zařízení pro push, bez sledování. Pouze HTTPS, takže `ITSAppUsesNonExemptEncryption = NO`.
+- **Alternativy:** Jen TestFlight, unlisted App Store; Apple job v `release.yml` nebo Xcode Cloud; samostatná demo instance; prázdné pole adresy.
+- **Důsledky:** Mění D-051 pro Apple: tag `apple-v…` ani Apple joby v `release.yml` nevzniknou, tag `v…` vydá jen server a Android. Recenzent pracuje na ostré instanci, demo účet se po review dá vyčistit. Vydání do App Store spouští jen majitel.
+
+## D-069 – Smazání účtu v aplikaci
+- **Datum:** 2026-12-11
+- **Stav:** Platné
+- **Kontext:** App Store (5.1.1(v)) vyžaduje smazání účtu přímo v aplikaci, která účet zakládá; remio účet zakládá automaticky po přihlášení přes PocketID. Server dosud nic takového neměl.
+- **Rozhodnutí:** Nový `DELETE /me` smaže účet a osobní data hned (po potvrzení v aplikaci, je to nevratná akce). Sdílené seznamy a kolekce, které uživatel vlastní, přejdou na nejdéle připojeného člena, nesdílené se smažou. Totéž dostanou web a Android.
+- **Alternativy:** Smazat i sdílené, žádost administrátorovi.
+- **Důsledky:** Výjimka z koše (D-042) a z 30 dní tombstonů (D-015) se týká jen dat mazaného uživatele, ostatním klientům musí smazání dojít syncem. Poslední aktivní admin se smazat nesmí (jako `409 last_admin`). Přihlášení stejným účtem PocketID pak založí nový prázdný účet.
+
+## D-070 – Naléhavé připomínky na Apple: AlarmKit
+- **Datum:** 2026-12-11
+- **Stav:** Platné
+- **Kontext:** iOS 26 přinesl AlarmKit, skutečný alarm, který zvoní i v tichém režimu až do potvrzení a nepotřebuje entitlement Critical Alerts.
+- **Rozhodnutí:** Na iOS a iPadOS 26 a novějších jdou naléhavé úkoly přes AlarmKit. Na iOS 18 až 25 time-sensitive notifikace a 5 opakování po 2 minutách, po potvrzení (Hotovo nebo otevření) se zbylé zruší. Žádost o Critical Alerts není nutná.
+- **Alternativy:** AlarmKit i Critical Alerts, jen notifikace s Critical Alerts.
+- **Důsledky:** Nahrazuje D-039. Opakování na starších systémech zabírá sloty z limitu 64. AlarmKit potřebuje vlastní souhlas uživatele a popis v `Info.plist`.
+
+## D-071 – Apple klient: rozsah první verze
+- **Datum:** 2026-12-11
+- **Stav:** Platné
+- **Kontext:** Android šel nejdřív úkoly, pak poznámky.
+- **Rozhodnutí:** Etapa 1 (iPad a iPhone): přihlášení, sync s SSE a tichým pushem, seznamy, úkoly se všemi poli, chytré seznamy, značky, podúkoly, připomínky a naléhavé, koš, hledání, nastavení, smazání účtu, sdílení seznamů a přiřazování, klávesové zkratky a drag & drop na iPadu, tmavý režim, Dynamic Type, VoiceOver a Reduce Motion, čeština a angličtina. Rozložení iPad-first podle artefaktu (D-040), iPhone jako kompaktní varianta. Etapa 2: poznámky (D-065). Potom Mac.
+- **Alternativy:** Úkoly i poznámky naráz, jen úkoly.
+- **Důsledky:** Chytré zadání, přílohy, widgety, App Intents, share extension (D-038) a zrcadlení do kalendáře (jako D-050) přijdou po první verzi. Testuje se v simulátoru a na iPadu a iPhonu majitele.

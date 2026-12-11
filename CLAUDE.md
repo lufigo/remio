@@ -2,13 +2,13 @@
 
 @AGENTS.md
 
-> Účel a rozsah: [docs/PROJECT.md](docs/PROJECT.md) · Architektura: [docs/DESIGN.md](docs/DESIGN.md) · Sync: [docs/SYNC.md](docs/SYNC.md) · Datový model: [docs/DATA-MODEL.md](docs/DATA-MODEL.md) · Server: [docs/SERVER.md](docs/SERVER.md) · Poznámky: [docs/NOTES.md](docs/NOTES.md) · Poznámky na Androidu: [docs/ANDROID-NOTES.md](docs/ANDROID-NOTES.md) · API: [api/openapi.yaml](api/openapi.yaml) · Rozhodnutí: [docs/decisions.md](docs/decisions.md) · Historie: [docs/history.md](docs/history.md)
+> Účel a rozsah: [docs/PROJECT.md](docs/PROJECT.md) · Architektura: [docs/DESIGN.md](docs/DESIGN.md) · Sync: [docs/SYNC.md](docs/SYNC.md) · Datový model: [docs/DATA-MODEL.md](docs/DATA-MODEL.md) · Server: [docs/SERVER.md](docs/SERVER.md) · Poznámky: [docs/NOTES.md](docs/NOTES.md) · Poznámky na Androidu: [docs/ANDROID-NOTES.md](docs/ANDROID-NOTES.md) · Apple: [docs/APPLE.md](docs/APPLE.md) · API: [api/openapi.yaml](api/openapi.yaml) · Rozhodnutí: [docs/decisions.md](docs/decisions.md) · Historie: [docs/history.md](docs/history.md)
 
 ## Stav projektu
 
 **Aktualizováno:** 2026-12-11
 **Fáze:** Server a web nasazené, Android klient funguje (včetně skládacího telefonu a poznámek), vydané verze 0.1.2 a 0.1.3
-**Cíl fáze:** Ověřit Android a poznámky na skutečných zařízeních, pak Apple klienty (návrh iPad a iPhone je hotový).
+**Cíl fáze:** Apple klient pro iPad a iPhone, etapa 1 (D-066 až D-071, plán v `docs/APPLE.md`), souběžně ověřit Android a poznámky na zařízeních.
 
 ### Rozpracováno
 - [ ] Android poznámky (D-064): kroky 2 až 5 a bezpečnostní opravy v `main`, offline cache ve verzi 0.1.14. Offline cache hotová (strom a otevřené poznámky v Roomu, viz `docs/ANDROID.md`), ale neověřená na zařízení ani emulátoru (včetně migrace Room 1 na 2). Zbývá zapínání značek, ukotvené komentáře, vzdálené kurzory; neověřeno nahrání obrázku a souboru, import a export, tmavý režim, skládací rozložení, Backspace na softwarové klávesnici.
@@ -19,13 +19,14 @@
 - [ ] Organizace `lufigo` (jen UI): 2FA, rozpočet 0 $ pro Actions a Packages, seznam povolených akcí (GitHub a `docker/*`).
 
 ### Další kroky
-1. Apple klienty (iPad, iPhone, Mac; D-019, D-040, D-065), předtím rozhodnout lokální DB a knihovny HLC, UUIDv7 a fractional index pro Swift. Později Windows a Linux (D-052).
+1. Apple klient, etapa 1, krok 1 (kostra, `RemioCore`, GRDB, HLC, UUIDv7, fractional index), plán v `docs/APPLE.md`. Majitel: App ID `cz.remio.app` s pushem a App Group, demo účet pro App Review. Později Windows a Linux (D-052).
 2. Na weby-de přejít z buildu ze zdrojáků na `docker compose pull && up -d` z ghcr.io (D-044), pokud se tak ještě nestalo (?).
 3. Dependabot upozornění č. 2 (`minimatch`, nízká závažnost).
 4. Rozhodnout otevřené: politika přijímání nových uživatelů, výchozí seznam při rychlém zadání, server push pro floating time, rotace podpisového klíče tokenů.
 5. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-12-11 – Apple klient rozhodnut: jeden projekt pro iPad, iPhone a později Mac, iOS 18, GRDB, App Store, smazání účtu, AlarmKit (D-066 až D-071)
 - 2026-12-11 – Návrh iPad a iPhone: poznámky a přepínač aplikací v artefaktu (D-065)
 - 2026-12-09 – Android: vydání 0.1.2 a 0.1.3 z `release.yml`, offline cache poznámek (0.1.14, D-064)
 - 2026-12-09 – Android: poznámky, kroky 2 až 5 (strom, vlastnosti, soubory, přítomnost, historie, komentáře, sdílení, hledání, export a import), ověřeno na emulátoru proti serveru (D-064)
@@ -41,6 +42,7 @@
 - Ikony jen z Tabler Icons (D-046), žádné emoji. Smazání úkolu a seznamu jde do koše s hláškou Vrátit, bez potvrzení.
 - Rizika: spolehlivost připomínek (iOS 64 slotů, tichý push, Android baterie), sync ve třech jazycích (sdílené testovací vektory), auto-založení účtů z PocketID a první přihlášený jako admin.
 - iOS má limit 64 lokálních notifikací, klient plánuje jen okno nejbližších.
+- Apple v App Store: smazání účtu v aplikaci je podmínka review, server `DELETE /me` zatím nemá (D-069). App Review se přihlašuje demo účtem na ostré instanci (D-068). Apple buildy jdou ručně z Xcode, `release.yml` je nevydává.
 - Import z Apple Reminders zatím mimo plán. Ruční vysypání koše před 30 dny záměrně chybí (D-015).
 - Design: artefakt [remio – návrh](https://claude.ai/artifact/G7u6CY93djfNkSDHm5bFKc) (Android, Web, iPad, iPhone), není v repu; export v `design/artifact/` je starý. Chování pro nativní klienty je v `docs/DESIGN.md`.
 - Nepotvrzené návrhy v SERVER.md: access token 15 min a otáčený refresh token, členové do seznamu bez potvrzení, web přes cookie.
@@ -63,7 +65,6 @@
 - D-035 – Jediné datum úkolu, bez termínu
 - D-037 – Plný resync nevzkřísí smazané záznamy
 - D-038 – NLP, widgety, share extension a přílohy do v1.1 (web má NLP a přílohy už teď)
-- D-039 – Požádat o Critical Alerts včas
 - D-040 – iPad primární pro vzhled a rozložení, pořadí klientů dle D-019
 - D-041 – Web: Svelte 5 + Vite + TypeScript
 - D-042 – Smazání jde přes koš (skutečná obnova), konečné až po 30 dnech
@@ -80,6 +81,12 @@
 - D-053 – Android: skládací telefon, uvnitř dva panely, venku jako telefon
 - D-054 až D-063 – Poznámky (suite, spolupráce, sdílení, obsah, úkoly z textu, etapy, technický základ, pravidla sdílení, vlastnosti, etapa 3 a správa vlastností), viz [docs/NOTES.md](docs/NOTES.md)
 - D-064 – Android: poznámky s nativním Yjs (Yrs přes UniFFI) a editorem v Compose, offline cache
+- D-066 – Apple: jeden multiplatformní projekt v `apple/`, iOS 18, macOS 15 později, `RemioCore`, GRDB jako jediná závislost
+- D-067 – Apple: SF Symbols v rozhraní, Tabler u ikon seznamů
+- D-068 – Apple: App Store, upload ručně z Xcode, předvyplněná instance, `/privacy` a `/support` na serveru
+- D-069 – Smazání účtu v aplikaci (`DELETE /me`, sdílené přejde na člena)
+- D-070 – Naléhavé na Apple: AlarmKit na 26+, jinak 5 opakování po 2 minutách (nahrazuje D-039)
+- D-071 – Apple etapa 1: úkoly, sdílení, iPad klávesnice a drag & drop, přístupnost; poznámky v etapě 2
 - D-065 – Apple: poznámky jako Apple Notes, přepínač klikem na remio, bez kreslení
 
 ## Údržba dokumentace

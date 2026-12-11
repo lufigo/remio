@@ -26,7 +26,7 @@ Poznámky (D-054 až D-064) má web, server a Android, viz [NOTES.md](NOTES.md).
 |---|---|---|
 | server | API, sync, auth, push, úklid | TypeScript, Node.js LTS, Fastify, Zod, Drizzle, OpenAPI (viz [SERVER.md](SERVER.md)) |
 | web | Plný klient a administrace | Svelte 5 + Vite + TypeScript (D-041); administrace je součást webu (`#/admin`), ikony jen Tabler (D-046), písmo a rozestupy v `rem` |
-| apple | iPad, iPhone, Mac, widgety, share extension | SwiftUI, lokální DB _(doplnit)_ |
+| apple | iPad, iPhone, později Mac (`apple/`, D-066, [APPLE.md](APPLE.md)) | SwiftUI, GRDB, `RemioCore` (Swift package), iOS 18 a macOS 15 |
 | android | Android klient (`remio-android/`, D-047) | Kotlin, Compose, Room, Retrofit/OkHttp, Hilt, WorkManager, FCM |
 | api | OpenAPI spec a generované klienty | OpenAPI |
 
@@ -52,7 +52,7 @@ Podrobný návrh tabulek je v [DATA-MODEL.md](DATA-MODEL.md), protokol syncu v [
 ## Připomínky
 - Klient plánuje lokální notifikace z lokální DB (okno nejbližších kvůli limitu 64 na iOS).
 - Server push je záloha a probuzení syncu.
-- Naléhavé: iOS time-sensitive/critical, Android high-priority kanál s opakováním do potvrzení.
+- Naléhavé: iOS 26+ AlarmKit, starší time-sensitive s opakováním (D-070), Android high-priority kanál s opakováním do potvrzení.
 - Celodenní: výchozí čas 9:00 (nastavitelné). Notifikace přiřazených úkolů dostane jen řešitel, jinak tvůrce.
 
 ## Integrace
@@ -78,7 +78,7 @@ Podrobný návrh tabulek je v [DATA-MODEL.md](DATA-MODEL.md), protokol syncu v [
 - Klíče APNs/FCM a OIDC secret jen v konfiguraci instance, ne v repu.
 
 ## Otevřené otázky návrhu
-- Lokální DB klientů (SwiftData/GRDB, Room).
+- Lokální DB klientů (GRDB, Room).
 - Pravidla předběžné připomínky u opakování.
 - Politika přijímání nových uživatelů z PocketID (schvalování, skupina) a ochrana prvního přihlášení.
 - Výchozí seznam a chování značek při rychlém zadání.
