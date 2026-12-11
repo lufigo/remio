@@ -56,6 +56,14 @@ describe.skipIf(!url)("auth and me", () => {
     expect((await call("GET", "/me", undefined, t2.access_token)).statusCode).toBe(401);
   });
 
+  it("a made-up refresh token for a known device id signs nobody out", async () => {
+    const t = await login("alice");
+    const deviceId = t.refresh_token.split(".")[0];
+    expect((await call("POST", "/auth/refresh", { refresh_token: `${deviceId}.garbage` })).statusCode).toBe(401);
+    expect((await call("GET", "/me", undefined, t.access_token)).statusCode).toBe(200);
+    expect((await call("POST", "/auth/refresh", { refresh_token: t.refresh_token })).statusCode).toBe(200);
+  });
+
   it("logout revokes immediately", async () => {
     const t = await login("alice");
     expect((await call("POST", "/auth/logout", undefined, t.access_token)).statusCode).toBe(204);

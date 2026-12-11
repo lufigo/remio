@@ -27,7 +27,7 @@
       pwMsg = t("acc_pwChanged");
     } catch (x) {
       const code = x instanceof ApiError ? x.code : "";
-      pwErr = code === "wrong_password" ? t("acc_wrongPw") : code === "no_email" ? t("acc_noEmail") : code === "validation" ? t("au_err_validation") : t("au_err_generic");
+      pwErr = code === "wrong_password" ? t("acc_wrongPw") : code === "no_email" ? t("acc_noEmail") : code === "reauth_required" ? t("acc_reauth") : code === "validation" ? t("au_err_validation") : t("au_err_generic");
     }
     busy = false;
   }
@@ -70,7 +70,7 @@
     <label>{t("acc_pwCurrent")}<input type="password" bind:value={current} required maxlength="200" autocomplete="current-password" /></label>
   {/if}
   <label>{t("acc_pwNew")}<input type="password" bind:value={next} required minlength="10" maxlength="200" autocomplete="new-password" /><small>{t("au_pwHint")}</small></label>
-  {#if pwErr}<p class="err" role="alert">{pwErr}</p>{/if}
+  {#if pwErr}<p class="err" role="alert">{pwErr}{#if pwErr === t("acc_reauth")} <a href="/api/v1/auth/web/login?return=/">{t("acc_reauthGo")}</a>{/if}</p>{/if}
   {#if pwMsg}<p class="ok" role="status">{pwMsg}</p>{/if}
   <button class="btn" disabled={busy}>{me.has_password ? t("acc_pwChange") : t("acc_pwSet")}</button>
 </form>

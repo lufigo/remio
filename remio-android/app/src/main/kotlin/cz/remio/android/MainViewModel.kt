@@ -175,6 +175,7 @@ class MainViewModel @Inject constructor(
                 "wrong_password" -> R.string.err_wrong_password
                 "validation" -> R.string.err_validation
                 "no_email" -> R.string.err_no_email
+                "reauth_required" -> R.string.err_reauth
                 null -> R.string.err_unreachable
                 else -> R.string.err_generic
             })

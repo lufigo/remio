@@ -204,11 +204,11 @@ paths:
   /me/password:
     post:
       tags: [me]
-      summary: Změna hesla (s current_password), nebo první heslo účtu z OIDC. Odhlásí ostatní zařízení
+      summary: Změna hesla (s current_password), nebo první heslo účtu z OIDC (jen do 10 minut po přihlášení přes OIDC na tomto zařízení). Odhlásí ostatní zařízení
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [new_password], properties: { current_password: { type: string }, new_password: { type: string, minLength: 10, maxLength: 200 } } } } } }
       responses:
         "204": { description: Změněno }
-        "403": { description: wrong_password, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "403": { description: "wrong_password, nebo reauth_required: první heslo chce čerstvé přihlášení přes OIDC", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "409": { description: "no_email: účet bez e-mailu heslo mít nemůže", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
 
   /me/devices:

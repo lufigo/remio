@@ -200,6 +200,16 @@ class SyncRepoTest {
         assertTrue(store.recs.value["task" to "t1"]!!.fields["title"]!!.hlc.startsWith("5000."))
     }
 
+    @Test fun theHlcTagIsARandomIdOfThisInstallNotTheDeviceId() = runBlocking {
+        val r = SyncRepo.open(store, api, "dev", "u1", now = { 5_000 })
+        r.commit(Edit("task", "t1", "l1", mapOf("title" to JsonPrimitive("x"))))
+        val tag = store.meta[SyncRepo.META_HLC_TAG]!!
+        assertTrue(tag.length == 16 && tag != "dev")
+        assertTrue(store.recs.value["task" to "t1"]!!.fields["title"]!!.hlc.endsWith(".$tag"))
+        SyncRepo.open(store, api, "other", "u1", now = { 5_000 })
+        assertEquals(tag, store.meta[SyncRepo.META_HLC_TAG])
+    }
+
     @Test fun whatWeLearnedFromTheServerClockIsPersisted() = runBlocking {
         api.pulls += { page() }
         repo.sync()

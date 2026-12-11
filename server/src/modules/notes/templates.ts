@@ -7,7 +7,7 @@ import * as Y from "yjs";
 import { z } from "zod";
 import type { Config } from "../../config.js";
 import type { Db } from "../../db/index.js";
-import { noteDocs, noteFiles, noteMembers, noteNodes } from "../../db/schema.js";
+import { noteDocs, noteFiles, noteMembers, noteNodes, noteTaskLinks } from "../../db/schema.js";
 import { ApiError } from "../../lib/errors.js";
 import type { Notifier } from "../sync/notifier.js";
 import { cleanProps, defsFor } from "./props.js";
@@ -103,6 +103,7 @@ export function noteTemplateRoutes(app: FastifyInstance, o: { db: Db; config: Co
         const ins = await tx.insert(noteNodes).values({ id: b.id, collectionId: a.collectionId, parentId: b.parent_id, kind: "note", title, icon: tpl.icon, color: tpl.color, position: b.position, createdBy: req.auth.userId }).onConflictDoNothing().returning();
         if (!ins.length) throw new ApiError(409, "conflict");
         await tx.insert(noteDocs).values({ noteId: b.id, state: Buffer.from(Y.encodeStateAsUpdate(doc)), text: plainText(doc), props: cleanProps(defs, doc.getMap("props").toJSON()) });
+        await tx.execute(sql`insert into ${noteTaskLinks} (note_id, task_id, added_by) select ${b.id}, task_id, added_by from ${noteTaskLinks} where note_id = ${source}`);
         for (const { f, id } of made) await tx.insert(noteFiles).values({ id, noteId: b.id, name: f.name, mime: f.mime, kind: f.kind, sizeBytes: f.sizeBytes, storageKey: `notes/${id}`, createdBy: req.auth.userId });
       });
     } catch (e) {

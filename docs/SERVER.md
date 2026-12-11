@@ -31,7 +31,7 @@ web/                        – webový klient a administrace (zatím jen admini
 1. Klient otevře systémový prohlížeč na PocketID (PKCE) podle `GET /auth/config`.
 2. Po návratu pošle `code` + `code_verifier` na `POST /auth/token`. Server kód ověří u PocketID (OIDC discovery), najde nebo založí uživatele podle `sub` a první uživatel dostane roli admin.
 3. Server založí zařízení a vydá **access token** (krátký, 15 min, podepsaný) a **refresh token** (náhodný, ukládá se jen jeho hash, otáčí se při každém použití, vázaný na zařízení).
-4. Odhlášení nebo blokace nastaví `revoked_at`, další refresh selže.
+4. Odhlášení nebo blokace nastaví `revoked_at`, další refresh selže. Zařízení se zruší jako ukradené, jen když přijde přesně ten refresh token, který se otočil naposledy (`prev_refresh_token_hash`). Vymyšlený token se známým id zařízení jen vrátí 401. Zařízení si pamatuje způsob a čas přihlášení (`sign_in`, `signed_in_at`): první heslo OIDC účtu jde nastavit jen do 10 minut po přihlášení přes OIDC na tom zařízení (`403 reauth_required`).
 5. Web používá cookie místo tokenů v JS (implementováno): `GET /auth/web/login` přesměruje na PocketID (PKCE, `state` a `code_verifier` v krátkém podepsaném cookie `remio_login`, SameSite=Lax kvůli návratu z IdP), `GET /auth/web/callback` vymění kód, založí zařízení `web` a nastaví `remio_at` (Path=/api) a `remio_rt` (Path=/api/v1/auth), obě `HttpOnly; SameSite=Strict` a `Secure` při https. Nebezpečné metody s cookie vyžadují hlavičku `X-Remio-Csrf: 1`. Obnovení: `POST /auth/refresh` bez těla. Návratová adresa je jen relativní cesta. V PocketID musí být povolený redirect `PUBLIC_URL/api/v1/auth/web/callback`.
 
 ## Konfigurace (env)

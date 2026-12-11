@@ -39,7 +39,14 @@ public actor SyncEngine {
         var wall = parts.first ?? 0
         var counter = parts.count > 1 ? Int(parts[1]) : 0
         if wall > now() + 5 * 60_000 { wall = now(); counter = 0 }
-        return SyncEngine(db: db, api: api, deviceId: deviceId, clock: HlcClock(tag: deviceId, wall: wall, counter: counter, now: now), onState: onState)
+        // the HLC tag reaches every member of a shared list, so it is a random id of this install, never the server's device id
+        // (knowing a device id was enough to sign that device out)
+        let tag: String
+        if let saved = try db.meta(AppDatabase.MetaKey.hlcTag) { tag = saved } else {
+            tag = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased().prefix(16))
+            try db.setMeta(AppDatabase.MetaKey.hlcTag, tag)
+        }
+        return SyncEngine(db: db, api: api, deviceId: deviceId, clock: HlcClock(tag: tag, wall: wall, counter: counter, now: now), onState: onState)
     }
 
     // MARK: local edits

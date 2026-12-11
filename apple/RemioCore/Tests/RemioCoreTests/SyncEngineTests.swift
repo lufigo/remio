@@ -175,7 +175,17 @@ struct SyncEngineTests {
         #expect(try db.meta(AppDatabase.MetaKey.hlc)?.hasPrefix("9000.") == true)
         let e = try SyncEngine.open(db: db, api: api, deviceId: "dev", now: { 5_000 })
         try await e.commit(edit("after restart"))
-        #expect(try db.record("task", "t1")?.fields["title"]?.hlc == "9000.0001.dev")
+        #expect(try db.record("task", "t1")?.fields["title"]?.hlc == "9000.0001.\(try db.meta(AppDatabase.MetaKey.hlcTag)!)")
+    }
+
+    @Test func theHlcTagIsARandomIdOfThisInstallNotTheDeviceId() async throws {
+        let e = try SyncEngine.open(db: db, api: api, deviceId: "dev", now: { 5_000 })
+        try await e.commit(edit("x"))
+        let tag = try #require(try db.meta(AppDatabase.MetaKey.hlcTag))
+        #expect(tag.count == 16 && tag != "dev")
+        #expect(try db.record("task", "t1")?.fields["title"]?.hlc.hasSuffix(".\(tag)") == true)
+        _ = try SyncEngine.open(db: db, api: api, deviceId: "other", now: { 5_000 })
+        #expect(try db.meta(AppDatabase.MetaKey.hlcTag) == tag)
     }
 
     @Test func concurrentSyncCallsShareOneRun() async throws {

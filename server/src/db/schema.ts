@@ -73,6 +73,11 @@ export const devices = pgTable("devices", {
   pushProvider: text("push_provider", { enum: ["apns", "fcm"] }),
   pushToken: text("push_token"),
   refreshTokenHash: text("refresh_token_hash"),
+  // the refresh token rotated away last: only presenting exactly that one again counts as replay (theft)
+  prevRefreshTokenHash: text("prev_refresh_token_hash"),
+  // how and when this session was established; a first password needs a fresh OIDC sign-in (step-up)
+  signIn: text("sign_in", { enum: ["oidc", "password", "link"] }),
+  signedInAt: ts("signed_in_at"),
   lastSyncAt: ts("last_sync_at"),
   lastSeq: bigint("last_seq", { mode: "bigint" }),
   revokedAt: ts("revoked_at"),
@@ -296,6 +301,14 @@ export const noteRefs = pgTable("note_refs", {
   kind: text("kind", { enum: ["note", "user", "task"] }).notNull(),
   target: uuid("target").notNull(),
 }, (c) => [primaryKey({ columns: [c.fromNote, c.kind, c.target] }), index("note_refs_target_idx").on(c.kind, c.target)]);
+
+// Who put a task reference into a note (D-058): a note shows a task's done state only for references added by a live member of the
+// task's list. The references themselves (note_refs) come from the document and anyone who can edit it, so they authorize nothing.
+export const noteTaskLinks = pgTable("note_task_links", {
+  noteId: uuid("note_id").notNull().references(() => noteNodes.id, { onDelete: "cascade" }),
+  taskId: uuid("task_id").notNull(),
+  addedBy: uuid("added_by").notNull().references(() => users.id),
+}, (c) => [primaryKey({ columns: [c.noteId, c.taskId, c.addedBy] })]);
 
 // property definitions (D-062, D-063): the owner defines a field once and applies it to every collection of theirs (is_global) or to chosen ones;
 // the values live in the note document under the definition id. A select option may carry a color (shown when `colored`).

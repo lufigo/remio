@@ -38,12 +38,12 @@ type DeviceInfo = z.infer<typeof device>;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 const WEB_DEVICE: DeviceInfo = { name: "Web browser", platform: "web", app_version: "web" };
 
-async function addDevice(tx: Tx, userId: string, d: DeviceInfo) {
+async function addDevice(tx: Tx, userId: string, d: DeviceInfo, signIn: "oidc" | "password" | "link") {
   const deviceId = randomUUID();
   const refresh = newRefresh(deviceId);
   await tx.update(users).set({ lastSeenAt: new Date() }).where(eq(users.id, userId));
   await tx.insert(devices).values({
-    id: deviceId, userId, name: d.name, platform: d.platform, appVersion: d.app_version, refreshTokenHash: refresh.hash,
+    id: deviceId, userId, name: d.name, platform: d.platform, appVersion: d.app_version, refreshTokenHash: refresh.hash, signIn, signedInAt: new Date(),
   });
   return { userId, deviceId, refresh: refresh.token };
 }
@@ -73,7 +73,7 @@ async function loginOidc(db: Db, id: OidcIdentity, d: DeviceInfo) {
     // the address follows the provider, unless another account already uses the new one
     const mail = id.email && id.email !== user!.email && !(await emailTaken(tx, id.email, user!.id)) ? { email: id.email, emailVerifiedAt: new Date() } : {};
     await tx.update(users).set({ displayName: id.name, ...mail }).where(eq(users.id, user!.id));
-    return addDevice(tx, user!.id, d);
+    return addDevice(tx, user!.id, d, "oidc");
   });
 }
 
@@ -211,7 +211,7 @@ export function authRoutes(app: FastifyInstance, o: { db: Db; config: Config; oi
     if (s.verifyEmail && !user.emailVerifiedAt) throw new ApiError(403, "email_unverified");
     const sess = await db.transaction(async (tx) => {
       await clearAddress(tx, user.id, req.ip);
-      return addDevice(tx, user.id, b.device ?? WEB_DEVICE);
+      return addDevice(tx, user.id, b.device ?? WEB_DEVICE, "password");
     });
     return signedIn(reply, sess, !!b.device);
   });
@@ -232,7 +232,7 @@ export function authRoutes(app: FastifyInstance, o: { db: Db; config: Config; oi
         emailVerifiedAt: verify ? null : new Date(), role: n === 0 ? "admin" : "user",
       }).returning({ id: users.id });
       if (verify) return { verify: await createLink(tx, { kind: "verify", userId: u!.id }) };
-      return { session: await addDevice(tx, u!.id, b.device ?? WEB_DEVICE) };
+      return { session: await addDevice(tx, u!.id, b.device ?? WEB_DEVICE, "password") };
     });
     req.log.info({ user: r.session?.userId }, "account registered");
     if (r.verify) {
@@ -261,7 +261,7 @@ export function authRoutes(app: FastifyInstance, o: { db: Db; config: Config; oi
       const [u] = await tx.insert(users).values({
         id: randomUUID(), email: inv.email!, passwordHash: hash, displayName: b.name, emailVerifiedAt: new Date(),
       }).returning({ id: users.id });
-      return addDevice(tx, u!.id, b.device ?? WEB_DEVICE);
+      return addDevice(tx, u!.id, b.device ?? WEB_DEVICE, "link");
     });
     req.log.info({ user: sess.userId }, "invitation accepted");
     return signedIn(reply, sess, !!b.device);
@@ -337,15 +337,16 @@ export function authRoutes(app: FastifyInstance, o: { db: Db; config: Config; oi
       // compare-and-swap rotation: only the holder of the current token wins
       const [row] = await db
         .update(devices)
-        .set({ refreshTokenHash: fresh.hash })
+        .set({ refreshTokenHash: fresh.hash, prevRefreshTokenHash: p.hash })
         .where(and(eq(devices.id, p.deviceId), eq(devices.refreshTokenHash, p.hash), isNull(devices.revokedAt)))
         .returning({ userId: devices.userId });
       const [u] = row ? await db.select({ status: users.status }).from(users).where(eq(users.id, row.userId)) : [];
       if (!row || u?.status !== "active") {
-        // stale or replayed token: assume theft, revoke the device (client must log in again)
+        // the token rotated away last, presented again: assume theft, revoke the device (client must log in again).
+        // An unknown secret changes nothing, or anyone who learns a device id could sign that device out.
         await db.update(devices)
           .set({ revokedAt: new Date(), refreshTokenHash: null, pushToken: null })
-          .where(and(eq(devices.id, p.deviceId), isNull(devices.revokedAt)));
+          .where(and(eq(devices.id, p.deviceId), isNull(devices.revokedAt), row ? undefined : eq(devices.prevRefreshTokenHash, p.hash)));
         throw new ApiError(401, "invalid_grant");
       }
       if (!viaCookie) return response(row.userId, p.deviceId, fresh.token);

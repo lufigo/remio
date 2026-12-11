@@ -422,6 +422,7 @@
     <string name="err_rate">Příliš mnoho pokusů, zkus to za minutu.</string>
     <string name="err_wrong_password">Současné heslo nesouhlasí.</string>
     <string name="err_no_email">Účet nemá e-mail, heslo nejde nastavit.</string>
+    <string name="err_reauth">Z bezpečnostních důvodů se odhlas a znovu přihlas přes OIDC, pak heslo nastav do 10 minut.</string>
     <string name="password_changed">Heslo je změněné, ostatní zařízení jsou odhlášená.</string>
     <string name="method_password">E-mail a heslo</string>
     <string name="method_oidc">OIDC</string>

@@ -152,11 +152,15 @@ class SyncRepo(
             val (w, c) = (store.meta(META_HLC) ?: "0.0").split(".").map { it.toLongOrNull() ?: 0L }
             // a clock that was once set far ahead must not drag every later edit past the server's 5 minute limit (hlc_too_far_ahead)
             val future = w > now() + 5 * 60_000
-            return SyncRepo(store, api, deviceId, userId, HlcClock(deviceId, now, wall = if (future) now() else w, counter = if (future) 0 else c.toInt()))
+            // the HLC tag reaches every member of a shared list, so it is a random id of this install, never the server's device id
+            // (knowing a device id was enough to sign that device out)
+            val tag = store.meta(META_HLC_TAG) ?: java.util.UUID.randomUUID().toString().replace("-", "").take(16).also { store.setMeta(META_HLC_TAG, it) }
+            return SyncRepo(store, api, deviceId, userId, HlcClock(tag, now, wall = if (future) now() else w, counter = if (future) 0 else c.toInt()))
         }
 
         const val META_CURSOR = "cursor"
         const val META_HLC = "hlc"
+        const val META_HLC_TAG = "hlc_tag"
         const val BATCH = 200 // the server accepts 500 changes and 1 MB
     }
 }

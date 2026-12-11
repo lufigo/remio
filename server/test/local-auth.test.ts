@@ -172,6 +172,17 @@ describe.skipIf(!url)("local accounts", () => {
     expect((await post("/auth/password/reset", { token, password: "attacker password" })).body.code).toBe("invalid_token");
   });
 
+  it("an OIDC account sets a first password only right after an OIDC sign-in on that device", async () => {
+    await admin();
+    const ok = await post("/auth/token", { code: "x3:fresh@example.com", code_verifier: "v".repeat(43), redirect_uri: "app.remio:/cb", device });
+    const t = ok.body.access_token;
+    await h.pool.query("update devices set signed_in_at = now() - interval '11 minutes' where id = $1", [ok.body.refresh_token.split(".")[0]]);
+    expect((await post("/me/password", { new_password: "first password 1" }, t)).body.code).toBe("reauth_required");
+    await h.pool.query("update devices set signed_in_at = now() where id = $1", [ok.body.refresh_token.split(".")[0]]);
+    expect((await post("/me/password", { new_password: "first password 1" }, t)).status).toBe(204);
+    expect((await login("fresh@example.com", "first password 1")).status).toBe(200);
+  });
+
   it("an OIDC identity never takes over a local account with the same email", async () => {
     await admin();
     const r = await post("/auth/token", { code: "x1:admin@example.com", code_verifier: "v".repeat(43), redirect_uri: "app.remio:/cb", device });

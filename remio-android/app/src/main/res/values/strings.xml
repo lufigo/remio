@@ -422,6 +422,7 @@
     <string name="err_rate">Too many attempts, try again in a minute.</string>
     <string name="err_wrong_password">The current password is wrong.</string>
     <string name="err_no_email">The account has no email, a password cannot be set.</string>
+    <string name="err_reauth">For your security, sign out and sign in again with OIDC, then set the password within 10 minutes.</string>
     <string name="password_changed">Password changed, other devices are signed out.</string>
     <string name="method_password">Email and password</string>
     <string name="method_oidc">OIDC</string>

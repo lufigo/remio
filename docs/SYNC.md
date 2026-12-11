@@ -20,7 +20,7 @@ Každý synchronizovaný záznam (`list`, `task`, `tag`, `task_tag`, `attachment
 | `seq` | jen na serveru, rostoucí číslo poslední změny (D-030) |
 
 ## HLC značka
-Formát `wallMs.counter.deviceId`, porovnává se jako trojice (nejdřív čas, potom čítač, potom ID zařízení kvůli deterministickému rozhodnutí). Klient značku posouvá podle každé změny, kterou vidí, takže jeho hodiny se po syncu dorovnají. Server odmítne značku víc než 5 minut v budoucnosti (chyba `hlc_too_far_ahead`, klient po opravě hodin změnu pošle znovu).
+Formát `wallMs.counter.tag`, porovnává se jako trojice (nejdřív čas, potom čítač, potom značka kvůli deterministickému rozhodnutí). Značka je náhodné id instalace (Android `hlc_tag`, Apple `MetaKey.hlcTag`, web náhodné id záložky), nikdy id zařízení ze serveru: HLC vidí všichni členové sdíleného seznamu. Klient značku posouvá podle každé změny, kterou vidí, takže jeho hodiny se po syncu dorovnají. Server odmítne značku víc než 5 minut v budoucnosti (chyba `hlc_too_far_ahead`, klient po opravě hodin změnu pošle znovu).
 
 ## Push (klient → server)
 `POST /sync/push`

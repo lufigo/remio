@@ -134,6 +134,13 @@
       "when": 1797018221184,
       "tag": "0018_nebulous_photon",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797031602959,
+      "tag": "0019_yummy_vance_astro",
+      "breakpoints": true
     }
   ]
 }

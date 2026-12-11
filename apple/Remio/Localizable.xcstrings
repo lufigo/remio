@@ -1039,6 +1039,16 @@
         }
       }
     },
+    "For your security, sign out and sign in again with OIDC, then set the password within 10 minutes.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z bezpečnostních důvodů se odhlas a znovu přihlas přes OIDC, pak heslo nastav do 10 minut."
+          }
+        }
+      }
+    },
     "Forgot password": {
       "localizations": {
         "cs": {

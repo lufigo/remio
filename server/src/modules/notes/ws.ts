@@ -4,7 +4,7 @@ import * as Y from "yjs";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Config } from "../../config.js";
 import type { Db } from "../../db/index.js";
-import { noteDocs, noteNodes, noteRefs } from "../../db/schema.js";
+import { noteDocs, noteNodes, noteRefs, noteTaskLinks } from "../../db/schema.js";
 import { ApiError } from "../../lib/errors.js";
 import type { Notifier } from "../sync/notifier.js";
 import { noteAccess } from "./access.js";
@@ -41,6 +41,21 @@ export function noteSocketRoutes(app: FastifyInstance, o: { db: Db; config: Conf
     async onLoadDocument({ document, documentName }) {
       const [row] = await db.select({ state: noteDocs.state }).from(noteDocs).where(eq(noteDocs.noteId, documentName));
       if (row) Y.applyUpdate(document, row.state);
+    },
+    // Who adds a task reference is known only here, per update and its connection (onChange runs later, when other updates may
+    // already be in). A reference new to the document is recorded with the user who sent it; the tasks route trusts only those.
+    async afterLoadDocument({ document }) {
+      const known = new Set(refsOf(document).tasks);
+      document.on("update", (update: Uint8Array, origin: unknown) => {
+        if (!Buffer.from(update.buffer, update.byteOffset, update.byteLength).includes("taskId")) return; // no task reference touched
+        const now = refsOf(document).tasks, added = now.filter((t) => !known.has(t));
+        for (const t of now) known.add(t);
+        const from = origin as { source?: string; connection?: { context?: { userId?: string } } } | null;
+        const userId = from?.source === "connection" ? from.connection?.context?.userId : undefined;
+        if (!added.length || !userId) return;
+        db.insert(noteTaskLinks).values(added.map((taskId) => ({ noteId: document.name, taskId, addedBy: userId }))).onConflictDoNothing()
+          .catch(() => {}); // the note was purged meanwhile
+      });
     },
     async onStoreDocument({ document, documentName }) {
       const state = Buffer.from(Y.encodeStateAsUpdate(document));

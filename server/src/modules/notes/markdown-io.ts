@@ -163,6 +163,12 @@ export function noteMarkdownRoutes(app: FastifyInstance, o: { db: Db; config: Co
     const blobs = new Map<string, Uint8Array>(); // stored file id -> bytes
     const fileOf = new Map<string, { id: string; name: string; image: boolean; size: number }>(); // archive path -> stored file (a file used by two notes is stored once per note)
 
+    // a file referenced by its name alone is found by its basename: one lookup per reference, never a scan of every entry
+    // (a scan per reference made a small archive with many entries and many references block the server for minutes)
+    const byBase = new Map<string, string>();
+    for (const k of entries.keys()) if (k.includes("/")) { const b = path.posix.basename(k).toLowerCase(); if (!byBase.has(b)) byBase.set(b, k); }
+    let storedBytes = 0;
+
     try {
       const folderOf = (dir: string): string | null => {
         if (!dir) return parentId ?? null;
@@ -184,13 +190,16 @@ export function noteMarkdownRoutes(app: FastifyInstance, o: { db: Db; config: Co
         const parent = folderOf(dir);
         const myFiles: typeof fileRows = [];
         const resolveFile = (ref: string) => {
-          const rel = path.posix.normalize(path.posix.join(dir, ref)), cands = [rel, path.posix.normalize(ref), ...[...entries.keys()].filter((k) => k.toLowerCase().endsWith("/" + path.posix.basename(ref).toLowerCase())).slice(0, 1)];
+          const rel = path.posix.normalize(path.posix.join(dir, ref)), base = byBase.get(path.posix.basename(ref).toLowerCase()), cands = [rel, path.posix.normalize(ref), ...(base ? [base] : [])];
           const hit = cands.find((k) => entries.has(k) && !/\.(md|markdown)$/i.test(k) && !k.startsWith("../"));
           if (!hit) return null;
           const data = entries.get(hit)!, key = `${nid}:${hit}`;
           if (!data.length || data.length > config.MAX_ATTACHMENT_BYTES) return null;
           const known = fileOf.get(key);
           if (known) return known;
+          // a file shared by many notes is stored once per note: the copies together stay within what the archive may hold
+          if (storedBytes + data.length > MAX_UNZIPPED || fileOf.size >= MAX_NOTES * 5) return null;
+          storedBytes += data.length;
           const fid = randomUUID(), buf = Buffer.from(data), mime = sniffImage(buf), fname = safeName(hit.split("/").pop()!);
           const f = { id: fid, name: fname, image: !!mime, size: buf.length };
           fileOf.set(key, f);

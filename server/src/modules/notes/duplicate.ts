@@ -7,7 +7,7 @@ import * as Y from "yjs";
 import { z } from "zod";
 import type { Config } from "../../config.js";
 import type { Db } from "../../db/index.js";
-import { noteDocs, noteFiles, noteMembers, noteNodes } from "../../db/schema.js";
+import { noteDocs, noteFiles, noteMembers, noteNodes, noteTaskLinks } from "../../db/schema.js";
 import { ApiError } from "../../lib/errors.js";
 import type { Notifier } from "../sync/notifier.js";
 import { needMember, noteAccess } from "./access.js";
@@ -72,6 +72,8 @@ export function noteDuplicateRoutes(app: FastifyInstance, o: { db: Db; config: C
           for (const [k, v] of old.getMap("props").entries()) doc.getMap("props").set(k, v);
           remapFiles(doc, fileIds);
           await tx.insert(noteDocs).values({ noteId: ids.get(d.noteId)!, state: Buffer.from(Y.encodeStateAsUpdate(doc)), text: plainText(doc), props: d.props });
+          // the copy keeps who added its task references, so it shows the same done states as the original
+          await tx.execute(sql`insert into ${noteTaskLinks} (note_id, task_id, added_by) select ${ids.get(d.noteId)!}, task_id, added_by from ${noteTaskLinks} where note_id = ${d.noteId}`);
         }
         for (const { f, id } of made) await tx.insert(noteFiles).values({ id, noteId: ids.get(f.noteId)!, name: f.name, mime: f.mime, kind: f.kind, sizeBytes: f.sizeBytes, storageKey: `notes/${id}`, createdBy: req.auth.userId });
       });

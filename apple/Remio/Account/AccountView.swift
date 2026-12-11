@@ -172,7 +172,11 @@ struct PasswordSheet: View {
                                 try await model.changePassword(current: hasPassword ? current : nil, new: new)
                                 dismiss()
                             } catch let e {
-                                error = e.code == "wrong_password" ? "The current password is wrong." : "The password was not changed."
+                                error = switch e.code {
+                                case "wrong_password": "The current password is wrong."
+                                case "reauth_required": "For your security, sign out and sign in again with OIDC, then set the password within 10 minutes."
+                                default: "The password was not changed."
+                                }
                             }
                             busy = false
                         }

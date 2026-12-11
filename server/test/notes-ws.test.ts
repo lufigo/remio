@@ -179,6 +179,22 @@ describe.skipIf(!url)("note WebSocket", () => {
     await push([{ change_id: uid(), entity: "task", id: made, list_id: list, fields: { completed_at: F(new Date().toISOString(), 5) } }]);
     expect((await api(bob, "GET", `/nodes/${id}/tasks`)).body).toEqual([{ task_id: made, done: true, deleted: false }]);
     expect((await api(eve, "GET", `/nodes/${id}/tasks`)).status).toBe(404);
+
+    // eve writes the id of alice's task into her own note: she learns nothing about it, even with alice added as an editor
+    const own = await note(eve);
+    await h.pool.query("insert into note_members values ($1, $2, 'editor')", [own.collection, await meId(alice)]);
+    const foreign = new Y.XmlElement("taskRef"); foreign.setAttribute("taskId", other);
+    const fp = new Y.XmlElement("paragraph"); fp.insert(0, [foreign]);
+    const e = await client(eve, own.id);
+    await waitFor(() => e.state.synced);
+    e.provider.document.getXmlFragment("default").insert(0, [fp]);
+    await sleep(100);
+    e.provider.destroy();
+    await waitFor(async () => (await h.pool.query("select 1 from note_refs where from_note = $1 and kind = 'task'", [own.id])).rowCount === 1);
+    expect((await api(eve, "GET", `/nodes/${own.id}/tasks`)).body).toEqual([]);
+    // the reference alice added stops counting once she leaves the list
+    await h.pool.query("update list_members set deleted_at = now() where list_id = $1", [list]);
+    expect((await api(bob, "GET", `/nodes/${id}/tasks`)).body).toEqual([]);
   });
 
   it("snapshots the document while it is edited, lists and previews versions, and restores one into the live note", async () => {

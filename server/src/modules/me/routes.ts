@@ -29,6 +29,9 @@ const pushBody = z.object({ provider: z.enum(["apns", "fcm"]), token: z.string()
 );
 const deviceParams = z.object({ deviceId: z.string().uuid() });
 
+/** How long after an OIDC sign-in a first password may be set. */
+const FIRST_PASSWORD_WINDOW_MS = 10 * 60_000;
+
 export function meRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier; authenticate: any; dataDir: string; live: LiveAccess }) {
   const { db } = o;
   const pre = { preHandler: o.authenticate };
@@ -70,12 +73,18 @@ export function meRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier; 
   });
 
   // Changing the password signs out every other device: a thief who knew the old one loses access (D-075).
-  // An OIDC user without a password may set a first one, which adds email and password sign-in.
+  // An OIDC user without a password may set a first one, which adds email and password sign-in. It is a lasting credential,
+  // so the session alone is not enough: this device must have signed in through OIDC a few minutes ago (step-up), or a stolen
+  // access token would turn into a password the owner cannot remove.
   app.post("/me/password", { ...pre, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (req, reply) => {
     const b = passwordBody.parse(req.body);
     const [u] = await db.select().from(users).where(eq(users.id, req.auth.userId));
-    if (u!.passwordHash ? !(await checkPassword(u!.passwordHash, b.current_password ?? "")) : !u!.email) {
-      throw new ApiError(u!.passwordHash ? 403 : 409, u!.passwordHash ? "wrong_password" : "no_email");
+    if (u!.passwordHash) {
+      if (!(await checkPassword(u!.passwordHash, b.current_password ?? ""))) throw new ApiError(403, "wrong_password");
+    } else {
+      if (!u!.email) throw new ApiError(409, "no_email");
+      const [d] = await db.select({ how: devices.signIn, at: devices.signedInAt }).from(devices).where(eq(devices.id, req.auth.deviceId));
+      if (d?.how !== "oidc" || !d.at || Date.now() - d.at.getTime() > FIRST_PASSWORD_WINDOW_MS) throw new ApiError(403, "reauth_required");
     }
     const hash = await hashPassword(b.new_password);
     await db.transaction(async (tx) => {

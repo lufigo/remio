@@ -198,6 +198,7 @@ public final class AppDatabase: Sendable {
     public enum MetaKey {
         public static let cursor = "cursor"
         public static let hlc = "hlc"
+        public static let hlcTag = "hlc_tag"
     }
 
     // MARK: helpers

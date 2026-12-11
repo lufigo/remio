@@ -86,6 +86,21 @@ describe.skipIf(!url)("markdown import and export (D-062)", () => {
     const { rows } = await h.pool.query("select text from note_docs");
     expect(rows[0].text).not.toContain("javascript");
   });
+
+  it("finds a file by its name alone without scanning every entry for each reference", async () => {
+    const a = await h.login("alice"), coll = uid();
+    await api(a, "POST", "/collections", { id: coll, name: "C", position: "a0" });
+    const files: Record<string, Uint8Array> = { "deep/dir/obr.png": new Uint8Array(PNG) };
+    for (let i = 0; i < 9000; i++) files[`pad/f${i}.bin`] = new Uint8Array([1]);
+    const refs = Array.from({ length: 3000 }, (_, i) => `![](missing${i}.png)`).join(" ");
+    files["n.md"] = enc(`![](obr.png) ${refs}\n`);
+    const started = Date.now();
+    const r = await put(a, coll, "v.zip", zipSync(files, { level: 0 }));
+    expect(r.statusCode).toBe(201);
+    expect(r.json().files).toBe(1);
+    // the old scan did 27 million name comparisons here and held the event loop for seconds
+    expect(Date.now() - started).toBeLessThan(5000);
+  });
 });
 
 describe.skipIf(!url)("markdown export of a shared note", () => {

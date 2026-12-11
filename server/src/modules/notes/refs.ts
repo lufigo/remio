@@ -1,9 +1,9 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { ApiError } from "../../lib/errors.js";
 import type { Db } from "../../db/index.js";
-import { noteDocs, noteNodes, noteRefs, tasks } from "../../db/schema.js";
+import { listMembers, noteDocs, noteNodes, noteRefs, noteTaskLinks, tasks } from "../../db/schema.js";
 import { need, noteAccess } from "./access.js";
 
 const LIMIT = 100;
@@ -40,7 +40,11 @@ export function noteRefRoutes(app: FastifyInstance, o: { db: Db; authenticate: a
     if (a.kind !== "note" || a.trashed) throw new ApiError(409, "not_a_note");
     const ids = (await db.select({ t: noteRefs.target }).from(noteRefs).where(and(eq(noteRefs.fromNote, id), eq(noteRefs.kind, "task")))).map((r) => r.t);
     if (!ids.length) return [];
-    const rows = await db.select({ id: tasks.id, done: tasks.completedAt, gone: tasks.deletedAt }).from(tasks).where(inArray(tasks.id, ids));
+    // a reference counts only when someone who is a member of the task's list now put it into this note: an editor who writes a
+    // foreign task id into the document learns nothing
+    const rows = await db.select({ id: tasks.id, done: tasks.completedAt, gone: tasks.deletedAt }).from(tasks).where(and(inArray(tasks.id, ids), sql`exists (
+      select 1 from ${noteTaskLinks} l join ${listMembers} m on m.list_id = ${tasks.listId} and m.user_id = l.added_by and m.deleted_at is null
+      where l.note_id = ${id} and l.task_id = ${tasks.id})`));
     return rows.map((r) => ({ task_id: r.id, done: r.done !== null, deleted: r.gone !== null }));
   });
   /** Notes that mention the caller, newest edit first. */
