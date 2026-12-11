@@ -1,0 +1,8 @@
+remio is a client for a self-hosted server; there is no central service. A demo server with sample data is ready for review.
+
+1. On the first screen enter the server address https://remio.bitori.cz and tap Continue.
+2. Sign in with the demo e-mail and password from the Sign-In Information.
+3. The demo account has shared lists, tasks with dates, an urgent task and an attachment. Urgent tasks ring like an alarm (AlarmKit on iOS 26 and later).
+4. Account deletion: Account (person icon in the sidebar) > Delete Account. It removes the account on the server; feel free to try it, we recreate the demo account before each submission.
+
+All traffic is HTTPS only. The app collects no data for the developer: tasks are stored on the server the user chooses.

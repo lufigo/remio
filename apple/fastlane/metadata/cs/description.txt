@@ -1,0 +1,36 @@
+remio je jednoduchá aplikace na úkoly a připomínky pro iPhone a iPad. Data neleží u nás ani u nikoho cizího: ukládá a synchronizuje je server remio, který si provozujete sami, doma nebo na vlastním VPS.
+
+DŮLEŽITÉ PŘED NÁKUPEM
+Aplikace potřebuje běžící server remio. Bez něj se nepřihlásíte. Server je open source a zdarma, návod k instalaci (Docker) najdete na https://github.com/lufigo/remio. Pokud server už máte, nebo vám ho někdo z rodiny či týmu zpřístupnil, stačí zadat jeho adresu a přihlásit se.
+
+ÚKOLY A SEZNAMY
+• Chytré seznamy Dnes, Naplánované, Vše, Naléhavé a Vyřízené
+• Vlastní seznamy s barvou, značky, podúkoly, vlajky, priorita a přílohy
+• Opakování po dnech, týdnech, měsících i letech
+• Rychlé zadání větou: „zítra v 9 zavolat mámě #rodina“
+• Hledání napříč úkoly a značkami
+• Smazané věci jdou do koše a dají se vrátit ještě 30 dní
+
+PŘIPOMÍNKY, NA KTERÉ SE DÁ SPOLEHNOUT
+• Připomínky se plánují přímo v zařízení, takže zazní i bez internetu
+• Naléhavé úkoly zvoní jako budík i v tichém režimu, dokud je nepotvrdíte
+• Z oznámení úkol rovnou odškrtnete nebo odložíte
+
+SDÍLENÍ S RODINOU A TÝMEM
+• Sdílené seznamy s členy a přiřazováním úkolů
+• Změny ostatních uvidíte hned, bez ručního obnovování
+
+PRO IPAD
+• Seznamy, úkoly a detail vedle sebe
+• Klávesové zkratky, přesouvání úkolů tažením, přílohy přetažením souboru
+
+SOUKROMÍ
+Vývojář aplikace od vás nesbírá žádná data. Aplikace komunikuje jen s vaším serverem, a to pouze šifrovaně přes HTTPS. Žádná reklama, žádné sledování.
+
+DÁLE
+• Funguje offline, změny se odešlou, jakmile je síť
+• Tmavý režim, Dynamic Type a VoiceOver
+• Čeština a angličtina
+• Aplikace pro Android a webová verze se stejnými daty
+
+Koupí aplikace podporujete další vývoj projektu remio. Všechny funkce jsou v ceně, bez předplatného a bez nákupů v aplikaci.

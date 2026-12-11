@@ -1,0 +1,36 @@
+remio is a simple app for tasks and reminders on iPhone and iPad. Your data does not live with us or anyone else: it is stored and synced by a remio server that you run yourself, at home or on your own VPS.
+
+PLEASE READ BEFORE YOU BUY
+The app needs a running remio server. You cannot sign in without one. The server is open source and free, the installation guide (Docker) is at https://github.com/lufigo/remio. If you already have a server, or someone in your family or team gave you access to one, just enter its address and sign in.
+
+TASKS AND LISTS
+• Smart lists Today, Scheduled, All, Urgent and Completed
+• Your own lists with a colour, tags, subtasks, flags, priority and attachments
+• Repeats by day, week, month or year
+• Quick entry in plain words: "tomorrow at 9 call mum #family"
+• Search across tasks and tags
+• Deleted items go to the trash and can be restored for 30 days
+
+REMINDERS YOU CAN RELY ON
+• Reminders are scheduled on the device itself, so they ring even without internet
+• Urgent tasks ring like an alarm, even in silent mode, until you confirm them
+• Complete or snooze a task right from the notification
+
+SHARING WITH FAMILY AND TEAM
+• Shared lists with members and task assignment
+• Changes from others show up immediately, no manual refresh
+
+MADE FOR IPAD
+• Lists, tasks and details side by side
+• Keyboard shortcuts, drag to reorder tasks, drop files to attach them
+
+PRIVACY
+The developer collects no data from you. The app only talks to your server, and only encrypted over HTTPS. No ads, no tracking.
+
+ALSO
+• Works offline, changes are sent when you are back online
+• Dark Mode, Dynamic Type and VoiceOver
+• English and Czech
+• An Android app and a web app on the same data
+
+Buying the app supports the further development of remio. Every feature is included, with no subscription and no in-app purchases.
