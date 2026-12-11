@@ -127,7 +127,7 @@ private fun MainNav(vm: MainViewModel) {
     var notesPage by remember { mutableStateOf("tree") }
     val drawerOpen = drawer && (layout == Layout.MEDIUM || layout == Layout.EXPANDED)
     BackHandler(drawerOpen) { drawer = false }
-    val overlayShown = layout != Layout.COMPACT && Nav.panes(stack).overlay?.let { kindOf(it) in setOf("trash", "share", "reminders", "tags", "notes") } == true
+    val overlayShown = layout != Layout.COMPACT && Nav.panes(stack).overlay?.let { kindOf(it) in setOf("trash", "share", "reminders", "tags", "notes", "account") } == true
 
     androidx.compose.runtime.CompositionLocalProvider(LocalMotionOn provides motionOn) {
     Scaffold(
@@ -194,6 +194,7 @@ private fun MainNav(vm: MainViewModel) {
                             "search" -> SearchScreen(vm, onBack = { stack = "home" }, onOpen = ::go, onOpenNote = { go("notes:$it") })
                             "settings" -> SettingsScreen(vm, onOpen = ::go)
                             "trash" -> TrashScreen(vm, onBack = ::back)
+                            "account" -> AccountScreen(vm, onBack = ::back)
                             "notes" -> NotesScreen(vm, arg, onBack = ::back, onOpenTask = { go("task:$it") }, onSettings = { go("settings:") })
                             "tags" -> TagsScreen(vm, onBack = ::back, notify = notify)
                             "share" -> ShareScreen(vm, arg, onBack = ::back)
@@ -229,6 +230,7 @@ private fun MainNav(vm: MainViewModel) {
                         "search" -> SearchScreen(vm, onBack = { stack = "home" }, onOpen = { t -> stack = "home|smart:today|$t" }, onOpenNote = { go("notes:$it") })
                         "settings" -> SettingsScreen(vm, onOpen = ::go)
                         "trash" -> TrashScreen(vm, onBack = ::back)
+                        "account" -> AccountScreen(vm, onBack = ::back)
                         "notes" -> NotesScreen(vm, panes.overlay!!.substringAfter(":"), onBack = ::back, onOpenTask = { go("task:$it") }, newNote = newNote, go = notesGo, bar = false, onPage = { notesPage = it })
                         "tags" -> TagsScreen(vm, onBack = ::back, notify = notify)
                         "share" -> ShareScreen(vm, panes.overlay!!.substringAfter(":"), onBack = ::back)

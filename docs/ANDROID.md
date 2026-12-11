@@ -4,7 +4,9 @@ Klient v `remio-android/` (D-047 až D-049): `core` (sync, síť, Room, logika s
 
 ## Vývoj
 - Build a testy: `cd remio-android && JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew :core:testDebugUnitTest :app:testDebugUnitTest :app:lintDebug :app:assembleDebug`. Cestu k SDK drží `local.properties` (není v repu).
-- Přihlášení vyžaduje v PocketID povolený redirect `cz.remio.android:/oauth`. Server se zadává v aplikaci a musí být HTTPS.
+- Přihlášení (D-075): po ověření serveru e-mail a heslo, pokud je server má zapnuté (`/auth/config` `local`), a tlačítko „Přihlásit přes {OIDC_NAME}“ přes AppAuth, pokud má OIDC. Registrace jen při zapnuté registraci (nebo na prázdném serveru, první účet je admin). Odkazy z e-mailu (pozvánka, nové heslo, ověření) vedou na web, Android je neobsluhuje. Starší server bez místních účtů pošle jen `issuer`/`client_id` a aplikace ho bere jako OIDC.
+- Účet v Nastavení: jméno, e-mail a způsob přihlášení, změna nebo nastavení hesla (ostatní zařízení server odhlásí), odhlášení. Smazání účtu čeká na `DELETE /me` (D-069).
+- OIDC přihlášení vyžaduje u poskytovatele povolený redirect `cz.remio.android:/oauth`. Server se zadává v aplikaci a musí být HTTPS.
 - Verze `compileSdk 37`, `minSdk 31`, AGP 9.3.1, Gradle 9.5.0. Kontrolní součet `gradle-wrapper.jar` je v `gradle/wrapper/gradle-wrapper.jar.sha256` a CI ho ověřuje.
 
 ## Kalendář zařízení (D-050)
@@ -32,6 +34,9 @@ Workflow `.github/workflows/release.yml` (D-051) má tři tagy. `vX.Y.Z` vydá s
 - Při zátěži hostitele (Gradle, kompilace) má emulátor CPU pressure kolem 100 % a aplikace dostane ANR „isn't responding“, to není chyba aplikace. Před testem nechat doběhnout buildy.
 - Přihlášení přes PocketID v emulátoru nejde projít bez přihlašovacích údajů. Zbytek (login výměna kódu, sync, seznamy, detail) se ověřil proti `tools/mock-server.mjs` s dočasným hákem, který není v repu.
 - Pád po návratu z PocketID jsem takto nereprodukoval. Aplikace nově ukládá stopu posledního pádu a při dalším spuštění ji ukáže ke zkopírování.
+
+- Místní účty (2026-12-11) ověřené na emulátoru proti serveru z `docker compose` bez OIDC a SMTP: registrace prvního účtu, Nastavení a Účet, změna hesla se špatným i správným současným heslem, odhlášení, chybné přihlášení, dialog zapomenutého hesla, přihlášení novým heslem a sync. Aplikace přijímá jen HTTPS, a tak na zkoušku byl v lokálním buildu dočasný hák (adresa `http://127.0.0.1:3000` přes `adb reverse tcp:3000 tcp:3000` a `usesCleartextTraffic`), který není v repu. Adresa `10.0.2.2` z aplikace v tomto emulátoru vypršela, i když `nc` ze shellu prošel. Neověřeno: tlačítko OIDC vedle hesla, server s SMTP (odeslání odkazu, ověření e-mailu), čeština v UI.
+- Build potřebuje Rust z `rustup` (Homebrew `rustup`, binárky v `/opt/homebrew/opt/rustup/bin`, tu složku je třeba přidat do PATH, sám Gradle hledá jen v `~/.cargo/bin`), `cargo install cargo-ndk --version 4.1.2 --locked` a NDK přes `sdkmanager --sdk_root=$HOME/Library/Android/sdk "ndk;27.2.12479018"` (Homebrew cask `android-commandlinetools`).
 
 ## Známá omezení
 - Minifikace R8 je vypnutá, dokud se aplikace neověří na zařízení (serializace a Room používají reflexi).

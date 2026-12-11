@@ -24,12 +24,33 @@ import retrofit2.http.POST
 import retrofit2.http.Query
 import java.util.concurrent.TimeUnit
 
-@Serializable data class AuthConfig(val issuer: String, @SerialName("client_id") val clientId: String, val scopes: List<String> = emptyList())
+@Serializable data class OidcConfig(val name: String = "SSO", val issuer: String, @SerialName("client_id") val clientId: String, val scopes: List<String> = emptyList())
+
+/**
+ * How to sign in to a server (D-075). Servers before local accounts send only the top-level issuer, client_id and
+ * scopes: they have OIDC and nothing else.
+ */
+@Serializable data class AuthConfig(
+    val oidc: OidcConfig? = null, val local: Boolean = false, val registration: Boolean = false, val mail: Boolean = false, val setup: Boolean = false,
+    val issuer: String? = null, @SerialName("client_id") val clientId: String? = null, val scopes: List<String> = emptyList(),
+) {
+    val provider: OidcConfig? get() = oidc ?: if (issuer != null && clientId != null) OidcConfig("PocketID", issuer, clientId, scopes) else null
+}
 @Serializable data class DeviceInfo(val name: String, val platform: String = "android", @SerialName("app_version") val appVersion: String)
 @Serializable data class TokenRequest(
     val code: String, @SerialName("code_verifier") val codeVerifier: String,
     @SerialName("redirect_uri") val redirectUri: String, val device: DeviceInfo,
 )
+@Serializable data class LoginRequest(val email: String, val password: String, val device: DeviceInfo)
+@Serializable data class RegisterRequest(val name: String, val email: String, val password: String, val device: DeviceInfo)
+/** 200 has the tokens, 202 only `status: verify_email` (the account waits for the link in the email). */
+@Serializable data class RegisterResponse(
+    @SerialName("access_token") val accessToken: String? = null, @SerialName("refresh_token") val refreshToken: String? = null,
+    @SerialName("device_id") val deviceId: String? = null, val status: String? = null,
+)
+@Serializable data class EmailRequest(val email: String)
+@Serializable data class ForgotResponse(val mail: Boolean = false)
+@Serializable data class PasswordChange(@SerialName("current_password") val current: String? = null, @SerialName("new_password") val new: String)
 @Serializable data class RefreshRequest(@SerialName("refresh_token") val refreshToken: String)
 @Serializable data class TokenResponse(
     @SerialName("access_token") val accessToken: String, @SerialName("refresh_token") val refreshToken: String,
@@ -42,6 +63,7 @@ import java.util.concurrent.TimeUnit
 @Serializable data class Me(
     val id: String, @SerialName("display_name") val displayName: String = "", val role: String = "user",
     @SerialName("device_id") val deviceId: String? = null, val prefs: Prefs? = null,
+    val email: String? = null, @SerialName("has_password") val hasPassword: Boolean = false, val oidc: Boolean = true,
 )
 @Serializable data class PushToken(val provider: String = "fcm", val token: String)
 @Serializable data class PushRequest(@SerialName("device_id") val deviceId: String, val changes: List<Change>)
@@ -72,6 +94,11 @@ interface RemioApi {
     @GET("auth/config") suspend fun config(): AuthConfig
     @POST("auth/token") suspend fun token(@Body b: TokenRequest): TokenResponse
     @POST("auth/logout") suspend fun logout()
+    @POST("auth/login") suspend fun login(@Body b: LoginRequest): TokenResponse
+    @POST("auth/register") suspend fun register(@Body b: RegisterRequest): RegisterResponse
+    @POST("auth/password/forgot") suspend fun forgotPassword(@Body b: EmailRequest): ForgotResponse
+    @POST("auth/verify/resend") suspend fun resendVerification(@Body b: EmailRequest)
+    @POST("me/password") suspend fun changePassword(@Body b: PasswordChange)
     @GET("me") suspend fun me(): Me
     @PUT("me/devices/{id}/push-token") suspend fun pushToken(@Path("id") deviceId: String, @Body b: PushToken)
     @retrofit2.http.PATCH("me") suspend fun patchPrefs(@Body p: Prefs): Me
@@ -84,6 +111,11 @@ interface RemioApi {
     @Streaming @GET("attachments/{id}") suspend fun download(@Path("id") id: String): okhttp3.ResponseBody
     @GET("sync/pull") suspend fun pull(@Query("cursor") cursor: Long, @Query("limit") limit: Int = 500): PullResponse
     @POST("sync/push") suspend fun push(@Body b: PushRequest): PushResponse
+}
+
+/** The `code` of an API error response (`invalid_credentials`, `email_taken`...), or null for a network failure. */
+fun apiErrorCode(e: Throwable): String? = (e as? retrofit2.HttpException)?.let { h ->
+    if (h.code() == 429) "rate" else runCatching { RemioJson.decodeFromString(ApiError.serializer(), h.response()?.errorBody()?.string().orEmpty()).code }.getOrDefault("error")
 }
 
 interface TokenStore {

@@ -106,7 +106,79 @@ class MainViewModel @Inject constructor(
     fun loginResult(serverUrl: String, code: String?, denied: Boolean) = viewModelScope.launch {
         val verifier = pendingRequest?.codeVerifier
         if (code == null || verifier == null) { loginError.value = if (denied) R.string.err_denied else R.string.err_login; loginDetail.value = "code=" + (code != null) + " verifier=" + (verifier != null) + " denied=" + denied; return@launch }
-        session.completeLogin(serverUrl, code, verifier).onFailure { loginError.value = R.string.err_login; loginDetail.value = "exchange: " + it.toString().take(300) }.onSuccess { sync() }
+        session.completeLogin(serverUrl, code, verifier).onFailure {
+            // an OIDC identity whose email already has a local account is refused by the server (D-075)
+            loginError.value = if (cz.remio.core.net.apiErrorCode(it) == "email_taken") R.string.err_oidc_email_taken else R.string.err_login
+            loginDetail.value = "exchange: " + it.toString().take(300)
+        }.onSuccess { sync() }
+    }
+
+    // email and password (D-075)
+    val loginBusy = MutableStateFlow(false)
+    /** A message for the sign-in screen: sent reset link, account waiting for verification. */
+    val loginNotice = MutableStateFlow<Int?>(null)
+    /** The password was right but the email is not verified yet: offer to send the link again. */
+    val unverified = MutableStateFlow(false)
+
+    fun clearLoginMessages() { loginError.value = null; loginDetail.value = null; loginNotice.value = null; unverified.value = false }
+
+    private fun authError(e: Throwable): Int = when (cz.remio.core.net.apiErrorCode(e)) {
+        null -> R.string.err_unreachable
+        "invalid_credentials" -> R.string.err_credentials
+        "blocked" -> R.string.err_blocked
+        "email_unverified" -> R.string.err_unverified
+        "email_taken" -> R.string.err_email_taken
+        "registration_closed" -> R.string.err_registration_closed
+        "local_disabled" -> R.string.err_local_disabled
+        "validation" -> R.string.err_validation
+        "rate" -> R.string.err_rate
+        else -> R.string.err_login
+    }
+
+    private fun busy(block: suspend () -> Unit) = viewModelScope.launch {
+        if (loginBusy.value) return@launch
+        loginBusy.value = true
+        clearLoginMessages()
+        try { block() } finally { loginBusy.value = false }
+    }
+
+    fun loginPassword(serverUrl: String, email: String, password: String) = busy {
+        session.loginPassword(serverUrl, email, password).onSuccess { sync() }.onFailure {
+            loginError.value = authError(it)
+            unverified.value = cz.remio.core.net.apiErrorCode(it) == "email_unverified"
+        }
+    }
+
+    /** `done(true)`: signed in, `done(false)`: back to the sign-in screen with a note to verify the email. */
+    fun register(serverUrl: String, name: String, email: String, password: String, done: (Boolean) -> Unit) = busy {
+        session.register(serverUrl, name, email, password)
+            .onSuccess { signedIn -> if (signedIn) sync() else loginNotice.value = R.string.verify_sent; done(signedIn) }
+            .onFailure { loginError.value = authError(it) }
+    }
+
+    fun forgotPassword(serverUrl: String, email: String) = busy {
+        session.forgotPassword(serverUrl, email)
+            .onSuccess { mail -> loginNotice.value = if (mail) R.string.forgot_sent else R.string.forgot_no_mail }
+            .onFailure { loginError.value = authError(it) }
+    }
+
+    fun resendVerification(serverUrl: String, email: String) = busy {
+        session.resendVerification(serverUrl, email).onSuccess { loginNotice.value = R.string.verify_resent }.onFailure { loginError.value = authError(it) }
+    }
+
+    fun refreshAccount() = viewModelScope.launch { session.refreshAccount() }
+
+    /** `done(null)` on success, otherwise the message to show in the dialog. */
+    fun changePassword(current: String?, new: String, done: (Int?) -> Unit) = viewModelScope.launch {
+        session.changePassword(current, new).onSuccess { toast.value = R.string.password_changed; done(null) }.onFailure {
+            done(when (cz.remio.core.net.apiErrorCode(it)) {
+                "wrong_password" -> R.string.err_wrong_password
+                "validation" -> R.string.err_validation
+                "no_email" -> R.string.err_no_email
+                null -> R.string.err_unreachable
+                else -> R.string.err_generic
+            })
+        }
     }
     /** The all-day time is also sent to the server so the other devices plan the same moment. */
     fun setNotifyAssigned(on: Boolean) {

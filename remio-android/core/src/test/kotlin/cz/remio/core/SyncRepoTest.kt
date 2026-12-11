@@ -65,7 +65,12 @@ class FakeApi : RemioApi {
     override suspend fun push(b: PushRequest): PushResponse { pushed += b; return pushResult(b) }
     override suspend fun health() = Health()
     override suspend fun notesTree() = cz.remio.core.net.NotesTree()
-    override suspend fun config() = AuthConfig("i", "c")
+    override suspend fun config() = AuthConfig(issuer = "i", clientId = "c")
+    override suspend fun login(b: cz.remio.core.net.LoginRequest) = TokenResponse("a", "r")
+    override suspend fun register(b: cz.remio.core.net.RegisterRequest) = cz.remio.core.net.RegisterResponse("a", "r")
+    override suspend fun forgotPassword(b: cz.remio.core.net.EmailRequest) = cz.remio.core.net.ForgotResponse()
+    override suspend fun resendVerification(b: cz.remio.core.net.EmailRequest) {}
+    override suspend fun changePassword(b: cz.remio.core.net.PasswordChange) {}
     override suspend fun token(b: TokenRequest) = TokenResponse("a", "r")
     override suspend fun logout() {}
     override suspend fun me() = Me("u1")

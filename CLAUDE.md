@@ -11,7 +11,7 @@
 **Cíl fáze:** Místní účty v remiu, pak Apple klient pro iPad a iPhone (D-066 až D-075, plán v `docs/APPLE.md`), souběžně ověřit Android a poznámky na zařízeních.
 
 ### Rozpracováno
-- [ ] Místní účty (D-075): server a web v `main`, `security-audit` hotový a nálezy opravené (migrace 0018). Integrační testy (`server/test/local-auth.test.ts`) zatím neběžely, chybí Docker s Postgresem. Zbývá spustit je, Android obrazovky, nasazení.
+- [ ] Místní účty (D-075): server a web v `main`, `security-audit` hotový a nálezy opravené (migrace 0018), integrační testy prošly. Android obrazovky hotové a ověřené na emulátoru (necommitnuté), neověřené OIDC tlačítko a server s SMTP. Zbývá nasazení.
 - [ ] Android poznámky (D-064): kroky 2 až 5 a bezpečnostní opravy v `main`, offline cache ve verzi 0.1.14. Offline cache hotová (strom a otevřené poznámky v Roomu, viz `docs/ANDROID.md`), ale neověřená na zařízení ani emulátoru (včetně migrace Room 1 na 2). Zbývá zapínání značek, ukotvené komentáře, vzdálené kurzory; neověřeno nahrání obrázku a souboru, import a export, tmavý režim, skládací rozložení, Backspace na softwarové klávesnici.
 - [ ] Poznámky na webu a serveru (etapy 1 až 3) jsou v `main`: zbývá `security-audit` nových ploch etapy 3 a zkouška ve dvou prohlížečích (stav v `docs/NOTES.md`).
 - [ ] GitHub, jen v UI: ruleset `Release tags` má `refs/tags/v-*` místo `v*`, takže tagy `vX.Y.Z` nejsou chráněné (ověřeno 2026-12-11).
@@ -27,6 +27,7 @@
 5. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-12-11 – Android: místní účty (přihlášení heslem, registrace, zapomenuté heslo, účet a změna hesla), ověřeno na emulátoru proti serveru v dockeru (D-075)
 - 2026-12-11 – Rozhodnuto: místní účty a obecný OIDC, nové pořadí, placená aplikace bez předvyplněného serveru (D-073 až D-075)
 - 2026-12-11 – Apple klient rozhodnut: jeden projekt pro iPad, iPhone a později Mac, iOS 18, GRDB, App Store, smazání účtu, AlarmKit (D-066 až D-071)
 - 2026-12-11 – Návrh iPad a iPhone: poznámky a přepínač aplikací v artefaktu (D-065)

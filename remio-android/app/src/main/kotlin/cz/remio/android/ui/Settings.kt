@@ -3,6 +3,7 @@ package cz.remio.android.ui
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -76,13 +77,13 @@ fun SettingsScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())) {
         Text(stringResource(R.string.settings), Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp), style = MaterialTheme.typography.headlineLarge)
         Grp(Modifier.padding(top = 8.dp)) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).clickable { onOpen("account:") }.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Avatar(a?.name?.ifBlank { "?" } ?: "?", 40)
                 Column(Modifier.weight(1f)) {
                     Text(a?.name.orEmpty(), style = MaterialTheme.typography.bodyLarge)
-                    Text("PocketID · " + a?.serverUrl.orEmpty().removePrefix("https://"), style = MaterialTheme.typography.bodyMedium, color = onSv)
+                    Text(a?.email ?: a?.serverUrl.orEmpty().removePrefix("https://"), style = MaterialTheme.typography.bodyMedium, color = onSv)
                 }
-                TextButton({ vm.signOut() }) { Text(stringResource(R.string.sign_out), style = MaterialTheme.typography.labelLarge) }
+                Ic(ic.chevron, tint = onSv, size = 20.dp)
             }
         }
 

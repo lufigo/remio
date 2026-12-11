@@ -14,7 +14,7 @@ fun layoutFor(widthDp: Int) = when {
 }
 
 private val VIEW_KINDS = setOf("smart", "list", "tag")
-private val OVERLAY_KINDS = setOf("trash", "share", "reminders", "search", "settings", "tags", "notes")
+private val OVERLAY_KINDS = setOf("trash", "share", "reminders", "search", "settings", "tags", "notes", "account")
 fun kindOf(dest: String) = dest.substringBefore(":")
 
 /**
