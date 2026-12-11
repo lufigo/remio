@@ -26,7 +26,7 @@
 5. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
 
 ### Poslední milníky
-- 2026-12-11 – Rozhodnuto: registrace přes Keycloak vedle PocketID, nové pořadí (D-072, D-073)
+- 2026-12-11 – Rozhodnuto: registrace přes Keycloak vedle PocketID, nové pořadí, placená aplikace bez předvyplněného serveru (D-072 až D-074)
 - 2026-12-11 – Apple klient rozhodnut: jeden projekt pro iPad, iPhone a později Mac, iOS 18, GRDB, App Store, smazání účtu, AlarmKit (D-066 až D-071)
 - 2026-12-11 – Návrh iPad a iPhone: poznámky a přepínač aplikací v artefaktu (D-065)
 - 2026-12-09 – Android: vydání 0.1.2 a 0.1.3 z `release.yml`, offline cache poznámek (0.1.14, D-064)
@@ -84,12 +84,13 @@
 - D-064 – Android: poznámky s nativním Yjs (Yrs přes UniFFI) a editorem v Compose, offline cache
 - D-066 – Apple: jeden multiplatformní projekt v `apple/`, iOS 18, macOS 15 později, `RemioCore`, GRDB jako jediná závislost
 - D-067 – Apple: SF Symbols v rozhraní, Tabler u ikon seznamů
-- D-068 – Apple: App Store, upload ručně z Xcode, předvyplněná instance, `/privacy` a `/support` na serveru
+- D-068 – Apple: App Store, upload ručně z Xcode, `/privacy` a `/support` na serveru (předvyplnění zrušeno D-074)
 - D-069 – Smazání účtu v aplikaci (`DELETE /me`, sdílené přejde na člena)
 - D-070 – Naléhavé na Apple: AlarmKit na 26+, jinak 5 opakování po 2 minutách (nahrazuje D-039)
 - D-071 – Apple etapa 1: úkoly, sdílení, iPad klávesnice a drag & drop, přístupnost; poznámky v etapě 2
 - D-072 – Místní účty přes Keycloak vedle PocketID, přihlášení e-mailem, otevřená registrace
 - D-073 – Pořadí: Keycloak, Apple klient, App Store; chytré zadání a přílohy ve v1
+- D-074 – Placená aplikace v App Store a Google Play jako podpora projektu, Universal Purchase, bez předvyplněného serveru a bez služby
 - D-065 – Apple: poznámky jako Apple Notes, přepínač klikem na remio, bez kreslení
 
 ## Údržba dokumentace

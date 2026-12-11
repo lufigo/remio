@@ -6,7 +6,7 @@ Klient v `apple/` (D-066 až D-071). Obrazovky jsou v designovém artefaktu (iPa
 - Jeden `.xcodeproj` se synchronizovanými složkami, jeden multiplatformní SwiftUI target. Minimum iOS a iPadOS 18, Mac (macOS 15, nativně) se později zapne jako další destinace.
 - `RemioCore` (lokální Swift package): model, GRDB, sync (HLC, UUIDv7, fractional index, pull/push, SSE), API nad `URLSession`, opakování. Testy Swift Testing bez simulátoru, testovací vektory převzaté ze serveru, webu a Androidu.
 - Aplikace: SwiftUI, `@Observable`, Swift 6 se striktní souběžností. Jediná cizí závislost GRDB.
-- Přihlášení: nejdřív e-mail, server řekne poskytovatele (Keycloak nebo PocketID, D-072), pak `ASWebAuthenticationSession` s OIDC PKCE (D-017). Neznámý e-mail vede do registrace. Adresa serveru předvyplněná `remio.bitori.cz` (D-068), jen HTTPS (D-022).
+- Přihlášení: nejdřív e-mail, server řekne poskytovatele (Keycloak nebo PocketID, D-072), pak `ASWebAuthenticationSession` s OIDC PKCE (D-017). Neznámý e-mail vede do registrace. Adresu serveru zadá uživatel, není předvyplněná (D-074), jen HTTPS (D-022).
 - Ikony: SF Symbols v rozhraní, Tabler u ikon seznamů a kolekcí (D-067).
 - Identifikátory: bundle `cz.remio.app`, App Group `group.cz.remio`, účet Apple Developer na organizaci.
 
@@ -26,10 +26,11 @@ Klient v `apple/` (D-066 až D-071). Obrazovky jsou v designovém artefaktu (iPa
 
 Po každém kroku commit v `main` a kontrola s majitelem. Etapa 2 jsou poznámky (D-065) přes `yrs-bridge` pro Swift, potom Mac.
 
-## App Store (D-068)
-- Veřejně v App Store, předtím TestFlight. Upload ručně z Xcode, vydání spouští jen majitel.
+## App Store (D-068, D-074)
+- Placená aplikace (jednorázová cena, bez nákupů v aplikaci), Universal Purchase pro iPhone, iPad a později Mac, Family Sharing. Popis jasně řekne, že je potřeba vlastní server remio, a odkáže na návod.
+- Předtím TestFlight. Upload ručně z Xcode, vydání spouští jen majitel.
 - Review dostane demo účet (Keycloak, D-072) na ostrém serveru a adresu serveru v poznámkách.
-- Smazání účtu v aplikaci (5.1.1(v)), privacy policy a support URL ze serveru, štítky soukromí: kontakt, obsah od uživatele, identifikátory zařízení pro push, bez sledování. `ITSAppUsesNonExemptEncryption = NO`.
+- Smazání účtu v aplikaci (5.1.1(v)), privacy policy a support URL ze serveru, štítek soukromí „Data Not Collected“ (data jsou na serveru uživatele). `ITSAppUsesNonExemptEncryption = NO`.
 - Podmínky užití (otevřená registrace) vedle `/privacy` a `/support`.
 - Oprávnění žádat až v kontextu (notifikace při první připomínce, AlarmKit při prvním naléhavém úkolu) s vysvětlujícím textem.
 
@@ -37,7 +38,7 @@ Po každém kroku commit v `main` a kontrola s majitelem. Etapa 2 jsou poznámky
 - V PocketID povolit redirect aplikace (přesný tvar doplní krok 3).
 - V Apple Developer založit App ID `cz.remio.app` s Push Notifications, Time Sensitive Notifications a App Group `group.cz.remio`. APNs klíč `.p8` na server (`docs/OPERATIONS.md`).
 - Demo účet pro App Review, před každým odesláním zkontrolovat, že existuje a má ukázková data (recenzent může zkusit smazání účtu).
-- V App Store Connect rezervovat název aplikace.
+- V App Store Connect rezervovat název aplikace, podepsat Paid Applications Agreement, vyplnit daně a banku, zvolit cenu.
 
 ## Nesrovnalosti v návrhu (artefakt, ke srovnání při dokreslování)
 - Domovská obrazovka iPhonu nemá chytrý seznam Naléhavé ani Značky, iPad sidebar je má.
