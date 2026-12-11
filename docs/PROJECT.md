@@ -20,7 +20,6 @@ Jednoduchá a hezká aplikace na úkoly a připomínky ve stylu Apple Reminders,
 - Místní účty v remiu a volitelný OIDC poskytovatel (D-075).
 
 ## Mimo rozsah
-- Veřejná multi-tenant služba (zatím).
 - End-to-end šifrování a pinning certifikátů (stačí TLS, D-022).
 - Plně offline webový klient (web je online s cache).
 - Role jemnější než vlastník/člen u seznamů úkolů (poznámky mají i čtenáře, D-056).
