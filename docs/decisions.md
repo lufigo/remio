@@ -57,7 +57,6 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Stav:** Platné
 - **Kontext:** Určení a provoz.
 - **Rozhodnutí:** Jedna instance v Dockeru pro autora a jeho okruh, uživatelé z PocketID. Registrace a lokální účty později.
-- **Alternativy:** Veřejná multi-tenant služba.
 - **Důsledky:** Bez limitů, plateb a škálování.
 
 ## D-008 – Přílohy na disku serveru
