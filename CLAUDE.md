@@ -11,7 +11,7 @@
 **Cíl fáze:** Místní účty v remiu, pak Apple klient pro iPad a iPhone (D-066 až D-075, plán v `docs/APPLE.md`), souběžně ověřit Android a poznámky na zařízeních.
 
 ### Rozpracováno
-- [ ] Místní účty (D-075): server a web v `main`, `security-audit` hotový a nálezy opravené (migrace 0018), integrační testy prošly. Android obrazovky hotové a ověřené na emulátoru (necommitnuté), neověřené OIDC tlačítko a server s SMTP. Zbývá nasazení.
+- [ ] Místní účty (D-075): server, web a Android v `main`, nasazené na weby-de (2026-12-11, migrace 0017 a 0018 prošly, starý účet má doplněného vydavatele). Zbývá: majitel ověří přihlášení přes PocketID na webu i v Androidu, SMTP pro odkazy e-mailem. `OIDC_NAME=PocketID` je v `.env` nastavené.
 - [ ] Android poznámky (D-064): kroky 2 až 5 a bezpečnostní opravy v `main`, offline cache ve verzi 0.1.14. Offline cache hotová (strom a otevřené poznámky v Roomu, viz `docs/ANDROID.md`), ale neověřená na zařízení ani emulátoru (včetně migrace Room 1 na 2). Zbývá zapínání značek, ukotvené komentáře, vzdálené kurzory; neověřeno nahrání obrázku a souboru, import a export, tmavý režim, skládací rozložení, Backspace na softwarové klávesnici.
 - [ ] Poznámky na webu a serveru (etapy 1 až 3) jsou v `main`: zbývá `security-audit` nových ploch etapy 3 a zkouška ve dvou prohlížečích (stav v `docs/NOTES.md`).
 - [ ] GitHub, jen v UI: ruleset `Release tags` má `refs/tags/v-*` místo `v*`, takže tagy `vX.Y.Z` nejsou chráněné (ověřeno 2026-12-11).
@@ -27,6 +27,7 @@
 5. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-12-11 – Místní účty nasazené na weby-de (image postavený přímo na serveru z `main` 5ab77c2)
 - 2026-12-11 – Android: místní účty (přihlášení heslem, registrace, zapomenuté heslo, účet a změna hesla), ověřeno na emulátoru proti serveru v dockeru (D-075)
 - 2026-12-11 – Rozhodnuto: místní účty a obecný OIDC, nové pořadí, placená aplikace bez předvyplněného serveru (D-073 až D-075)
 - 2026-12-11 – Apple klient rozhodnut: jeden projekt pro iPad, iPhone a později Mac, iOS 18, GRDB, App Store, smazání účtu, AlarmKit (D-066 až D-071)
@@ -40,6 +41,7 @@
 - Poznámky: `sweepOrphans` by jejich soubory po dni smazal, WebSocket potřebuje kontrolu `Origin` a v NPM zapnuté Websockets Support (detaily v `docs/NOTES.md`).
 - Repo `lufigo/remio` je veřejné a patří organizaci. Testy a build serveru se lokálně pouští v dockeru, na GitHubu běží jen release workflow. **Tag nikdy nevytvářej bez výslovného souhlasu majitele**, schválení buildu dělá majitel sám.
 - Zabezpečení repa (D-045): Actions jen vybrané akce se SHA pinem, token `read`, rulesety na tagy a `main`, secret scanning, Dependabot. `pnpm-workspace.yaml` obsahuje override `esbuild@<0.25.0`.
+- Na weby-de běží image postavený na serveru ze zdrojáků `main` (5ab77c2) pod jménem `ghcr.io/lufigo/remio:latest`. `docker compose pull` by ho přepsal starším vydáním 0.1.3 bez migrací 0017 a 0018, proto pull až po novém vydání. Zdrojáky se tam nahrávají přes `git archive main | ssh weby-de 'tar -x --no-same-owner -C /opt/remio'` (bez `remio-android` a `apple`), pak záloha a `docker compose up -d --build server`.
 - Nasazení: ssh `weby-de`, `/opt/remio`, `https://remio.bitori.cz` za NPM (`TRUST_PROXY=true`), OIDC přes PocketID. Tajemství jen v `/opt/remio/.env` a `/opt/remio/secrets`; složka `secrets` musí patřit uid 1000, jinak server padá.
 - `google-services.json` a podpisový keystore nikdy v repu ani v chatu.
 - Ikony jen z Tabler Icons (D-046), žádné emoji. Smazání úkolu a seznamu jde do koše s hláškou Vrátit, bez potvrzení.

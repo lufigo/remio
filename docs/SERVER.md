@@ -61,7 +61,7 @@ Server a web jsou hotové (2026-12-11), Android a Apple zatím ne.
 - **OIDC:** identita je vydavatel a `sub`. Nový OIDC účet s e-mailem, který už patří jinému účtu, dostane `409 email_taken` (web ho ukáže na přihlášení). OIDC účty se zakládají i s vypnutou registrací, přístup řídí poskytovatel. `/auth/config` vrací `oidc`, `local`, `registration`, `mail`, `setup` a kvůli Androidu 0.1.x i staré `issuer`, `client_id`, `scopes`.
 - **Bezpečnostní kontrola** (2026-12-11, jen zdroje): opravené zamykání cizího účtu, obcházení zámku souběhem, odkazy po změně hesla, neověřený OIDC e-mail a volný tvar e-mailu. Zůstává: dokud server nemá účet, může se kdokoli registrovat jako admin (D-075); po vypnutí místních účtů zůstanou jejich zařízení přihlášená.
 - **Hotovo:** integrační testy proti Postgresu prošly (191 testů, 2026-12-11), Android má přihlášení heslem, registraci, zapomenuté heslo, OIDC tlačítko a účet se změnou hesla (`docs/ANDROID.md`).
-- **Zbývá:** nasazení na weby-de (PocketID zůstává pro majitele).
+- **Nasazeno** na weby-de 2026-12-11 (image postavený na serveru z `main`). **Zbývá:** ověřit přihlášení přes PocketID, případně nastavit SMTP (`OIDC_NAME=PocketID` je nastavené).
 
 ## Bezpečnostní minimum
 - Pouze HTTPS za reverse proxy (Caddy), HSTS (D-022). Server sám naslouchá jen na interní síti.
