@@ -8,6 +8,8 @@ import type { Notifier } from "../sync/notifier.js";
 import { checkPassword, hashPassword, PASSWORD_MAX } from "../../lib/password.js";
 import { newPassword } from "../auth/routes.js";
 import { clearAll } from "../auth/throttle.js";
+import type { LiveAccess } from "../notes/ws.js";
+import { deleteAccount } from "./delete.js";
 
 const prefsPatch = z
   .object({
@@ -27,7 +29,7 @@ const pushBody = z.object({ provider: z.enum(["apns", "fcm"]), token: z.string()
 );
 const deviceParams = z.object({ deviceId: z.string().uuid() });
 
-export function meRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier; authenticate: any }) {
+export function meRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier; authenticate: any; dataDir: string; live: LiveAccess }) {
   const { db } = o;
   const pre = { preHandler: o.authenticate };
   const own = (req: { auth: { userId: string }; params: unknown }) => {
@@ -50,6 +52,21 @@ export function meRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier; 
       .set({ prefs: sql`${users.prefs} || ${JSON.stringify(patch)}::jsonb`, ...(display_name ? { displayName: display_name } : {}) })
       .where(eq(users.id, req.auth.userId));
     return me(req.auth.userId, req.auth.deviceId);
+  });
+
+  // Deleting the account (D-069), required in the app by the App Store. A password account confirms with its password,
+  // so a stolen access token alone cannot do it; an OIDC-only account has nothing to re-enter and confirms in the app.
+  app.delete("/me", { ...pre, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const b = z.object({ password: z.string().max(PASSWORD_MAX).optional() }).strict().parse(req.body ?? {});
+    const [u] = await db.select({ hash: users.passwordHash }).from(users).where(eq(users.id, req.auth.userId));
+    if (u?.hash && !(await checkPassword(u.hash, b.password ?? ""))) throw new ApiError(403, "wrong_password");
+    const r = await deleteAccount(db, req.auth.userId, o.dataDir);
+    req.log.info({ user: req.auth.userId }, "account deleted");
+    for (const d of r.devices) o.notifier.closeDevice(d);
+    if (r.listIds.length) void o.notifier.afterWrite({ listIds: r.listIds, origin: req.auth.deviceId }).catch((err) => req.log.warn({ err: err.message }, "notify failed"));
+    if (r.noteUsers.length) o.notifier.notesChanged(r.noteUsers);
+    o.live.revalidate();
+    return reply.code(204).send(); // a web session dies with its revoked device
   });
 
   // Changing the password signs out every other device: a thief who knew the old one loses access (D-075).

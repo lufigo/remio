@@ -191,6 +191,15 @@ paths:
         content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Prefs" }, { type: object, properties: { display_name: { type: string, maxLength: 100 } } }] } } }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
+    delete:
+      tags: [me]
+      summary: Smazání účtu (D-069). Sdílené seznamy a kolekce přejdou na dalšího člena, nesdílené se smažou, všechna zařízení se odhlásí
+      description: Účet s heslem musí heslo poslat. Uživatel zůstane jako anonymní záznam (stav deleted), protože na něj odkazují sdílené úkoly a poznámky.
+      requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { password: { type: string, maxLength: 200 } } } } } }
+      responses:
+        "204": { description: Účet smazán }
+        "403": { description: wrong_password, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "last_admin: poslední aktivní administrátor se smazat nemůže", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
 
   /me/password:
     post:

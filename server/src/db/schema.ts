@@ -34,7 +34,8 @@ export const users = pgTable("users", {
   lockedUntil: ts("locked_until"),
   displayName: text("display_name").notNull(),
   role: text("role", { enum: ["admin", "user"] }).notNull().default("user"),
-  status: text("status", { enum: ["active", "blocked"] }).notNull().default("active"),
+  // deleted: an anonymous tombstone of a deleted account (D-069), kept because shared records point at it
+  status: text("status", { enum: ["active", "blocked", "deleted"] }).notNull().default("active"),
   prefs: jsonb("prefs").notNull().default({}),
   createdAt: ts("created_at").notNull().defaultNow(),
   lastSeenAt: ts("last_seen_at"),

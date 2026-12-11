@@ -100,10 +100,10 @@ export async function buildApp({ pool, config, oidc, mailer = noMail, pusher, qu
   await app.register(async (v1) => {
     v1.get("/health", health);
     authRoutes(v1, { db, config, oidc, mailer, notifier, authenticate: auth });
-    meRoutes(v1, { db, notifier, authenticate: auth });
+    const live = liveAccess();
+    meRoutes(v1, { db, notifier, authenticate: auth, dataDir: config.DATA_DIR, live });
     syncRoutes(v1, { db, config, notifier, authenticate: auth });
     eventRoutes(v1, { notifier, authenticate: auth });
-    const live = liveAccess();
     noteRoutes(v1, { db, notifier, authenticate: auth, live });
     noteSharingRoutes(v1, { db, notifier, authenticate: auth, live });
     noteSocketRoutes(v1, { db, config, notifier, authenticate: auth, live });

@@ -1,6 +1,6 @@
 # remio – Apple (iPad, iPhone, později Mac)
 
-Klient v `apple/` (D-066 až D-071). Obrazovky jsou v designovém artefaktu (iPad a iPhone, D-040, D-065), chování sjednocené s webem v [DESIGN.md](DESIGN.md). Stav: 2026-12-11 hotová kostra, přihlášení, sync, základní UI a připomínky (kroky 1, 3, 4 a 5), další je krok 6 (před ním server `DELETE /me`).
+Klient v `apple/` (D-066 až D-071). Obrazovky jsou v designovém artefaktu (iPad a iPhone, D-040, D-065), chování sjednocené s webem v [DESIGN.md](DESIGN.md). Stav: 2026-12-11 hotová kostra, přihlášení, sync, základní UI a připomínky (kroky 1, 3, 4 a 5), další je krok 6 (server `DELETE /me` je hotový, `docs/SERVER.md`).
 
 ## Stack (D-066)
 - Jeden `.xcodeproj` se synchronizovanými složkami, jeden multiplatformní SwiftUI target. Minimum iOS a iPadOS 18, Mac (macOS 15, nativně) se později zapne jako další destinace.
@@ -30,7 +30,7 @@ Klient v `apple/` (D-066 až D-071). Obrazovky jsou v designovém artefaktu (iPa
 
 ## Etapa 1 (D-071, rozšířeno D-073)
 1. Kostra: projekt, `RemioCore`, schéma GRDB, HLC, UUIDv7, fractional index s testy.
-2. Server: `DELETE /me` s předáním sdílených seznamů a kolekcí nejdéle připojenému členovi (D-069), stránky `/privacy` a `/support`.
+2. Server: `DELETE /me` (hotovo 2026-12-11) s předáním sdílených seznamů a kolekcí nejdéle připojenému členovi (D-069), stránky `/privacy` a `/support`.
 3. Přihlášení (e-mail a heslo nebo tlačítko OIDC), registrace, sync pull/push, SSE.
 4. UI iPad-first: sidebar, chytré seznamy, seznamy, úkoly, detail. iPhone kompaktně.
 5. Připomínky (floating time, okno nejbližších kvůli limitu 64), naléhavé (AlarmKit na 26+, jinak 5 opakování po 2 minutách, D-070), tichý push APNs, sync na pozadí.

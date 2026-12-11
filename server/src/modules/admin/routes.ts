@@ -35,7 +35,7 @@ export function adminRoutes(app: FastifyInstance, o: {
         u.password_hash is not null as has_password, u.oidc_sub is not null as oidc,
         (select count(*) from list_members m where m.user_id = u.id and m.deleted_at is null)::int as lists,
         (select count(*) from devices d where d.user_id = u.id and d.revoked_at is null)::int as devices
-      from users u ${id ? sql`where u.id = ${id}` : sql``} order by u.created_at`)).rows as any[];
+      from users u where u.status <> 'deleted' ${id ? sql`and u.id = ${id}` : sql``} order by u.created_at`)).rows as any[];
 
   // ops/backup.sh writes the time of the last successful backup here
   const lastBackup = async () => {
@@ -53,7 +53,7 @@ export function adminRoutes(app: FastifyInstance, o: {
     const union = TOMBSTONE_TABLES.map((t) => `select deleted_at from ${t} where deleted_at is not null`).join(" union all ");
     const [r] = (await db.execute(sql`
       select
-        (select count(*) from users)::int as users,
+        (select count(*) from users where status <> 'deleted')::int as users,
         (select count(*) from users where status = 'blocked')::int as users_blocked,
         (select count(*) from tasks where deleted_at is null)::int as tasks,
         (select count(*) from tasks where deleted_at is null and completed_at is not null)::int as done_tasks,
@@ -93,7 +93,7 @@ export function adminRoutes(app: FastifyInstance, o: {
     await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(3)`); // admin changes are rare, serialize them
       const [t] = await tx.select().from(users).where(eq(users.id, userId)).for("update");
-      if (!t) throw new ApiError(404, "not_found");
+      if (!t || t.status === "deleted") throw new ApiError(404, "not_found");
       const role = b.role ?? t.role, status = b.status ?? t.status;
       if (role !== "admin" || status !== "active") {
         const [{ n }] = (await tx.execute(sql`

@@ -41,7 +41,7 @@ Výhoda `hlc jsonb`: přidání pole nemění schéma značek. Nevýhoda: nelze 
 | `oidc_sub` | `text` unique | identita z PocketID |
 | `display_name` | `text` | |
 | `role` | `text` | `admin` nebo `user`, první přihlášený je admin (D-017) |
-| `status` | `text` | `active` nebo `blocked` |
+| `status` | `text` | `active`, `blocked` nebo `deleted` (anonymní záznam smazaného účtu, D-069) |
 | `prefs` | `jsonb` | čas celodenních připomínek (výchozí 9:00), oznámení přiřazených, jazyk (D-009, D-023, D-026) |
 | `created_at`, `last_seen_at` | `timestamptz` | |
 
