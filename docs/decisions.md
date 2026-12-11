@@ -511,3 +511,11 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Alternativy:** WebView s Tiptapem z webu (doporučeno kvůli rozsahu a shodě schématu, zamítnuto majitelem), nativní editor nad vlastní reprezentací, zkompilovaná `.so` v repu.
 - **Důsledky:** Největší riziko je shoda mapování bloků s Tiptapem, jinak se dokumenty rozbijí mezi klienty, proto sdílené testovací vektory s webem. Build potřebuje Rust a `cargo-ndk` lokálně i na runneru. Zralost vazeb pro `XmlFragment` je neověřená.
 - **Stav implementace (2026-12-09):** Android má kroky 1 až 5 (strom, vlastnosti, soubory, přítomnost, historie, komentáře, sdílení, hledání, export a import) bez offline cache. Build mostu: Rust pinovaný souborem `rust-toolchain.toml`, `--locked`, ve vydání před podpisem.
+
+## D-065 – Poznámky a přepínač aplikací na Apple zařízeních
+- **Datum:** 2026-12-11
+- **Stav:** Platné
+- **Kontext:** Návrh iPad a iPhone obrazovek poznámek v artefaktu „remio – návrh“.
+- **Rozhodnutí:** iPad má tři sloupce jako Apple Notes (kolekce a složky, seznam poznámek s náhledem, editor), iPhone totéž po jednotlivých obrazovkách. Mezi Úkoly a Poznámkami se přepíná klikem na „remio“ (jako D-054). Editor má Apple styl s bloky jako web: plovoucí sklené lišty (na iPadOS/iOS 26 systémový Liquid Glass), lišta nad klávesnicí, bez kreslení Apple Pencil. Vlastnosti jsou sbalené v řádku pod nadpisem. Barvy a písmo zůstávají jako u iPad obrazovek úkolů.
+- **Alternativy:** Strom jako na webu, segmentový přepínač nebo spodní lišta, kreslení Pencil, jen slash menu, žlutý vzhled Apple Notes, panel vlastností vpravo.
+- **Důsledky:** Apple klient potřebuje v seznamu poznámek náhled textu, který API stromu zatím nevrací.

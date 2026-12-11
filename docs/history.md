@@ -3,6 +3,9 @@
 Archiv dokončených milníků a uzavřených plánů. Nejnovější nahoře. Plní ho `/project-docs sync` z `CLAUDE.md`.
 
 <!-- - YYYY-MM-DD – <milník> -->
+- 2026-12-09 – Poznámky: správa vlastností v nastavení se sidebarem, rozsah globální nebo kolekce, barevné hodnoty, výchozí hodnoty (D-063)
+- 2026-12-09 – Poznámky, etapa 3: vlastnosti v hlavičce, historie, odkazy a zmínky, komentáře, šablony, úkol z textu, Markdown, vložení webu (D-062)
+- 2026-12-01 – Jeden release workflow s tagy `v*`, `server-v*`, `android-v*` (D-051), klienty pro Windows a Linux v plánu (D-052), README
 - 2026-12-09 – Poznámky, etapa 2: sdílení kolekcí a poznámek, veřejné odkazy s heslem a platností, administrace (D-061)
 - 2026-12-08 – Navrženy poznámky jako první rozšíření Remia na productivity suite (D-054 až D-060), plán 1. etapy v `docs/NOTES.md`
 - 2026-12-07 – Android 0.1.2: skládací telefon (D-053), ověřeno na emulátoru, 7 desek v designovém artefaktu

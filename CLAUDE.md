@@ -6,33 +6,29 @@
 
 ## Stav projektu
 
-**Aktualizováno:** 2026-12-09
-**Fáze:** Server a web nasazené, Android klient funguje (včetně skládacího telefonu), zatím bez veřejného vydání
-**Cíl fáze:** Ověřit Android na skutečných zařízeních, opravit nastavení vydání na GitHubu a vydat první verzi, pak Apple klienty. Naplánované jsou i poznámky na webu (D-054).
+**Aktualizováno:** 2026-12-11
+**Fáze:** Server a web nasazené, Android klient funguje (včetně skládacího telefonu a poznámek), vydané verze 0.1.2 a 0.1.3
+**Cíl fáze:** Ověřit Android a poznámky na skutečných zařízeních, pak Apple klienty (návrh iPad a iPhone je hotový).
 
 ### Rozpracováno
-- [ ] Android poznámky (D-064): kroky 2 až 5 a bezpečnostní opravy v `main`, lokálně, nepushnuto. Offline cache hotová (strom a otevřené poznámky v Roomu, viz `docs/ANDROID.md`), ale neověřená na zařízení ani emulátoru (včetně migrace Room 1 na 2). Zbývá zapínání značek, ukotvené komentáře, vzdálené kurzory; neověřeno nahrání obrázku a souboru, import a export, tmavý režim, skládací rozložení, Backspace na softwarové klávesnici. Krok „nativní knihovna před podpisem“ ve `release.yml` zatím nikdy neběžel.
-- [ ] Poznámky, etapa 2 (sdílení, veřejné odkazy, D-061): kroky 1 až 7 hotové na větvi `notes-spike`; před vydáním spustit `security-audit` nad veřejnými odkazy. Etapa 3 (vlastnosti v hlavičce, historie, odkazy a zpětné odkazy, komentáře, šablony, úkol z textu, Markdown, vložení webu): implementace hotová a nasazená z větve `notes-spike` (PR č. 9) (vlastnosti, historie, odkazy a zmínky, komentáře, šablony, úkol z textu, Markdown, vložení webu; výsledek v `docs/NOTES.md`), zbývá security-audit a zkouška ve dvou prohlížečích.
-- [ ] Poznámky, etapa 1 (`docs/NOTES.md`): kroky 1 (zkouška), 2 (server: strom), 3 (server: obsah) 4 (web: kostra, přepínač modulů, strom, menu, přetahování, koš) 5 (editor: slash menu, bloky, emoji) 6 (soubory, obrázky) a 7 (hledání, export, úklid po 30 dnech, OpenAPI) hotové, tedy etapa 1 je kompletní na větvi `notes-spike`, zatím necommitnuto; zkušební trasa `#/notes-spike/` zmizela, editor je zatím jen holý text se sdílenými kurzory (krok 5). Pořadí vůči Apple klientům ?
-- [ ] Oprava odhlašování při dvou oknech webu je v `main` (`7436581`), na server zatím nenasazená.
-- [ ] GitHub, jen v UI (zjištěno 2026-12-07): ruleset `Release tags` má `v-*` místo `v*`, takže tagy `vX.Y.Z` nejsou chráněné; v environmentu `release` je `v*` zapsané jako větev, ne jako tag, takže vydání tagem `v…` neprojde.
+- [ ] Android poznámky (D-064): kroky 2 až 5 a bezpečnostní opravy v `main`, offline cache ve verzi 0.1.14. Offline cache hotová (strom a otevřené poznámky v Roomu, viz `docs/ANDROID.md`), ale neověřená na zařízení ani emulátoru (včetně migrace Room 1 na 2). Zbývá zapínání značek, ukotvené komentáře, vzdálené kurzory; neověřeno nahrání obrázku a souboru, import a export, tmavý režim, skládací rozložení, Backspace na softwarové klávesnici.
+- [ ] Poznámky na webu a serveru (etapy 1 až 3) jsou v `main`: zbývá `security-audit` nových ploch etapy 3 a zkouška ve dvou prohlížečích (stav v `docs/NOTES.md`).
+- [ ] GitHub, jen v UI: ruleset `Release tags` má `refs/tags/v-*` místo `v*`, takže tagy `vX.Y.Z` nejsou chráněné (ověřeno 2026-12-11).
 - [ ] Ověření na zařízení: push FCM, připomínky a naléhavý alarm, kalendář, skládací rozložení na Z Fold (tmavý režim, plynulost).
 - [ ] Ověření serveru naostro: push APNs a FCM, zkušební obnova ze zálohy, „Zkušební prohlídka webu“ v `docs/OPERATIONS.md`, SSE přes NPM.
 - [ ] Organizace `lufigo` (jen UI): 2FA, rozpočet 0 $ pro Actions a Packages, seznam povolených akcí (GitHub a `docker/*`).
 
 ### Další kroky
-1. První vydání z `release.yml` (D-051, ještě nikdy neběžel). Tag jen po výslovném souhlasu majitele.
+1. Apple klienty (iPad, iPhone, Mac; D-019, D-040, D-065), předtím rozhodnout lokální DB a knihovny HLC, UUIDv7 a fractional index pro Swift. Později Windows a Linux (D-052).
 2. Na weby-de přejít z buildu ze zdrojáků na `docker compose pull && up -d` z ghcr.io (D-044), pokud se tak ještě nestalo (?).
 3. Dependabot upozornění č. 2 (`minimatch`, nízká závažnost).
-4. Apple klienty (iPad, iPhone, Mac; D-019, D-040), předtím rozhodnout lokální DB a knihovny HLC, UUIDv7 a fractional index pro Swift. Později Windows a Linux (D-052).
-5. Rozhodnout otevřené: politika přijímání nových uživatelů, výchozí seznam při rychlém zadání, server push pro floating time, rotace podpisového klíče tokenů.
-6. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
+4. Rozhodnout otevřené: politika přijímání nových uživatelů, výchozí seznam při rychlém zadání, server push pro floating time, rotace podpisového klíče tokenů.
+5. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
 
 ### Poslední milníky
-- 2026-12-09 – Android: poznámky, kroky 2 až 5 (strom, vlastnosti, soubory, přítomnost, historie, komentáře, sdílení, hledání, export a import), ověřeno na emulátoru proti serveru, bez offline cache (D-064)
-- 2026-12-09 – Poznámky: správa vlastností v nastavení se sidebarem, rozsah globální nebo kolekce, barevné hodnoty, výchozí hodnoty (D-063)
-- 2026-12-09 – Poznámky, etapa 3: vlastnosti v hlavičce, historie, odkazy a zmínky, komentáře, šablony, úkol z textu, Markdown, vložení webu (D-062)
-- 2026-12-01 – Jeden release workflow s tagy `v*`, `server-v*`, `android-v*` (D-051), klienty pro Windows a Linux v plánu (D-052), README
+- 2026-12-11 – Návrh iPad a iPhone: poznámky a přepínač aplikací v artefaktu (D-065)
+- 2026-12-09 – Android: vydání 0.1.2 a 0.1.3 z `release.yml`, offline cache poznámek (0.1.14, D-064)
+- 2026-12-09 – Android: poznámky, kroky 2 až 5 (strom, vlastnosti, soubory, přítomnost, historie, komentáře, sdílení, hledání, export a import), ověřeno na emulátoru proti serveru (D-064)
 
 ### Důležité věci
 - Android offline poznámky: strom a trash jsou v tabulce `meta` (klíče `notes.*`), stav Yjs každé otevřené poznámky v `note_docs` (limit 200, mažou se nejdéle neotevřené bez neodeslaných změn). Vytvoření, přesun a smazání uzlů i změna titulku zůstávají jen online. Odhlášení smaže i neodeslané offline změny poznámek.
@@ -46,7 +42,7 @@
 - Rizika: spolehlivost připomínek (iOS 64 slotů, tichý push, Android baterie), sync ve třech jazycích (sdílené testovací vektory), auto-založení účtů z PocketID a první přihlášený jako admin.
 - iOS má limit 64 lokálních notifikací, klient plánuje jen okno nejbližších.
 - Import z Apple Reminders zatím mimo plán. Ruční vysypání koše před 30 dny záměrně chybí (D-015).
-- Design: artefakt [remio – návrh](https://claude.ai/artifact/G7u6CY93djfNkSDHm5bFKc) (Android, Web, iPad), není v repu. Zbývá iPhone varianta Apple. Chování pro nativní klienty je v `docs/DESIGN.md`.
+- Design: artefakt [remio – návrh](https://claude.ai/artifact/G7u6CY93djfNkSDHm5bFKc) (Android, Web, iPad, iPhone), není v repu; export v `design/artifact/` je starý. Chování pro nativní klienty je v `docs/DESIGN.md`.
 - Nepotvrzené návrhy v SERVER.md: access token 15 min a otáčený refresh token, členové do seznamu bez potvrzení, web přes cookie.
 - Místní účty a registrace přijdou později, tlačítko v administraci je vypnuté se štítkem Brzy.
 
@@ -84,6 +80,7 @@
 - D-053 – Android: skládací telefon, uvnitř dva panely, venku jako telefon
 - D-054 až D-063 – Poznámky (suite, spolupráce, sdílení, obsah, úkoly z textu, etapy, technický základ, pravidla sdílení, vlastnosti, etapa 3 a správa vlastností), viz [docs/NOTES.md](docs/NOTES.md)
 - D-064 – Android: poznámky s nativním Yjs (Yrs přes UniFFI) a editorem v Compose, offline cache
+- D-065 – Apple: poznámky jako Apple Notes, přepínač klikem na remio, bez kreslení
 
 ## Údržba dokumentace
 
