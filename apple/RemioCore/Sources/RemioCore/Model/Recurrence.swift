@@ -116,3 +116,53 @@ public func advance(_ rule: RepeatRule, due: String?, today: String) -> Advanced
     default: return Advanced(date: next, rule: rule)
     }
 }
+
+// MARK: editing (same choices as web/src/components/Repeat.svelte)
+
+public enum RepeatPreset: String, CaseIterable, Sendable {
+    case none, day, week, biweek, month, year, custom
+}
+
+extension RepeatRule {
+    /// The preset a rule shows as. A rule this client cannot read still counts as custom, so it is not shown as "Never".
+    public static func preset(of rule: RepeatRule?, recurring: Bool) -> RepeatPreset {
+        guard let r = rule else { return recurring ? .custom : .none }
+        if r.weekdays?.isEmpty == false { return .custom }
+        if r.freq == "week" && r.interval == 2 { return .biweek }
+        guard r.interval == 1 else { return .custom }
+        return RepeatPreset(rawValue: r.freq) ?? .custom
+    }
+
+    /// The rule for a chosen preset. Keeps the completion mode and end of the current rule; a monthly rule takes the day of
+    /// the task's date. Custom starts from the current rule (or weekly). Nil for `.none`.
+    public static func from(_ preset: RepeatPreset, current: RepeatRule?, dayOfMonth: Int) -> RepeatRule? {
+        let mode = current?.completionMode ?? false, end = current?.end ?? .never
+        switch preset {
+        case .none: return nil
+        case .custom:
+            return RepeatRule(freq: current?.freq ?? "week", interval: current?.interval ?? 1, weekdays: current?.weekdays,
+                              monthday: current?.monthday, completionMode: mode, end: end).normalized
+        case .biweek: return RepeatRule(freq: "week", interval: 2, completionMode: mode, end: end)
+        case .day, .week, .month, .year:
+            return RepeatRule(freq: preset.rawValue, monthday: preset == .month ? dayOfMonth : nil, completionMode: mode, end: end)
+        }
+    }
+
+    /// Weekdays only for a weekly rule, the day of the month only for a monthly one (like `patch` on the web).
+    public var normalized: RepeatRule {
+        var r = self
+        if r.freq != "week" || r.weekdays?.isEmpty == true { r.weekdays = nil }
+        if r.freq != "month" { r.monthday = nil }
+        return r
+    }
+}
+
+extension Edits {
+    /// Sets or clears the repeat rule. A repeating task needs a date, so a task without one gets today.
+    public static func setRepeat(_ t: TaskItem, _ rule: RepeatRule?, today: String) -> Edit {
+        guard let rule else { return set(t, ["repeat_rule": .null]) }
+        var f: [String: JSONValue] = ["repeat_rule": rule.normalized.json]
+        if t.remindDate == nil { f["remind_date"] = .string(today) }
+        return set(t, f)
+    }
+}

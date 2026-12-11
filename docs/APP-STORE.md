@@ -62,6 +62,5 @@ Kontrola bez podpisu (ověřeno 2026-12-12): `xcodebuild -project apple/Remio.xc
 
 ## Před odesláním chybí
 - Screenshoty (viz výše).
-- Opakování jde nastavit jen chytrým zadáním, v detailu je jen ke čtení. Popis opakování slibuje, editor v detailu by měl přibýt před první verzí.
 - Ověření na skutečném zařízení: připomínky, AlarmKit, push APNs, VoiceOver a Dynamic Type.
 - Majitel: Paid Applications Agreement, daně a banka, rezervace názvu, demo účet, APNs klíč na serveru (`docs/OPERATIONS.md`).

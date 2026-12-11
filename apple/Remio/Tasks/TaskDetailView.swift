@@ -51,11 +51,7 @@ struct TaskDetailView: View {
                 Toggle(isOn: binding(\.urgent, "urgent")) {
                     Label("Urgent", systemImage: "bell.badge.fill").foregroundStyle(.primary).tint(Smart.urgent.color)
                 }
-                LabeledContent {
-                    Text(verbatim: DateText.rule(task.rule))
-                } label: {
-                    Label("Repeat", systemImage: "repeat")
-                }
+                RepeatRows(task: task)
             } header: {
                 Text("Date and Time")
             } footer: {

@@ -221,6 +221,26 @@
         }
       }
     },
+    "After Completion": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Od splnění"
+          }
+        }
+      }
+    },
+    "After Count": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Po počtu"
+          }
+        }
+      }
+    },
     "All": {
       "localizations": {
         "cs": {
@@ -491,6 +511,16 @@
         }
       }
     },
+    "Custom": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vlastní"
+          }
+        }
+      }
+    },
     "Date": {
       "localizations": {
         "cs": {
@@ -507,6 +537,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Datum a čas"
+          }
+        }
+      }
+    },
+    "Day of the month: %lld": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den v měsíci: %lld"
+          }
+        }
+      }
+    },
+    "Days": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dny"
           }
         }
       }
@@ -657,6 +707,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jen šifrované spojení (HTTPS). Adresu si aplikace zapamatuje."
+          }
+        }
+      }
+    },
+    "End Date": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datum konce"
+          }
+        }
+      }
+    },
+    "End Repeat": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konec opakování"
           }
         }
       }
@@ -885,6 +955,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Every 2 weeks": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Každé 2 týdny"
           }
         }
       }
@@ -1209,6 +1289,16 @@
         }
       }
     },
+    "Months": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Měsíce"
+          }
+        }
+      }
+    },
     "Move Down": {
       "localizations": {
         "cs": {
@@ -1305,6 +1395,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nový úkol"
+          }
+        }
+      }
+    },
+    "Next Occurrence": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Další výskyt"
           }
         }
       }
@@ -1439,6 +1539,16 @@
         }
       }
     },
+    "Occurrences: %lld": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Počet výskytů: %lld"
+          }
+        }
+      }
+    },
     "Offline": {
       "localizations": {
         "cs": {
@@ -1497,6 +1607,26 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "On Date": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ke dni"
+          }
+        }
+      }
+    },
+    "On Schedule": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podle rozvrhu"
           }
         }
       }
@@ -2241,6 +2371,16 @@
         }
       }
     },
+    "This repeat rule comes from a newer version of remio and cannot be changed here.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toto pravidlo opakování pochází z novější verze remia a tady ho nejde změnit."
+          }
+        }
+      }
+    },
     "This server offers no way to sign in from the app. Contact its administrator.": {
       "localizations": {
         "cs": {
@@ -2341,6 +2481,16 @@
         }
       }
     },
+    "Unit": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jednotka"
+          }
+        }
+      }
+    },
     "Uploading": {
       "localizations": {
         "cs": {
@@ -2391,12 +2541,32 @@
         }
       }
     },
+    "Weeks": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Týdny"
+          }
+        }
+      }
+    },
     "Wrong email or password.": {
       "localizations": {
         "cs": {
           "stringUnit": {
             "state": "translated",
             "value": "Nesprávný e-mail nebo heslo."
+          }
+        }
+      }
+    },
+    "Years": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Roky"
           }
         }
       }
