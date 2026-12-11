@@ -206,6 +206,19 @@ class MainViewModel @Inject constructor(
     }
 
     fun signOut() = viewModelScope.launch { session.signOut() }
+
+    /** `done(null)` once the account is gone (the app is then on the sign-in screen), otherwise the message for the dialog. */
+    fun deleteAccount(password: String?, done: (Int?) -> Unit) = viewModelScope.launch {
+        session.deleteAccount(password).onSuccess { loginNotice.value = R.string.account_deleted; done(null) }.onFailure {
+            done(when (cz.remio.core.net.apiErrorCode(it)) {
+                "wrong_password" -> R.string.err_password_wrong
+                "last_admin" -> R.string.err_last_admin
+                "rate" -> R.string.err_rate
+                null -> R.string.err_unreachable
+                else -> R.string.err_generic
+            })
+        }
+    }
     fun reLogin() = session.expire()
 
     fun testReminder(urgent: Boolean) = scheduler.set(

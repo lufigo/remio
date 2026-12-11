@@ -57,16 +57,16 @@ fun GrpDivider() = HorizontalDivider(color = MaterialTheme.colorScheme.outlineVa
 /** `.fr`: a row of a group: leading icon, title with an optional second line, trailing value or control. */
 @Composable
 fun Fr(
-    icon: Int? = null, title: String, sub: String? = null, subColor: Color = Color.Unspecified, onClick: (() -> Unit)? = null,
+    icon: Int? = null, title: String, sub: String? = null, subColor: Color = Color.Unspecified, onClick: (() -> Unit)? = null, titleColor: Color = Color.Unspecified,
     modifier: Modifier = Modifier, leading: (@Composable () -> Unit)? = null, trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     Row(
         modifier.fillMaxWidth().heightIn(min = 56.dp).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        leading?.invoke() ?: icon?.let { Ic(it, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        leading?.invoke() ?: icon?.let { Ic(it, tint = if (titleColor == Color.Unspecified) MaterialTheme.colorScheme.onSurfaceVariant else titleColor) }
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = titleColor)
             sub?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = if (subColor == Color.Unspecified) MaterialTheme.colorScheme.primary else subColor) }
         }
         trailing?.invoke(this)

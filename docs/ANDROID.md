@@ -5,7 +5,7 @@ Klient v `remio-android/` (D-047 až D-049): `core` (sync, síť, Room, logika s
 ## Vývoj
 - Build a testy: `cd remio-android && JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew :core:testDebugUnitTest :app:testDebugUnitTest :app:lintDebug :app:assembleDebug`. Cestu k SDK drží `local.properties` (není v repu).
 - Přihlášení (D-075): po ověření serveru e-mail a heslo, pokud je server má zapnuté (`/auth/config` `local`), a tlačítko „Přihlásit přes {OIDC_NAME}“ přes AppAuth, pokud má OIDC. Registrace jen při zapnuté registraci (nebo na prázdném serveru, první účet je admin). Odkazy z e-mailu (pozvánka, nové heslo, ověření) vedou na web, Android je neobsluhuje. Starší server bez místních účtů pošle jen `issuer`/`client_id` a aplikace ho bere jako OIDC.
-- Účet v Nastavení: jméno, e-mail a způsob přihlášení, změna nebo nastavení hesla (ostatní zařízení server odhlásí), odhlášení. Smazání účtu čeká na `DELETE /me` (D-069).
+- Účet v Nastavení: jméno, e-mail a způsob přihlášení, změna nebo nastavení hesla (ostatní zařízení server odhlásí), odhlášení a smazání účtu (`DELETE /me`, D-069): potvrzení heslem, u účtu jen přes OIDC tlačítkem; po smazání aplikace zapomene vše místní a ukáže přihlášení s hláškou. Ověřeno na emulátoru proti serveru v dockeru (špatné heslo, poslední admin, smazání).
 - OIDC přihlášení vyžaduje u poskytovatele povolený redirect `cz.remio.android:/oauth`. Server se zadává v aplikaci a musí být HTTPS.
 - Verze `compileSdk 37`, `minSdk 31`, AGP 9.3.1, Gradle 9.5.0. Kontrolní součet `gradle-wrapper.jar` je v `gradle/wrapper/gradle-wrapper.jar.sha256` a CI ho ověřuje.
 

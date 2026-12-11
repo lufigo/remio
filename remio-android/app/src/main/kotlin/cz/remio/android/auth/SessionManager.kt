@@ -184,8 +184,19 @@ class SessionManager @Inject constructor(@ApplicationContext private val ctx: Co
     fun expire() { (_auth.value as? Auth.LoggedIn)?.let { _auth.value = Auth.LoggedOut(expired = true, serverUrl = it.serverUrl) } }
 
     suspend fun signOut() {
-        val server = (_auth.value as? Auth.LoggedIn)?.serverUrl.orEmpty()
         (_auth.value as? Auth.LoggedIn)?.let { runCatching { it.api.logout() } }
+        forget()
+    }
+
+    /** Deletes the account on the server (D-069), then everything of it here; the server has already signed out every device. */
+    suspend fun deleteAccount(password: String?): Result<Unit> = runCatching {
+        val a = _auth.value as? Auth.LoggedIn ?: error("signed out")
+        a.api.deleteAccount(if (password != null) mapOf("password" to password) else emptyMap())
+        forget()
+    }
+
+    private suspend fun forget() {
+        val server = (_auth.value as? Auth.LoggedIn)?.serverUrl.orEmpty()
         tokens.update(null, null)
         store.clearAll()
         prefs.edit { clear() }

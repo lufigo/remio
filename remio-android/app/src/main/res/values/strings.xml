@@ -432,4 +432,14 @@
     <string name="password_new">New password</string>
     <string name="password_change_note">Your other devices will be signed out.</string>
     <string name="account_sign_out">Sign out</string>
+    <string name="delete_account">Delete account</string>
+    <string name="delete_account_sub">Deletes the account and its data for good</string>
+    <string name="delete_account_title">Delete account?</string>
+    <string name="delete_account_data">Your lists, tasks, notes and attachments on %1$s that nobody else shares are deleted. This cannot be undone.</string>
+    <string name="delete_account_shared">Shared lists and collections you own pass to another member.</string>
+    <string name="delete_account_devices">All your devices are signed out.</string>
+    <string name="delete_account_password">Password to confirm</string>
+    <string name="err_password_wrong">The password is wrong.</string>
+    <string name="err_last_admin">You are the last admin of this server. Make someone else an admin on the web first.</string>
+    <string name="account_deleted">The account is deleted.</string>
 </resources>

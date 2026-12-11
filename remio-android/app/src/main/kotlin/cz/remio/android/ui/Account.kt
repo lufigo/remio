@@ -33,12 +33,13 @@ import cz.remio.android.MainViewModel
 import cz.remio.android.R
 import cz.remio.android.auth.Auth
 
-/** The account behind the name in Settings (artifact board AndroidUcet). Deleting the account waits for `DELETE /me` (D-069). */
+/** The account behind the name in Settings (artifact boards AndroidUcet and AndroidSmazatUcet), with deleting the account (D-069). */
 @Composable
 fun AccountScreen(vm: MainViewModel, onBack: () -> Unit) {
     val auth by vm.auth.collectAsStateWithLifecycle()
     val a = auth as? Auth.LoggedIn ?: return
     var passwordDialog by rememberSaveable { mutableStateOf(false) }
+    var deleteDialog by rememberSaveable { mutableStateOf(false) }
     val onSv = MaterialTheme.colorScheme.onSurfaceVariant
     LaunchedEffect(Unit) { vm.refreshAccount() }
 
@@ -61,10 +62,17 @@ fun AccountScreen(vm: MainViewModel, onBack: () -> Unit) {
             }
             Fr(ic.logout, stringResource(R.string.account_sign_out), onClick = { vm.signOut() })
         }
-        Spacer(Modifier.height(16.dp))
+        Grp(Modifier.padding(top = 16.dp)) {
+            Fr(ic.trash, stringResource(R.string.delete_account), sub = stringResource(R.string.delete_account_sub), subColor = onSv,
+                titleColor = MaterialTheme.colorScheme.error, onClick = { deleteDialog = true })
+        }
+        Text(stringResource(R.string.delete_account_shared), Modifier.padding(start = 32.dp, end = 32.dp, top = 4.dp),
+            style = MaterialTheme.typography.bodySmall, color = onSv)
+        Spacer(Modifier.height(24.dp))
     }
 
     if (passwordDialog) PasswordDialog(vm, a.hasPassword) { passwordDialog = false }
+    if (deleteDialog) DeleteDialog(vm, a) { deleteDialog = false }
 }
 
 @Composable
@@ -106,4 +114,47 @@ private fun PasswordDialog(vm: MainViewModel, hasPassword: Boolean, onClose: () 
         confirmButton = { TextButton(save, enabled = valid && !busy) { Text(stringResource(R.string.save)) } },
         dismissButton = { TextButton(onClose, enabled = !busy) { Text(stringResource(R.string.cancel)) } },
     )
+}
+
+/**
+ * Confirms deleting the account (artifact board AndroidSmazatUcet). An account with a password re-enters it, so an unlocked
+ * phone alone is not enough; an OIDC-only account has nothing to re-enter and confirms with the button.
+ */
+@Composable
+private fun DeleteDialog(vm: MainViewModel, a: Auth.LoggedIn, onClose: () -> Unit) {
+    var password by rememberSaveable { mutableStateOf("") }
+    var error by rememberSaveable { mutableStateOf<Int?>(null) }
+    var busy by rememberSaveable { mutableStateOf(false) }
+    val valid = !a.hasPassword || password.isNotEmpty()
+    val delete = {
+        if (valid && !busy) {
+            busy = true
+            vm.deleteAccount(if (a.hasPassword) password else null) { e -> busy = false; if (e == null) onClose() else error = e }
+        }
+    }
+    val onSv = MaterialTheme.colorScheme.onSurfaceVariant
+    AlertDialog(
+        { if (!busy) onClose() },
+        icon = { Ic(ic.alert, tint = MaterialTheme.colorScheme.error) },
+        title = { Text(stringResource(R.string.delete_account_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Point(ic.trash, stringResource(R.string.delete_account_data, a.serverUrl.removePrefix("https://")))
+                Point(ic.users, stringResource(R.string.delete_account_shared))
+                Point(ic.logout, stringResource(R.string.delete_account_devices))
+                if (a.hasPassword) PasswordField(password, { password = it; error = null }, stringResource(R.string.delete_account_password), Modifier.padding(top = 4.dp), onDone = delete)
+                error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(delete, enabled = valid && !busy) { Text(stringResource(R.string.delete_account), color = if (valid && !busy) MaterialTheme.colorScheme.error else androidx.compose.ui.graphics.Color.Unspecified) }
+        },
+        dismissButton = { TextButton(onClose, enabled = !busy) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun Point(icon: Int, text: String) = Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Ic(icon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(text, style = MaterialTheme.typography.bodyMedium)
 }

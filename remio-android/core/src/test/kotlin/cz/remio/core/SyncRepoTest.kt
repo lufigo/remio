@@ -71,6 +71,7 @@ class FakeApi : RemioApi {
     override suspend fun forgotPassword(b: cz.remio.core.net.EmailRequest) = cz.remio.core.net.ForgotResponse()
     override suspend fun resendVerification(b: cz.remio.core.net.EmailRequest) {}
     override suspend fun changePassword(b: cz.remio.core.net.PasswordChange) {}
+    override suspend fun deleteAccount(b: Map<String, String>) {}
     override suspend fun token(b: TokenRequest) = TokenResponse("a", "r")
     override suspend fun logout() {}
     override suspend fun me() = Me("u1")

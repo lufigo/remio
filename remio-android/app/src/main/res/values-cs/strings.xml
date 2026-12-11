@@ -432,4 +432,14 @@
     <string name="password_new">Nové heslo</string>
     <string name="password_change_note">Ostatní zařízení se odhlásí.</string>
     <string name="account_sign_out">Odhlásit se</string>
+    <string name="delete_account">Smazat účet</string>
+    <string name="delete_account_sub">Smaže účet a data natrvalo</string>
+    <string name="delete_account_title">Smazat účet?</string>
+    <string name="delete_account_data">Smažou se tvoje seznamy, úkoly, poznámky a přílohy na %1$s, které s nikým nesdílíš. Nejde to vrátit.</string>
+    <string name="delete_account_shared">Sdílené seznamy a kolekce, které vlastníš, převezme jiný člen.</string>
+    <string name="delete_account_devices">Všechna tvoje zařízení se odhlásí.</string>
+    <string name="delete_account_password">Heslo pro potvrzení</string>
+    <string name="err_password_wrong">Heslo nesouhlasí.</string>
+    <string name="err_last_admin">Jsi poslední administrátor tohoto serveru. Nejdřív na webu udělej administrátorem někoho dalšího.</string>
+    <string name="account_deleted">Účet je smazaný.</string>
 </resources>

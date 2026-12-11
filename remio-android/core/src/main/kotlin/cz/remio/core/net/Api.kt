@@ -20,6 +20,7 @@ import retrofit2.http.Path
 import retrofit2.http.PUT
 import retrofit2.http.Streaming
 import retrofit2.http.GET
+import retrofit2.http.HTTP
 import retrofit2.http.POST
 import retrofit2.http.Query
 import java.util.concurrent.TimeUnit
@@ -99,6 +100,8 @@ interface RemioApi {
     @POST("auth/password/forgot") suspend fun forgotPassword(@Body b: EmailRequest): ForgotResponse
     @POST("auth/verify/resend") suspend fun resendVerification(@Body b: EmailRequest)
     @POST("me/password") suspend fun changePassword(@Body b: PasswordChange)
+    /** Deletes the account (D-069). `{"password": …}` for an account with a password, `{}` without one: the server takes no null. */
+    @HTTP(method = "DELETE", path = "me", hasBody = true) suspend fun deleteAccount(@Body b: Map<String, String>)
     @GET("me") suspend fun me(): Me
     @PUT("me/devices/{id}/push-token") suspend fun pushToken(@Path("id") deviceId: String, @Body b: PushToken)
     @retrofit2.http.PATCH("me") suspend fun patchPrefs(@Body p: Prefs): Me
