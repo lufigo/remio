@@ -49,15 +49,18 @@ export function createOidc(c: Config): Oidc | null {
       const claims = tokens.claims();
       if (!claims) throw new Error("no id_token");
       const name = String(claims.name ?? claims.preferred_username ?? claims.sub).slice(0, 100);
-      // an unverified address could be anyone's, so it never links to or blocks a local account
-      const email = typeof claims.email === "string" && claims.email_verified !== false ? normalizeEmail(claims.email) : null;
+      // only an address the provider says it verified: an unverified one could be anyone's and would block its owner
+      const email = typeof claims.email === "string" && claims.email_verified === true ? normalizeEmail(claims.email) : null;
       return { issuer, sub: claims.sub, name, email };
     },
   };
 }
 
-/** Lower-case and trimmed; null when it does not look like an address at all. */
+/**
+ * Lower-case and trimmed; null unless it is a plain address. No quotes, brackets, commas or other characters a mail
+ * library could read as a display name or a second recipient; internationalized domains only in their xn-- form.
+ */
 export function normalizeEmail(e: string): string | null {
   const v = e.trim().toLowerCase();
-  return v.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? v : null;
+  return v.length <= 254 && /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(v) ? v : null;
 }

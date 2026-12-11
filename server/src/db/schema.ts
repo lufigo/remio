@@ -28,7 +28,9 @@ export const users = pgTable("users", {
   email: text("email").unique(),
   emailVerifiedAt: ts("email_verified_at"),
   passwordHash: text("password_hash"), // Argon2id, PHC string
+  // account-wide failed passwords in the window that started at failed_since (D-075, see auth/throttle.ts)
   failedLogins: smallint("failed_logins").notNull().default(0),
+  failedSince: ts("failed_since"),
   lockedUntil: ts("locked_until"),
   displayName: text("display_name").notNull(),
   role: text("role", { enum: ["admin", "user"] }).notNull().default("user"),
@@ -51,6 +53,15 @@ export const authTokens = pgTable("auth_tokens", {
   usedAt: ts("used_at"),
   createdAt: ts("created_at").notNull().defaultNow(),
 }, (c) => [index("auth_tokens_user_idx").on(c.userId)]);
+
+// Failed passwords per account and client address (D-075): one address can lock itself out, not the owner.
+export const loginFailures = pgTable("login_failures", {
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  ip: text("ip").notNull(),
+  failures: smallint("failures").notNull().default(0),
+  since: ts("since").notNull().defaultNow(),
+  lockedUntil: ts("locked_until"),
+}, (c) => [primaryKey({ columns: [c.userId, c.ip] })]);
 
 export const devices = pgTable("devices", {
   id: uuid("id").primaryKey(),

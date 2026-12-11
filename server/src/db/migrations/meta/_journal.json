@@ -127,6 +127,13 @@
       "when": 1797016929550,
       "tag": "0017_tan_imperial_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797018221184,
+      "tag": "0018_nebulous_photon",
+      "breakpoints": true
     }
   ]
 }

@@ -14,6 +14,7 @@ import { AT_COOKIE, LOGIN_COOKIE, RT_COOKIE, cookie, parseCookies } from "../../
 import { ACCESS_TTL_S, newRefresh, parseRefresh, signAccess } from "../../lib/tokens.js";
 import { consumeLink, createLink, linkMail, linkUrl, peekLink } from "./links.js";
 import { authSettings, userCount } from "./settings.js";
+import { clearAddress, clearAll, isLocked, recordFailure } from "./throttle.js";
 
 export const platform = z.enum(["ios", "android", "macos", "windows", "web"]);
 const device = z.object({ name: z.string().min(1).max(100), platform, app_version: z.string().min(1).max(50) });
@@ -36,8 +37,6 @@ const acceptBody = z.object({ token: linkToken, name: displayName, password: new
 type DeviceInfo = z.infer<typeof device>;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 const WEB_DEVICE: DeviceInfo = { name: "Web browser", platform: "web", app_version: "web" };
-const LOCK_AFTER = 5; // failed passwords in a row
-const LOCK_MS = 15 * 60_000;
 
 async function addDevice(tx: Tx, userId: string, d: DeviceInfo) {
   const deviceId = randomUUID();
@@ -199,14 +198,11 @@ export function authRoutes(app: FastifyInstance, o: { db: Db; config: Config; oi
     const e = normalizeEmail(b.email);
     const [user] = e ? await db.select().from(users).where(eq(users.email, e)) : [];
     const ok = await checkPassword(user?.passwordHash, b.password);
-    const locked = !!user?.lockedUntil && user.lockedUntil > new Date();
+    const locked = !!user && (await isLocked(db, user.id, req.ip, user.lockedUntil));
     if (!user || !ok || locked) {
-      if (user && !locked) {
-        const fails = user.failedLogins + 1;
-        await db.update(users)
-          .set(fails >= LOCK_AFTER ? { failedLogins: 0, lockedUntil: new Date(Date.now() + LOCK_MS) } : { failedLogins: fails })
-          .where(eq(users.id, user.id));
-        if (fails >= LOCK_AFTER) req.log.warn({ user: user.id }, "account locked after failed logins");
+      if (user && !ok && !locked) {
+        const l = await recordFailure(db, user.id, req.ip);
+        if (l.pair || l.account) req.log.warn({ user: user.id, scope: l.account ? "account" : "address" }, "sign-in locked after failed passwords");
       }
       throw new ApiError(401, "invalid_credentials");
     }
@@ -214,7 +210,7 @@ export function authRoutes(app: FastifyInstance, o: { db: Db; config: Config; oi
     if (user.status !== "active") throw new ApiError(403, "blocked");
     if (s.verifyEmail && !user.emailVerifiedAt) throw new ApiError(403, "email_unverified");
     const sess = await db.transaction(async (tx) => {
-      await tx.update(users).set({ failedLogins: 0, lockedUntil: null }).where(eq(users.id, user.id));
+      await clearAddress(tx, user.id, req.ip);
       return addDevice(tx, user.id, b.device ?? WEB_DEVICE);
     });
     return signedIn(reply, sess, !!b.device);
@@ -277,7 +273,8 @@ export function authRoutes(app: FastifyInstance, o: { db: Db; config: Config; oi
     const s = await settings();
     if (s.local && mailer.enabled) {
       const [u] = await db.select().from(users).where(eq(users.email, e));
-      if (u?.passwordHash && u.status === "active") void createLink(db, { kind: "reset", userId: u.id }).then((l) => sendLink(req, e, "reset", l.token));
+      if (u?.passwordHash && u.status === "active") void createLink(db, { kind: "reset", userId: u.id }).then((l) => sendLink(req, e, "reset", l.token))
+        .catch((x) => req.log.error({ err: (x as Error).message }, "reset link not created"));
     }
     return reply.code(202).send({ mail: mailer.enabled });
   });
@@ -290,9 +287,10 @@ export function authRoutes(app: FastifyInstance, o: { db: Db; config: Config; oi
       const link = await consumeLink(tx, "reset", b.token);
       // a link sent by email proves the address; one an admin handed over does not
       await tx.update(users).set({
-        passwordHash: hash, failedLogins: 0, lockedUntil: null,
+        passwordHash: hash,
         ...(link.createdBy ? {} : { emailVerifiedAt: sql`coalesce(${users.emailVerifiedAt}, now())` }),
       }).where(eq(users.id, link.userId!));
+      await clearAll(tx, link.userId!);
       // whoever knew the old password is signed out everywhere
       await tx.update(devices).set({ revokedAt: new Date(), refreshTokenHash: null, pushToken: null })
         .where(and(eq(devices.userId, link.userId!), isNull(devices.revokedAt)));
@@ -317,7 +315,8 @@ export function authRoutes(app: FastifyInstance, o: { db: Db; config: Config; oi
     const { email: e } = z.object({ email }).parse(req.body);
     if (mailer.enabled) {
       const [u] = await db.select().from(users).where(eq(users.email, e));
-      if (u && !u.emailVerifiedAt && u.passwordHash) void createLink(db, { kind: "verify", userId: u.id }).then((l) => sendLink(req, e, "verify", l.token));
+      if (u && !u.emailVerifiedAt && u.passwordHash) void createLink(db, { kind: "verify", userId: u.id }).then((l) => sendLink(req, e, "verify", l.token))
+        .catch((x) => req.log.error({ err: (x as Error).message }, "verify link not created"));
     }
     return reply.code(202).send();
   });

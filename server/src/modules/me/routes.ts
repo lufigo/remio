@@ -2,11 +2,12 @@ import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { Db } from "../../db/index.js";
-import { devices, users } from "../../db/schema.js";
+import { authTokens, devices, users } from "../../db/schema.js";
 import { ApiError } from "../../lib/errors.js";
 import type { Notifier } from "../sync/notifier.js";
 import { checkPassword, hashPassword, PASSWORD_MAX } from "../../lib/password.js";
 import { newPassword } from "../auth/routes.js";
+import { clearAll } from "../auth/throttle.js";
 
 const prefsPatch = z
   .object({
@@ -59,8 +60,14 @@ export function meRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier; 
     if (u!.passwordHash ? !(await checkPassword(u!.passwordHash, b.current_password ?? "")) : !u!.email) {
       throw new ApiError(u!.passwordHash ? 403 : 409, u!.passwordHash ? "wrong_password" : "no_email");
     }
-    await db.update(users).set({ passwordHash: await hashPassword(b.new_password), failedLogins: 0, lockedUntil: null })
-      .where(eq(users.id, u!.id));
+    const hash = await hashPassword(b.new_password);
+    await db.transaction(async (tx) => {
+      await tx.update(users).set({ passwordHash: hash }).where(eq(users.id, u!.id));
+      await clearAll(tx, u!.id);
+      // a reset link issued before the change must not undo it
+      await tx.update(authTokens).set({ usedAt: new Date() })
+        .where(and(eq(authTokens.userId, u!.id), eq(authTokens.kind, "reset"), isNull(authTokens.usedAt)));
+    });
     const others = await db.update(devices)
       .set({ revokedAt: new Date(), refreshTokenHash: null, pushToken: null })
       .where(and(eq(devices.userId, u!.id), ne(devices.id, req.auth.deviceId), isNull(devices.revokedAt)))

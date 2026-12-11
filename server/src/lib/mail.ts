@@ -18,6 +18,6 @@ export function createMailer(c: Config): Mailer {
   });
   return {
     enabled: true,
-    async send(to, subject, text) { await t.sendMail({ from: c.SMTP_FROM, to, subject, text }); },
+    async send(to, subject, text) { await t.sendMail({ from: c.SMTP_FROM, to: { name: "", address: to }, subject, text }); },
   };
 }

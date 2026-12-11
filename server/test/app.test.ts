@@ -42,6 +42,9 @@ describe("local account helpers", () => {
     expect(normalizeEmail("  Jana@Example.COM ")).toBe("jana@example.com");
     expect(normalizeEmail("not an email")).toBeNull();
     expect(normalizeEmail("a@b")).toBeNull();
+    // nothing a mail library could read as a display name or a second recipient
+    for (const bad of ['x<a@b.cz>', 'a@b.cz,c@d.cz', '"a"@b.cz', 'a@b.cz>', 'a b@c.cz', 'a@b_c.cz', 'a@-b.cz']) expect(normalizeEmail(bad)).toBeNull();
+    expect(normalizeEmail("jana.novak+remio@xn--bcher-kva.example")).toBe("jana.novak+remio@xn--bcher-kva.example");
   });
   it("hashes with Argon2id and never accepts a missing hash", async () => {
     const h = await hashPassword("correct horse battery");

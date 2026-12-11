@@ -54,7 +54,7 @@ paths:
 
   # Místní účty (D-075). S device vrací tokeny v těle (nativní klient), bez device nastaví cookie jako /auth/web/callback
   # a vyžaduje hlavičku X-Remio-Csrf: 1 (web). Chybné heslo i neznámý e-mail dávají stejné 401 invalid_credentials,
-  # po 5 chybách je účet 15 minut zamčený (odpověď je stejná). 403 local_disabled, když jsou místní účty vypnuté.
+  # po 5 chybách z jedné adresy je ta adresa 15 minut zamčená, po 100 za hodinu celý účet (odpověď je stejná). 403 local_disabled, když jsou místní účty vypnuté.
   /auth/login:
     post:
       tags: [auth]

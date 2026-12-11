@@ -52,6 +52,8 @@ export async function runCleanup(db: Db, dataDir: string, now = new Date()): Pro
     await del(sql`delete from lists where id in (${dueLists})`);
     await del(sql`delete from list_removals where created_at < ${cut}`);
     await del(sql`delete from sync_changes where created_at < ${cut}`);
+    // sign-in throttling: a day-old counter or lock means nothing any more (D-075)
+    await del(sql`delete from login_failures where coalesce(locked_until, since) < now() - interval '1 day'`);
     if (m?.m) {
       await tx.execute(sql`insert into sync_state (id, purged_seq) values (1, ${m.m}::bigint)
         on conflict (id) do update set purged_seq = greatest(sync_state.purged_seq, excluded.purged_seq)`);

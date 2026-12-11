@@ -50,17 +50,38 @@ describe.skipIf(!url)("local accounts", () => {
     expect((await post("/auth/register", { name: "x", email: "c@example.com", password: "short", device })).status).toBe(400);
   });
 
-  it("a wrong password and an unknown email look the same, and repeated failures lock the account", async () => {
+  it("a wrong password and an unknown email look the same, and repeated failures lock only that address", async () => {
     await admin();
     const wrong = await login("admin@example.com", "nope-nope-nope");
     const unknown = await login("nobody@example.com");
     expect([wrong.status, wrong.body.code]).toEqual([401, "invalid_credentials"]);
     expect([unknown.status, unknown.body.code]).toEqual([401, "invalid_credentials"]);
     for (let i = 0; i < 4; i++) await login("admin@example.com", "nope-nope-nope");
-    // locked now: even the right password gets the same answer
+    // locked for this address: even the right password gets the same answer
     expect((await login("admin@example.com")).body.code).toBe("invalid_credentials");
-    await h.pool.query("update users set locked_until = now() - interval '1 second'");
+    // the owner on another address is not locked out by a stranger
+    const other = await h.app.inject({ method: "POST", url: "/api/v1/auth/login", remoteAddress: "203.0.113.7", payload: { email: "admin@example.com", password: PW, device } });
+    expect(other.statusCode).toBe(200);
+    await h.pool.query("update login_failures set locked_until = now() - interval '1 second'");
     expect((await login("admin@example.com")).status).toBe(200);
+  });
+
+  it("parallel wrong passwords all count", async () => {
+    await admin();
+    await Promise.all(Array.from({ length: 8 }, () => login("admin@example.com", "nope-nope-nope")));
+    const r = await h.pool.query("select locked_until > now() as locked from login_failures");
+    expect(r.rows[0].locked).toBe(true);
+    expect((await login("admin@example.com")).status).toBe(401);
+  });
+
+  it("many addresses together lock the whole account", async () => {
+    await admin();
+    await h.pool.query("update users set failed_logins = 99, failed_since = now()");
+    const from = (ip: string, password: string) =>
+      h.app.inject({ method: "POST", url: "/api/v1/auth/login", remoteAddress: ip, payload: { email: "admin@example.com", password, device } });
+    expect((await from("198.51.100.1", "nope-nope-nope")).statusCode).toBe(401);
+    expect((await from("198.51.100.2", PW)).statusCode).toBe(401);
+    expect((await h.pool.query("select locked_until > now() as l from users")).rows[0].l).toBe(true);
   });
 
   it("web sign-in needs the CSRF header and answers with cookies only", async () => {
@@ -140,6 +161,15 @@ describe.skipIf(!url)("local accounts", () => {
     expect((await h.call("GET", "/me", undefined, a)).status).toBe(200);
     expect((await h.call("GET", "/me", undefined, other)).status).toBe(401);
     expect((await h.call("PATCH", "/me", { display_name: "Boss" }, a)).body.display_name).toBe("Boss");
+  });
+
+  it("a new password voids reset links issued before it", async () => {
+    const a = await admin();
+    await post("/auth/password/forgot", { email: "admin@example.com" });
+    await tick();
+    const token = mail.token("reset");
+    expect((await post("/me/password", { current_password: PW, new_password: "next password 1" }, a)).status).toBe(204);
+    expect((await post("/auth/password/reset", { token, password: "attacker password" })).body.code).toBe("invalid_token");
   });
 
   it("an OIDC identity never takes over a local account with the same email", async () => {
