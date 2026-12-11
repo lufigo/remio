@@ -39,6 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -148,10 +149,12 @@ private fun MainNav(vm: MainViewModel) {
             if (layout != Layout.COMPACT) {
                 val panes = Nav.panes(stack)
                 val sel = when (panes.overlay) { "search" -> 2; "settings" -> 3; else -> if (panes.view == "smart:today") 1 else 0 }
+                // the destinations sit in the middle of the whole rail: the space under them also counts the header's height
+                var railHeader by remember { mutableStateOf(0) }
                 androidx.compose.material3.NavigationRail(
                     Modifier.fillMaxHeight(),
                     header = {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.onSizeChanged { railHeader = it.height }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             // module switcher above "new": the badge of the current module opens tasks and notes
                             var modules by remember { mutableStateOf(false) }
                             val inNotes = panes.overlay?.let(::kindOf) == "notes"
@@ -167,6 +170,11 @@ private fun MainNav(vm: MainViewModel) {
                         }
                     },
                 ) {
+                    // centred on the whole rail (the header's height counted), never pushed up into the header when space is short
+                    val railCenter = Alignment { size, space, _ ->
+                        androidx.compose.ui.unit.IntOffset((space.width - size.width) / 2, ((space.height - size.height) / 2 - railHeader / 2).coerceAtLeast(0))
+                    }
+                    Box(Modifier.weight(1f), contentAlignment = railCenter) { Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     val inNotes = panes.overlay?.let(::kindOf) == "notes"
                     if (inNotes) {
                         // the tabs of the notes live here (one menu): collections, search, trash, properties, then the app settings
@@ -179,6 +187,7 @@ private fun MainNav(vm: MainViewModel) {
                             else { drawer = false; stack = if (i == 0) "home" else if (i == 1) "home|smart:today" else "home|${TOP[i]}" }
                         }, icon = { Ic(icons[i]) }, label = { Text(stringResource(labels[i])) })
                     }
+                    } }
                 }
             }
             Box(Modifier.weight(1f).fillMaxHeight().then(if (showBar) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) {
