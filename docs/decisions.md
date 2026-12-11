@@ -587,7 +587,7 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 ## D-074 – Placená aplikace jako podpora projektu, bez předvyplněného serveru
 - **Datum:** 2026-12-11
 - **Stav:** Platné
-- **Kontext:** Majitel zatím nechce provozovat službu pro cizí lidi. Placení má být forma podpory projektu, ne předplatné ani odemykání funkcí.
+- **Kontext:** Majitel zatím nechce provozovat službu pro cizí lidi. Placení má být forma podpory projektu.
 - **Rozhodnutí:** Apple aplikace je v App Store placená jednorázovou cenou, bez nákupů v aplikaci a se všemi funkcemi. Universal Purchase: jeden nákup platí pro iPhone, iPad a později Mac (stejné bundle ID), Family Sharing je zapnuté. Android je v Google Play také placený, APK v GitHub Release zůstává zdarma, web je zdarma. Adresa serveru v aplikaci není předvyplněná (mění D-068), uživatel zadá svůj server. Provozovaná služba (cloud) v plánu není.
-- **Alternativy:** Aplikace zdarma, nákupy v aplikaci (Plus, předplatné), Android zdarma.
+- **Alternativy:** Aplikace zdarma, Android zdarma.
 - **Důsledky:** Popis v obchodech musí jasně říct, že aplikace potřebuje vlastní server remio, a odkázat na návod k instalaci, jinak hrozí špatná hodnocení a zamítnutí (App Store 2.3). Vývojář nesbírá žádná data (data jdou na server uživatele), štítek soukromí „Data Not Collected“, zásady ochrany soukromí to popíšou. App Review dostane v poznámkách adresu serveru majitele a demo účet. Potřeba Paid Applications Agreement (Apple) a obchodní účet v Google Play. Keycloak a registrace (D-072) zůstávají a jdou první (D-073).
