@@ -17,7 +17,7 @@ Jednoduchá a hezká aplikace na úkoly a připomínky ve stylu Apple Reminders,
 - Rychlé zadání přirozeným jazykem, widgety, share extension.
 - UI česky a anglicky.
 - Poznámky (D-054 až D-060, web a Android), viz [NOTES.md](NOTES.md).
-- Otevřená registrace přes Keycloak vedle PocketID (D-072).
+- Místní účty v remiu a volitelný OIDC poskytovatel (D-075).
 
 ## Mimo rozsah
 - Veřejná multi-tenant služba (zatím).

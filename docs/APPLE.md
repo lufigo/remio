@@ -1,23 +1,23 @@
 # remio – Apple (iPad, iPhone, později Mac)
 
-Klient v `apple/` (D-066 až D-071). Obrazovky jsou v designovém artefaktu (iPad a iPhone, D-040, D-065), chování sjednocené s webem v [DESIGN.md](DESIGN.md). Stav: rozhodnuto 2026-12-11, implementace nezačala. Před Apple klientem jsou na řadě účty přes Keycloak (D-072, D-073).
+Klient v `apple/` (D-066 až D-071). Obrazovky jsou v designovém artefaktu (iPad a iPhone, D-040, D-065), chování sjednocené s webem v [DESIGN.md](DESIGN.md). Stav: rozhodnuto 2026-12-11, implementace nezačala. Před Apple klientem jsou na řadě místní účty (D-073, D-075).
 
 ## Stack (D-066)
 - Jeden `.xcodeproj` se synchronizovanými složkami, jeden multiplatformní SwiftUI target. Minimum iOS a iPadOS 18, Mac (macOS 15, nativně) se později zapne jako další destinace.
 - `RemioCore` (lokální Swift package): model, GRDB, sync (HLC, UUIDv7, fractional index, pull/push, SSE), API nad `URLSession`, opakování. Testy Swift Testing bez simulátoru, testovací vektory převzaté ze serveru, webu a Androidu.
 - Aplikace: SwiftUI, `@Observable`, Swift 6 se striktní souběžností. Jediná cizí závislost GRDB.
-- Přihlášení: nejdřív e-mail, server řekne poskytovatele (Keycloak nebo PocketID, D-072), pak `ASWebAuthenticationSession` s OIDC PKCE (D-017). Neznámý e-mail vede do registrace. Adresu serveru zadá uživatel, není předvyplněná (D-074), jen HTTPS (D-022).
+- Přihlášení (D-075): nativní formulář e-mail a heslo, tlačítko „Přihlásit přes …“ přes `ASWebAuthenticationSession` s PKCE (D-017), „Vytvořit účet“, vše podle `/auth/config`. Adresu serveru zadá uživatel, není předvyplněná (D-074), jen HTTPS (D-022).
 - Ikony: SF Symbols v rozhraní, Tabler u ikon seznamů a kolekcí (D-067).
 - Identifikátory: bundle `cz.remio.app`, App Group `group.cz.remio`, účet Apple Developer na organizaci.
 
 ## Předtím (D-073)
-- Server, web, Android: Keycloak, přihlášení e-mailem, registrace (D-072).
-- Artefakt: dokreslit Apple obrazovky přihlášení e-mailem a registrace, oprávnění, nastavení se smazáním účtu, koš, hledání, prázdné stavy, stav synchronizace. Majitel schválí.
+- Server, web, Android: místní účty, přihlášení e-mailem, registrace a pozvánky, volitelný OIDC a SMTP (D-075).
+- Artefakt: dokreslit Apple obrazovky přihlášení (e-mail a heslo, tlačítko OIDC) a registrace, oprávnění, nastavení se smazáním účtu, koš, hledání, prázdné stavy, stav synchronizace. Majitel schválí.
 
 ## Etapa 1 (D-071, rozšířeno D-073)
 1. Kostra: projekt, `RemioCore`, schéma GRDB, HLC, UUIDv7, fractional index s testy.
 2. Server: `DELETE /me` s předáním sdílených seznamů a kolekcí nejdéle připojenému členovi (D-069), stránky `/privacy` a `/support`.
-3. Přihlášení e-mailem (Keycloak nebo PocketID), sync pull/push, SSE.
+3. Přihlášení (e-mail a heslo nebo tlačítko OIDC), registrace, sync pull/push, SSE.
 4. UI iPad-first: sidebar, chytré seznamy, seznamy, úkoly, detail. iPhone kompaktně.
 5. Připomínky (floating time, okno nejbližších kvůli limitu 64), naléhavé (AlarmKit na 26+, jinak 5 opakování po 2 minutách, D-070), tichý push APNs, sync na pozadí.
 6. Sdílení a přiřazování, chytré zadání (port `web/src/lib/smart.ts` s testy), přílohy, koš, hledání, nastavení, smazání účtu.
@@ -29,13 +29,13 @@ Po každém kroku commit v `main` a kontrola s majitelem. Etapa 2 jsou poznámky
 ## App Store (D-068, D-074)
 - Placená aplikace (jednorázová cena, bez nákupů v aplikaci), Universal Purchase pro iPhone, iPad a později Mac, Family Sharing. Popis jasně řekne, že je potřeba vlastní server remio, a odkáže na návod.
 - Předtím TestFlight. Upload ručně z Xcode, vydání spouští jen majitel.
-- Review dostane demo účet (Keycloak, D-072) na ostrém serveru a adresu serveru v poznámkách.
+- Review dostane místní demo účet (D-075) na ostrém serveru a adresu serveru v poznámkách.
 - Smazání účtu v aplikaci (5.1.1(v)), privacy policy a support URL ze serveru, štítek soukromí „Data Not Collected“ (data jsou na serveru uživatele). `ITSAppUsesNonExemptEncryption = NO`.
 - Podmínky užití (otevřená registrace) vedle `/privacy` a `/support`.
 - Oprávnění žádat až v kontextu (notifikace při první připomínce, AlarmKit při prvním naléhavém úkolu) s vysvětlujícím textem.
 
 ## Před začátkem potřebuje majitel
-- V PocketID povolit redirect aplikace (přesný tvar doplní krok 3).
+- Pro OIDC přihlášení v PocketID povolit redirect aplikace (přesný tvar doplní krok 3).
 - V Apple Developer založit App ID `cz.remio.app` s Push Notifications, Time Sensitive Notifications a App Group `group.cz.remio`. APNs klíč `.p8` na server (`docs/OPERATIONS.md`).
 - Demo účet pro App Review, před každým odesláním zkontrolovat, že existuje a má ukázková data (recenzent může zkusit smazání účtu).
 - V App Store Connect rezervovat název aplikace, podepsat Paid Applications Agreement, vyplnit daně a banku, zvolit cenu.

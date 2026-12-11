@@ -39,7 +39,8 @@ web/                        – webový klient a administrace (zatím jen admini
 |---|---|
 | `DATABASE_URL` | Postgres |
 | `PUBLIC_URL` | veřejná adresa (https), pro odkazy a OIDC |
-| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | PocketID |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_NAME` | volitelný OIDC poskytovatel (PocketID, Keycloak, …), bez nich jen místní účty (D-075; `OIDC_NAME` a volitelnost zatím neimplementované) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | volitelné, pozvánky, ověření e-mailu a zapomenuté heslo (D-075, plán) |
 | `TOKEN_SIGNING_KEY` | podepisování access tokenů |
 | `DATA_DIR` | přílohy na disku |
 | `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_KEY_FILE`, `APNS_BUNDLE_ID` | push Apple (D-021) |
@@ -48,6 +49,14 @@ web/                        – webový klient a administrace (zatím jen admini
 | `WEB_DIR` | statické soubory webu a administrace, v imagi `/app/web` |
 
 Tajemství se nikdy nedávají do repa (AGENTS.md).
+
+## Místní účty (D-075, plán)
+1. **Schéma a migrace:** `users` dostane `oidc_issuer` (stávajícím se doplní `OIDC_ISSUER`, unikátní je dvojice vydavatel a `sub`), `email` (malými písmeny, unikátní, u OIDC z claimu `email`), `password_hash` (Argon2id), `email_verified_at`. Tabulka `auth_tokens` (druh pozvánka, reset, ověření; jen hash, platnost, jednorázové). Nastavení instance v DB: registrace, ověřování e-mailu, místní účty zapnuté.
+2. **Konfigurace:** OIDC volitelný (všechny tři proměnné, nebo žádná) a `OIDC_NAME`, volitelné SMTP. `/auth/config` vrátí `oidc` (název, vydavatel, client id, nebo nic), `registration`, `local`.
+3. **API:** `POST /auth/login` (nativní: tokeny a zařízení, web: cookie), `POST /auth/register`, `POST /auth/invite/accept`, `POST /auth/password/forgot`, `POST /auth/password/reset`, `POST /auth/verify`. `/me`: změna hesla (odhlásí ostatní zařízení), změna jména. Admin: pozvánka, odkaz na reset hesla, přepínače. První uživatel je admin, registrace je otevřená, dokud žádný není. OIDC přihlášení odmítne e-mail, který už má místní účet (`409 email_taken`). Limity rychlosti na účet i IP, dočasné zablokování po opakovaných chybách, odpovědi bez rozdílu časování (hash i pro neznámý e-mail).
+4. **Web:** přihlášení e-mailem a heslem a tlačítko OIDC, registrace, pozvánka, zapomenuté a nové heslo, ověření e-mailu, změna hesla v Nastavení, administrace (přepínače, pozvat, odkaz na reset, upozornění bez SMTP).
+5. **Android:** stejné obrazovky nativně, OIDC dál přes AppAuth.
+6. **OpenAPI, testy (integrační s Postgresem), `security-audit`, nasazení:** na weby-de zůstává PocketID jako OIDC pro majitele, místní účty pro ostatní.
 
 ## Bezpečnostní minimum
 - Pouze HTTPS za reverse proxy (Caddy), HSTS (D-022). Server sám naslouchá jen na interní síti.

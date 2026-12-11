@@ -134,7 +134,7 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 
 ## D-017 – Auth: OIDC PKCE přes PocketID, vlastní tokeny
 - **Datum:** 2026-11-28
-- **Stav:** Platné
+- **Stav:** Platné, PocketID je jen jedna z možností, doplněno D-075
 - **Kontext:** Přihlášení nativních klientů a budoucí lokální účty.
 - **Rozhodnutí:** Systémový prohlížeč, PKCE, server vydá vlastní access a refresh token po zařízení. První přihlášený je admin.
 - **Alternativy:** Přímé tokeny PocketID.
@@ -570,7 +570,7 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 
 ## D-072 – Místní účty přes Keycloak vedle PocketID
 - **Datum:** 2026-12-11
-- **Stav:** Platné
+- **Stav:** Nahrazeno D-075
 - **Kontext:** Aplikace bude veřejně v App Store s předvyplněnou instancí majitele (D-068) a mají se přihlásit i lidé bez účtu v PocketID. PocketID umí jen passkeys a účty zakládá admin. Dosud platilo „místní účty a registrace později“.
 - **Rozhodnutí:** Instance může mít víc OIDC poskytovatelů. Na instanci majitele zůstává PocketID pro majitele a nové účty se registrují v Keycloaku (e-mail a heslo s ověřením e-mailu, volitelně 2FA, bez přihlášení přes Google nebo Apple). Registrace je otevřená komukoli s ověřeným e-mailem. Přihlášení začíná e-mailem: remio podle svých uživatelů zjistí, u kterého poskytovatele účet je, a přesměruje tam; neznámý e-mail jde do registrace v Keycloaku. Uživatel se pozná podle dvojice vydavatel a `sub`, účty různých poskytovatelů se nespojují. Hesla remio nikdy nevidí. Provozovatel instance majitele je jeho organizace.
 - **Alternativy:** Keycloak místo PocketID, účty přímo v serveru remio, dvě tlačítka nebo výběr poskytovatele, spojování účtů podle e-mailu, registrace jen pozvánkou, přihlášení přes Google a Apple.
@@ -578,7 +578,7 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 
 ## D-073 – Pořadí: účty, Apple klient, App Store
 - **Datum:** 2026-12-11
-- **Stav:** Platné
+- **Stav:** Platné, první krok upraven D-075 (místní účty místo Keycloaku)
 - **Kontext:** D-072 a kontrola plánu a návrhu mění rozsah první Apple verze (D-071) a pořadí práce.
 - **Rozhodnutí:** 1) Keycloak, přihlášení e-mailem a registrace (server, web, Android), 2) Apple klient, 3) App Store. První Apple verze (D-071) navíc obsahuje chytré zadání a přílohy. Chybějící Apple obrazovky (přihlášení e-mailem, registrace, oprávnění, nastavení se smazáním účtu, koš, hledání, prázdné stavy, stav synchronizace) se nejdřív dokreslí do artefaktu a majitel je schválí.
 - **Alternativy:** Apple klient hned a účty souběžně.
@@ -591,3 +591,16 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Rozhodnutí:** Apple aplikace je v App Store placená jednorázovou cenou, bez nákupů v aplikaci a se všemi funkcemi. Universal Purchase: jeden nákup platí pro iPhone, iPad a později Mac (stejné bundle ID), Family Sharing je zapnuté. Android je v Google Play také placený, APK v GitHub Release zůstává zdarma, web je zdarma. Adresa serveru v aplikaci není předvyplněná (mění D-068), uživatel zadá svůj server. Provozovaná služba (cloud) v plánu není.
 - **Alternativy:** Aplikace zdarma, Android zdarma.
 - **Důsledky:** Popis v obchodech musí jasně říct, že aplikace potřebuje vlastní server remio, a odkázat na návod k instalaci, jinak hrozí špatná hodnocení a zamítnutí (App Store 2.3). Vývojář nesbírá žádná data (data jdou na server uživatele), štítek soukromí „Data Not Collected“, zásady ochrany soukromí to popíšou. App Review dostane v poznámkách adresu serveru majitele a demo účet. Potřeba Paid Applications Agreement (Apple) a obchodní účet v Google Play. Keycloak a registrace (D-072) zůstávají a jdou první (D-073).
+
+## D-075 – Místní účty v remiu a obecný OIDC
+- **Datum:** 2026-12-11
+- **Stav:** Platné
+- **Kontext:** Keycloak (D-072) by byl další povinná služba. Kdo provozuje vlastní server, má si sám vybrat, jestli chce PocketID, Keycloak, něco jiného, nebo jen účty v remiu.
+- **Rozhodnutí:** Primární jsou místní účty přímo v remiu (e-mail a heslo). OIDC je volitelný a obecný: jeden poskytovatel z `.env` (`OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, nově `OIDC_NAME` pro text tlačítka); bez nich jen místní účty. Uživatel se pozná podle vydavatele a `sub` (OIDC) nebo podle e-mailu (místní). E-mail je unikátní napříč způsoby přihlášení, druhý účet se stejným e-mailem se nezaloží a uživatel dostane radu přihlásit se původním způsobem. OIDC uživatelům se e-mail ukládá při každém přihlášení (scope `email`).
+  - **Přihlášení:** formulář e-mail a heslo pro místní účty a samostatné tlačítko „Přihlásit přes …“, když je OIDC nastavené. remio podle e-mailu nehádá, kam uživatele poslat. Odkaz „Vytvořit účet“, když je registrace zapnutá. Na webu, Androidu i Apple je formulář přímo v aplikaci. Když admin místní účty vypne, zůstane jen tlačítko OIDC.
+  - **Registrace:** přepínač v administraci, výchozí vypnutá. Dokud nemá server žádného uživatele, je otevřená a první účet je admin. Admin zakládá účty pozvacím odkazem (e-mail a jméno, jednorázový, 7 dní), s SMTP přijde e-mailem, jinak ho admin zkopíruje.
+  - **SMTP:** volitelné v `.env`. Ověření e-mailu před prvním přihlášením je přepínač v administraci (jde zapnout jen s SMTP). Zapomenuté heslo: s SMTP odkaz e-mailem, bez něj jednorázový odkaz od admina (24 h).
+  - **Hesla:** Argon2id, minimálně 10 znaků, limit pokusů na účet i adresu a dočasné zablokování. Zatím bez TOTP a passkeys (kdo chce silnější ochranu, použije OIDC). Admin může místní účty vypnout jen při nastaveném OIDC a jen když je sám přihlášený přes OIDC, aby se nikdo nezamkl venku.
+  - Tokeny a zařízení zůstávají podle D-017 (nativní klienty access a refresh token, web cookie).
+- **Alternativy:** Keycloak vedle PocketID (D-072), více OIDC poskytovatelů, nejdřív e-mail a remio podle něj zvolí způsob přihlášení, TOTP nebo passkeys hned, první admin příkazem na serveru, pozvánka s heslem od admina, registrace vždy otevřená.
+- **Důsledky:** Změna schématu `users` (vydavatel, e-mail, hash hesla, ověření), tabulka jednorázových tokenů (pozvánka, reset, ověření, ukládá se jen hash), nové `/auth/*` a administrace, změna přihlášení na webu, Androidu a v plánu Apple. Stávající uživatelé dostanou vydavatele z `OIDC_ISSUER`. Chybné přihlášení neodliší neznámý e-mail od špatného hesla, vše s limitem rychlosti. Registrace se stejným e-mailem to prozradit může, s ověřením e-mailu se tomu dá vyhnout. Kód hesel je bezpečnostně citlivý: testy a `security-audit` před nasazením. Nativní klienty: automatické vyplňování hesel funguje, ale bez associated domains (libovolná doména serveru) nenabídne iOS uložené heslo k doméně spolehlivě.
