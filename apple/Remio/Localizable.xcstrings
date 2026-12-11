@@ -1,6 +1,16 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%lld attachments": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Přílohy: %lld"
+          }
+        }
+      }
+    },
     "%lld changes waiting": {
       "localizations": {
         "en": {
@@ -121,6 +131,16 @@
         }
       }
     },
+    "(you)": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "(ty)"
+          }
+        }
+      }
+    },
     "Account": {
       "localizations": {
         "cs": {
@@ -141,12 +161,52 @@
         }
       }
     },
+    "Add File": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Přidat soubor"
+          }
+        }
+      }
+    },
     "Add List": {
       "localizations": {
         "cs": {
           "stringUnit": {
             "state": "translated",
             "value": "Přidat seznam"
+          }
+        }
+      }
+    },
+    "Add Person": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Přidat člověka"
+          }
+        }
+      }
+    },
+    "Add Photo": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Přidat fotku"
+          }
+        }
+      }
+    },
+    "Add subtask": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Přidat podúkol"
           }
         }
       }
@@ -171,6 +231,16 @@
         }
       }
     },
+    "All-day reminders": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Celodenní připomínky"
+          }
+        }
+      }
+    },
     "An account with this email already exists.": {
       "localizations": {
         "cs": {
@@ -191,12 +261,62 @@
         }
       }
     },
+    "Assigned to": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Přiřazeno"
+          }
+        }
+      }
+    },
+    "Assigned to %@": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Přiřazeno: %@"
+          }
+        }
+      }
+    },
     "At least 10 characters": {
       "localizations": {
         "cs": {
           "stringUnit": {
             "state": "translated",
             "value": "Aspoň 10 znaků"
+          }
+        }
+      }
+    },
+    "At least 10 characters. Other devices are signed out.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aspoň 10 znaků. Ostatní zařízení se odhlásí."
+          }
+        }
+      }
+    },
+    "Attachment deleted": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Příloha smazána"
+          }
+        }
+      }
+    },
+    "Attachments": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Přílohy"
           }
         }
       }
@@ -217,6 +337,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Změnit"
+          }
+        }
+      }
+    },
+    "Change Password": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Změnit heslo"
           }
         }
       }
@@ -341,6 +471,16 @@
         }
       }
     },
+    "Current password": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Současné heslo"
+          }
+        }
+      }
+    },
     "Date": {
       "localizations": {
         "cs": {
@@ -371,6 +511,16 @@
         }
       }
     },
+    "Delete Account": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smazat účet"
+          }
+        }
+      }
+    },
     "Delete List": {
       "localizations": {
         "cs": {
@@ -387,6 +537,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Smazat úkol"
+          }
+        }
+      }
+    },
+    "Delete the account for good?": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opravdu účet smazat?"
+          }
+        }
+      }
+    },
+    "Deleted for good in %lld days": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Natrvalo smazáno za %lld dní"
+          }
+        }
+      }
+    },
+    "Deleted lists and tasks stay here for 30 days.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smazané seznamy a úkoly tu zůstanou 30 dní."
           }
         }
       }
@@ -477,6 +657,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zadej adresu svého serveru remio."
+          }
+        }
+      }
+    },
+    "Enter your password to confirm.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro potvrzení zadej heslo."
           }
         }
       }
@@ -829,6 +1019,26 @@
         }
       }
     },
+    "Leave List": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opustit seznam"
+          }
+        }
+      }
+    },
+    "Leave the list? Its tasks disappear from this device.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opustit seznam? Jeho úkoly z tohoto zařízení zmizí."
+          }
+        }
+      }
+    },
     "List": {
       "localizations": {
         "cs": {
@@ -865,6 +1075,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Seznamy"
+          }
+        }
+      }
+    },
+    "Lists and collections you share pass to another member. Tasks you created in other people's lists stay there without your name.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sdílené seznamy a kolekce převezme jiný člen. Úkoly, které jsi založil v cizích seznamech, tam zůstanou bez tvého jména."
           }
         }
       }
@@ -919,6 +1139,26 @@
         }
       }
     },
+    "Member": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Člen"
+          }
+        }
+      }
+    },
+    "Members": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Členové"
+          }
+        }
+      }
+    },
     "My Lists": {
       "localizations": {
         "cs": {
@@ -955,6 +1195,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nový seznam"
+          }
+        }
+      }
+    },
+    "New password": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nové heslo"
+          }
+        }
+      }
+    },
+    "New tag": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nová značka"
           }
         }
       }
@@ -1029,6 +1289,16 @@
         }
       }
     },
+    "Nobody": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nikdo"
+          }
+        }
+      }
+    },
     "None": {
       "localizations": {
         "cs": {
@@ -1065,6 +1335,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Na dnešek nic"
+          }
+        }
+      }
+    },
+    "Notify me of assigned tasks": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upozornit na přiřazené úkoly"
           }
         }
       }
@@ -1161,12 +1441,32 @@
         }
       }
     },
+    "Owner": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vlastník"
+          }
+        }
+      }
+    },
     "Password": {
       "localizations": {
         "cs": {
           "stringUnit": {
             "state": "translated",
             "value": "Heslo"
+          }
+        }
+      }
+    },
+    "People on this server. They see the list at once, without having to accept.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lidé na tomto serveru. Seznam uvidí hned, nemusí nic potvrzovat."
           }
         }
       }
@@ -1201,6 +1501,26 @@
         }
       }
     },
+    "Privacy Policy": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zásady ochrany soukromí"
+          }
+        }
+      }
+    },
+    "Recently Deleted": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nedávno smazané"
+          }
+        }
+      }
+    },
     "Registration is turned off on this server.": {
       "localizations": {
         "cs": {
@@ -1217,6 +1537,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Připomínka"
+          }
+        }
+      }
+    },
+    "Remove": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odebrat"
           }
         }
       }
@@ -1241,6 +1571,16 @@
         }
       }
     },
+    "Restore": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obnovit"
+          }
+        }
+      }
+    },
     "Role": {
       "localizations": {
         "cs": {
@@ -1251,12 +1591,42 @@
         }
       }
     },
+    "Save": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uložit"
+          }
+        }
+      }
+    },
     "Scheduled": {
       "localizations": {
         "cs": {
           "stringUnit": {
             "state": "translated",
             "value": "Naplánované"
+          }
+        }
+      }
+    },
+    "Search": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hledání"
+          }
+        }
+      }
+    },
+    "Search tasks": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hledat úkoly"
           }
         }
       }
@@ -1317,6 +1687,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Server nalezen · verze %@"
+          }
+        }
+      }
+    },
+    "Set a Password": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nastavit heslo"
+          }
+        }
+      }
+    },
+    "Settings": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nastavení"
+          }
+        }
+      }
+    },
+    "Share": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sdílet"
+          }
+        }
+      }
+    },
+    "Shared": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sdílený"
           }
         }
       }
@@ -1441,6 +1851,16 @@
         }
       }
     },
+    "Subtasks": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podúkoly"
+          }
+        }
+      }
+    },
     "Sync": {
       "localizations": {
         "cs": {
@@ -1491,6 +1911,16 @@
         }
       }
     },
+    "Tags": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Značky"
+          }
+        }
+      }
+    },
     "Task deleted": {
       "localizations": {
         "cs": {
@@ -1531,12 +1961,52 @@
         }
       }
     },
+    "That did not work. Check the connection and try again.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nepovedlo se. Zkontroluj připojení a zkus to znovu."
+          }
+        }
+      }
+    },
+    "The account was not deleted. Check the connection and try again.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Účet se nesmazal. Zkontroluj připojení a zkus to znovu."
+          }
+        }
+      }
+    },
     "The address must start with https://. remio does not accept unencrypted connections.": {
       "localizations": {
         "cs": {
           "stringUnit": {
             "state": "translated",
             "value": "Adresa musí začínat https://. Nešifrované spojení remio nepřijímá."
+          }
+        }
+      }
+    },
+    "The attachment could not be opened.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Přílohu se nepodařilo otevřít."
+          }
+        }
+      }
+    },
+    "The change was not saved. Check the connection and try again.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Změna se neuložila. Zkontroluj připojení a zkus to znovu."
           }
         }
       }
@@ -1551,12 +2021,42 @@
         }
       }
     },
+    "The current password is wrong.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Současné heslo nesedí."
+          }
+        }
+      }
+    },
     "The first account on the server becomes its administrator.": {
       "localizations": {
         "cs": {
           "stringUnit": {
             "state": "translated",
             "value": "První účet na serveru bude administrátor."
+          }
+        }
+      }
+    },
+    "The password is wrong.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heslo nesedí."
+          }
+        }
+      }
+    },
+    "The password was not changed.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heslo se nezměnilo."
           }
         }
       }
@@ -1587,6 +2087,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Účet je zablokovaný."
+          }
+        }
+      }
+    },
+    "This cannot be undone.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nejde to vrátit."
           }
         }
       }
@@ -1671,6 +2181,16 @@
         }
       }
     },
+    "Trash is empty": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koš je prázdný"
+          }
+        }
+      }
+    },
     "Type a new task below.": {
       "localizations": {
         "cs": {
@@ -1687,6 +2207,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vrátit"
+          }
+        }
+      }
+    },
+    "Uploading": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nahrává se"
           }
         }
       }
@@ -1747,6 +2277,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Včera"
+          }
+        }
+      }
+    },
+    "You are the last administrator. Make someone else an administrator first.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jsi poslední administrátor. Nejdřív udělej administrátorem někoho jiného."
+          }
+        }
+      }
+    },
+    "Your account and everything that is only yours is deleted from the server right away: lists you do not share, their tasks and files, and your note collections.": {
+      "localizations": {
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Účet a všechno, co je jen tvoje, se ze serveru hned smaže: nesdílené seznamy s úkoly a soubory a tvoje kolekce poznámek."
           }
         }
       }

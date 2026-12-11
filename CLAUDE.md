@@ -11,7 +11,7 @@
 **Cíl fáze:** Místní účty v remiu, pak Apple klient pro iPad a iPhone (D-066 až D-075, plán v `docs/APPLE.md`), souběžně ověřit Android a poznámky na zařízeních.
 
 ### Rozpracováno
-- [ ] Apple klient (D-066 až D-075): v `apple/` kostra, přihlášení heslem, sync (pull/push, SSE) UI kroku 4 a připomínky kroku 5 ověřené na iPhonu v simulátoru proti serveru v dockeru. Server `DELETE /me` hotový (bez nasazení). Další: krok 6; neověřeno OIDC, registrace v aplikaci, rozložení na iPadu, AlarmKit, tichý push a akce na oznámení (stav v `docs/APPLE.md`).
+- [ ] Apple klient (D-066 až D-075): v `apple/` kostra, přihlášení heslem, sync (pull/push, SSE), UI kroku 4, připomínky kroku 5 a sdílení, chytré zadání, přílohy, koš, hledání a nastavení kroku 6 ověřené na iPhonu v simulátoru proti serveru v dockeru. Server `DELETE /me` hotový a nasazený. Další: krok 7; neověřeno OIDC, registrace v aplikaci, rozložení na iPadu, AlarmKit, tichý push a akce na oznámení (stav v `docs/APPLE.md`).
 - [ ] Místní účty (D-075): server, web a Android v `main`, nasazené na weby-de (2026-12-11, migrace 0017 a 0018 prošly, starý účet má doplněného vydavatele). Zbývá: majitel ověří přihlášení přes PocketID na webu i v Androidu, SMTP pro odkazy e-mailem. `OIDC_NAME=PocketID` je v `.env` nastavené.
 - [ ] Android poznámky (D-064): kroky 2 až 5 a bezpečnostní opravy v `main`, offline cache ve verzi 0.1.14. Offline cache hotová (strom a otevřené poznámky v Roomu, viz `docs/ANDROID.md`), ale neověřená na zařízení ani emulátoru (včetně migrace Room 1 na 2). Zbývá zapínání značek, ukotvené komentáře, vzdálené kurzory; neověřeno nahrání obrázku a souboru, import a export, tmavý režim, skládací rozložení, Backspace na softwarové klávesnici.
 - [ ] Poznámky na webu a serveru (etapy 1 až 3) jsou v `main`: zbývá `security-audit` nových ploch etapy 3 a zkouška ve dvou prohlížečích (stav v `docs/NOTES.md`).
@@ -28,6 +28,7 @@
 5. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-12-11 – Apple: krok 6 (sdílení a přiřazení, chytré zadání s testy, značky, podúkoly, přílohy, koš, hledání, nastavení a smazání účtu v aplikaci)
 - 2026-12-11 – Server: `DELETE /me` (sdílené seznamy a kolekce přejdou na člena, nesdílené se smažou, účet zůstane jako anonymní záznam `deleted`)
 - 2026-12-11 – Apple: připomínky (lokální notifikace v okně 64, naléhavé přes AlarmKit nebo 5 opakování, akce Hotovo a Odložit, tichý push a sync na pozadí)
 - 2026-12-11 – Apple: UI kroku 4 (panel s chytrými seznamy, seznamy, úkoly, detail, Vrátit po smazání), model a opakování v `RemioCore` s testy

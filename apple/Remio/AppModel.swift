@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import RemioCore
 import SwiftUI
@@ -28,6 +29,10 @@ final class AppModel {
     private(set) var summary = SyncSummary()
     /// Lists and tasks for the screens, rebuilt after every local write.
     private(set) var library = Library(today: Day.today().description)
+    /// Tags, members, attachments and the trash, from the same records.
+    private(set) var extras = Extras()
+    /// Names of list members by list, fetched when a shared list is opened (sync carries only ids).
+    private(set) var people: [String: [Person]] = [:]
     /// The last deletion, offered back for a few seconds (D-042: no confirmation, Undo instead).
     private(set) var undo: UndoOffer?
     private var undoTimer: Task<Void, Never>?
@@ -131,12 +136,17 @@ final class AppModel {
 
     /// Signs this device out and forgets the account's local data, unsent changes too.
     func signOut() async {
+        await api?.logout()
+        await forgetAccount()
+    }
+
+    private func forgetAccount() async {
         await stopSync()
         replanTask?.cancel()
         await reminders.clear()
-        await api?.logout()
         tokens.save(nil)
         try? database?.eraseAll()
+        try? FileManager.default.removeItem(at: Self.filesDir)
         defaults.removeObject(forKey: Keys.me)
         api = nil
         expired = false
@@ -148,7 +158,10 @@ final class AppModel {
     /// Sync now: the Sync button, pull to refresh, the app coming to the foreground.
     func syncNow() {
         guard let engine else { return }
-        Task { await engine.sync() }
+        Task {
+            await engine.sync()
+            await uploadPending()
+        }
     }
 
     /// The app is in front: sync and keep the SSE connection. In the background it closes (silent push comes later, step 5).
@@ -207,6 +220,8 @@ final class AppModel {
         recordsTask = nil
         lastRecords = []
         library = Library(today: Day.today().description)
+        extras = Extras()
+        people = [:]
         undo = nil
         let engine = self.engine
         self.engine = nil
@@ -222,6 +237,8 @@ final class AppModel {
     private func rebuild() {
         let next = Library(records: lastRecords, today: Day.today().description)
         if next != library { library = next }
+        let more = Extras(records: lastRecords)
+        if more != extras { extras = more }
         scheduleReplan()
     }
 
@@ -243,7 +260,7 @@ final class AppModel {
 
     func replanNow() async {
         guard let userId, engine != nil else { return } // an expired session keeps what was planned
-        await reminders.apply(Reminders.plan(library.allTasks, userId: userId, now: Date()))
+        await reminders.apply(Reminders.plan(library.allTasks, userId: userId, now: Date(), allDayTime: allDayTime))
     }
 
     /// Complete or Snooze on a notification, or the notification opened. Waits until the change is stored and sent,
@@ -293,6 +310,7 @@ final class AppModel {
             do {
                 try await engine.commit(edits)
                 await engine.sync()
+                await uploadPending()
             } catch {
                 syncState = .failed("storage")
             }
@@ -358,6 +376,192 @@ final class AppModel {
         undoTimer = Task { [weak self] in
             try? await Task.sleep(for: .seconds(8))
             if !Task.isCancelled { self?.undo = nil }
+        }
+    }
+
+    // MARK: smart entry, tags, assignment (step 6)
+
+    /// A typed line: smart entry picks date, time, repeat, #tags and !priority (D-043). `defaults` are what a smart
+    /// list needs for the task to show up there; what the line says wins.
+    @discardableResult
+    func addSmartTask(_ line: String, to listId: String, defaults: [String: JSONValue] = [:]) -> String? {
+        guard !line.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        let parsed = SmartEntry.parse(line, today: Day(library.today) ?? Day.today())
+        var (id, edits) = Edits.smartTask(parsed, listId: listId, position: library.nextTaskPosition(in: listId),
+                                          existingTags: extras.tags[listId] ?? [])
+        for (k, v) in defaults where edits[0].fields[k] == nil { edits[0].fields[k] = v }
+        commit(edits)
+        return id
+    }
+
+    func addSubtask(_ title: String, to parent: TaskItem) {
+        guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let last = library.subtasks[parent.id]?.map(\.position).max()
+        let pos = (try? FractionalIndex.between(last, nil)) ?? "a0"
+        commit([Edits.newTask(id: Uuid7.generate(), listId: parent.listId, title: title, position: pos, fields: ["parent_id": .string(parent.id)])])
+    }
+
+    func toggleTag(_ tag: Tag, on task: TaskItem) {
+        if let link = extras.taskTags[task.id]?.first(where: { $0.tagId == tag.id }) {
+            commit([Edits.removeTag(link, listId: task.listId)])
+        } else {
+            commit([Edits.addTag(tag.id, to: task)])
+        }
+    }
+
+    /// A tag by name: an existing one of the list is reused.
+    func addTag(named raw: String, to task: TaskItem) {
+        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "#", with: "")
+        guard !name.isEmpty else { return }
+        if let t = extras.tags[task.listId]?.first(where: { $0.name.lowercased() == name.lowercased() }) {
+            if !(extras.taskTags[task.id] ?? []).contains(where: { $0.tagId == t.id }) { commit([Edits.addTag(t.id, to: task)]) }
+            return
+        }
+        let id = Uuid7.generate()
+        commit([Edits.newTag(id: id, listId: task.listId, name: name), Edits.addTag(id, to: task)])
+    }
+
+    func assign(_ task: TaskItem, to userId: String?) { commit([Edits.assign(task, to: userId)]) }
+
+    // MARK: sharing (D-023)
+
+    func name(of userId: String) -> String? {
+        if userId == self.userId, case .signedIn(let me) = phase { return me.displayName }
+        return people.values.lazy.flatMap { $0 }.first { $0.id == userId }?.displayName
+    }
+
+    func loadMembers(_ listId: String) async {
+        guard let api, let p = try? await api.members(of: listId) else { return }
+        people[listId] = p
+    }
+
+    func searchPeople(_ q: String) async -> [Person] {
+        guard let api, q.trimmingCharacters(in: .whitespaces).count >= 2 else { return [] }
+        return (try? await api.searchUsers(q.trimmingCharacters(in: .whitespaces))) ?? []
+    }
+
+    func addMember(_ person: Person, to listId: String) async throws(APIError) {
+        guard let api else { throw .signedOut }
+        try await api.addMember(person.id, to: listId)
+        await loadMembers(listId)
+        await engine?.sync()
+    }
+
+    /// The owner removes a member; a member passing their own id leaves the list.
+    func removeMember(_ userId: String, from listId: String) async throws(APIError) {
+        guard let api else { throw .signedOut }
+        try await api.removeMember(userId, from: listId)
+        await loadMembers(listId)
+        await engine?.sync()
+    }
+
+    // MARK: trash (D-042)
+
+    func restore(_ item: TrashItem) {
+        if item.kind == .task, let rec = lastRecords.first(where: { $0.id == item.id }) {
+            // subtasks deleted with it come back with it
+            let children = lastRecords.filter { $0.entity == Entities.task && $0.isDeleted && $0.fields["parent_id"]?.v == .string(rec.id) }
+            commit(Edits.restore(item) + children.map { Edit(entity: Entities.task, id: $0.id, listId: $0.listId, restore: true) })
+        } else {
+            commit(Edits.restore(item))
+        }
+    }
+
+    // MARK: settings and the account
+
+    var me: Me? { if case .signedIn(let me) = phase { me } else { nil } }
+
+    /// The time an all-day reminder rings (the account's preference, 09:00 by default).
+    var allDayTime: (hour: Int, minute: Int) {
+        let p = (me?.prefs?.allDayTime ?? "09:00").split(separator: ":").compactMap { Int($0) }
+        return p.count == 2 ? (p[0], p[1]) : (9, 0)
+    }
+
+    func updateMe(displayName: String? = nil, allDayTime: String? = nil, notifyAssigned: Bool? = nil) async throws(APIError) {
+        guard let api else { throw .signedOut }
+        let me = try await api.updateMe(displayName: displayName, allDayTime: allDayTime, notifyAssigned: notifyAssigned)
+        remember(me)
+        phase = .signedIn(me)
+        scheduleReplan()
+    }
+
+    func changePassword(current: String?, new: String) async throws(APIError) {
+        guard let api else { throw .signedOut }
+        try await api.changePassword(current: current, new: new)
+        if let me = try? await api.me() { remember(me); phase = .signedIn(me) }
+    }
+
+    /// D-069: deletes the account on the server, then everything of it on this device.
+    func deleteAccount(password: String?) async throws(APIError) {
+        guard let api else { throw .signedOut }
+        try await api.deleteAccount(password: password)
+        await forgetAccount()
+    }
+
+    // MARK: attachments
+
+    static var filesDir: URL { URL.applicationSupportDirectory.appending(path: "remio/files", directoryHint: .isDirectory) }
+    private var uploading: Set<String> = []
+
+    func localFile(_ id: String) -> URL { Self.filesDir.appending(path: id) }
+
+    /// Keeps a copy here, writes the record and uploads the bytes once the record reached the server.
+    func attach(_ data: Data, filename: String, mime: String, to task: TaskItem) {
+        let id = Uuid7.generate()
+        do {
+            try FileManager.default.createDirectory(at: Self.filesDir, withIntermediateDirectories: true)
+            try data.write(to: localFile(id), options: [.atomic, .completeFileProtection])
+        } catch {
+            syncState = .failed("storage")
+            return
+        }
+        let sha = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        commit([Edits.newAttachment(id: id, task: task, filename: filename, mime: mime, size: data.count, sha256: sha)])
+    }
+
+    func deleteAttachment(_ a: Attachment) {
+        commit([Edits.deleteAttachment(a)])
+        offerUndo(String(localized: "Attachment deleted"), [Edit(entity: Entities.attachment, id: a.id, listId: a.listId, restore: true)])
+    }
+
+    /// The file to show: the local copy, else downloaded into the cache.
+    func file(for a: Attachment) async throws(APIError) -> URL {
+        let local = localFile(a.id)
+        if FileManager.default.fileExists(atPath: local.path) { return named(local, a) }
+        guard let api else { throw .signedOut }
+        let data = try await api.downloadAttachment(a.id)
+        do {
+            try FileManager.default.createDirectory(at: Self.filesDir, withIntermediateDirectories: true)
+            try data.write(to: local, options: [.atomic, .completeFileProtection])
+        } catch { throw .decoding("storage") }
+        return named(local, a)
+    }
+
+    /// A copy under the real file name, so Quick Look and sharing show it.
+    private func named(_ url: URL, _ a: Attachment) -> URL {
+        let dir = URL.temporaryDirectory.appending(path: a.id, directoryHint: .isDirectory)
+        let safe = a.filename.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: ":", with: "_")
+        let out = dir.appending(path: safe.isEmpty ? "file" : safe)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try? FileManager.default.removeItem(at: out)
+        try? FileManager.default.copyItem(at: url, to: out)
+        return out
+    }
+
+    /// Bytes of attachments this device created whose file the server does not have yet. A record not pushed yet
+    /// answers 404 and is tried again after the next sync.
+    private func uploadPending() async {
+        guard let api else { return }
+        for list in extras.attachments.values {
+            for a in list where !a.uploaded && !uploading.contains(a.id) {
+                let url = localFile(a.id)
+                guard let data = try? Data(contentsOf: url) else { continue }
+                uploading.insert(a.id)
+                do { try await api.uploadAttachment(a.id, data: data) } catch .server(let status, _) where status == 422 || status == 413 {
+                    commit([Edits.deleteAttachment(a)]) // the server will never take this file
+                } catch {}
+                uploading.remove(a.id)
+            }
         }
     }
 

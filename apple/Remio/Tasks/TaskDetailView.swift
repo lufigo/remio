@@ -63,12 +63,14 @@ struct TaskDetailView: View {
                     Text("An urgent reminder rings like an alarm until you confirm it.")
                 }
             }
+            if task.parentId == nil { SubtasksSection(task: task) }
             Section("Organisation") {
                 LabeledContent {
                     Text(verbatim: model.library.list(task.listId)?.name ?? "")
                 } label: {
                     Label("List", systemImage: "list.bullet")
                 }
+                AssigneeRow(task: task)
                 Toggle(isOn: binding(\.flagged, "flagged")) {
                     Label("Flag", systemImage: "flag.fill").foregroundStyle(.primary)
                 }
@@ -81,6 +83,8 @@ struct TaskDetailView: View {
                     Label("Priority", systemImage: "exclamationmark")
                 }
             }
+            TagsSection(task: task)
+            AttachmentsSection(task: task)
             Section {
                 Button(task.isDone ? "Mark as Not Completed" : "Mark as Completed") { model.toggleDone(task) }
                 Button("Delete Task", role: .destructive) { model.delete(task) }

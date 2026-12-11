@@ -9,6 +9,7 @@ struct TaskListView: View {
     @State private var showDone = false
     @State private var newTitle = ""
     @FocusState private var adding: Bool
+    @State private var sharing: TaskList?
 
     private var lib: Library { model.library }
 
@@ -74,14 +75,17 @@ struct TaskListView: View {
                 Section {
                     HStack(spacing: 12) {
                         Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(tint).accessibilityHidden(true)
-                        TextField("New task", text: $newTitle)
-                            .focused($adding)
-                            .submitLabel(.done)
-                            .onSubmit {
-                                model.addTask(newTitle, to: target.listId, fields: target.fields)
-                                newTitle = ""
-                                adding = true // keep typing the next one
-                            }
+                        VStack(alignment: .leading, spacing: 4) {
+                            TextField("New task", text: $newTitle)
+                                .focused($adding)
+                                .submitLabel(.done)
+                                .onSubmit {
+                                    model.addSmartTask(newTitle, to: target.listId, defaults: target.fields)
+                                    newTitle = ""
+                                    adding = true // keep typing the next one
+                                }
+                            SmartPreview(line: newTitle, today: lib.today)
+                        }
                     }
                 }
             }
@@ -109,6 +113,17 @@ struct TaskListView: View {
             if groups.isEmpty && done.isEmpty && !adding && newTitle.isEmpty { emptyState }
         }
         .refreshable { model.syncNow() }
+        .toolbar {
+            if let list {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { sharing = list } label: {
+                        Label("Share", systemImage: model.extras.isShared(list.id) ? "person.2.fill" : "person.badge.plus")
+                    }
+                }
+            }
+        }
+        .sheet(item: $sharing) { ShareListView(list: $0) }
+        .task(id: list?.id) { if let list, model.extras.isShared(list.id) { await model.loadMembers(list.id) } }
     }
 
     @ViewBuilder private var emptyState: some View {
@@ -126,7 +141,8 @@ struct TaskListView: View {
     }
 
     private func row(_ task: TaskItem) -> some View {
-        TaskRow(task: task, list: smart == nil ? nil : lib.list(task.listId), subtasks: lib.subtaskCount[task.id], today: lib.today)
+        TaskRow(task: task, list: smart == nil ? nil : lib.list(task.listId), subtasks: lib.subtaskCount[task.id], today: lib.today,
+                tags: model.extras.tags(of: task.id, in: task.listId), attachments: model.extras.attachments[task.id]?.count ?? 0)
             .tag(task.id)
             .swipeActions(edge: .trailing) {
                 Button("Delete", systemImage: "trash", role: .destructive) { delete(task) }
@@ -160,6 +176,8 @@ struct TaskRow: View {
     let list: TaskList?
     let subtasks: (open: Int, total: Int)?
     let today: String
+    var tags: [Tag] = []
+    var attachments = 0
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -195,7 +213,8 @@ struct TaskRow: View {
     }
 
     @ViewBuilder private var details: some View {
-        if task.remindDate != nil || task.recurring || task.urgent || (subtasks?.total ?? 0) > 0 || list != nil {
+        if task.remindDate != nil || task.recurring || task.urgent || (subtasks?.total ?? 0) > 0 || list != nil
+            || !tags.isEmpty || attachments > 0 || task.assigneeId != nil {
             HStack(spacing: 6) {
                 if let d = task.remindDate {
                     Text(verbatim: [DateText.day(d, today: today), task.remindTime.map(DateText.time)].compactMap { $0 }.joined(separator: " "))
@@ -204,8 +223,16 @@ struct TaskRow: View {
                 if task.recurring { Image(systemName: "repeat").accessibilityLabel(Text("Repeats")) }
                 if task.urgent { Image(systemName: "bell.badge.fill").foregroundStyle(Smart.urgent.color).accessibilityLabel(Text("Urgent")) }
                 if let s = subtasks, s.total > 0 {
-                    Label { Text(verbatim: "\(s.total - s.open)/\(s.total)") } icon: { Image(systemName: "checklist") }
+                    HStack(spacing: 2) { Image(systemName: "checklist"); Text(verbatim: "\(s.total - s.open)/\(s.total)") }
+                        .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Text("\(s.total - s.open) of \(s.total) subtasks completed"))
+                }
+                if attachments > 0 { Image(systemName: "paperclip").accessibilityLabel(Text("\(attachments) attachments")) }
+                ForEach(tags) { Text(verbatim: "#\($0.name)").foregroundStyle(.tint) }
+                if let a = task.assigneeId, let n = model.name(of: a) {
+                    HStack(spacing: 2) { Image(systemName: "person.fill"); Text(verbatim: n) }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text("Assigned to \(n)"))
                 }
                 if let list {
                     Text(verbatim: list.name).foregroundStyle(Color(hex: list.color))
@@ -214,6 +241,32 @@ struct TaskRow: View {
             .font(.footnote)
             .foregroundStyle(.secondary)
             .lineLimit(1)
+        }
+    }
+}
+
+
+/// What smart entry will take out of the line being typed (D-043), shown under the field before Return.
+struct SmartPreview: View {
+    let line: String
+    let today: String
+
+    var body: some View {
+        let p = SmartEntry.parse(line, today: Day(today) ?? Day.today())
+        if !line.isEmpty && !p.isEmpty {
+            HStack(spacing: 8) {
+                if let d = p.remindDate {
+                    Label { Text(verbatim: [DateText.day(d.description, today: today), p.remindTime.map(DateText.time)].compactMap { $0 }.joined(separator: " ")) }
+                        icon: { Image(systemName: "calendar") }
+                }
+                if let r = p.repeatRule { Label { Text(verbatim: DateText.rule(r)) } icon: { Image(systemName: "repeat") } }
+                if let pr = p.priority { Text(verbatim: String(repeating: "!", count: pr)).fontWeight(.bold) }
+                ForEach(p.tags, id: \.self) { Text(verbatim: "#\($0)") }
+            }
+            .font(.caption)
+            .foregroundStyle(.tint)
+            .lineLimit(1)
+            .accessibilityElement(children: .combine)
         }
     }
 }

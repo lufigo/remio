@@ -9,14 +9,35 @@ struct MainView: View {
     @State private var destination: Destination? = .smart(.today)
     @State private var selectedTask: String?
     @State private var columns = NavigationSplitViewVisibility.all
+    @State private var query = ""
+    @State private var searchHit: String?
     @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private var searching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columns) {
-            SidebarView(me: me, destination: $destination)
-                .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 360)
+            Group {
+                // The collapsed iPhone stack shows only this column, so results replace the home screen there.
+                if searching && sizeClass == .compact {
+                    // A selection in the first column does not push the detail, so the hit is pushed here.
+                    SearchResultsView(query: query, selection: $searchHit)
+                        .navigationDestination(item: $searchHit) { id in
+                            if let task = model.library.tasks.first(where: { $0.id == id }) { TaskDetailView(task: task) }
+                        }
+                } else {
+                    SidebarView(me: me, destination: $destination)
+                }
+            }
+            .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 360)
+            .searchable(text: $query, placement: .sidebar, prompt: Text("Search tasks"))
         } content: {
-            if let destination {
+            if searching {
+                SearchResultsView(query: query, selection: $selectedTask)
+                    .navigationSplitViewColumnWidth(min: 320, ideal: 420)
+            } else if destination == .trash {
+                TrashView().navigationSplitViewColumnWidth(min: 320, ideal: 420)
+            } else if let destination {
                 TaskListView(destination: destination, selection: $selectedTask)
                     .navigationSplitViewColumnWidth(min: 320, ideal: 420)
             } else {
@@ -31,6 +52,10 @@ struct MainView: View {
             }
         }
         .onChange(of: destination) { selectedTask = nil }
+        // A deleted task (here or by sync) clears the selection, so the collapsed iPhone stack pops back to the list.
+        .onChange(of: model.library.tasks.map(\.id)) { _, ids in
+            if let id = selectedTask, !ids.contains(id) { selectedTask = nil }
+        }
         // iPhone starts on the home screen with tiles and lists (IphoneSeznamy), iPad opens Today next to the sidebar.
         .onAppear { if sizeClass == .compact { destination = nil } }
         .overlay(alignment: .bottom) { UndoBar() }
@@ -68,6 +93,7 @@ struct SidebarView: View {
     @State private var account = false
     @State private var newList = false
     @State private var editing: TaskList?
+    @State private var sharing: TaskList?
 
     var body: some View {
         List(selection: $destination) {
@@ -84,10 +110,11 @@ struct SidebarView: View {
             Section("My Lists") {
                 ForEach(model.library.lists) { list in
                     NavigationLink(value: Destination.list(list.id)) {
-                        ListRow(list: list, count: model.library.count(list: list.id))
+                        ListRow(list: list, count: model.library.count(list: list.id), shared: model.extras.isShared(list.id))
                     }
                     .contextMenu {
                         Button("Edit", systemImage: "pencil") { editing = list }
+                        Button("Share", systemImage: "person.2") { sharing = list }
                         Button("Mark All as Completed", systemImage: "checkmark.circle") { model.completeAll(in: list.id) }
                             .disabled(model.library.count(list: list.id) == 0)
                         Divider()
@@ -99,6 +126,11 @@ struct SidebarView: View {
                 }
                 if model.library.lists.isEmpty {
                     Text("No lists yet").foregroundStyle(.secondary)
+                }
+            }
+            Section {
+                NavigationLink(value: Destination.trash) {
+                    Label { Text("Recently Deleted") } icon: { Image(systemName: "trash").foregroundStyle(.secondary) }
                 }
             }
         }
@@ -123,6 +155,7 @@ struct SidebarView: View {
                 if let id = model.createList(name: name, color: color) { destination = .list(id) }
             }
         }
+        .sheet(item: $sharing) { ShareListView(list: $0) }
         .sheet(item: $editing) { list in
             ListEditor(list: list) { name, color in model.updateList(list, name: name, color: color) }
         }
@@ -168,6 +201,7 @@ struct SmartTile: View {
 struct ListRow: View {
     let list: TaskList
     let count: Int
+    var shared = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -178,6 +212,7 @@ struct ListRow: View {
                 .background(Color(hex: list.color), in: .circle)
                 .accessibilityHidden(true)
             Text(verbatim: list.name).lineLimit(1)
+            if shared { Image(systemName: "person.2.fill").font(.caption).foregroundStyle(.secondary).accessibilityLabel(Text("Shared")) }
             Spacer()
             Text(count, format: .number).foregroundStyle(.secondary).monospacedDigit()
         }

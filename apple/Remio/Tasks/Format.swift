@@ -49,6 +49,7 @@ extension Smart {
 enum Destination: Hashable {
     case smart(Smart)
     case list(String)
+    case trash
 }
 
 enum DateText {
