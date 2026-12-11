@@ -11,6 +11,22 @@
 
   const TILE_ICON = { today: "cal", scheduled: "calsched", all: "tray", urgent: "alarm", done: "check" } as const;
   let adding = $state(false);
+  // the account menu above the name: settings and sign-out (artifact board WebUzivatelMenu)
+  let userOpen = $state(false);
+  let userEl = $state<HTMLElement>();
+  async function toggleUser() {
+    userOpen = !userOpen;
+    if (userOpen) { await tick(); userEl?.querySelector<HTMLElement>("[role=menuitem]")?.focus(); }
+  }
+  function userKeys(e: KeyboardEvent) {
+    if (!userOpen) return;
+    if (e.key === "Escape") { userOpen = false; userEl?.querySelector<HTMLElement>(".ubtn")?.focus(); return; }
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const items = [...(userEl?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+    e.preventDefault();
+  }
   let name = $state("");
   let color = $state(COLORS[0]!);
 
@@ -44,7 +60,10 @@
   const initial = $derived((store.me?.display_name ?? "?").trim().charAt(0).toUpperCase());
 </script>
 
-<svelte:window onpointerdown={(e) => { if (switching && !swEl?.contains(e.target as Node) && !(e.target as HTMLElement).closest(".brand")) switching = false; }} onhashchange={() => (switching = false)} />
+<svelte:window onkeydown={userKeys} onpointerdown={(e) => {
+  if (switching && !swEl?.contains(e.target as Node) && !(e.target as HTMLElement).closest(".brand")) switching = false;
+  if (userOpen && !userEl?.contains(e.target as Node)) userOpen = false;
+}} onhashchange={() => { switching = false; userOpen = false; }} />
 
 <nav class="side" aria-label={t("sidebar")}>
   <div class="swrap">
@@ -118,13 +137,18 @@
   {/if}
 
   <div class="sync" class:err={store.syncState === "error"} class:tight={store.inNotes}><i class="led"></i>{sync}<button title={t("syncNow")} onclick={() => void store.sync()}>{t("syncShort")}</button></div>
-  <div class="user">
-    <span class="av" style:--c="var(--accent)">{initial}</span><span class="me">{store.me?.display_name}</span>
-    {#if store.me?.role === "admin"}<a class="btn sm" href="#/admin/overview">{t("admin")}</a>{/if}
-  </div>
-  <div class="links">
-    <button onclick={() => (store.settingsOpen = true)}>{t("settings")}</button>
-    <button onclick={() => store.logout()}>{t("logout")}</button>
+  <div class="user" bind:this={userEl}>
+    {#if userOpen}
+      <div class="umenu" role="menu" aria-label={t("account")} out:exit={{ y: 4 }}>
+        <div class="hd"><b>{store.me?.display_name}</b>{#if store.me?.email}<span>{store.me.email}</span>{/if}</div>
+        <button role="menuitem" onclick={() => { userOpen = false; store.settingsOpen = true; }}><Icon name="settings" size={18} />{t("settings")}</button>
+        <button role="menuitem" onclick={() => { userOpen = false; void store.logout(); }}><Icon name="leave" size={18} />{t("logout")}</button>
+      </div>
+    {/if}
+    <button class="ubtn" class:on={userOpen} aria-haspopup="menu" aria-expanded={userOpen} onclick={toggleUser}>
+      <span class="av" style:--c="var(--accent)">{initial}</span><span class="me">{store.me?.display_name}</span><span class="chv"><Icon name="select" size={16} /></span>
+    </button>
+    {#if store.me?.role === "admin"}<a class="btn sm adm" href="#/admin/overview">{t("admin")}</a>{/if}
   </div>
 </nav>
 
@@ -194,10 +218,24 @@
   .led{width:7px;height:7px;border-radius:50%;background:var(--green)}
   .sync.err .led{background:var(--red)}
   .sync button{margin-left:auto;white-space:nowrap;color:var(--accent);font-weight:600;font-size:0.75rem;padding:0.1875rem 0.375rem;border-radius:6px}
-  .user{display:flex;align-items:center;gap:0.625rem;margin:0.875rem 0.25rem 0;padding-top:0.875rem;border-top:1px solid var(--line);font-size:0.8125rem}
-  .me{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .user a{text-decoration:none;color:var(--ink)}
-  .links{display:flex;gap:0.75rem;margin:0.5rem 0.25rem 0;font-size:0.75rem;color:var(--muted)}
+  .user{position:relative;display:flex;flex-wrap:wrap;row-gap:0.625rem;margin:0.875rem 0 0;padding-top:0.625rem;border-top:1px solid var(--line);font-size:0.8125rem}
+  .ubtn{flex:1 1 100%;display:flex;align-items:center;gap:0.5625rem;min-width:0;padding:0.375rem 0.4375rem;border-radius:10px;color:var(--ink);font:inherit;text-align:left;transition:background-color 140ms ease}
+  .ubtn.on{background:var(--fill)}
+  @media (hover:hover) and (pointer:fine){.ubtn:hover{background:var(--fill)}}
+  .ubtn .av,.ubtn .me{height:28px;line-height:28px}
+  .me{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+  .chv{display:flex;align-items:center;height:28px;color:var(--muted)}
+  .adm{flex:1 1 100%;justify-content:center;text-decoration:none;color:var(--ink)}
+  .umenu{position:absolute;left:0;bottom:calc(100% + 6px);width:14.5rem;background:var(--bg);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.16),0 0 0 1px var(--line);padding:0.375rem;z-index:30;display:flex;flex-direction:column;transform-origin:bottom left;transition:opacity 160ms var(--ease-out),transform 160ms var(--ease-out)}
+  @starting-style{.umenu{opacity:0;transform:translateY(4px) scale(.98)}}
+  .umenu .hd{display:grid;gap:2px;padding:0.5rem 0.625rem 0.625rem;border-bottom:1px solid var(--line);margin-bottom:0.25rem}
+  .umenu .hd b{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+  .umenu .hd span{color:var(--muted);font-size:0.75rem;overflow:hidden;text-overflow:ellipsis}
+  .umenu button{display:flex;align-items:center;gap:0.625rem;height:36px;padding:0 0.625rem;border-radius:8px;font-size:0.875rem;color:var(--ink);text-align:left}
+  .umenu button :global(.i){color:var(--muted)}
+  .umenu button:focus-visible{background:var(--fill);outline:none}
+  @media (hover:hover) and (pointer:fine){.umenu button:hover{background:var(--fill)}}
+  @media (prefers-reduced-motion:reduce){@starting-style{.umenu{transform:none}}}
   @media (max-width:760px){
     .side{position:fixed;inset:0 18% 0 0;z-index:8;max-height:none;transform:translateX(-102%);transition:transform 220ms var(--ease-out);box-shadow:4px 0 24px rgba(0,0,0,.25)}
     :global(.app.navopen) .side{transform:none}
