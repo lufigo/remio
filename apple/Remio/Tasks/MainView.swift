@@ -122,6 +122,10 @@ struct SidebarView: View {
     @State private var editing: TaskList?
     @State private var sharing: TaskList?
 
+    private var syncStatus: some View {
+        SyncStatusLabel(state: model.syncState, pending: model.summary.pending).font(.caption)
+    }
+
     var body: some View {
         List(selection: $destination) {
             Section {
@@ -172,8 +176,11 @@ struct SidebarView: View {
             ToolbarItem(placement: .bottomBar) {
                 Button { newList = true } label: { Label("Add List", systemImage: "plus.circle.fill").labelStyle(.titleAndIcon) }
             }
-            ToolbarItem(placement: .status) {
-                SyncStatusLabel(state: model.syncState, pending: model.summary.pending).font(.caption)
+            // Plain text in the bottom bar, not a Liquid Glass button (it is a status, not a control).
+            if #available(iOS 26, *) {
+                ToolbarItem(placement: .status) { syncStatus }.sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItem(placement: .status) { syncStatus }
             }
         }
         .refreshable { model.syncNow() }
