@@ -221,7 +221,7 @@ fun TasksScreen(vm: MainViewModel, kind: String, arg: String, onBack: () -> Unit
                 }
             }
         }
-        if (smart != Smart.DONE && !rail) ExtendedFloatingActionButton({ addTask = true }, Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
+        if (smart != Smart.DONE && !rail) ExtendedFloatingActionButton({ addTask = true }, Modifier.align(Alignment.BottomEnd).padding(16.dp), containerColor = TasksColor, contentColor = Color.White) {
             Ic(ic.plus); Text(stringResource(R.string.new_task), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.labelLarge)
         }
     }

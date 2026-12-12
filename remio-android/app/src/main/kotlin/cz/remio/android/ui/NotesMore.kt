@@ -55,7 +55,7 @@ fun PropSettingsPage(api: NotesApi, failed: (Throwable) -> Unit) {
     var delete by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(reload) { data = runCatching { api.propertySettings() }.onFailure(failed).getOrDefault(data) }
     fun act(block: suspend () -> Unit) = scope.launch { runCatching { block() }.onFailure(failed); reload++ }
-    Scaffold(floatingActionButton = { FloatingActionButton({ edit = "" }) { Ic(ic.plus, description = stringResource(R.string.notes_prop_new)) } }) { pad ->
+    Scaffold(floatingActionButton = { FloatingActionButton({ edit = "" }, containerColor = NotesColor, contentColor = androidx.compose.ui.graphics.Color.White) { Ic(ic.plus, description = stringResource(R.string.notes_prop_new)) } }) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize()) {
             if (data.properties.isEmpty()) item { Text(stringResource(R.string.notes_prop_empty_list), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             items(data.properties, key = { it.id }) { d ->

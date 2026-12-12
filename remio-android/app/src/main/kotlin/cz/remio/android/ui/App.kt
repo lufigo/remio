@@ -166,7 +166,7 @@ private fun MainNav(vm: MainViewModel) {
                                     ModuleItems(inNotes, onTasks = { modules = false; drawer = false; stack = "home" }, onNotes = { modules = false; drawer = false; go("notes:") })
                                 }
                             }
-                            androidx.compose.material3.FloatingActionButton({ drawer = false; if (inNotes) newNote++ else newTask = true }) { Ic(ic.plus, description = stringResource(if (inNotes) R.string.notes_new_note else R.string.new_task)) }
+                            androidx.compose.material3.FloatingActionButton({ drawer = false; if (inNotes) newNote++ else newTask = true }, containerColor = if (inNotes) NotesColor else TasksColor, contentColor = androidx.compose.ui.graphics.Color.White) { Ic(ic.plus, description = stringResource(if (inNotes) R.string.notes_new_note else R.string.new_task)) }
                         }
                     },
                 ) {

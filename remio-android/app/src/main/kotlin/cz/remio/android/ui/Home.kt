@@ -125,7 +125,7 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit, rail: Boolean = fals
             }
             item { Box(Modifier.padding(top = 16.dp)) { SyncLine(sync, pending) { vm.sync() } } }
         }
-        if (!rail) ExtendedFloatingActionButton({ newTask = true }, Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
+        if (!rail) ExtendedFloatingActionButton({ newTask = true }, Modifier.align(Alignment.BottomEnd).padding(16.dp), containerColor = TasksColor, contentColor = Color.White) {
             Ic(ic.plus); Text(stringResource(R.string.new_task), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.labelLarge)
         }
     }
@@ -242,7 +242,7 @@ fun ListIcon(icon: cz.remio.core.model.TablerIndex.Icon?, size: androidx.compose
 /** The icon and colour of a module, the same as on the web (Sidebar.svelte). */
 @Composable
 fun ModuleBadge(notes: Boolean, size: androidx.compose.ui.unit.Dp = 32.dp) {
-    Box(Modifier.size(size).clip(RoundedCornerShape(size / 3)).background(if (notes) Color(0xFF0F8B8D) else Color(0xFF0071E3)), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).clip(RoundedCornerShape(size / 3)).background(if (notes) NotesColor else TasksColor), contentAlignment = Alignment.Center) {
         Ic(if (notes) R.drawable.ic_notes else ic.check, size = size * 0.6f, tint = Color.White)
     }
 }

@@ -188,7 +188,7 @@ fun NotesScreen(vm: MainViewModel, initial: String = "", onBack: () -> Unit, onO
         },
         floatingActionButton = {
             // like "New task" on the task home: on the phone the tree has the button, wide screens have it in the rail
-            if (bar && page == Page.Tree) androidx.compose.material3.ExtendedFloatingActionButton({ scope.launch { createNote() } }) {
+            if (bar && page == Page.Tree) androidx.compose.material3.ExtendedFloatingActionButton({ scope.launch { createNote() } }, containerColor = NotesColor, contentColor = Color.White) {
                 Ic(ic.plus); Text(stringResource(R.string.notes_new_note), Modifier.padding(start = 12.dp))
             }
         },

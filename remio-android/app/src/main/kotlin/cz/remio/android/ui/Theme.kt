@@ -108,6 +108,10 @@ val UrgentColor = Color(0xFFA8003F)
 val FlagColor = Color(0xFFC46F00)
 val OkColor = Color(0xFF1B8A3D)
 
+/** The colours of the modules (tasks, notes): their badge in the switcher and their "new" buttons, fixed in light and dark and not dynamic. */
+val TasksColor = Color(0xFF0071E3)
+val NotesColor = Color(0xFF0F8B8D)
+
 fun parseColor(hex: String?, fallback: Color): Color = runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(fallback)
 
 /** A tag chip: the tag colour as a soft background with a darker (light theme) or lighter (dark theme) text, like the pairs in the design. */
