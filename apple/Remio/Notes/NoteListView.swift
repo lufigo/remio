@@ -173,22 +173,28 @@ struct NoteDetailView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
+        let document = store.openNote?.id == noteId ? store.openNote : nil
         let tree = store.tree
         let node = tree?.node(noteId)
         let shared = tree?.shared(noteId)
         let title = node?.title ?? shared?.title ?? ""
         let changed = NoteDates.parse(node?.changedAt ?? shared?.changedAt)
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 10) {
                 if let changed {
                     Text(changed.formatted(date: .long, time: .shortened)).font(.caption).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity)
                 }
-                Text(verbatim: displayTitle(title)).font(.largeTitle.weight(.heavy))
-                let preview = node?.preview ?? shared?.preview ?? ""
-                if !preview.isEmpty { Text(verbatim: preview).font(.body) }
-                Label("Editing the text comes with the editor in the next step.", systemImage: "hammer")
-                    .font(.footnote).foregroundStyle(.secondary).padding(.top, 8)
+                if let document, document.loaded {
+                    let lines = NoteBody.lines(document.fragmentJSON)
+                    if lines.isEmpty { Text(verbatim: displayTitle(title)).font(.largeTitle.weight(.heavy)) }
+                    ForEach(lines) { NoteLineView(line: $0, first: $0.id == 0) }
+                } else {
+                    Text(verbatim: displayTitle(title)).font(.largeTitle.weight(.heavy))
+                    let preview = node?.preview ?? shared?.preview ?? ""
+                    if !preview.isEmpty { Text(verbatim: preview).font(.body).foregroundStyle(.secondary) }
+                }
+                if let document { NoteSyncLabel(sync: document.sync, loaded: document.loaded).padding(.top, 8) }
             }
             .padding(.horizontal, sizeClass == .compact ? 20 : 48).padding(.vertical, 14)
             .frame(maxWidth: 760, alignment: .leading)
@@ -208,6 +214,59 @@ struct NoteDetailView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// One line of the read-only note body (the editor replaces it in step 4).
+private struct NoteLineView: View {
+    let line: NoteLine
+    let first: Bool
+
+    var body: some View {
+        let text = Text(verbatim: line.text)
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            switch line.kind {
+            case .bullet: Text(verbatim: "•").foregroundStyle(.secondary)
+            case .ordered(let n): Text(verbatim: "\(n).").monospacedDigit().foregroundStyle(.secondary)
+            case .task(let checked):
+                Image(systemName: checked ? "checkmark.circle.fill" : "circle").foregroundStyle(checked ? Color.accentColor : .secondary)
+            case .quote: Rectangle().fill(.tertiary).frame(width: 3)
+            default: EmptyView()
+            }
+            switch line.kind {
+            case .heading(let level) where first || level == 1: text.font(first ? .largeTitle.weight(.heavy) : .title.bold())
+            case .heading(let level): text.font(level == 2 ? .title2.bold() : .title3.bold())
+            case .paragraph where first: text.font(.largeTitle.weight(.heavy))
+            case .code: text.font(.body.monospaced()).padding(8).frame(maxWidth: .infinity, alignment: .leading)
+                .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+            case .rule: Divider()
+            case .task(true): text.strikethrough().foregroundStyle(.secondary)
+            case .quote: text.italic().foregroundStyle(.secondary)
+            default: text
+            }
+        }
+        .padding(.leading, CGFloat(max(0, line.depth - 1)) * 20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Where the open note stands: offline with its copy on the device, saving, or refused.
+private struct NoteSyncLabel: View {
+    let sync: NoteSyncState
+    let loaded: Bool
+
+    var body: some View {
+        Group {
+            if let denied = sync.denied {
+                Label("You no longer have access to this note (\(denied)).", systemImage: "lock")
+            } else if !sync.synced {
+                if loaded { Label(sync.dirty ? "Offline. Changes stay on this device until the connection is back." : "Offline. Showing the copy on this device.", systemImage: "icloud.slash") }
+                else { Label("Connecting…", systemImage: "arrow.triangle.2.circlepath") }
+            } else if sync.saving {
+                Label("Saving…", systemImage: "arrow.up.circle")
+            }
+        }
+        .font(.footnote).foregroundStyle(.secondary)
     }
 }
 

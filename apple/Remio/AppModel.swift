@@ -204,7 +204,11 @@ final class AppModel {
             syncState = .failed("storage")
             return
         }
-        notes = NotesStore(service: api, cache: DatabaseNotesCache(database))
+        let cache = DatabaseNotesCache(database)
+        let peer = NotePeer(name: me.displayName)
+        notes = NotesStore(service: api, cache: cache) { id in
+            NoteDocument(id: id, channel: NoteSocket(api: api), cache: cache, me: peer)
+        }
         summaryTask = Task { [weak self] in
             do {
                 for try await s in database.summaries() { self?.summary = s }
@@ -240,6 +244,7 @@ final class AppModel {
         extras = Extras()
         people = [:]
         undo = nil
+        await notes?.closeNote()
         notes = nil
         let engine = self.engine
         self.engine = nil

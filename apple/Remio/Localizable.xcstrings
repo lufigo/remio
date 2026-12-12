@@ -473,6 +473,16 @@
         }
       }
     },
+    "Connecting…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Připojování…"
+          }
+        }
+      }
+    },
     "Continue" : {
       "localizations" : {
         "cs" : {
@@ -1614,6 +1624,26 @@
         }
       }
     },
+    "Offline. Changes stay on this device until the connection is back." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline. Změny zůstanou v zařízení, dokud se spojení nevrátí."
+          }
+        }
+      }
+    },
+    "Offline. Showing the copy on this device." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline. Zobrazuje se kopie v zařízení."
+          }
+        }
+      }
+    },
     "OK" : {
       "localizations" : {
         "cs" : {
@@ -1871,6 +1901,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uložit"
+          }
+        }
+      }
+    },
+    "Saving…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ukládání…"
           }
         }
       }
@@ -2625,6 +2665,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Jsi poslední administrátor. Nejdřív udělej administrátorem někoho jiného."
+          }
+        }
+      }
+    },
+    "You no longer have access to this note (%@)." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "K této poznámce už nemáte přístup (%@)."
           }
         }
       }

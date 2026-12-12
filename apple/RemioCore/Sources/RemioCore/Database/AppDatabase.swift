@@ -47,7 +47,47 @@ public final class AppDatabase: Sendable {
                 t.column("v", .text).notNull()
             }
         }
+        // Notes (Apple stage 2, step 3): the Yjs state of every opened note, like `note_docs` on Android.
+        m.registerMigration("v2") { db in
+            try db.create(table: "note_docs") { t in
+                t.primaryKey("id", .text)
+                t.column("state", .blob).notNull()
+                t.column("dirty", .boolean).notNull()
+                t.column("opened_at", .double).notNull()
+            }
+        }
         return m
+    }
+
+    // MARK: note documents
+
+    public func noteDoc(_ id: String) throws -> CachedNoteDoc? {
+        try writer.read { db in
+            try Row.fetchOne(db, sql: "SELECT * FROM note_docs WHERE id = ?", arguments: [id]).map {
+                CachedNoteDoc(id: $0["id"], state: $0["state"], dirty: $0["dirty"], openedAt: Date(timeIntervalSince1970: $0["opened_at"]))
+            }
+        }
+    }
+
+    public func putNoteDoc(_ d: CachedNoteDoc) throws {
+        try writer.write { db in
+            try db.execute(sql: "INSERT OR REPLACE INTO note_docs (id, state, dirty, opened_at) VALUES (?, ?, ?, ?)",
+                           arguments: [d.id, d.state, d.dirty, d.openedAt.timeIntervalSince1970])
+        }
+    }
+
+    public func noteDocMetas() throws -> [NoteDocMeta] {
+        try writer.read { db in
+            try Row.fetchAll(db, sql: "SELECT id, dirty, opened_at FROM note_docs").map {
+                NoteDocMeta(id: $0["id"], dirty: $0["dirty"], openedAt: Date(timeIntervalSince1970: $0["opened_at"]))
+            }
+        }
+    }
+
+    public func deleteNoteDocs(_ ids: [String]) throws {
+        try writer.write { db in
+            for id in ids { try db.execute(sql: "DELETE FROM note_docs WHERE id = ?", arguments: [id]) }
+        }
     }
 
     // MARK: meta
@@ -229,10 +269,10 @@ public final class AppDatabase: Sendable {
         try db.execute(sql: "INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)", arguments: [key, value])
     }
 
-    /// Signing out forgets everything of the account, unsent changes too.
+    /// Signing out forgets everything of the account, unsent changes too (of notes as well).
     public func eraseAll() throws {
         try writer.write { db in
-            try db.execute(sql: "DELETE FROM records; DELETE FROM outbox; DELETE FROM meta")
+            try db.execute(sql: "DELETE FROM records; DELETE FROM outbox; DELETE FROM meta; DELETE FROM note_docs")
         }
     }
 }

@@ -53,6 +53,10 @@ struct NotesView: View {
                 ContentUnavailableView("No note selected", systemImage: "doc.text", description: Text("Pick a note to read it."))
             }
         }
+        // The selected note's document stays open while it is selected and this module is on screen.
+        .onChange(of: selectedNote, initial: true) { store.show(selectedNote) }
+        .onAppear { store.show(selectedNote) }
+        .onDisappear { store.show(nil) }
         .onChange(of: destination) {
             selectedNote = pendingNote
             pendingNote = nil

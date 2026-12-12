@@ -39,9 +39,38 @@ public final class NotesStore {
     private let service: any NotesService
     private let cache: (any NotesTreeCache)?
 
-    public init(service: any NotesService, cache: (any NotesTreeCache)? = nil) {
+    private let documents: (@MainActor (String) -> NoteDocument)?
+
+    public init(service: any NotesService, cache: (any NotesTreeCache)? = nil, documents: (@MainActor (String) -> NoteDocument)? = nil) {
         self.service = service
         self.cache = cache
+        self.documents = documents
+    }
+
+    /// The live document of the selected note (step 3), nil without one or where none can be made (tests, previews).
+    /// It follows the selection rather than the note screen's lifetime: SwiftUI may cancel a screen's task while the
+    /// screen stays, which would leave a closed document on show.
+    public private(set) var openNote: NoteDocument?
+    @ObservationIgnored private var switching: Task<Void, Never>?
+
+    /// Opens the document of `id` and closes the one before; switches run one after another.
+    public func show(_ id: String?) {
+        guard openNote?.id != id else { return }
+        let old = openNote
+        let new = id.flatMap { documents?($0) }
+        openNote = new
+        let previous = switching
+        switching = Task {
+            await previous?.value
+            await old?.close()
+            await new?.open()
+        }
+    }
+
+    /// Closes the open note and waits until it is saved and disconnected (sign-out).
+    public func closeNote() async {
+        show(nil)
+        await switching?.value
     }
 
     public func clearError() { error = nil }
