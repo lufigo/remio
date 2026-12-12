@@ -11,7 +11,7 @@
 **Cíl fáze:** Místní účty v remiu, pak Apple klient pro iPad a iPhone (D-066 až D-075, plán v `docs/APPLE.md`), souběžně ověřit Android a poznámky na zařízeních.
 
 ### Rozpracováno
-- [ ] Apple poznámky (D-065, D-076, plán etapy 2 v `docs/APPLE.md`): krok 1 hotový (most, Swift vazby, náhled ve stromu). Další: strom a koš přes REST, klient Hocuspocus, editor v `UITextView`.
+- [ ] Apple poznámky (D-065, D-076, plán etapy 2 v `docs/APPLE.md`): kroky 1 a 2 hotové (most, Swift vazby, náhled ve stromu; strom, koš, menu a offline kopie, přepínač jen v Debug). Další: klient Hocuspocus, editor v `UITextView`; neověřeno rozložení poznámek na iPadu.
 - [ ] Apple klient (D-066 až D-075): v `apple/` kostra, přihlášení heslem, sync (pull/push, SSE), UI kroku 4, připomínky kroku 5 a sdílení, chytré zadání, přílohy, koš, hledání a nastavení kroku 6 ověřené na iPhonu v simulátoru proti serveru v dockeru, krok 7 (zkratky, přesouvání úkolů, přístupnost) na iPadu. Krok 8: ikona, texty obchodu, štítky, poznámky pro review a screenshoty (`docs/APP-STORE.md`). Server `DELETE /me` hotový a nasazený. Další: majitel podepíše a nahraje do TestFlightu; neověřeno OIDC, registrace v aplikaci, tažení prstem a zkratky naživo, AlarmKit, tichý push a akce na oznámení (stav v `docs/APPLE.md`).
 - [ ] Místní účty (D-075): server, web a Android v `main`, nasazené na weby-de (2026-12-11, migrace 0017 a 0018 prošly, starý účet má doplněného vydavatele). Zbývá: majitel ověří přihlášení přes PocketID na webu i v Androidu, SMTP pro odkazy e-mailem. `OIDC_NAME=PocketID` je v `.env` nastavené.
 - [ ] Android poznámky (D-064): kroky 2 až 5 a bezpečnostní opravy v `main`, offline cache ve verzi 0.1.14. Offline cache hotová (strom a otevřené poznámky v Roomu, viz `docs/ANDROID.md`), ale neověřená na zařízení ani emulátoru (včetně migrace Room 1 na 2). Zbývá zapínání značek, ukotvené komentáře, vzdálené kurzory; neověřeno nahrání obrázku a souboru, import a export, tmavý režim, skládací rozložení, Backspace na softwarové klávesnici.
@@ -29,6 +29,7 @@
 5. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-12-12 – Apple poznámky, krok 2: strom a koš přes REST, menu (duplikovat, přesunout, smazat s Vrátit, u složek a kolekcí přejmenovat a barva), offline kopie a živé načtení, obrazovky podle artefaktu, přepínač modulů v Debug buildu, ověřeno na iPhonu v simulátoru
 - 2026-12-12 – Apple: začátek poznámek (D-076): most `yrs-bridge` přesunutý do kořene a sdílený s Androidem, XCFramework a Swift vazby skriptem s testy, server vrací ve stromu náhled a čas změny
 - 2026-12-12 – Server: APNs na weby-de (klíč `.p8` v `secrets`, `APNS_*` v `.env`, produkční APNs, bundle `cz.remio.app`), server klíč načte, doručení zatím neověřené
 - 2026-12-12 – Apple: screenshoty pro App Store (iPhone 6,9" a iPad 13", česky i anglicky, `apple/Tools/screenshots.py`), opravený titulek seznamu na iPhonu

@@ -1,0 +1,486 @@
+import RemioCore
+import SwiftUI
+
+/// Where the notes sidebar points (artifact IpadPoznamky): a collection, a folder, the notes shared with me, or the trash.
+enum NotesDestination: Hashable {
+    case scope(NoteScope)
+    case trash
+}
+
+/// A name asked for in an alert: new collection or folder, or a rename.
+struct NamePrompt: Identifiable {
+    let id = UUID()
+    let title: LocalizedStringResource
+    var initial = ""
+    let save: (String) -> Void
+}
+
+/// The notes module (D-065): collections and folders, notes of the chosen place newest first, and the note.
+/// On iPhone the split view collapses into a stack (IphoneSlozky → IphonePoznamky → IphoneEditor),
+/// on iPad it is three columns (IpadPoznamky).
+struct NotesView: View {
+    @Environment(AppModel.self) private var model
+    let store: NotesStore
+    @State private var destination: NotesDestination?
+    @State private var selectedNote: String?
+    /// A note to open once a new destination is shown (a change of destination clears the selection).
+    @State private var pendingNote: String?
+    @State private var columns = NavigationSplitViewVisibility.all
+    @State private var prompt: NamePrompt?
+    @State private var promptText = ""
+    @State private var coloring: ColorTarget?
+    @State private var moving: NoteNode?
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    var body: some View {
+        NavigationSplitView(columnVisibility: $columns) {
+            NotesSidebar(store: store, destination: $destination, actions: actions)
+                .navigationSplitViewColumnWidth(min: 250, ideal: 280, max: 340)
+        } content: {
+            switch destination {
+            case .scope(let scope)?:
+                NoteListView(store: store, scope: scope, selection: $selectedNote, actions: actions)
+                    .navigationSplitViewColumnWidth(min: 300, ideal: 320)
+            case .trash?:
+                NotesTrashView(store: store).navigationSplitViewColumnWidth(min: 300, ideal: 360)
+            case nil:
+                ContentUnavailableView("Choose a collection", systemImage: "folder")
+            }
+        } detail: {
+            if let id = selectedNote, let tree = store.tree, tree.node(id) != nil || tree.shared(id) != nil {
+                NoteDetailView(store: store, noteId: id, actions: actions)
+            } else {
+                ContentUnavailableView("No note selected", systemImage: "doc.text", description: Text("Pick a note to read it."))
+            }
+        }
+        .onChange(of: destination) {
+            selectedNote = pendingNote
+            pendingNote = nil
+        }
+        // A note deleted here or by someone else clears the selection, so the iPhone stack pops back to the list.
+        .onChange(of: store.tree) { _, tree in
+            if let id = selectedNote, tree?.node(id) == nil && tree?.shared(id) == nil { selectedNote = nil }
+            if case .scope(.folder(let f))? = destination, tree?.node(f) == nil { destination = firstDestination(tree) }
+            if case .scope(.collection(let c))? = destination, tree?.collection(c) == nil { destination = firstDestination(tree) }
+            if destination == nil && sizeClass != .compact { destination = firstDestination(tree) }
+        }
+        .task {
+            await store.refresh()
+            if destination == nil && sizeClass != .compact { destination = firstDestination(store.tree) }
+            await store.runLive()
+        }
+        // Above the pencil in the iPhone bottom bar.
+        .overlay(alignment: .bottom) { UndoBar().padding(.bottom, sizeClass == .compact ? 64 : 0) }
+        .alert(Text(prompt?.title ?? "Name"), isPresented: Binding(get: { prompt != nil }, set: { if !$0 { prompt = nil } })) {
+            TextField("Name", text: $promptText)
+            Button("Cancel", role: .cancel) { prompt = nil }
+            Button("Save") {
+                let p = prompt
+                prompt = nil
+                p?.save(promptText)
+            }
+            .disabled(promptText.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+        // Without a tree the sidebar itself says the server cannot be reached.
+        .alert(Text(errorTitle), isPresented: Binding(get: { store.error != nil && !(store.error == "network" && store.tree == nil) },
+                                                      set: { if !$0 { store.clearError() } })) {
+            Button("OK") { store.clearError() }
+        } message: {
+            Text(errorMessage(store.error))
+        }
+        .sheet(item: $coloring) { target in
+            ColorPickerSheet(current: target.current) { color in
+                Task {
+                    switch target.kind {
+                    case .collection(let c): await store.recolorCollection(c, color)
+                    case .node(let n): await store.recolor(n, color)
+                    }
+                }
+            }
+        }
+        .sheet(item: $moving) { n in MoveSheet(store: store, node: n) }
+        .onChange(of: prompt?.id) { promptText = prompt?.initial ?? "" }
+    }
+
+    private var errorTitle: LocalizedStringResource { store.error == "network" ? "No connection" : "Not saved" }
+
+    private func firstDestination(_ tree: NoteTree?) -> NotesDestination? {
+        tree?.collections.first.map { .scope(.collection($0.id)) }
+    }
+
+    /// Everything the rows and menus can do, in one place so the sidebar, list and detail behave the same.
+    private var actions: NoteActions {
+        NoteActions(
+            ask: { prompt = $0 },
+            color: { coloring = $0 },
+            move: { moving = $0 },
+            show: { destination = $0 },
+            // Like Apple Notes (IphoneKlavesnice): a new note opens at once, its first line becomes the title.
+            newNote: { collection, parent in
+                Task {
+                    if let id = await store.create(.note, in: collection, parent: parent, title: "") {
+                        let place = NotesDestination.scope(parent.map { .folder($0) } ?? .collection(collection))
+                        if destination == nil {
+                            pendingNote = id
+                            destination = place
+                        } else {
+                            selectedNote = id
+                        }
+                    }
+                }
+            },
+            delete: { n in
+                if selectedNote == n.id { selectedNote = nil }
+                Task {
+                    if await store.delete(n) {
+                        let name = n.isNote ? displayTitle(n.title) : n.title
+                        let msg = n.isNote ? String(localized: "Note “\(name)” is in the trash")
+                                           : String(localized: "Folder “\(name)” is in the trash")
+                        model.offerUndo(msg) { Task { await store.restore(n.id) } }
+                    }
+                }
+            },
+            deleteCollection: { c in
+                Task {
+                    if await store.deleteCollection(c) {
+                        model.offerUndo(String(localized: "Collection “\(c.name)” is in the trash")) { Task { await store.restoreCollection(c.id) } }
+                    }
+                }
+            })
+    }
+}
+
+struct ColorTarget: Identifiable {
+    enum Kind { case collection(NoteCollection), node(NoteNode) }
+    let kind: Kind
+    var id: String { switch kind { case .collection(let c): "c" + c.id; case .node(let n): n.id } }
+    var current: String? { switch kind { case .collection(let c): c.color; case .node(let n): n.color } }
+}
+
+struct NoteActions {
+    var ask: (NamePrompt) -> Void
+    var color: (ColorTarget) -> Void
+    var move: (NoteNode) -> Void
+    var show: (NotesDestination) -> Void
+    var newNote: (_ collection: String, _ parent: String?) -> Void
+    var delete: (NoteNode) -> Void
+    var deleteCollection: (NoteCollection) -> Void
+}
+
+/// Error codes of the notes API in words (the server's codes, D-061).
+func errorMessage(_ code: String?) -> LocalizedStringResource {
+    switch code {
+    case "network": "The server cannot be reached. Changes to collections, folders and notes need a connection."
+    case "forbidden": "You can only read this collection."
+    case "cycle": "A folder cannot go inside itself."
+    case "parent_trashed": "Restore the folder or collection it was in first."
+    case "trashed": "It is in the trash. Restore it first."
+    case "too_large": "There is too much in it to copy at once (500 items at most)."
+    case "bad_parent": "That place no longer exists."
+    default: "The server refused the change. Try again."
+    }
+}
+
+/// A note without a title shows as "New Note", like Apple Notes.
+func displayTitle(_ title: String) -> String {
+    title.trimmingCharacters(in: .whitespaces).isEmpty ? String(localized: "New Note") : title
+}
+
+/// The place a new note goes from the folders screen: the first collection the user may write to.
+func defaultNotePlace(_ tree: NoteTree?) -> String? { tree?.collections.first { $0.canEdit }?.id }
+
+// MARK: sidebar
+
+/// Collections and folders (artifact IphoneSlozky, IpadPoznamky): shared with me on top, then collections with their
+/// folder tree, the trash on its own at the bottom.
+struct NotesSidebar: View {
+    let store: NotesStore
+    @Binding var destination: NotesDestination?
+    let actions: NoteActions
+    /// Collections folded away and folders opened; collections start open, folders closed (as in the artifact).
+    @State private var folded: Set<String> = []
+    @State private var opened: Set<String> = []
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private var compact: Bool { sizeClass == .compact }
+
+    var body: some View {
+        List(selection: $destination) {
+            if let tree = store.tree {
+                if !tree.data.shared.isEmpty {
+                    Section {
+                        NavigationLink(value: NotesDestination.scope(.shared)) {
+                            TreeRow(title: Text("Shared with Me"), symbol: "person.2.fill", color: Color(hex: "#0066cc"), badge: compact,
+                                    count: tree.data.shared.count)
+                        }
+                    }
+                }
+                Section("Collections") {
+                    ForEach(tree.collections) { c in
+                        let open = !folded.contains(c.id)
+                        NavigationLink(value: NotesDestination.scope(.collection(c.id))) {
+                            TreeRow(title: Text(verbatim: c.name), symbol: "folder.fill", color: Color(hex: c.color), badge: compact,
+                                    count: tree.noteCount(.collection(c.id)),
+                                    disclosure: tree.folders(c.id, nil).isEmpty ? nil : open,
+                                    toggle: { toggle(&folded, c.id) })
+                        }
+                        .contextMenu { collectionMenu(c) }
+                        if open { folderRows(tree, c.id, nil, depth: 1) }
+                    }
+                    if tree.collections.isEmpty {
+                        Text("No collections yet").foregroundStyle(.secondary)
+                    }
+                }
+                Section {
+                    NavigationLink(value: NotesDestination.trash) {
+                        TreeRow(title: Text("Trash"), symbol: "trash.fill", color: Color(hex: "#6b7785"), badge: compact, count: store.trash.count)
+                    }
+                }
+            }
+        }
+        .overlay {
+            if store.tree == nil {
+                if store.error == nil { ProgressView() } else {
+                    ContentUnavailableView {
+                        Label("Notes are not available", systemImage: "wifi.slash")
+                    } description: {
+                        Text(errorMessage(store.error))
+                    } actions: {
+                        Button("Try Again") { store.clearError(); Task { await store.refresh() } }
+                    }
+                }
+            }
+        }
+        .appSwitcher(title: "Notes")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { newFolderMenu }
+            if compact, let place = defaultNotePlace(store.tree) {
+                ToolbarItemGroup(placement: .bottomBar) {
+                    Spacer()
+                    Button { actions.newNote(place, nil) } label: { Label("New Note", systemImage: "square.and.pencil") }
+                }
+            }
+            if store.offline {
+                ToolbarItem(placement: .status) {
+                    Label("Showing the copy saved on this device", systemImage: "wifi.slash").font(.caption).labelStyle(.titleAndIcon)
+                }
+            }
+        }
+        .refreshable { await store.refresh() }
+    }
+
+    private func toggle(_ set: inout Set<String>, _ id: String) {
+        if set.contains(id) { set.remove(id) } else { set.insert(id) }
+    }
+
+    private func folderRows(_ tree: NoteTree, _ collectionId: String, _ parent: String?, depth: Int) -> AnyView {
+        AnyView(ForEach(tree.folders(collectionId, parent)) { f in
+            let open = opened.contains(f.id)
+            NavigationLink(value: NotesDestination.scope(.folder(f.id))) {
+                TreeRow(title: Text(verbatim: f.title), symbol: "folder", color: f.color.map { Color(hex: $0) } ?? .secondary, badge: false,
+                        count: tree.noteCount(.folder(f.id)),
+                        disclosure: tree.folders(collectionId, f.id).isEmpty ? nil : open,
+                        toggle: { toggle(&opened, f.id) }, depth: depth)
+            }
+            .contextMenu { NodeMenu(node: f, store: store, actions: actions) }
+            if open { folderRows(tree, collectionId, f.id, depth: depth + 1) }
+        })
+    }
+
+    /// "New folder" at the top right (IphoneSlozky); a collection is a folder at the top, so it is here too.
+    private var newFolderMenu: some View {
+        Menu {
+            Button("New Collection", systemImage: "folder.badge.plus") {
+                actions.ask(NamePrompt(title: "New Collection") { name in
+                    Task { if let id = await store.createCollection(name: name) { actions.show(.scope(.collection(id))) } }
+                })
+            }
+            let writable = store.tree?.collections.filter(\.canEdit) ?? []
+            if !writable.isEmpty {
+                Section("New Folder") {
+                    ForEach(writable) { c in
+                        Button { askFolder(in: c.id, parent: nil) } label: { Text(verbatim: c.name) }
+                    }
+                }
+            }
+        } label: {
+            Label("New Folder", systemImage: "folder.badge.plus")
+        }
+        .disabled(store.tree == nil)
+    }
+
+    private func askFolder(in collection: String, parent: String?) {
+        actions.ask(NamePrompt(title: "New Folder") { name in Task { await store.create(.folder, in: collection, parent: parent, title: name) } })
+    }
+
+    @ViewBuilder private func collectionMenu(_ c: NoteCollection) -> some View {
+        CollectionMenu(collection: c, store: store, actions: actions)
+    }
+}
+
+/// A row of the collection tree: a disclosure arrow on the left as in IpadPoznamky, the icon (a colour badge on
+/// iPhone as in IphoneSlozky), the name and the number of notes.
+struct TreeRow: View {
+    let title: Text
+    let symbol: String
+    let color: Color
+    let badge: Bool
+    let count: Int
+    var disclosure: Bool? = nil
+    var toggle: () -> Void = {}
+    var depth = 0
+    @ScaledMetric(relativeTo: .body) private var icon: CGFloat = 28
+
+    var body: some View {
+        HStack(spacing: 10) {
+            if let open = disclosure {
+                Button(action: toggle) {
+                    Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Color.secondary)
+                        .rotationEffect(.degrees(open ? 90 : 0))
+                        .frame(width: 18, height: 28).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(open ? Text("Collapse") : Text("Expand"))
+            } else if depth > 0 || !badge {
+                Color.clear.frame(width: 18, height: 1)
+            }
+            if badge {
+                Image(systemName: symbol)
+                    .font(.system(size: icon * 0.46, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: icon, height: icon)
+                    .background(color, in: .rect(cornerRadius: icon * 0.26))
+                    .accessibilityHidden(true)
+            } else {
+                Image(systemName: symbol).foregroundStyle(color).frame(width: 24).accessibilityHidden(true)
+            }
+            title.lineLimit(1)
+            Spacer()
+            Text(count, format: .number).foregroundStyle(.secondary).monospacedDigit()
+        }
+        .padding(.leading, CGFloat(depth) * 18)
+    }
+}
+
+/// The menu of a collection (long press, or "…" above its notes).
+struct CollectionMenu: View {
+    let collection: NoteCollection
+    let store: NotesStore
+    let actions: NoteActions
+
+    var body: some View {
+        let c = collection
+        if c.canEdit {
+            Button("New Note", systemImage: "square.and.pencil") { actions.newNote(c.id, nil) }
+            Button("New Folder", systemImage: "folder.badge.plus") {
+                actions.ask(NamePrompt(title: "New Folder") { name in Task { await store.create(.folder, in: c.id, parent: nil, title: name) } })
+            }
+        }
+        if c.isOwner {
+            Divider()
+            Button("Rename", systemImage: "pencil") {
+                actions.ask(NamePrompt(title: "Rename Collection", initial: c.name) { name in Task { await store.renameCollection(c, to: name) } })
+            }
+            Button("Colour", systemImage: "paintpalette") { actions.color(ColorTarget(kind: .collection(c))) }
+            Divider()
+            Button("Delete Collection", systemImage: "trash", role: .destructive) { actions.deleteCollection(c) }
+        }
+    }
+}
+
+/// The menu of a folder or note (long press, artifact IpadPoznamkyMenu). A note's title is its first line, so notes
+/// have no Rename. Share and Template come with stage 2, step 6. Editing needs write access to the collection.
+struct NodeMenu: View {
+    let node: NoteNode
+    let store: NotesStore
+    let actions: NoteActions
+
+    var body: some View {
+        if store.tree?.canEdit(node.id) == true {
+            if !node.isNote {
+                Button("New Note", systemImage: "square.and.pencil") { actions.newNote(node.collectionId, node.id) }
+                Button("New Folder", systemImage: "folder.badge.plus") {
+                    actions.ask(NamePrompt(title: "New Folder") { name in Task { await store.create(.folder, in: node.collectionId, parent: node.id, title: name) } })
+                }
+                Divider()
+                Button("Rename", systemImage: "pencil") {
+                    actions.ask(NamePrompt(title: "Rename Folder", initial: node.title) { t in Task { await store.rename(node, to: t) } })
+                }
+                Button("Colour", systemImage: "paintpalette") { actions.color(ColorTarget(kind: .node(node))) }
+            }
+            Button("Duplicate", systemImage: "plus.square.on.square") {
+                Task { await store.duplicate(node, title: String(localized: "\(displayTitle(node.title)) copy")) }
+            }
+            Button("Move To…", systemImage: "folder") { actions.move(node) }
+            Divider()
+            Button("Delete", systemImage: "trash", role: .destructive) { actions.delete(node) }
+        }
+    }
+}
+
+// MARK: sheets
+
+struct ColorPickerSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let current: String?
+    let save: (String?) -> Void
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 14) {
+                        ForEach(listColors, id: \.self) { c in
+                            Button { save(c); dismiss() } label: {
+                                Circle().fill(Color(hex: c)).frame(width: 40, height: 40)
+                                    .overlay { if c == current { Image(systemName: "checkmark").font(.headline).foregroundStyle(.white) } }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text(colorName(c)))
+                            .accessibilityAddTraits(c == current ? .isSelected : [])
+                        }
+                    }
+                    .padding(.vertical, 6)
+                }
+                Section { Button("No Colour") { save(nil); dismiss() } }
+            }
+            .navigationTitle("Colour")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        }
+        .presentationDetents([.medium])
+    }
+}
+
+/// "Move to…" (artifact PoznamkyPresunout): the tree of places it may go, the current one marked.
+struct MoveSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let store: NotesStore
+    let node: NoteNode
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(store.tree?.moveTargets(for: node) ?? []) { t in
+                    Button {
+                        Task { await store.move(node, to: t) }
+                        dismiss()
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "folder").foregroundStyle(.secondary).accessibilityHidden(true)
+                            Text(verbatim: t.title).fontWeight(t.depth == 0 ? .semibold : .regular)
+                            Spacer()
+                            if t.current { Text("Here now").font(.caption).foregroundStyle(.secondary) }
+                        }
+                        .padding(.leading, CGFloat(t.depth) * 18)
+                    }
+                    .disabled(t.current)
+                    .foregroundStyle(.primary)
+                }
+            }
+            .navigationTitle("Move To")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        }
+    }
+}

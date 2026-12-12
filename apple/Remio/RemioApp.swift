@@ -32,7 +32,11 @@ struct RootView: View {
         case .signedOut:
             LoginView()
         case .signedIn(let me):
-            MainView(me: me)
+            if AppModel.notesEnabled && model.module == .notes, let notes = model.notes {
+                NotesView(store: notes)
+            } else {
+                MainView(me: me)
+            }
         }
     }
 }

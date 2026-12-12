@@ -1,0 +1,266 @@
+import Foundation
+import Testing
+@testable import RemioCore
+
+private func node(_ id: String, _ c: String, _ parent: String? = nil, _ kind: NoteNode.Kind = .note, _ title: String = "", pos: String = "a0", edited: String? = nil) -> NoteNode {
+    NoteNode(id: id, collectionId: c, parentId: parent, kind: kind, title: title, position: pos, updatedAt: "2026-12-01T10:00:00.000Z", preview: "p-" + id, editedAt: edited)
+}
+
+/// Two collections: "c1" (owner) with folder f1 ⊃ f2, notes n1 (top), n2 (in f1), n3 (in f2); "c2" (editor) with n4; "c3" read only.
+private let sample = NotesTreeData(
+    collections: [
+        NoteCollection(id: "c2", name: "Team", position: "a1", role: .editor),
+        NoteCollection(id: "c1", name: "Mine", position: "a0", role: .owner),
+        NoteCollection(id: "c3", name: "Read", position: "a2", role: .viewer),
+    ],
+    nodes: [
+        node("f1", "c1", nil, .folder, "Projects", pos: "a1"),
+        node("f2", "c1", "f1", .folder, "Remio"),
+        node("n1", "c1", nil, .note, "Top", pos: "a0", edited: "2026-12-12T09:00:00.000Z"),
+        node("n2", "c1", "f1", .note, "Plan", pos: "a2", edited: "2026-12-12T09:41:00.000Z"),
+        node("n3", "c1", "f2", .note, "Ideas", edited: "2026-11-24T08:00:00.000Z"),
+        node("n4", "c2", nil, .note, "Team note"),
+    ],
+    shared: [SharedNote(id: "s1", title: "From Jana", role: .viewer, sharedBy: "Jana", preview: "hi", editedAt: "2026-12-10T12:00:00.000Z")])
+
+struct NoteTreeTests {
+    let t = NoteTree(sample)
+
+    @Test func ordersCollectionsAndSiblingsByPosition() {
+        #expect(t.collections.map(\.id) == ["c1", "c2", "c3"])
+        #expect(t.kids("c1", nil).map(\.id) == ["n1", "f1"])
+        #expect(t.folders("c1", nil).map(\.id) == ["f1"])
+    }
+
+    @Test func folderListsEverythingBelowNewestFirstWithLocation() {
+        let items = t.notes(in: .folder("f1"))
+        #expect(items.map(\.id) == ["n2", "n3"])
+        #expect(items[0].location == nil) // directly in the folder
+        #expect(items[1].location == "Remio")
+        #expect(items[0].preview == "p-n2")
+        #expect(t.notes(in: .collection("c1")).map(\.id) == ["n2", "n1", "n3"])
+        #expect(t.notes(in: .collection("c1"))[0].location == "Projects")
+        #expect(t.notes(in: .shared).map(\.sharedBy) == ["Jana"])
+        #expect(t.noteCount(.folder("f2")) == 1)
+    }
+
+    @Test func rolesComeFromTheCollectionOrTheShare() {
+        #expect(t.role(of: "n3") == .owner)
+        #expect(t.role(of: "s1") == .viewer)
+        #expect(!t.canEdit("s1"))
+        #expect(t.descends("n3", from: "f1"))
+        #expect(!t.descends("n1", from: "f1"))
+    }
+
+    @Test func newItemsGoLastAndCopiesRightAfter() throws {
+        #expect(t.positionLast("c1", nil) > "a1")
+        let after = t.positionAfter(sample.nodes[2]) // n1 at a0, next sibling f1 at a1
+        #expect(after > "a0" && after < "a1")
+        #expect(t.collectionPositionLast() > "a2")
+    }
+
+    @Test func moveTargetsFollowTheServerRules() {
+        let f1 = t.node("f1")!
+        let ids = t.moveTargets(for: f1).map(\.id)
+        #expect(!ids.contains("f1") && !ids.contains("f2")) // not into itself or below
+        #expect(ids.contains("c:c2")) // owner of c1 may move to another collection
+        #expect(!ids.contains("c:c3")) // read only
+        #expect(t.moveTargets(for: f1).first { $0.id == "c:c1" }?.current == true)
+
+        let n4 = t.node("n4")!
+        #expect(t.moveTargets(for: n4).map(\.collectionId) == ["c2"]) // an editor stays in the collection
+    }
+}
+
+struct NoteDateGroupTests {
+    var cal: Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Europe/Prague")!; return c }
+    let now = NoteDates.parse("2026-12-12T15:00:00.000Z")!
+
+    private func g(_ s: String) -> NoteDateGroup { NoteDateGroup.of(NoteDates.parse(s), now: now, calendar: cal) }
+
+    @Test func groupsLikeAppleNotes() {
+        #expect(g("2026-12-12T00:30:00.000Z") == .today) // 01:30 in Prague
+        #expect(g("2026-12-11T20:00:00.000Z") == .previous7Days) // yesterday
+        #expect(g("2026-12-06T10:00:00.000Z") == .previous7Days)
+        #expect(g("2026-12-02T10:00:00.000Z") == .month(year: 2026, month: 12)) // older days of this month
+        #expect(g("2026-11-20T10:00:00.000Z") == .month(year: 2026, month: 11))
+        #expect(g("2026-03-01T10:00:00.000Z") == .month(year: 2026, month: 3))
+        #expect(g("2025-12-31T10:00:00.000Z") == .year(2025))
+        #expect(NoteDateGroup.of(nil, now: now, calendar: cal) == .undated)
+        #expect(NoteDates.parse("2026-12-12T15:00:00Z") != nil)
+    }
+
+    @Test func sectionsAreRunsOfTheSameGroup() {
+        let items = NoteTree(sample).notes(in: .collection("c1"))
+        let s = NoteDateGroup.sections(items, now: now, calendar: cal)
+        #expect(s.map(\.0) == [.today, .month(year: 2026, month: 11)])
+        #expect(s[0].1.map(\.id) == ["n2", "n1"])
+    }
+}
+
+/// An in-memory server with just enough of the rules to drive the store.
+final class FakeNotes: NotesService, @unchecked Sendable {
+    private let lock = NSLock()
+    private var data: NotesTreeData
+    private var deleted: [String: String] = [:] // node or collection id -> deleted_at
+    var offline = false
+    var refuse: String?
+    private(set) var calls: [String] = []
+
+    init(_ data: NotesTreeData) { self.data = data }
+
+    private func step(_ name: String) throws(APIError) {
+        let (off, code) = lock.withLock { calls.append(name); return (offline, refuse) }
+        if off { throw .network("offline") }
+        if let code { throw .server(status: 409, code: code) }
+    }
+
+    func notesTree() async throws(APIError) -> NotesTreeData {
+        try step("tree")
+        return lock.withLock {
+            var d = data
+            d.collections.removeAll { deleted[$0.id] != nil }
+            d.nodes.removeAll { n in deleted[n.collectionId] != nil || ancestors(n).contains { deleted[$0] != nil } }
+            return d
+        }
+    }
+
+    private func ancestors(_ n: NoteNode) -> [String] {
+        var out = [n.id]; var p = n.parentId
+        while let id = p { out.append(id); p = data.nodes.first { $0.id == id }?.parentId }
+        return out
+    }
+
+    func notesTrash() async throws(APIError) -> NotesTrash {
+        try step("trash")
+        return lock.withLock {
+            NotesTrash(collections: data.collections.filter { deleted[$0.id] != nil }.map { TrashedCollection(id: $0.id, name: $0.name, deletedAt: deleted[$0.id]!) },
+                       nodes: data.nodes.filter { deleted[$0.id] != nil }.map { TrashedNode(id: $0.id, collectionId: $0.collectionId, kind: $0.kind, title: $0.title, deletedAt: deleted[$0.id]!) })
+        }
+    }
+
+    func createCollection(id: String, name: String, color: String?, position: String) async throws(APIError) {
+        try step("createCollection \(name) \(position)")
+        lock.withLock { data.collections.append(NoteCollection(id: id, name: name, color: color, position: position, role: .owner)) }
+    }
+
+    func patchCollection(_ id: String, _ fields: [String: JSONValue]) async throws(APIError) {
+        try step("patchCollection \(id)")
+        lock.withLock {
+            guard let i = data.collections.firstIndex(where: { $0.id == id }) else { return }
+            if case .string(let n)? = fields["name"] { data.collections[i].name = n }
+        }
+    }
+
+    func deleteCollection(_ id: String) async throws(APIError) { try step("deleteCollection"); lock.withLock { deleted[id] = "2026-12-12T10:00:00.000Z" } }
+    func restoreCollection(_ id: String) async throws(APIError) { try step("restoreCollection"); lock.withLock { _ = deleted.removeValue(forKey: id) } }
+
+    func createNode(id: String, collectionId: String, parentId: String?, kind: NoteNode.Kind, title: String, position: String) async throws(APIError) {
+        try step("createNode \(kind.rawValue) \(title) \(position)")
+        lock.withLock { data.nodes.append(NoteNode(id: id, collectionId: collectionId, parentId: parentId, kind: kind, title: title, position: position)) }
+    }
+
+    func patchNode(_ id: String, _ fields: [String: JSONValue]) async throws(APIError) {
+        try step("patchNode \(id) \(fields.keys.sorted().joined(separator: ","))")
+        lock.withLock {
+            guard let i = data.nodes.firstIndex(where: { $0.id == id }) else { return }
+            if case .string(let t)? = fields["title"] { data.nodes[i].title = t }
+            if let p = fields["parent_id"] { if case .string(let s) = p { data.nodes[i].parentId = s } else { data.nodes[i].parentId = nil } }
+            if case .string(let c)? = fields["collection_id"] { data.nodes[i].collectionId = c }
+            if case .string(let pos)? = fields["position"] { data.nodes[i].position = pos }
+        }
+    }
+
+    func deleteNode(_ id: String) async throws(APIError) { try step("deleteNode"); lock.withLock { deleted[id] = "2026-12-12T10:00:00.000Z" } }
+    func restoreNode(_ id: String) async throws(APIError) { try step("restoreNode"); lock.withLock { _ = deleted.removeValue(forKey: id) } }
+
+    func duplicateNode(_ id: String, newId: String, position: String, title: String) async throws(APIError) {
+        try step("duplicate \(title)")
+        lock.withLock {
+            guard var n = data.nodes.first(where: { $0.id == id }) else { return }
+            n.id = newId; n.position = position; n.title = title
+            data.nodes.append(n)
+        }
+    }
+
+    func notesEvents() async -> AsyncThrowingStream<Void, any Error> { AsyncThrowingStream { $0.finish() } }
+}
+
+private actor MemoryCache: NotesTreeCache {
+    var stored: (tree: Data, trash: Data?)?
+    func load() async -> (tree: Data, trash: Data?)? { stored }
+    func save(tree: Data, trash: Data) async { stored = (tree, trash) }
+}
+
+@MainActor
+struct NotesStoreTests {
+    @Test func loadsAndKeepsACopyThatShowsOffline() async throws {
+        let server = FakeNotes(sample)
+        let cache = MemoryCache()
+        let a = NotesStore(service: server, cache: cache)
+        await a.refresh()
+        #expect(a.tree?.collections.count == 3)
+        #expect(!a.offline)
+
+        server.offline = true
+        let b = NotesStore(service: server, cache: cache) // the app started again without a connection
+        await b.refresh()
+        #expect(b.tree?.notes(in: .folder("f1")).map(\.id) == ["n2", "n3"])
+        #expect(b.offline)
+        #expect(b.error == nil) // the offline label says it, no alert
+
+        let empty = NotesStore(service: server, cache: MemoryCache())
+        await empty.refresh()
+        #expect(empty.tree == nil)
+        #expect(empty.error == "network")
+    }
+
+    @Test func createsAfterTheLastSiblingAndRefusesBlankFolders() async throws {
+        let server = FakeNotes(sample)
+        let s = NotesStore(service: server)
+        await s.refresh()
+        let id = try #require(await s.create(.note, in: "c1", parent: "f1", title: "  New  "))
+        #expect(s.tree?.node(id)?.title == "New")
+        #expect(s.tree!.node(id)!.position > "a2")
+        #expect(await s.create(.folder, in: "c1", parent: nil, title: " ") == nil)
+        let c = try #require(await s.createCollection(name: "Recipes"))
+        #expect(s.tree?.collections.last?.id == c)
+    }
+
+    @Test func deleteGoesToTheTrashAndRestores() async throws {
+        let server = FakeNotes(sample)
+        let s = NotesStore(service: server)
+        await s.refresh()
+        #expect(await s.delete(s.tree!.node("f1")!))
+        #expect(s.tree?.node("n3") == nil) // everything below goes with it
+        #expect(s.trash.nodes.map(\.id) == ["f1"])
+        #expect(await s.restore("f1"))
+        #expect(s.tree?.node("n3") != nil)
+        #expect(s.trash.isEmpty)
+    }
+
+    @Test func movesToAnotherCollectionAndDuplicates() async throws {
+        let server = FakeNotes(sample)
+        let s = NotesStore(service: server)
+        await s.refresh()
+        let n2 = s.tree!.node("n2")!
+        let target = try #require(s.tree!.moveTargets(for: n2).first { $0.id == "c:c2" })
+        #expect(await s.move(n2, to: target))
+        #expect(server.calls.contains("patchNode n2 collection_id,parent_id,position"))
+        #expect(s.tree?.node("n2")?.collectionId == "c2")
+        let copy = try #require(await s.duplicate(s.tree!.node("n1")!, title: "Top copy"))
+        #expect(s.tree?.node(copy)?.title == "Top copy")
+    }
+
+    @Test func aRefusedWriteShowsItsCode() async throws {
+        let server = FakeNotes(sample)
+        let s = NotesStore(service: server)
+        await s.refresh()
+        server.refuse = "cycle"
+        #expect(await s.rename(s.tree!.node("n1")!, to: "X") == false)
+        #expect(s.error == "cycle")
+        s.clearError()
+        #expect(s.error == nil)
+        #expect(await s.rename(s.tree!.node("f1")!, to: "") == false) // a folder needs a name, nothing is sent
+    }
+}

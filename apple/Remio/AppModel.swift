@@ -36,6 +36,21 @@ final class AppModel {
     /// The last deletion, offered back for a few seconds (D-042: no confirmation, Undo instead).
     private(set) var undo: UndoOffer?
     private var undoTimer: Task<Void, Never>?
+    /// The notes module (stage 2, D-065, D-076): the tree over REST, live while its screen is open.
+    private(set) var notes: NotesStore?
+    /// Tasks or notes, switched by a click on "remio" (D-065). Remembered across launches.
+    var module: AppModule = .tasks {
+        didSet { defaults.set(module.rawValue, forKey: Keys.module) }
+    }
+
+    /// Notes stay hidden in release builds until the editor works (APPLE.md, stage 2); Debug builds show them.
+    static var notesEnabled: Bool {
+        #if DEBUG
+        true
+        #else
+        false
+        #endif
+    }
 
     private let tokens: TokenStore = KeychainTokenStore()
     private let defaults = UserDefaults.standard
@@ -58,6 +73,7 @@ final class AppModel {
 
     init() {
         serverURL = defaults.url(forKey: Keys.server)
+        if Self.notesEnabled, let m = defaults.string(forKey: Keys.module).flatMap(AppModule.init(rawValue:)) { module = m }
     }
 
     /// Runs once; the scene and a notification answered from the background (the app launched without a window) both wait for it.
@@ -188,6 +204,7 @@ final class AppModel {
             syncState = .failed("storage")
             return
         }
+        notes = NotesStore(service: api, cache: DatabaseNotesCache(database))
         summaryTask = Task { [weak self] in
             do {
                 for try await s in database.summaries() { self?.summary = s }
@@ -223,6 +240,7 @@ final class AppModel {
         extras = Extras()
         people = [:]
         undo = nil
+        notes = nil
         let engine = self.engine
         self.engine = nil
         await engine?.finish()
@@ -387,11 +405,16 @@ final class AppModel {
         guard let offer = undo else { return }
         undo = nil
         undoTimer?.cancel()
-        commit(offer.edits)
+        if let action = offer.action { action() } else { commit(offer.edits) }
     }
 
-    private func offerUndo(_ message: String, _ edits: [Edit]) {
-        undo = UndoOffer(message: message, edits: edits)
+    /// Undo for something outside the synced records (a note or folder in the trash, D-042).
+    func offerUndo(_ message: String, action: @escaping @MainActor () -> Void) {
+        offerUndo(message, [], action: action)
+    }
+
+    private func offerUndo(_ message: String, _ edits: [Edit], action: (@MainActor () -> Void)? = nil) {
+        undo = UndoOffer(message: message, edits: edits, action: action)
         undoTimer?.cancel()
         undoTimer = Task { [weak self] in
             try? await Task.sleep(for: .seconds(8))
@@ -590,6 +613,7 @@ final class AppModel {
     private enum Keys {
         static let server = "server"
         static let me = "me"
+        static let module = "module"
     }
 
     private func client(for url: URL) -> APIClient {
@@ -642,4 +666,10 @@ struct UndoOffer: Identifiable, Equatable {
     let id = UUID()
     let message: String
     let edits: [Edit]
+    var action: (@MainActor () -> Void)?
+
+    static func == (a: UndoOffer, b: UndoOffer) -> Bool { a.id == b.id }
 }
+
+/// The two apps in one (D-054, D-065).
+enum AppModule: String { case tasks, notes }

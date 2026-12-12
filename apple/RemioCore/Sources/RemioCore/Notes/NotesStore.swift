@@ -1,0 +1,192 @@
+import Foundation
+import Observation
+
+/// Device storage of the notes tree: the last tree and trash as the server sent them (JSON), shown at once and offline.
+public protocol NotesTreeCache: Sendable {
+    func load() async -> (tree: Data, trash: Data?)?
+    func save(tree: Data, trash: Data) async
+}
+
+/// Keeps them in the `meta` table under `notes.tree` and `notes.trash` (the keys Android uses), so signing out
+/// (`eraseAll`) forgets them with everything else.
+public struct DatabaseNotesCache: NotesTreeCache {
+    let db: AppDatabase
+    public init(_ db: AppDatabase) { self.db = db }
+
+    public func load() async -> (tree: Data, trash: Data?)? {
+        guard let t = try? db.meta("notes.tree") else { return nil }
+        return (Data(t.utf8), (try? db.meta("notes.trash")).map { Data($0.utf8) })
+    }
+
+    public func save(tree: Data, trash: Data) async {
+        try? db.setMeta("notes.tree", String(decoding: tree, as: UTF8.self))
+        try? db.setMeta("notes.trash", String(decoding: trash, as: UTF8.self))
+    }
+}
+
+/// The tree, trash and every tree edit of the notes module (Apple stage 2, step 2; like `NotesStore` on Android).
+/// Edits go to the server first and the tree is then reloaded: the server owns the rules (roles, cycles, trash), a
+/// refused write only shows its code in `error`. Creating, moving and deleting need a connection.
+@MainActor @Observable
+public final class NotesStore {
+    public private(set) var tree: NoteTree?
+    public private(set) var trash = NotesTrash()
+    /// Code of the last refused write (`forbidden`, `cycle`, `parent_trashed`, `network`…), until `clearError`.
+    public private(set) var error: String?
+    /// The shown tree is the copy on the device, because the last reload could not reach the server.
+    public private(set) var offline = false
+
+    private let service: any NotesService
+    private let cache: (any NotesTreeCache)?
+
+    public init(service: any NotesService, cache: (any NotesTreeCache)? = nil) {
+        self.service = service
+        self.cache = cache
+    }
+
+    public func clearError() { error = nil }
+
+    public func refresh() async {
+        if tree == nil, let saved = await cache?.load(), let t = try? JSONDecoder().decode(NotesTreeData.self, from: saved.tree) {
+            tree = NoteTree(t) // the saved copy first: at once, and without a connection
+            trash = saved.trash.flatMap { try? JSONDecoder().decode(NotesTrash.self, from: $0) } ?? NotesTrash()
+        }
+        do {
+            async let t = service.notesTree()
+            async let tr = service.notesTrash()
+            let (newTree, newTrash) = try await (t, tr)
+            if tree?.data != newTree { tree = NoteTree(newTree) }
+            if trash != newTrash { trash = newTrash }
+            offline = false
+            if let a = try? JSONEncoder().encode(newTree), let b = try? JSONEncoder().encode(newTrash) { await cache?.save(tree: a, trash: b) }
+        } catch let e as APIError {
+            if case .network = e {
+                offline = true
+                if tree == nil { error = "network" } // with a saved copy on screen the offline label says it
+            } else {
+                error = e.code ?? "error"
+            }
+        } catch {
+            self.error = "error"
+        }
+    }
+
+    /// Reloads on every `notes` event while it runs (the screen of the notes module is open).
+    public func runLive(retry: Duration = .seconds(5)) async {
+        while !Task.isCancelled {
+            do {
+                for try await _ in await service.notesEvents() { await refresh() }
+            } catch APIError.signedOut {
+                return
+            } catch {}
+            try? await Task.sleep(for: retry)
+        }
+    }
+
+    /// Runs a write, reloads, and says whether it went through.
+    @discardableResult
+    private func write(_ block: () async throws(APIError) -> Void) async -> Bool {
+        var ok = true
+        do { try await block() } catch {
+            ok = false
+            self.error = Self.code(error)
+        }
+        await refresh()
+        return ok
+    }
+
+    private static func code(_ e: APIError) -> String {
+        if case .network = e { return "network" }
+        return e.code ?? "error"
+    }
+
+    private static func trimmed(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    // MARK: collections
+
+    /// Returns the new collection's id, nil when refused.
+    public func createCollection(name: String, color: String? = nil) async -> String? {
+        let n = Self.trimmed(name)
+        guard !n.isEmpty, let tree else { return nil }
+        let id = Uuid7.generate()
+        return await write { () async throws(APIError) in try await service.createCollection(id: id, name: n, color: color, position: tree.collectionPositionLast()) } ? id : nil
+    }
+
+    @discardableResult
+    public func renameCollection(_ c: NoteCollection, to name: String) async -> Bool {
+        let n = Self.trimmed(name)
+        guard !n.isEmpty, n != c.name else { return false }
+        return await write { () async throws(APIError) in try await service.patchCollection(c.id, ["name": .string(n)]) }
+    }
+
+    @discardableResult
+    public func recolorCollection(_ c: NoteCollection, _ color: String?) async -> Bool {
+        await write { () async throws(APIError) in try await service.patchCollection(c.id, ["color": color.map(JSONValue.string) ?? .null]) }
+    }
+
+    @discardableResult
+    public func deleteCollection(_ c: NoteCollection) async -> Bool {
+        await write { () async throws(APIError) in try await service.deleteCollection(c.id) }
+    }
+
+    @discardableResult
+    public func restoreCollection(_ id: String) async -> Bool {
+        await write { () async throws(APIError) in try await service.restoreCollection(id) }
+    }
+
+    // MARK: nodes
+
+    /// Creates a note or folder after the last sibling; returns its id, nil when refused.
+    public func create(_ kind: NoteNode.Kind, in collectionId: String, parent: String?, title: String) async -> String? {
+        guard let tree else { return nil }
+        let t = Self.trimmed(title)
+        if kind == .folder && t.isEmpty { return nil }
+        let id = Uuid7.generate()
+        let pos = tree.positionLast(collectionId, parent)
+        return await write { () async throws(APIError) in
+            try await service.createNode(id: id, collectionId: collectionId, parentId: parent, kind: kind, title: t, position: pos)
+        } ? id : nil
+    }
+
+    @discardableResult
+    public func rename(_ n: NoteNode, to title: String) async -> Bool {
+        let t = Self.trimmed(title)
+        guard t != n.title, !(t.isEmpty && !n.isNote) else { return false }
+        return await write { () async throws(APIError) in try await service.patchNode(n.id, ["title": .string(t)]) }
+    }
+
+    @discardableResult
+    public func recolor(_ n: NoteNode, _ color: String?) async -> Bool {
+        await write { () async throws(APIError) in try await service.patchNode(n.id, ["color": color.map(JSONValue.string) ?? .null]) }
+    }
+
+    /// Moves to the end of another folder or of a collection's top level; a move to another collection says so.
+    @discardableResult
+    public func move(_ n: NoteNode, to target: NoteTree.MoveTarget) async -> Bool {
+        guard let tree, !target.current else { return false }
+        var body: [String: JSONValue] = [
+            "parent_id": target.folderId.map(JSONValue.string) ?? .null,
+            "position": .string(tree.positionLast(target.collectionId, target.folderId)),
+        ]
+        if target.collectionId != n.collectionId { body["collection_id"] = .string(target.collectionId) }
+        return await write { () async throws(APIError) in try await service.patchNode(n.id, body) }
+    }
+
+    /// A copy right after the original, with everything inside (server side, up to 500 items). Returns the copy's id.
+    public func duplicate(_ n: NoteNode, title: String) async -> String? {
+        guard let tree else { return nil }
+        let id = Uuid7.generate()
+        let pos = tree.positionAfter(n)
+        return await write { () async throws(APIError) in try await service.duplicateNode(n.id, newId: id, position: pos, title: title) } ? id : nil
+    }
+
+    @discardableResult
+    public func delete(_ n: NoteNode) async -> Bool {
+        await write { () async throws(APIError) in try await service.deleteNode(n.id) }
+    }
+
+    @discardableResult
+    public func restore(_ id: String) async -> Bool {
+        await write { () async throws(APIError) in try await service.restoreNode(id) }
+    }
+}

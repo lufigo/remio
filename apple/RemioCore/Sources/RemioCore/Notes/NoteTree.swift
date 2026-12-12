@@ -1,0 +1,185 @@
+import Foundation
+
+/// What a note list shows (D-065): a whole collection, a folder with everything under it, or the notes shared one by one.
+public enum NoteScope: Hashable, Sendable {
+    case collection(String)
+    case folder(String)
+    case shared
+}
+
+/// A row of a note list: the note, and where it lives when that is not the scope itself (artifact IpadPoznamky).
+public struct NoteListItem: Hashable, Sendable, Identifiable {
+    public var id: String
+    public var title: String
+    public var preview: String
+    public var changedAt: Date?
+    public var location: String?
+    public var sharedBy: String?
+}
+
+/// The notes tree as the user sees it: collections with folders and notes in fractional-index order (the same rule as
+/// web and Android: position, then id).
+public struct NoteTree: Sendable, Equatable {
+    public let data: NotesTreeData
+    public let collections: [NoteCollection]
+    private let byParent: [ParentKey: [NoteNode]]
+    private let byId: [String: NoteNode]
+
+    private struct ParentKey: Hashable { var collection: String; var parent: String? }
+
+    public init(_ data: NotesTreeData) {
+        self.data = data
+        collections = data.collections.sorted { ($0.position, $0.id) < ($1.position, $1.id) }
+        byParent = Dictionary(grouping: data.nodes) { ParentKey(collection: $0.collectionId, parent: $0.parentId) }
+            .mapValues { $0.sorted { ($0.position, $0.id) < ($1.position, $1.id) } }
+        byId = Dictionary(data.nodes.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    public static func == (a: NoteTree, b: NoteTree) -> Bool { a.data == b.data }
+
+    public func kids(_ collectionId: String, _ parentId: String?) -> [NoteNode] {
+        byParent[ParentKey(collection: collectionId, parent: parentId)] ?? []
+    }
+    public func folders(_ collectionId: String, _ parentId: String?) -> [NoteNode] { kids(collectionId, parentId).filter { !$0.isNote } }
+    public func node(_ id: String?) -> NoteNode? { id.flatMap { byId[$0] } }
+    public func collection(_ id: String?) -> NoteCollection? { collections.first { $0.id == id } }
+    public func shared(_ id: String) -> SharedNote? { data.shared.first { $0.id == id } }
+
+    /// The node and its ancestors, from the node up.
+    public func ancestry(_ id: String) -> [NoteNode] {
+        var out: [NoteNode] = []
+        var cur = node(id)
+        while let n = cur, out.count < 1000 { out.append(n); cur = node(n.parentId) }
+        return out
+    }
+
+    public func descends(_ id: String, from ancestor: String) -> Bool { ancestry(id).contains { $0.id == ancestor } }
+
+    /// The user's role for a node: from its collection, or from a share of the note itself.
+    public func role(of nodeId: String) -> NoteRole? {
+        if let n = node(nodeId) { return collection(n.collectionId)?.role }
+        return shared(nodeId)?.role
+    }
+
+    public func canEdit(_ nodeId: String) -> Bool { (role(of: nodeId) ?? .viewer) != .viewer }
+
+    /// Number of notes in a folder and everything under it, or in a whole collection.
+    public func noteCount(_ scope: NoteScope) -> Int { notes(in: scope).count }
+
+    /// Notes of a scope, the most recently changed first (Apple Notes order, D-065).
+    public func notes(in scope: NoteScope) -> [NoteListItem] {
+        switch scope {
+        case .shared:
+            return data.shared.map {
+                NoteListItem(id: $0.id, title: $0.title, preview: $0.preview ?? "", changedAt: NoteDates.parse($0.changedAt), location: nil, sharedBy: $0.sharedBy)
+            }.sorted(by: Self.newestFirst)
+        case .collection(let cid):
+            return data.nodes.filter { $0.isNote && $0.collectionId == cid }.map { item($0, scopeParent: nil) }.sorted(by: Self.newestFirst)
+        case .folder(let fid):
+            guard let folder = node(fid) else { return [] }
+            return data.nodes.filter { $0.isNote && $0.collectionId == folder.collectionId && $0.id != fid && descends($0.id, from: fid) }
+                .map { item($0, scopeParent: fid) }.sorted(by: Self.newestFirst)
+        }
+    }
+
+    private func item(_ n: NoteNode, scopeParent: String?) -> NoteListItem {
+        let location = n.parentId == scopeParent ? nil : node(n.parentId)?.title
+        return NoteListItem(id: n.id, title: n.title, preview: n.preview ?? "", changedAt: NoteDates.parse(n.changedAt), location: location, sharedBy: nil)
+    }
+
+    private static func newestFirst(_ a: NoteListItem, _ b: NoteListItem) -> Bool {
+        switch (a.changedAt, b.changedAt) {
+        case let (x?, y?) where x != y: x > y
+        case (_?, nil): true
+        case (nil, _?): false
+        default: a.id > b.id
+        }
+    }
+
+    // MARK: order keys
+
+    /// Order key after the last sibling.
+    public func positionLast(_ collectionId: String, _ parentId: String?) -> String {
+        (try? FractionalIndex.between(kids(collectionId, parentId).last?.position, nil)) ?? "a0"
+    }
+
+    /// Order key right after `n`, for a copy.
+    public func positionAfter(_ n: NoteNode) -> String {
+        let sibs = kids(n.collectionId, n.parentId)
+        let next = sibs.firstIndex { $0.id == n.id }.flatMap { $0 + 1 < sibs.count ? sibs[$0 + 1].position : nil }
+        return (try? FractionalIndex.between(n.position, next)) ?? positionLast(n.collectionId, n.parentId)
+    }
+
+    public func collectionPositionLast() -> String {
+        (try? FractionalIndex.between(collections.last?.position, nil)) ?? "a0"
+    }
+
+    // MARK: moving
+
+    /// A place a node can be moved to: the top of a collection or a folder in it. `current` is where it is now
+    /// (listed for orientation, not choosable).
+    public struct MoveTarget: Hashable, Sendable, Identifiable {
+        public var collectionId: String
+        public var folderId: String?
+        public var title: String
+        public var depth: Int
+        public var current: Bool
+        public var id: String { folderId ?? "c:" + collectionId }
+    }
+
+    /// Where `n` may go, in tree order: never into itself or below itself, only into collections the user may write,
+    /// and to another collection only from one the user owns (the server's rules, 409 `cycle` and 403 otherwise).
+    public func moveTargets(for n: NoteNode) -> [MoveTarget] {
+        guard let from = collection(n.collectionId), from.canEdit else { return [] }
+        var out: [MoveTarget] = []
+        func walk(_ c: NoteCollection, _ parent: String?, _ depth: Int) {
+            for f in folders(c.id, parent) where f.id != n.id {
+                out.append(MoveTarget(collectionId: c.id, folderId: f.id, title: f.title, depth: depth, current: f.id == n.parentId))
+                walk(c, f.id, depth + 1)
+            }
+        }
+        for c in collections where c.canEdit && (c.id == n.collectionId || from.isOwner) {
+            out.append(MoveTarget(collectionId: c.id, folderId: nil, title: c.name, depth: 0, current: c.id == n.collectionId && n.parentId == nil))
+            walk(c, nil, 1)
+        }
+        return out
+    }
+}
+
+/// Timestamps from the server (`toISOString`, with milliseconds).
+public enum NoteDates {
+    public static func parse(_ s: String?) -> Date? {
+        guard let s else { return nil }
+        return (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(s)) ?? (try? Date.ISO8601FormatStyle().parse(s))
+    }
+}
+
+/// The date sections of a note list (artifact IphonePoznamky, IpadPoznamky: Dnes, Posledních 7 dní, Listopad).
+public enum NoteDateGroup: Hashable, Sendable {
+    case today, previous7Days
+    case month(year: Int, month: Int)
+    case year(Int)
+    case undated
+
+    public static func of(_ date: Date?, now: Date, calendar: Calendar) -> NoteDateGroup {
+        guard let date else { return .undated }
+        let start = calendar.startOfDay(for: now)
+        if date >= start { return .today }
+        let day = calendar.startOfDay(for: date)
+        let days = calendar.dateComponents([.day], from: day, to: start).day ?? 0
+        if days <= 7 { return .previous7Days }
+        let y = calendar.component(.year, from: date)
+        if y == calendar.component(.year, from: now) { return .month(year: y, month: calendar.component(.month, from: date)) }
+        return .year(y)
+    }
+
+    /// Consecutive runs of the same group; the items must already be newest first.
+    public static func sections(_ items: [NoteListItem], now: Date, calendar: Calendar) -> [(NoteDateGroup, [NoteListItem])] {
+        var out: [(NoteDateGroup, [NoteListItem])] = []
+        for item in items {
+            let g = of(item.changedAt, now: now, calendar: calendar)
+            if let last = out.last, last.0 == g { out[out.count - 1].1.append(item) } else { out.append((g, [item])) }
+        }
+        return out
+    }
+}

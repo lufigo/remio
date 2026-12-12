@@ -166,7 +166,7 @@ struct SidebarView: View {
                 }
             }
         }
-        .navigationTitle("remio")
+        .appSwitcher()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { account = true } label: {
