@@ -3,3 +3,6 @@ DerivedData/
 .build/
 .swiftpm/
 *.xcuserstate
+# Built by Tools/build-yrs.sh (D-076)
+RemioCore/Frameworks/
+RemioCore/Sources/YrsBridge/

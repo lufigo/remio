@@ -13,7 +13,7 @@ import uniffi.yrs_bridge.YrsDoc
 
 /** The document of yrs-bridge/tests/vector1.json: heading, "Hello **bold** and link", task list "Buy milk", "See " + noteLink. */
 class NoteOpsTest {
-    private val vector = Json.parseToJsonElement(java.io.File("../yrs-bridge/tests/vector1.json").readText()).jsonObject
+    private val vector = Json.parseToJsonElement(java.io.File("../../yrs-bridge/tests/vector1.json").readText()).jsonObject
     private fun fresh(): Pair<YrsDoc, NoteOps> {
         val d = YrsDoc()
         d.applyUpdate(vector.getValue("update").jsonPrimitive.content.chunked(2).map { it.toInt(16).toByte() }.toByteArray())

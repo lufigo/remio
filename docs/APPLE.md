@@ -46,6 +46,17 @@ Klient v `apple/` (D-066 až D-071). Obrazovky jsou v designovém artefaktu (iPa
 
 Po každém kroku commit v `main` a kontrola s majitelem. Etapa 2 jsou poznámky (D-065) přes `yrs-bridge` pro Swift, potom Mac.
 
+## Etapa 2: poznámky (D-065, D-076)
+Rozsah jako Android (D-064, soupis v [ANDROID-NOTES.md](ANDROID-NOTES.md)), vzhled podle artefaktu (stránky iPad a iPhone). Přepínač Úkoly a Poznámky zůstane skrytý, dokud poznámky nebudou použitelné.
+
+Stav 2026-12-12: krok 1 hotový. Most je v `yrs-bridge/`, `apple/Tools/build-yrs.sh` z něj staví statický XCFramework (iOS arm64, simulátor arm64 a x86_64, macOS arm64) a Swift vazby, `YrsBridgeTests` čtou vektor z webu, ověřují konvergenci a UTF-16 offsety (stejné jako `NSString`). Aplikace se s mostem sestaví pro simulátor i zařízení. Server vrací ve `/notes/tree` u poznámek `preview` (160 znaků) a `edited_at`; uložení dokumentu nepošle `notesChanged`, takže náhled se obnoví až s dalším načtením stromu (otevřenou poznámku si klient přepíše sám).
+1. Základ: `yrs-bridge` v kořeni repa (sdílený s Androidem), XCFramework a Swift vazby skriptem, testy čtení vektorů z webu v `RemioCore`. Server vrací ve stromu náhled textu a čas změny.
+2. Strom a koš přes REST: kolekce, složky, poznámky, role, menu (přejmenovat, ikona a barva, duplikovat, přesunout, smazat s Vrátit), offline kopie v GRDB.
+3. Klient Hocuspocus nad `URLSessionWebSocketTask` (token v hlavičce), stav Yjs v GRDB, psaní offline.
+4. Editor: jeden `UITextView` s TextKit 2, převod mezi `XmlFragment` a textem s atributy a zpět po malých změnách, všech 14 typů bloků, lišta nad klávesnicí, styly (Aa). Testy mapování proti vektorům.
+5. Vlastnosti, soubory a obrázky, odkazy a zmínky, přítomnost a kurzory.
+6. Úkol z textu, historie, komentáře, šablony, sdílení a veřejné odkazy, hledání přes oba moduly, import a export.
+
 ## App Store (D-068, D-074)
 - Placená aplikace (jednorázová cena, bez nákupů v aplikaci), Universal Purchase pro iPhone, iPad a později Mac, Family Sharing. Popis jasně řekne, že je potřeba vlastní server remio, a odkáže na návod.
 - Předtím TestFlight. Upload ručně z Xcode, vydání spouští jen majitel.
@@ -62,7 +73,7 @@ Po každém kroku commit v `main` a kontrola s majitelem. Etapa 2 jsou poznámky
 
 ## Nesrovnalosti v návrhu (artefakt, ke srovnání při dokreslování)
 - Domovská obrazovka iPhonu nemá chytrý seznam Naléhavé ani Značky, iPad sidebar je má.
-- Přepínač Úkoly a Poznámky je v návrhu iPadu i iPhonu, poznámky ale přijdou v etapě 2: v první verzi skrytý.
+- Přepínač Úkoly a Poznámky je v návrhu iPadu i iPhonu (iPad i jako otevřený artboard `IpadPrepinac`), poznámky ale přijdou v etapě 2: v první verzi skrytý.
 - Text „Naléhavá připomínka zazní jako alarm i při tichém režimu, dokud ji nepotvrdíš“ platí jen pro iOS 26+ (AlarmKit); obrazovka `IphoneOpravneniAlarm` má i text pro iOS 18 až 25 (D-070).
 - Detail na iPhonu nemá řádky Předběžná připomínka, Značky, Podúkoly a Přílohy, které iPad má.
 

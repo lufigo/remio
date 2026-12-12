@@ -11,6 +11,7 @@
 **Cíl fáze:** Místní účty v remiu, pak Apple klient pro iPad a iPhone (D-066 až D-075, plán v `docs/APPLE.md`), souběžně ověřit Android a poznámky na zařízeních.
 
 ### Rozpracováno
+- [ ] Apple poznámky (D-065, D-076, plán etapy 2 v `docs/APPLE.md`): krok 1 hotový (most, Swift vazby, náhled ve stromu). Další: strom a koš přes REST, klient Hocuspocus, editor v `UITextView`.
 - [ ] Apple klient (D-066 až D-075): v `apple/` kostra, přihlášení heslem, sync (pull/push, SSE), UI kroku 4, připomínky kroku 5 a sdílení, chytré zadání, přílohy, koš, hledání a nastavení kroku 6 ověřené na iPhonu v simulátoru proti serveru v dockeru, krok 7 (zkratky, přesouvání úkolů, přístupnost) na iPadu. Krok 8: ikona, texty obchodu, štítky, poznámky pro review a screenshoty (`docs/APP-STORE.md`). Server `DELETE /me` hotový a nasazený. Další: majitel podepíše a nahraje do TestFlightu; neověřeno OIDC, registrace v aplikaci, tažení prstem a zkratky naživo, AlarmKit, tichý push a akce na oznámení (stav v `docs/APPLE.md`).
 - [ ] Místní účty (D-075): server, web a Android v `main`, nasazené na weby-de (2026-12-11, migrace 0017 a 0018 prošly, starý účet má doplněného vydavatele). Zbývá: majitel ověří přihlášení přes PocketID na webu i v Androidu, SMTP pro odkazy e-mailem. `OIDC_NAME=PocketID` je v `.env` nastavené.
 - [ ] Android poznámky (D-064): kroky 2 až 5 a bezpečnostní opravy v `main`, offline cache ve verzi 0.1.14. Offline cache hotová (strom a otevřené poznámky v Roomu, viz `docs/ANDROID.md`), ale neověřená na zařízení ani emulátoru (včetně migrace Room 1 na 2). Zbývá zapínání značek, ukotvené komentáře, vzdálené kurzory; neověřeno nahrání obrázku a souboru, import a export, tmavý režim, skládací rozložení, Backspace na softwarové klávesnici.
@@ -28,6 +29,7 @@
 5. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-12-12 – Apple: začátek poznámek (D-076): most `yrs-bridge` přesunutý do kořene a sdílený s Androidem, XCFramework a Swift vazby skriptem s testy, server vrací ve stromu náhled a čas změny
 - 2026-12-12 – Server: APNs na weby-de (klíč `.p8` v `secrets`, `APNS_*` v `.env`, produkční APNs, bundle `cz.remio.app`), server klíč načte, doručení zatím neověřené
 - 2026-12-12 – Apple: screenshoty pro App Store (iPhone 6,9" a iPad 13", česky i anglicky, `apple/Tools/screenshots.py`), opravený titulek seznamu na iPhonu
 - 2026-12-12 – Apple: krok 8, podklady pro App Store (ikona z Androidu, texty CZ a EN, štítky soukromí a přístupnosti, poznámky pro review, Release archiv bez podpisu prošel)
@@ -48,7 +50,7 @@
 
 ### Důležité věci
 - Android offline poznámky: strom a trash jsou v tabulce `meta` (klíče `notes.*`), stav Yjs každé otevřené poznámky v `note_docs` (limit 200, mažou se nejdéle neotevřené bez neodeslaných změn). Vytvoření, přesun a smazání uzlů i změna titulku zůstávají jen online. Odhlášení smaže i neodeslané offline změny poznámek.
-- Android poznámky: server odmítne přístupový token s platností delší než asi 24 dní (přetečení časovače, WebSocket se hned zavře). Id z textu poznámky se do cest požadavků pouští jen v tvaru bez `..` (`NotesApi`, `bad_id`). Rust se pinuje v `remio-android/yrs-bridge/rust-toolchain.toml`, build běží s `--locked`. Pád FCM registrace bez Play služeb (`Push.kt:31`) je starý a nesouvisí s poznámkami.
+- Android poznámky: server odmítne přístupový token s platností delší než asi 24 dní (přetečení časovače, WebSocket se hned zavře). Id z textu poznámky se do cest požadavků pouští jen v tvaru bez `..` (`NotesApi`, `bad_id`). Rust se pinuje v `yrs-bridge/rust-toolchain.toml` (most je od D-076 v kořeni repa), build běží s `--locked`. Pád FCM registrace bez Play služeb (`Push.kt:31`) je starý a nesouvisí s poznámkami.
 - Poznámky: `sweepOrphans` by jejich soubory po dni smazal, WebSocket potřebuje kontrolu `Origin` a v NPM zapnuté Websockets Support (detaily v `docs/NOTES.md`).
 - Repo `lufigo/remio` je veřejné a patří organizaci. Testy a build serveru se lokálně pouští v dockeru, na GitHubu běží jen release workflow. **Tag nikdy nevytvářej bez výslovného souhlasu majitele**, schválení buildu dělá majitel sám.
 - Zabezpečení repa (D-045): Actions jen vybrané akce se SHA pinem, token `read`, rulesety na tagy a `main`, secret scanning, Dependabot. `pnpm-workspace.yaml` obsahuje override `esbuild@<0.25.0`.
@@ -107,6 +109,7 @@
 - D-074 – Placená aplikace v App Store a Google Play jako podpora projektu, Universal Purchase, bez předvyplněného serveru a bez služby
 - D-075 – Místní účty v remiu (e-mail a heslo, OIDC jen tlačítkem, registrace přepínačem, pozvánky, místní účty vypnutelné), volitelný obecný OIDC a SMTP
 - D-065 – Apple: poznámky jako Apple Notes, přepínač klikem na remio, bez kreslení
+- D-076 – Apple poznámky: editor v jednom UITextView, sdílený most `yrs-bridge` v kořeni, náhled ve stromu
 
 ## Údržba dokumentace
 

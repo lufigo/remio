@@ -32,7 +32,7 @@ captured.on("request", (req, res) => {
   }
   orig(req, res);
 });
-const seed = Buffer.from(JSON.parse(readFileSync("/app/remio-android/yrs-bridge/tests/vector1.json", "utf8")).update, "hex");
+const seed = Buffer.from(JSON.parse(readFileSync("/app/yrs-bridge/tests/vector1.json", "utf8")).update, "hex");
 const hp = new Hocuspocus({ quiet: true, async onLoadDocument({ document }) { Y.applyUpdate(document, seed); } });
 const wss = new WebSocketServer({ noServer: true });
 captured.on("upgrade", (req, socket, head) => wss.handleUpgrade(req, socket, head, (ws) => {

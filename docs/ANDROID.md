@@ -47,7 +47,7 @@ Workflow `.github/workflows/release.yml` (D-051) má tři tagy. `vX.Y.Z` vydá s
 - Aplikace ani alarmy nebyly ověřeny na zařízení, jen sestavením, lintem a testy.
 
 ## Poznámky: Yjs na Androidu (D-064)
-- **Spike 2026-12-09:** `y-crdt/ykt` je opuštěný (2023, jen `Text`), `y-uniffi` je zaměřený na Swift a nemá `XmlFragment`. Proto vlastní tenký crate `remio-android/yrs-bridge` nad `yrs` 0.28 s UniFFI 0.33.
+- **Spike 2026-12-09:** `y-crdt/ykt` je opuštěný (2023, jen `Text`), `y-uniffi` je zaměřený na Swift a nemá `XmlFragment`. Proto vlastní tenký crate `yrs-bridge` (původně v `remio-android/`, od D-076 v kořeni repa) nad `yrs` 0.28 s UniFFI 0.33.
 - **API:** `YrsDoc` (`apply_update`, `encode_state_vector`, `encode_diff`, `encode_state`, `observe_updates`), čtení `fragment_json` a `map_json`, úpravy `insert_element`, `insert_text_node`, `text_insert`, `text_remove`, `remove_children`, `set_attribute`, `map_set`. Uzly se adresují cestou indexů od kořene. Hodnoty značek a atributů jsou JSON (`bold` je `{}`, `level` je `2`), ne řetězce, jinak je Yjs na webu přečte rozbitě.
 - **Ověřeno:** `cargo test` (dokument zapsaný skutečným Yjs se přečte, lokální úpravy konvergují na druhém dokumentu, špatná cesta a špatný update jsou chyby) a ručně opačný směr: dokument upravený v Rustu přečte Yjs správně (`tools/check-rust-to-yjs.mjs`). Vektory generuje `tools/gen-vectors.mjs` v dockeru.
 - **Build:** `cargo ndk -t arm64-v8a -t x86_64 -o target/jniLibs build --release --lib` s `ANDROID_NDK_HOME` na NDK 27.2.12479018, výsledek asi 1,6 MB na architekturu. Kotlin vazby: `cargo run --bin uniffi-bindgen generate --library target/debug/libyrs_bridge.dylib --language kotlin --out-dir target/kt` (JNA).

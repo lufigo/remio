@@ -2,7 +2,7 @@
 name = "yrs_bridge"
 version = "0.1.0"
 edition = "2021"
-description = "Thin UniFFI wrapper over yrs for the remio Android client (D-064)"
+description = "Thin UniFFI wrapper over yrs for the remio Android and Apple clients (D-064, D-076)"
 publish = false
 
 [lib]

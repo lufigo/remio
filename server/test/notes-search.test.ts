@@ -51,6 +51,24 @@ describe.skipIf(!url)("notes search, export and cleanup", () => {
     expect((await api(a, "GET", "/search")).status).toBe(400);
   });
 
+  it("gives notes in the tree a one-line preview and the time of the last content change (D-076)", async () => {
+    const a = await h.login("alice"), b = await h.login("bob");
+    const c = await coll(a), f = await node(a, c, "folder", "F");
+    const n1 = await node(a, c, "note", "N1", f), n2 = await node(a, c, "note", "N2");
+    await text(n1, `Nadpis\n\n  první   řádek\t${"slovo ".repeat(80)}`);
+    const nodes = (await api(a, "GET", "/tree")).body.nodes as { id: string; preview?: string; edited_at?: string | null }[];
+    const one = nodes.find((n) => n.id === n1)!;
+    expect(one.preview!.startsWith("Nadpis první řádek slovo")).toBe(true);
+    expect(one.preview!.length).toBe(160);
+    expect(Date.parse(one.edited_at!)).not.toBeNaN();
+    expect(nodes.find((n) => n.id === n2)).toMatchObject({ preview: "", edited_at: null }); // no document yet
+    expect(nodes.find((n) => n.id === f)).not.toHaveProperty("preview");
+    const bob = (await h.call("GET", "/me", undefined, b.access_token)).body.id as string;
+    expect((await api(a, "PUT", `/nodes/${n1}/shares/${bob}`, { role: "viewer" })).status).toBe(204);
+    const shared = (await api(b, "GET", "/tree")).body.shared as { id: string; preview: string }[];
+    expect(shared.find((n) => n.id === n1)?.preview.startsWith("Nadpis první")).toBe(true);
+  });
+
   it("puts a title hit before a body hit", async () => {
     const a = await h.login("alice");
     const c = await coll(a), body = await node(a, c, "note", "Aaa"), title = await node(a, c, "note", "Rozpočet");

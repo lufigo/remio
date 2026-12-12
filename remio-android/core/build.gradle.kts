@@ -17,9 +17,9 @@ android {
     }
 }
 
-// --- Yrs bridge (D-064): the Rust crate in ../yrs-bridge is built here, no binaries live in the repo. ---
+// --- Yrs bridge (D-064, D-076): the Rust crate in yrs-bridge/ at the repo root is built here, no binaries live in the repo. ---
 // Needs Rust (cargo, rustup targets aarch64-linux-android and x86_64-linux-android), cargo-ndk and the NDK.
-val crateDir = rootProject.file("yrs-bridge")
+val crateDir = rootProject.file("../yrs-bridge")
 val cargoTarget = layout.buildDirectory.dir("yrs/target")
 val ndkVersion = "27.2.12479018"
 val sdkDir = rootProject.file("local.properties").takeIf { it.exists() }

@@ -9,7 +9,10 @@ let package = Package(
     products: [.library(name: "RemioCore", targets: ["RemioCore"])],
     dependencies: [.package(url: "https://github.com/groue/GRDB.swift.git", from: "7.12.0")],
     targets: [
-        .target(name: "RemioCore", dependencies: [.product(name: "GRDB", package: "GRDB.swift")]),
-        .testTarget(name: "RemioCoreTests", dependencies: ["RemioCore"]),
+        .target(name: "RemioCore", dependencies: [.product(name: "GRDB", package: "GRDB.swift"), "YrsBridge"]),
+        // The Yjs bridge (D-076): both are built by apple/Tools/build-yrs.sh and not committed.
+        .binaryTarget(name: "YrsBridgeFFI", path: "Frameworks/YrsBridgeFFI.xcframework"),
+        .target(name: "YrsBridge", dependencies: ["YrsBridgeFFI"], swiftSettings: [.swiftLanguageMode(.v5)]),
+        .testTarget(name: "RemioCoreTests", dependencies: ["RemioCore", "YrsBridge"]),
     ]
 )

@@ -18,7 +18,7 @@ import uniffi.yrs_bridge.YrsException
 /** Smoke test of the UniFFI bindings against a document written by real Yjs (vector from yrs-bridge/tests). */
 class YrsBridgeTest {
     private val vector = Json.parseToJsonElement(
-        java.io.File("../yrs-bridge/tests/vector1.json").readText(),
+        java.io.File("../../yrs-bridge/tests/vector1.json").readText(),
     ).jsonObject
     private fun hex(key: String) = vector.getValue(key).jsonPrimitive.content.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
     private fun tree(d: YrsDoc): JsonArray = Json.parseToJsonElement(d.fragmentJson("default")).jsonArray

@@ -1,5 +1,5 @@
 // Builds a Yjs document shaped like the web editor (y-tiptap) and prints its update as hex.
-// Run from the repo root: docker run --rm -i -v "$PWD":/app -w /app/web node:22-alpine node --input-type=module < remio-android/yrs-bridge/tools/gen-vectors.mjs
+// Run from the repo root: docker run --rm -i -v "$PWD":/app -w /app/web node:22-alpine node --input-type=module < yrs-bridge/tools/gen-vectors.mjs
 import * as Y from "yjs";
 
 const doc = new Y.Doc();

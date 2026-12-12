@@ -3,7 +3,7 @@ import { embedsEnabled } from "./links.js";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { Db } from "../../db/index.js";
-import { noteCollections, noteMembers, noteNodes, noteShares, users } from "../../db/schema.js";
+import { noteCollections, noteDocs, noteMembers, noteNodes, noteShares, users } from "../../db/schema.js";
 import { ApiError } from "../../lib/errors.js";
 import type { Notifier } from "../sync/notifier.js";
 import type { LiveAccess } from "./ws.js";
@@ -31,6 +31,9 @@ const nodeOut = (n: typeof noteNodes.$inferSelect) => ({
   id: n.id, collection_id: n.collectionId, parent_id: n.parentId, kind: n.kind, title: n.title, icon: n.icon, color: n.color,
   position: n.position, template: n.isTemplate, updated_at: n.updatedAt.toISOString(),
 });
+
+/** Characters of note text in the tree (D-076): two lines in a list, also on a wide iPad column. */
+const PREVIEW = 160;
 
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 /** A short piece of the text around the first word that matches, as plain text (the client highlights nothing). */
@@ -98,14 +101,33 @@ export function noteRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier
     return out;
   }
 
+  /** The start of each note's text on one line and when its content last changed, for note lists with a preview (D-076). */
+  async function previews(noteIds: string[]) {
+    const out = new Map<string, { preview: string; edited_at: string }>();
+    for (let i = 0; i < noteIds.length; i += 1000) {
+      const rows = await db.select({
+        id: noteDocs.noteId,
+        preview: sql<string>`left(btrim(regexp_replace(left(${noteDocs.text}, ${PREVIEW * 4}), ${"\\s+"}, ' ', 'g')), ${PREVIEW})`,
+        at: noteDocs.updatedAt,
+      }).from(noteDocs).where(inArray(noteDocs.noteId, noteIds.slice(i, i + 1000)));
+      for (const r of rows) out.set(r.id, { preview: r.preview, edited_at: r.at.toISOString() });
+    }
+    return out;
+  }
+  const withPreview = (p: Awaited<ReturnType<typeof previews>>, id: string, kind: string) =>
+    kind === "note" ? { preview: p.get(id)?.preview ?? "", edited_at: p.get(id)?.edited_at ?? null } : {};
+
   app.get("/notes/tree", pre, async (req) => {
     const { collections, nodes, hidden } = await myTree(req.auth.userId);
     const live = new Set(collections.filter((r) => !r.c.deletedAt).map((r) => r.c.id));
+    const visible = nodes.filter((n) => live.has(n.collectionId) && !hidden(n.id));
+    const shared = await sharedWith(req.auth.userId);
+    const p = await previews([...visible.filter((n) => n.kind === "note").map((n) => n.id), ...shared.map((r) => r.n.id)]);
     return {
       collections: collections.filter((r) => live.has(r.c.id)).map(collectionOut),
-      nodes: nodes.filter((n) => live.has(n.collectionId) && !hidden(n.id)).map(nodeOut),
+      nodes: visible.map((n) => ({ ...nodeOut(n), ...withPreview(p, n.id, n.kind) })),
       embeds: await embedsEnabled(db),
-      shared: (await sharedWith(req.auth.userId)).map((r) => ({ id: r.n.id, title: r.n.title, icon: r.n.icon, role: r.role, shared_by: r.by, updated_at: r.n.updatedAt.toISOString() })),
+      shared: shared.map((r) => ({ id: r.n.id, title: r.n.title, icon: r.n.icon, role: r.role, shared_by: r.by, updated_at: r.n.updatedAt.toISOString(), ...withPreview(p, r.n.id, "note") })),
     };
   });
 

@@ -6,7 +6,7 @@ import { WebSocketServer } from "ws";
 import * as Y from "yjs";
 import { readFileSync } from "node:fs";
 
-const seed = Buffer.from(JSON.parse(readFileSync("/app/remio-android/yrs-bridge/tests/vector1.json", "utf8")).update, "hex");
+const seed = Buffer.from(JSON.parse(readFileSync("/app/yrs-bridge/tests/vector1.json", "utf8")).update, "hex");
 const hp = new Hocuspocus({
   quiet: true,
   async onLoadDocument({ document }) { Y.applyUpdate(document, seed); },

@@ -47,7 +47,7 @@ private class FakeHocuspocus(val doc: YrsDoc = YrsDoc()) {
 }
 
 class HocuspocusTest {
-    private fun hex(key: String) = Json.parseToJsonElement(java.io.File("../yrs-bridge/tests/vector1.json").readText())
+    private fun hex(key: String) = Json.parseToJsonElement(java.io.File("../../yrs-bridge/tests/vector1.json").readText())
         .jsonObject.getValue(key).jsonPrimitive.content.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 
     @Test fun varintsMatchLib0() {
