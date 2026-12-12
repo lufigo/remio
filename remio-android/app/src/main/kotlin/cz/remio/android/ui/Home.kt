@@ -260,11 +260,11 @@ fun ModuleChip(notes: Boolean, onTasks: () -> Unit, onNotes: () -> Unit, more: @
     var open by remember { mutableStateOf(false) }
     Box {
         Row(
-            Modifier.padding(start = 4.dp).height(40.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.primaryContainer)
+            Modifier.padding(start = 4.dp).height(40.dp).clip(RoundedCornerShape(20.dp)).background(if (notes) NotesColor else TasksColor)
                 .clickable { open = true }.padding(start = 12.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            val on = MaterialTheme.colorScheme.onPrimaryContainer
+            val on = Color.White
             Ic(if (notes) R.drawable.ic_notes else ic.check, size = 18.dp, tint = on)
             Text(stringResource(if (notes) R.string.notes_title else R.string.tasks), style = MaterialTheme.typography.labelLarge, color = on)
             Ic(ic.chevronDown, size = 18.dp, tint = on)
