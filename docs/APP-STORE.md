@@ -58,7 +58,7 @@ Hotové v `apple/fastlane/screenshots/<cs|en-US>/` (rozložení pro fastlane `de
 - iPad: stavový řádek ukazuje datum v jazyce systému, proto má simulátor pro anglické snímky systémový jazyk angličtinu. Úchyt pro změnu velikosti okna vpravo dole skript přemaluje.
 
 ## Build a TestFlight (dělá majitel)
-1. V Xcode u targetu Remio zvolit tým (Signing & Capabilities). App ID `cz.remio.app` s Push Notifications a Time Sensitive Notifications; `aps-environment` se při exportu pro App Store přepne na produkci sám.
+1. V Xcode u targetu Remio zvolit tým (Signing & Capabilities). App ID `cz.remio.app` s Push Notifications a Time Sensitive Notifications; `aps-environment` se při exportu pro App Store přepne na produkci sám. App ID jde zaregistrovat ručně (Certificates, Identifiers & Profiles → Identifiers → App IDs, Explicit `cz.remio.app`, zaškrtnout jen tyto dvě schopnosti), nebo ho založí Xcode při automatickém podepisování.
 2. Zvýšit `MARKETING_VERSION` (verze v obchodě) a `CURRENT_PROJECT_VERSION` (číslo buildu, každý upload o 1 výš).
 3. Product → Archive (Any iOS Device), v Organizeru Distribute App → App Store Connect → Upload.
 4. V App Store Connect build projde zpracováním, pak TestFlight (interní testeři bez review, externí přes Beta App Review se stejnými poznámkami).
@@ -68,4 +68,4 @@ Kontrola bez podpisu (ověřeno 2026-12-12): `xcodebuild -project apple/Remio.xc
 
 ## Před odesláním chybí
 - Ověření na skutečném zařízení: připomínky, AlarmKit, push APNs, VoiceOver a Dynamic Type.
-- Majitel: Paid Applications Agreement, daně a banka, rezervace názvu, demo účet, APNs klíč na serveru (`docs/OPERATIONS.md`).
+- Majitel: Paid Applications Agreement, daně a banka, rezervace názvu, demo účet. APNs klíč je na serveru od 2026-12-12 (`docs/OPERATIONS.md`).

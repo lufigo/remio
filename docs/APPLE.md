@@ -56,7 +56,7 @@ Po každém kroku commit v `main` a kontrola s majitelem. Etapa 2 jsou poznámky
 
 ## Před začátkem potřebuje majitel
 - Pro OIDC přihlášení v PocketID povolit redirect aplikace `cz.remio.app:/oauth`.
-- V Apple Developer založit App ID `cz.remio.app` s Push Notifications, Time Sensitive Notifications a App Group `group.cz.remio`. APNs klíč `.p8` na server (`docs/OPERATIONS.md`).
+- V Apple Developer založit App ID `cz.remio.app` s Push Notifications, Time Sensitive Notifications a App Group `group.cz.remio`. APNs klíč `.p8` na server (`docs/OPERATIONS.md`), hotovo na weby-de 2026-12-12.
 - Demo účet pro App Review, před každým odesláním zkontrolovat, že existuje a má ukázková data (recenzent může zkusit smazání účtu).
 - V App Store Connect rezervovat název aplikace, podepsat Paid Applications Agreement, vyplnit daně a banku, zvolit cenu.
 

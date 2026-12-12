@@ -28,6 +28,7 @@
 5. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-12-12 – Server: APNs na weby-de (klíč `.p8` v `secrets`, `APNS_*` v `.env`, produkční APNs, bundle `cz.remio.app`), server klíč načte, doručení zatím neověřené
 - 2026-12-12 – Apple: screenshoty pro App Store (iPhone 6,9" a iPad 13", česky i anglicky, `apple/Tools/screenshots.py`), opravený titulek seznamu na iPhonu
 - 2026-12-12 – Apple: krok 8, podklady pro App Store (ikona z Androidu, texty CZ a EN, štítky soukromí a přístupnosti, poznámky pro review, Release archiv bez podpisu prošel)
 - 2026-12-12 – Apple: krok 7 (menu a klávesové zkratky iPadu, přesouvání úkolů tažením i z nabídky, přílohy přetažením, Dynamic Type, VoiceOver, Reduce Motion), ověřeno na iPadu v simulátoru
@@ -56,7 +57,7 @@
 - `google-services.json` a podpisový keystore nikdy v repu ani v chatu.
 - Ikony jen z Tabler Icons (D-046), žádné emoji. Smazání úkolu a seznamu jde do koše s hláškou Vrátit, bez potvrzení.
 - Rizika: spolehlivost připomínek (iOS 64 slotů, tichý push, Android baterie), sync ve třech jazycích (sdílené testovací vektory), auto-založení účtů z PocketID a první přihlášený jako admin.
-- iOS má limit 64 lokálních notifikací, klient plánuje jen okno nejbližších. Apple build pro zařízení potřebuje tým s capability Push Notifications a Time Sensitive Notifications (`apple/Config/Remio.entitlements`).
+- iOS má limit 64 lokálních notifikací, klient plánuje jen okno nejbližších. Apple build pro zařízení potřebuje tým s capability Push Notifications a Time Sensitive Notifications (`apple/Config/Remio.entitlements`). Server na weby-de posílá přes produkční APNs (`APNS_SANDBOX=false`), takže push dojde jen buildům z TestFlightu a App Storu, ne buildu spuštěnému z Xcode.
 - Apple v App Store: smazání účtu v aplikaci je podmínka review (D-069); server `DELETE /me` je v `main`, ale na weby-de ještě není a klienty ho zatím nevolají. App Review se přihlašuje demo účtem na ostré instanci (D-068). Apple buildy jdou ručně z Xcode, `release.yml` je nevydává.
 - Import z Apple Reminders zatím mimo plán. Ruční vysypání koše před 30 dny záměrně chybí (D-015).
 - Design: artefakt [remio – návrh](https://claude.ai/artifact/G7u6CY93djfNkSDHm5bFKc) (Android, Web, iPad, iPhone), není v repu; export v `design/artifact/` je starý. Chování pro nativní klienty je v `docs/DESIGN.md`.
