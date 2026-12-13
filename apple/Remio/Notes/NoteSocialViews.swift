@@ -1,3 +1,4 @@
+#if os(iOS) // notes on the Mac come with an editor of their own (APPLE.md, Mac)
 import RemioCore
 import SwiftUI
 
@@ -347,3 +348,4 @@ struct TaskListPicker: View {
         .presentationDetents([.medium, .large])
     }
 }
+#endif

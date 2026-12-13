@@ -1,3 +1,4 @@
+#if os(iOS) // notes on the Mac come with an editor of their own (APPLE.md, Mac)
 import ImageIO
 import RemioCore
 import UIKit
@@ -33,3 +34,4 @@ nonisolated final class NoteImages: @unchecked Sendable {
         return UIImage(cgImage: cg)
     }
 }
+#endif

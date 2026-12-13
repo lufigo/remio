@@ -1,3 +1,4 @@
+#if os(iOS) // notes on the Mac come with an editor of their own (APPLE.md, Mac)
 import PhotosUI
 import QuickLook
 import RemioCore
@@ -544,3 +545,4 @@ struct NotesTrashView: View {
         .swipeActions { Button("Restore", systemImage: "arrow.uturn.backward", action: restore).tint(.blue) }
     }
 }
+#endif

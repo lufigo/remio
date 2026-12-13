@@ -112,9 +112,9 @@ struct TaskListView: View {
                 }
             }
         }
-        .listStyle(.insetGrouped)
+        .groupedList()
         .navigationTitle(title)
-        .toolbarTitleDisplayMode(.large)
+        .titleMode(.large)
         .tint(tint)
         .overlay {
             if groups.isEmpty && done.isEmpty && !adding && newTitle.isEmpty { emptyState }
@@ -122,7 +122,7 @@ struct TaskListView: View {
         .refreshable { model.syncNow() }
         .toolbar {
             // The condition stays inside the item: a conditional item hid the large title on iPhone.
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .trailingBar) {
                 if let list {
                     Button { sharing = list } label: {
                         Label("Share", systemImage: model.extras.isShared(list.id) ? "person.2.fill" : "person.badge.plus")

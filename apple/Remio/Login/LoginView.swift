@@ -20,7 +20,7 @@ struct LoginView: View {
                     ServerStepView(initial: model.serverURL.map(ServerAddress.display) ?? "") { server = $0 }
                 }
             }
-            .background(Color(.systemGroupedBackground))
+            .background(Color.groupedBackground)
         }
         .task {
             // an expired session already knows its server: show the sign-in form right away
@@ -56,9 +56,9 @@ struct ServerStepView: View {
                 }
                 FieldBox(label: "Server address", invalid: error != nil) {
                     TextField(text: $address, prompt: Text(verbatim: "remio.example.com")) { Text("Server address") }
-                        .keyboardType(.URL)
+                        .keyboard(.url)
                         .textContentType(.URL)
-                        .textInputAutocapitalization(.never)
+                        .capitalization(.never)
                         .autocorrectionDisabled()
                         .submitLabel(.continue)
                         .focused($focused)
@@ -174,15 +174,15 @@ struct SignInView: View {
                 .accessibilityLabel(Text("Change server"))
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
-        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 12))
+        .background(Color.secondaryGroupedBackground, in: .rect(cornerRadius: 12))
     }
 
     @ViewBuilder private var form: some View {
         FieldBox(label: "Email", invalid: error != nil) {
             TextField("Email", text: $email)
-                .keyboardType(.emailAddress)
+                .keyboard(.email)
                 .textContentType(.username)
-                .textInputAutocapitalization(.never)
+                .capitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.next)
                 .focused($focus, equals: .email)
@@ -217,7 +217,7 @@ struct SignInView: View {
         .padding(.top, 4)
     }
 
-    private var line: some View { Rectangle().fill(Color(.separator)).frame(height: 0.5) }
+    private var line: some View { Rectangle().fill(Color.separatorLine).frame(height: 0.5) }
 
     private func oidcLabel(_ oidc: OIDCConfig) -> some View {
         Label { Text("Sign in with \(oidc.name)") } icon: { Image(systemName: "key") }.frame(maxWidth: .infinity)

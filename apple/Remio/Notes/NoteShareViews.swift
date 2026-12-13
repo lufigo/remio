@@ -1,3 +1,4 @@
+#if os(iOS) // notes on the Mac come with an editor of their own (APPLE.md, Mac)
 import RemioCore
 import SwiftUI
 import UIKit
@@ -370,3 +371,4 @@ struct ActivityView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: items, applicationActivities: nil) }
     func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
 }
+#endif

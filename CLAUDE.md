@@ -12,6 +12,7 @@
 
 ### Rozpracováno
 - [ ] Apple klient pro iPad a iPhone (D-066 až D-076, D-080): funkčně hotový, nic neověřené na zařízení. Etapa 1 (úkoly, kroky 1 až 7) i etapa 2 (poznámky, kroky 1 až 6) napsané a ověřené v simulátoru iPhonu a iPadu proti serveru v dockeru, podklady pro App Store hotové (krok 8, `docs/APP-STORE.md`). Do vydání: zapnout poznámky ve vydávaném buildu (`AppModel.notesEnabled` je zatím jen v Debug, Release a TestFlight je schovají), majitel podepíše a nahraje do TestFlightu, ověření na iPhonu a iPadu, demo účet pro App Review a odeslání k review. Neověřeno: push z ostrého serveru, tichý push a akce Hotovo a Odložit, AlarmKit, OIDC a registrace v aplikaci, tažení prstem a zkratky naživo; u poznámek psaní offline, živá změna při psaní, vložení souboru z Files a vlastní kurzor viděný na webu, iPad na výšku s panelem Informace. Seznam v `docs/APPLE.md` (Do vydání).
+- [ ] Mac aplikace (D-081, D-082): target zapnutý a build projde, poznámky na Macu vypnuté. Návrh Macu je v artefaktu (stránka Mac), čeká na schválení; pak úkoly, sdílené jádro editoru, lišta a nastavení, vydání přes `mac-vX.Y.Z` se Sparkle (postup v `docs/APPLE.md`, Mac).
 - [ ] Místní účty (D-075): server, web a Android v `main`, nasazené na weby-de (2026-12-11, migrace 0017 a 0018 prošly, starý účet má doplněného vydavatele). Zbývá: majitel ověří přihlášení přes PocketID na webu i v Androidu, SMTP pro odkazy e-mailem. `OIDC_NAME=PocketID` je v `.env` nastavené.
 - [ ] Android poznámky (D-064): kroky 2 až 5 a bezpečnostní opravy v `main`, offline cache ve verzi 0.1.14. Offline cache hotová (strom a otevřené poznámky v Roomu, viz `docs/ANDROID.md`), ale neověřená na zařízení ani emulátoru (včetně migrace Room 1 na 2). Zbývá zapínání značek, ukotvené komentáře, vzdálené kurzory; neověřeno nahrání obrázku a souboru, import a export, tmavý režim, skládací rozložení, Backspace na softwarové klávesnici.
 - [ ] Poznámky na webu a serveru (etapy 1 až 3) jsou v `main`: zbývá `security-audit` nových ploch etapy 3 a zkouška ve dvou prohlížečích (stav v `docs/NOTES.md`).
@@ -28,6 +29,8 @@
 5. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-12-13 – Mac: návrh v artefaktu (19 obrazovek na stránce Mac podle HIG: úkoly, poznámky, přihlášení, nastavení, lišta, rychlé zadání, alarm)
+- 2026-12-13 – Mac: ujasněný rozsah a chování (D-082), distribuce DMG se Sparkle z `release.yml` na tag `mac-v*` (D-081)
 - 2026-12-13 – Apple poznámky: panel Formát drží výběr, styl rozdělí zalomené řádky, první řádek podle stylu a nová poznámka začíná Nadpisem 1 (D-080), Informace na iPadu jako sloupec vedle rozdělení, stav synchronizace i v Poznámkách; ověřeno na iPadu a iPhonu v simulátoru
 - 2026-12-13 – Apple poznámky na iPadu: Informace jako boční panel s vlastním titulkem, Historie v samostatném okně, nástroje formátu v liště podle návrhu, import přes vlastní výběr souborů (předtím se neotevřel), ověřeno na iPadu i iPhonu v simulátoru proti serveru v dockeru
 - 2026-12-13 – Apple poznámky, krok 6: úkol z řádku, komentáře, historie s obnovou, šablony, sdílení kolekce i poznámky a veřejné odkazy, hledání přes poznámky i úkoly, export a import Markdownu, ověřeno na iPhonu v simulátoru proti serveru v dockeru
@@ -117,6 +120,8 @@
 - D-065 – Apple: poznámky jako Apple Notes, přepínač klikem na remio, bez kreslení
 - D-076 – Apple poznámky: editor v jednom UITextView, sdílený most `yrs-bridge` v kořeni, náhled ve stromu
 - D-080 – Apple poznámky: první řádek podle stylu, nová poznámka začíná Nadpisem 1
+- D-081 – Mac: Mac App Store ručně z Xcode a DMG s Developer ID, notarizací a Sparkle z `release.yml` jen na tag `mac-vX.Y.Z`
+- D-082 – Mac: úkoly i poznámky, vydání spolu s iOS, návrh podle HIG v artefaktu napřed, sdílené jádro editoru, víc oken, chování po zavření a ikona v liště v nastavení, globální zkratka, okno alarmu
 
 ## Údržba dokumentace
 

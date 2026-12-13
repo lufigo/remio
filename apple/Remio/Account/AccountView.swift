@@ -161,7 +161,7 @@ struct PasswordSheet: View {
                 if let error { Text(error).foregroundStyle(.red) }
             }
             .navigationTitle(hasPassword ? "Change Password" : "Set a Password")
-            .navigationBarTitleDisplayMode(.inline)
+            .titleMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

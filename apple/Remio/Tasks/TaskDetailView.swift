@@ -87,7 +87,7 @@ struct TaskDetailView: View {
             }
         }
         .navigationTitle("Details")
-        .navigationBarTitleDisplayMode(.inline)
+        .titleMode(.inline)
         .onDrop(of: AttachmentDrop.types, isTargeted: nil) { AttachmentDrop.accept($0, model: model, task: task) }
         .onAppear(perform: load)
         .onChange(of: task.id) { load() }

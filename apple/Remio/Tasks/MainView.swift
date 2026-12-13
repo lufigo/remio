@@ -190,16 +190,16 @@ struct SidebarView: View {
         }
         .appSwitcher()
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .trailingBar) {
                 Button { account = true } label: {
                     Label("Account", systemImage: "person.crop.circle")
                 }
             }
-            ToolbarItem(placement: .bottomBar) {
+            ToolbarItem(placement: .bottom) {
                 Button { newList = true } label: { Label("Add List", systemImage: "plus.circle.fill").labelStyle(.titleAndIcon) }
             }
             // Plain text in the bottom bar, not a Liquid Glass button (it is a status, not a control).
-            if #available(iOS 26, *) {
+            if #available(iOS 26, macOS 26, *) {
                 ToolbarItem(placement: .status) { syncStatus }.sharedBackgroundVisibility(.hidden)
             } else {
                 ToolbarItem(placement: .status) { syncStatus }
@@ -298,7 +298,7 @@ struct ListEditor: View {
                             .accessibilityHidden(true)
                         TextField("List name", text: $name)
                             .font(.title3.weight(.semibold)).multilineTextAlignment(.center)
-                            .padding(10).background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 10))
+                            .padding(10).background(Color.tertiaryFill, in: .rect(cornerRadius: 10))
                             .focused($focused).submitLabel(.done).onSubmit(done)
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 8)
@@ -320,7 +320,7 @@ struct ListEditor: View {
                 }
             }
             .navigationTitle(list == nil ? "New List" : "Edit List")
-            .navigationBarTitleDisplayMode(.inline)
+            .titleMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

@@ -36,7 +36,7 @@ struct ShareListView: View {
                 if isOwner {
                     Section {
                         TextField("Name", text: $query)
-                            .textInputAutocapitalization(.words)
+                            .capitalization(.words)
                             .autocorrectionDisabled()
                         ForEach(found.filter { p in !members.contains { $0.userId == p.id } }) { p in
                             Button { run { try await model.addMember(p, to: list.id); query = "" } } label: {
@@ -56,7 +56,7 @@ struct ShareListView: View {
                 if let error { Section { Text(verbatim: error).foregroundStyle(.red) } }
             }
             .navigationTitle(Text(verbatim: list.name))
-            .navigationBarTitleDisplayMode(.inline)
+            .titleMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .task { await model.loadMembers(list.id) }
             .task(id: query) {

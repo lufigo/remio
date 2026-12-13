@@ -42,6 +42,8 @@ Vše běží v dockeru, lokální Node ani pnpm není potřeba.
 - Texty UI v `apple/Remio/Localizable.xcstrings` (zdroj angličtina, překlad čeština), nový klíč vždy s českým překladem.
 - HTTP jen pro `localhost` v Debug buildu, jinak HTTPS (D-022). Tokeny jen v Keychainu.
 
+- Mac (D-081, D-082): stejný target, build `xcodebuild -project apple/Remio.xcodeproj -scheme Remio -destination 'platform=macOS' build`. Vydání pro GitHub jen tagem `mac-vX.Y.Z` (Sparkle jen v DMG buildu), Mac App Store ručně z Xcode. Tag jen po výslovném souhlasu majitele.
+
 ## Android
 - Build lokálně přes JBR z Android Studia (Docker image s Android SDK zatím není): `cd remio-android && JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew :core:testDebugUnitTest :app:assembleDebug`. SDK cestu drží `local.properties` (v `.gitignore`).
 - Před každým APK předaným majiteli zvyš `local` verzi v `remio-android/app/build.gradle.kts` (poslední číslo o 1), `versionCode` se z ní počítá.
@@ -55,7 +57,7 @@ Vše běží v dockeru, lokální Node ani pnpm není potřeba.
 - Sync a opakování (recurrence) jsou netriviální logika, každá změna musí mít test.
 
 ## Nedělat
-- Nevytvářet tag `v*`, `server-v*` ani `android-v*` ani nespouštět release build bez výslovného souhlasu majitele (D-044).
+- Nevytvářet tag `v*`, `server-v*`, `android-v*` ani `mac-v*` ani nespouštět release build bez výslovného souhlasu majitele (D-044).
 - GitHub Actions přidávat jen připnuté na celý commit SHA, nepoužívat `pull_request_target` s kódem z PR, nedávat do workflow širší oprávnění než nutné (D-045).
 - Nezvyšovat major verzi Node v Dockerfile bez úpravy instalace pnpm (`node:26` nemá corepack).
 - Neukládat tajemství do repa (použij `.env`, který je v `.gitignore`). Patří sem klíče APNs/FCM a OIDC secret.

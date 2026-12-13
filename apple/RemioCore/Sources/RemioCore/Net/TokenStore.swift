@@ -38,8 +38,21 @@ public final class KeychainTokenStore: TokenStore {
 
     private var query: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account,
-         kSecUseDataProtectionKeychain as String: true]
+         kSecUseDataProtectionKeychain as String: Self.dataProtection]
     }
+
+    /// The data protection Keychain needs an app signed by the team. A Mac build signed only for this machine (a
+    /// developer's, before the Mac is registered in the account) is refused it, and keeps the tokens in the Mac's login
+    /// Keychain instead. iOS and every signed build use the data protection Keychain.
+    private static let dataProtection: Bool = {
+        #if os(macOS)
+        let probe: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "cz.remio.app.probe",
+                                    kSecUseDataProtectionKeychain as String: true]
+        return SecItemCopyMatching(probe as CFDictionary, nil) != errSecMissingEntitlement
+        #else
+        true
+        #endif
+    }()
 
     public func load() -> Tokens? {
         var q = query

@@ -1,3 +1,4 @@
+#if os(iOS) // notes on the Mac come with an editor of their own (APPLE.md, Mac)
 import RemioCore
 import SwiftUI
 
@@ -469,3 +470,4 @@ struct NotePeersView: View {
         .accessibilityLabel(Text("Also editing: \(peers.map(\.name).formatted(.list(type: .and)))"))
     }
 }
+#endif

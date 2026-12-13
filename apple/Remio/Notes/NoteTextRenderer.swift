@@ -1,3 +1,4 @@
+#if os(iOS) // notes on the Mac come with an editor of their own (APPLE.md, Mac)
 import RemioCore
 import UIKit
 
@@ -308,3 +309,4 @@ nonisolated private extension UIFont {
         UIFont(descriptor: fontDescriptor.addingAttributes([.traits: [UIFontDescriptor.TraitKey.weight: w]]), size: pointSize)
     }
 }
+#endif

@@ -5,7 +5,7 @@ Klient v `apple/` (D-066 až D-071). Obrazovky jsou v designovém artefaktu (iPa
 ## Stack (D-066)
 - Jeden `.xcodeproj` se synchronizovanými složkami, jeden multiplatformní SwiftUI target. Minimum iOS a iPadOS 18, Mac (macOS 15, nativně) se později zapne jako další destinace.
 - `RemioCore` (lokální Swift package): model, GRDB, sync (HLC, UUIDv7, fractional index, pull/push, SSE), API nad `URLSession`, opakování. Testy Swift Testing bez simulátoru, testovací vektory převzaté ze serveru, webu a Androidu.
-- Aplikace: SwiftUI, `@Observable`, Swift 6 se striktní souběžností. Jediná cizí závislost GRDB.
+- Aplikace: SwiftUI, `@Observable`, Swift 6 se striktní souběžností. Cizí závislosti GRDB a jen v Mac buildu pro DMG Sparkle 2 (D-081).
 - Přihlášení (D-075): nativní formulář e-mail a heslo, tlačítko „Přihlásit přes …“ přes `ASWebAuthenticationSession` s PKCE (D-017), „Vytvořit účet“, vše podle `/auth/config`. Adresu serveru zadá uživatel, není předvyplněná (D-074), jen HTTPS (D-022).
 - Ikony: SF Symbols v rozhraní, Tabler u ikon seznamů a kolekcí (D-067).
 - Identifikátory: bundle `cz.remio.app`, App Group `group.cz.remio`, účet Apple Developer na organizaci.
@@ -99,6 +99,17 @@ Stav 2026-12-13, iPad: poznámky ověřené na iPadu Air 11" v simulátoru (na �
 - Přepínač Úkoly a Poznámky je v návrhu iPadu i iPhonu (iPad i jako otevřený artboard `IpadPrepinac`), poznámky ale přijdou v etapě 2: v první verzi skrytý.
 - Text „Naléhavá připomínka zazní jako alarm i při tichém režimu, dokud ji nepotvrdíš“ platí jen pro iOS 26+ (AlarmKit); obrazovka `IphoneOpravneniAlarm` má i text pro iOS 18 až 25 (D-070).
 - Detail na iPhonu nemá řádky Předběžná připomínka, Značky, Podúkoly a Přílohy, které iPad má.
+
+## Mac (D-081, D-082)
+Nativní macOS 15 ve stejném targetu (D-066), vydání spolu s iOS. Stav 2026-12-13: target zapnutý (`Config/Remio-macOS.entitlements`, `Platform.swift` pro rozdíly API), build pro Mac projde, poznámky jsou na Macu zatím vypnuté (`#if os(iOS)`).
+
+Postup:
+1. Návrh v artefaktu podle Apple HIG, stránka Mac (2026-12-13, čeká na schválení majitelem): hlavní okno Úkoly (plovoucí postranní panel, seznam, inspektor), Poznámky (strom, seznam, editor, Informace), poznámka v samostatném okně a nabídka Okno, nabídky se zkratkami (Zobrazení: Úkoly ⌥⌘1, Poznámky ⌥⌘2, chytré seznamy ⌘1 až ⌘5; Soubor: nové okno ⌃⌘N, otevřít v novém okně ⌥⌘O), ikona v liště, rychlé zadání odkudkoli, naléhavá připomínka (oznámení a okno se zvukem), Nastavení › Obecné (po zavření okna, lišta, zkratka, spuštění, aktualizace jen u verze z GitHubu). Doplněno: přihlášení a vytvoření účtu, karty Nastavení Účet, Připomínky a Synchronizace (offline), přepínač aplikací otevřený a poznámky (formát, menu poznámky, sdílení, hledání, historie v okně, smazáno s Vrátit).
+2. Úkoly na Macu: menu aplikace se stejnými zkratkami jako na iPadu, víc oken (seznam v novém okně), nastavení.
+3. Sdílené jádro editoru poznámek nad TextKit 2, iOS editor na něm (znovu ověřit na iPadu a iPhonu), pak `NSTextView` pro Mac a poznámka v novém okně.
+4. Chování po zavření okna (Dock, ikona v liště, ukončit; výchozí Dock), ikona v liště (rychlé zadání, Dnes a prošlé, počet), globální zkratka (výchozí vypnutá), spuštění po přihlášení (výchozí vypnuté).
+5. Připomínky: lokální oznámení, naléhavé 5× po 2 minutách a plovoucí okno se zvukem, když aplikace běží.
+6. Vydání: konfigurace pro DMG se Sparkle 2 (build pro App Store ho nemá), job `mac` v `release.yml` jen na tag `mac-vX.Y.Z` (Developer ID, notarizace, DMG, appcast do GitHub Release), Mac App Store ručně z Xcode. Majitel v GitHub UI rozšíří ruleset na tagy a environment `release` o `mac-v*` a doplní secrets (certifikát Developer ID, přístup k notarizaci, klíč Sparkle).
 
 ## Po první verzi
 Widgety, App Intents, share extension (D-038), zrcadlení do kalendáře přes EventKit (jako D-050).

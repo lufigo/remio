@@ -46,17 +46,6 @@ extension Smart {
     }
 }
 
-extension Color {
-    /// One colour for light and another for dark mode.
-    static func adaptive(light: String, dark: String) -> Color {
-        let l = UIColor(Color(hex: light)), d = UIColor(Color(hex: dark))
-        return Color(UIColor { $0.userInterfaceStyle == .dark ? d : l })
-    }
-
-    /// Smart list tiles: white cards in light mode, a lighter grey than the panel in dark mode.
-    static let tile = Color(UIColor { $0.userInterfaceStyle == .dark ? .tertiarySystemBackground : .secondarySystemGroupedBackground })
-}
-
 /// Where the middle column points: a smart list or one of the user's lists.
 enum Destination: Hashable {
     case smart(Smart)

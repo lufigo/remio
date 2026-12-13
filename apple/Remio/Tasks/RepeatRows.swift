@@ -67,7 +67,7 @@ struct RepeatRows: View {
                             .font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity, minHeight: 34)
                             .foregroundStyle(on ? Color.white : Color.primary)
-                            .background(on ? Color.accentColor : Color(.tertiarySystemFill), in: .rect(cornerRadius: 9))
+                            .background(on ? Color.accentColor : Color.tertiaryFill, in: .rect(cornerRadius: 9))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text(verbatim: weekday(d, short: false)))

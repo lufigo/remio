@@ -41,7 +41,11 @@ final class ReminderScheduler {
         if settings.authorizationStatus == .notDetermined && asking {
             return (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
         }
+        #if os(iOS)
         return [.authorized, .provisional, .ephemeral].contains(settings.authorizationStatus)
+        #else
+        return [.authorized, .provisional].contains(settings.authorizationStatus)
+        #endif
     }
 
     func apply(_ planned: [Reminder], now: Date = Date()) async {

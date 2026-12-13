@@ -1,3 +1,4 @@
+#if os(iOS) // notes on the Mac come with an editor of their own (APPLE.md, Mac)
 import RemioCore
 import SwiftUI
 import UniformTypeIdentifiers
@@ -357,7 +358,7 @@ struct NotesSidebar: View {
                 }
             }
             // the same status as in Tasks: plain text in the bottom bar, not a Liquid Glass button
-            if #available(iOS 26, *) {
+            if #available(iOS 26, macOS 26, *) {
                 ToolbarItem(placement: .status) { syncStatus }.sharedBackgroundVisibility(.hidden)
             } else {
                 ToolbarItem(placement: .status) { syncStatus }
@@ -607,3 +608,4 @@ struct MoveSheet: View {
         }
     }
 }
+#endif

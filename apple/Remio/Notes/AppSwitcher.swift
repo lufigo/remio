@@ -12,7 +12,7 @@ struct AppSwitcher: ViewModifier {
         if AppModel.notesEnabled {
             @Bindable var model = model
             let base = content.toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .leadingBar) {
                     Menu {
                         Picker(selection: $model.module) {
                             Label("Tasks", systemImage: "checkmark.circle").tag(AppModule.tasks)
@@ -31,10 +31,10 @@ struct AppSwitcher: ViewModifier {
                 }
             }
             if let title {
-                base.navigationTitle(Text(title)).navigationBarTitleDisplayMode(.large)
+                base.navigationTitle(Text(title)).titleMode(.large)
             } else {
                 // Tasks: no title beside the switcher (IphoneSeznamy); an empty inline title keeps the search field in place.
-                base.navigationTitle(Text(verbatim: "")).navigationBarTitleDisplayMode(.inline)
+                base.navigationTitle(Text(verbatim: "")).titleMode(.inline)
             }
         } else {
             content.navigationTitle("remio")

@@ -63,8 +63,8 @@ struct FieldBox<Content: View>: View {
             content
                 .padding(.horizontal, 14)
                 .frame(minHeight: 50)
-                .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(invalid ? Color.red : Color(.separator), lineWidth: invalid ? 1.5 : 0.5))
+                .background(Color.secondaryGroupedBackground, in: .rect(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(invalid ? Color.red : Color.separatorLine, lineWidth: invalid ? 1.5 : 0.5))
         }
     }
 }
@@ -81,7 +81,7 @@ struct PasswordInput: View {
                 if shown { TextField("Password", text: $text) } else { SecureField("Password", text: $text) }
             }
             .textContentType(newPassword ? .newPassword : .password)
-            .textInputAutocapitalization(.never)
+            .capitalization(.never)
             .autocorrectionDisabled()
             .submitLabel(.go)
             .onSubmit(submit)

@@ -27,8 +27,8 @@ struct RegisterView: View {
                     }
                     FieldBox(label: "Email") {
                         TextField("Email", text: $email)
-                            .keyboardType(.emailAddress).textContentType(.username)
-                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .keyboard(.email).textContentType(.username)
+                            .capitalization(.never).autocorrectionDisabled()
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         FieldBox(label: "Password") { PasswordInput(text: $password, newPassword: true, submit: submit) }
@@ -49,9 +49,9 @@ struct RegisterView: View {
                 .padding(20)
                 .readableColumn()
             }
-            .background(Color(.systemGroupedBackground))
+            .background(Color.groupedBackground)
             .navigationTitle("Create account")
-            .navigationBarTitleDisplayMode(.inline)
+            .titleMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
     }

@@ -45,9 +45,10 @@ final class AppModel {
         didSet { defaults.set(module.rawValue, forKey: Keys.module) }
     }
 
-    /// Notes stay hidden in release builds until the editor works (APPLE.md, stage 2); Debug builds show them.
+    /// Notes stay hidden in release builds until the editor works (APPLE.md, stage 2); Debug builds show them. The Mac
+    /// has no notes editor yet.
     static var notesEnabled: Bool {
-        #if DEBUG
+        #if DEBUG && os(iOS)
         true
         #else
         false

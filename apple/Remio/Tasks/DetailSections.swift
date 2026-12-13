@@ -57,7 +57,7 @@ struct TagsSection: View {
                             Button { model.toggleTag(tag, on: task) } label: {
                                 Text(verbatim: "#\(tag.name)")
                                     .padding(.horizontal, 10).padding(.vertical, 5)
-                                    .background(on.contains(tag.id) ? AnyShapeStyle(.tint) : AnyShapeStyle(Color(.tertiarySystemFill)), in: .capsule)
+                                    .background(on.contains(tag.id) ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.tertiaryFill), in: .capsule)
                                     .foregroundStyle(on.contains(tag.id) ? Color.white : .primary)
                             }
                             .buttonStyle(.plain)
@@ -68,7 +68,7 @@ struct TagsSection: View {
                 }
             }
             TextField("New tag", text: $newTag)
-                .textInputAutocapitalization(.never)
+                .capitalization(.never)
                 .submitLabel(.done)
                 .onSubmit {
                     model.addTag(named: newTag, to: task)

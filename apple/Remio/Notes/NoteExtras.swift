@@ -1,3 +1,4 @@
+#if os(iOS) // notes on the Mac come with an editor of their own (APPLE.md, Mac)
 import RemioCore
 import SwiftUI
 import YrsBridge
@@ -198,3 +199,4 @@ final class NoteExtras {
         }
     }
 }
+#endif
