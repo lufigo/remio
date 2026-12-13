@@ -217,6 +217,8 @@ struct NoteDetailView: View {
     let store: NotesStore
     let noteId: String
     let actions: NoteActions
+    /// Just made: typing starts in its title.
+    var fresh = false
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.openURL) private var openURL
@@ -266,8 +268,9 @@ struct NoteDetailView: View {
             .padding(.horizontal, 20)
         }
         .toolbar {
-            // iPad shows the text tools in the bar as the design does, before Share and More (IpadPoznamky)
-            if editable, document?.loaded == true, !editor.editing, sizeClass != .compact {
+            // iPad shows the text tools in the bar as the design does, before Share and More (IpadPoznamky), also
+            // while typing: a wide window has no bar over the keyboard
+            if editable, document?.loaded == true, sizeClass != .compact {
                 ToolbarItemGroup(placement: .primaryAction) { formatButtons }
             }
             if editor.editing {
@@ -362,6 +365,7 @@ struct NoteDetailView: View {
             await e.load()
         }
         .onChange(of: document?.sync.version, initial: true) { if let document, let extras, extras.noteId == noteId { extras.follow(document) } }
+        .onChange(of: fresh, initial: true) { editor.focusWhenShown = fresh }
         .onChange(of: document?.loaded) { if let document, let extras, extras.noteId == noteId { extras.follow(document) } }
         .onChange(of: gap, initial: true) { editor.titleGap = gap }
         // the first line names the note (D-065), once typing pauses and only while connected

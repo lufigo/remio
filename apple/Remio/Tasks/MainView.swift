@@ -57,6 +57,7 @@ struct MainView: View {
                                        description: Text("Pick a task to see its details."))
             }
         }
+        .hidesOverlaySidebar(on: destination, columns: $columns)
         .onChange(of: destination) {
             selectedTask = pendingTask
             pendingTask = nil

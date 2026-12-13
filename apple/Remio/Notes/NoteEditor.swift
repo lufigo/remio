@@ -26,6 +26,8 @@ final class NoteEditorController: NSObject {
 
     @ObservationIgnored private(set) var document: NoteDocument?
     @ObservationIgnored private(set) var editable = false
+    /// A note just made: the caret goes into its title as soon as it shows, like Apple Notes.
+    @ObservationIgnored var focusWhenShown = false
     @ObservationIgnored weak var textView: NoteTextView?
     @ObservationIgnored private var shown = NoteFlow([XNode]())
     @ObservationIgnored private var seenVersion = -1
@@ -53,9 +55,19 @@ final class NoteEditorController: NSObject {
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
         tap.delegate = self
         tv.addGestureRecognizer(tap)
-        tv.inputAccessoryView = accessory()
         textView = tv
+        updateAccessory()
         return tv
+    }
+
+    /// The bar over the keyboard is for narrow windows; a wide iPad window has the tools in its toolbar, and a bar
+    /// there would stretch over every column when a hardware keyboard is attached.
+    func updateAccessory() {
+        guard let tv = textView else { return }
+        let narrow = tv.traitCollection.horizontalSizeClass != .regular
+        guard narrow != (tv.inputAccessoryView != nil) else { return }
+        tv.inputAccessoryView = narrow ? accessory() : nil
+        if tv.isFirstResponder { tv.reloadInputViews() }
     }
 
     func update(document: NoteDocument, editable: Bool, header: String?) {
@@ -79,6 +91,10 @@ final class NoteEditorController: NSObject {
         if document.sync.cursors != remoteCursors {
             remoteCursors = document.sync.cursors
             layoutCursors()
+        }
+        if focusWhenShown, editable {
+            focusWhenShown = false
+            Task { @MainActor [weak tv] in tv?.becomeFirstResponder() }
         }
     }
 
@@ -557,6 +573,7 @@ final class NoteTextView: UITextView {
         addSubview(placeholder)
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitUserInterfaceStyle.self, UITraitHorizontalSizeClass.self]) { (v: NoteTextView, _) in
             v.controller?.restyle()
+            v.controller?.updateAccessory()
             v.setNeedsLayout()
         }
     }
@@ -615,9 +632,30 @@ final class NoteTextView: UITextView {
     override func toggleItalics(_ sender: Any?) { controller?.toggle(.italic) }
     override func toggleUnderline(_ sender: Any?) { controller?.toggle(.underline) }
 
+    // The system sends these keys only when the view edits attributes itself, which this one must not.
+    override var keyCommands: [UIKeyCommand]? {
+        guard isEditable else { return super.keyCommands }
+        let marks: [(String, Selector, String)] = [
+            ("b", #selector(toggleBoldface(_:)), String(localized: "Bold")),
+            ("i", #selector(toggleItalics(_:)), String(localized: "Italic")),
+            ("u", #selector(toggleUnderline(_:)), String(localized: "Underline")),
+        ]
+        return (super.keyCommands ?? []) + marks.map { key, action, title in
+            let c = UIKeyCommand(title: title, action: action, input: key, modifierFlags: .command)
+            c.wantsPriorityOverSystemBehavior = true
+            return c
+        }
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        controller?.updateAccessory()
+    }
+
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        // without a selection the mark applies to what is typed next
         if [#selector(toggleBoldface(_:)), #selector(toggleItalics(_:)), #selector(toggleUnderline(_:))].contains(action) {
-            return isEditable && selectedRange.length > 0
+            return isEditable
         }
         return super.canPerformAction(action, withSender: sender)
     }

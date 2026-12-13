@@ -26,6 +26,8 @@ struct NotesView: View {
     @State private var selectedNote: String?
     /// A note to open once a new destination is shown (a change of destination clears the selection).
     @State private var pendingNote: String?
+    /// The note just made with New Note, which opens with the caret in its title.
+    @State private var freshNote: String?
     @State private var columns = NavigationSplitViewVisibility.all
     @State private var prompt: NamePrompt?
     @State private var promptText = ""
@@ -53,15 +55,19 @@ struct NotesView: View {
             }
         } detail: {
             if let id = selectedNote, let tree = store.tree, tree.node(id) != nil || tree.shared(id) != nil {
-                NoteDetailView(store: store, noteId: id, actions: actions)
+                NoteDetailView(store: store, noteId: id, actions: actions, fresh: freshNote == id)
             } else {
                 ContentUnavailableView("No note selected", systemImage: "doc.text", description: Text("Pick a note to read it."))
             }
         }
         // The selected note's document stays open while it is selected and this module is on screen.
-        .onChange(of: selectedNote, initial: true) { store.show(selectedNote) }
+        .onChange(of: selectedNote, initial: true) {
+            store.show(selectedNote)
+            if freshNote != selectedNote, pendingNote != freshNote { freshNote = nil }
+        }
         .onAppear { store.show(selectedNote) }
         .onDisappear { store.show(nil) }
+        .hidesOverlaySidebar(on: destination, columns: $columns)
         .onChange(of: destination) {
             selectedNote = pendingNote
             pendingNote = nil
@@ -156,6 +162,7 @@ struct NotesView: View {
             newNote: { collection, parent in
                 Task {
                     if let id = await store.create(.note, in: collection, parent: parent, title: "") {
+                        freshNote = id
                         let place = NotesDestination.scope(parent.map { .folder($0) } ?? .collection(collection))
                         if destination == nil {
                             pendingNote = id
