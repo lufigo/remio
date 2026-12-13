@@ -36,6 +36,8 @@ final class NoteEditorController: NSObject {
     @ObservationIgnored private var remoteWaiting = false
     @ObservationIgnored private var refocus = false
     @ObservationIgnored private var insertAt = NSRange(location: 0, length: 0)
+    /// The selection the Format panel works on: the text view loses focus while the panel is up.
+    @ObservationIgnored private var formatRange: NSRange?
     @ObservationIgnored private var loadingImages: Set<String> = []
     @ObservationIgnored private var cursorTask: Task<Void, Never>?
     @ObservationIgnored private var remoteCursors: [NoteCursor] = []
@@ -168,6 +170,8 @@ final class NoteEditorController: NSObject {
         }
         tv.placeholder.isHidden = !(flow.paras.count <= 1 && flow.text.isEmpty) || !editable
         title = flow.title
+        if let r = formatRange, old.text != flow.text { formatRange = Self.map(r, from: old.text, to: flow.text) }
+        highlightFormatRange()
         updateTyping()
         updateState()
         loadImages(flow)
@@ -272,9 +276,28 @@ final class NoteEditorController: NSObject {
                                            pendingMarks ?? (p.block == .code ? [:] : p.marks(at: o)))
     }
 
+    /// Where Bold, a style and the other commands apply: the live selection, or the remembered one while the Format panel is up.
+    private var target: NSRange {
+        guard let tv = textView else { return NSRange(location: 0, length: 0) }
+        guard let r = formatRange, !tv.isFirstResponder else { return tv.selectedRange }
+        let len = tv.textStorage.length, at = min(r.location, len)
+        return NSRange(location: at, length: min(r.length, len - at))
+    }
+
+    /// Shows the remembered selection while the Format panel is up, without touching the text.
+    private func highlightFormatRange() {
+        guard let tv = textView, let m = tv.textLayoutManager, let cm = m.textContentManager else { return }
+        m.removeRenderingAttribute(.backgroundColor, for: m.documentRange)
+        guard formatRange != nil else { return }
+        let r = target
+        guard r.length > 0, let a = cm.location(cm.documentRange.location, offsetBy: r.location),
+              let b = cm.location(a, offsetBy: r.length), let tr = NSTextRange(location: a, end: b) else { return }
+        m.addRenderingAttribute(.backgroundColor, value: tv.tintColor.withAlphaComponent(0.25), for: tr)
+    }
+
     private func updateState() {
-        guard let tv = textView else { return }
-        let sel = tv.selectedRange
+        guard textView != nil else { return }
+        let sel = target
         let s = edits { e in (e.style(at: sel.location), NoteMark.allCases.filter { e.has($0, sel.location, sel.length) }) }
         style = s?.0
         if sel.length == 0, let pendingMarks {
@@ -287,8 +310,8 @@ final class NoteEditorController: NSObject {
     // MARK: - Commands
 
     func toggle(_ mark: NoteMark) {
-        guard editable, let tv = textView else { return }
-        let sel = tv.selectedRange
+        guard editable, textView != nil else { return }
+        let sel = target
         if sel.length == 0 {
             var m = pendingMarks ?? shown.locate(sel.location).map { shown.paras[$0.index].marks(at: $0.offset) } ?? [:]
             m[mark.rawValue] = m[mark.rawValue] == nil ? .object([:]) : nil
@@ -302,15 +325,21 @@ final class NoteEditorController: NSObject {
     }
 
     func setStyle(_ s: NoteStyle) {
-        guard editable, let tv = textView else { return }
-        let sel = tv.selectedRange
+        guard editable, textView != nil else { return }
+        let sel = target
         _ = edits { $0.setStyle(s, sel.location, sel.length) }
         show(currentFlow(), select: nil, keepSelection: true)
     }
 
     func openFormat() {
-        refocus = textView?.isFirstResponder == true
-        textView?.resignFirstResponder()
+        if let tv = textView {
+            let sel = tv.selectedRange
+            refocus = tv.isFirstResponder
+            formatRange = sel
+            tv.resignFirstResponder()
+            highlightFormatRange()
+            updateState()
+        }
         showFormat = true
     }
 
@@ -365,7 +394,13 @@ final class NoteEditorController: NSObject {
         if let at { insertAt = NSRange(location: at, length: 0) }
     }
 
-    func formatClosed() { sheetClosed() }
+    func formatClosed() {
+        // the keyboard comes back with the selection the panel worked on
+        if formatRange != nil { insertAt = target }
+        formatRange = nil
+        highlightFormatRange()
+        sheetClosed()
+    }
 
     /// A sheet over the editor went away: the keyboard comes back if it was up.
     func sheetClosed() {
@@ -376,7 +411,7 @@ final class NoteEditorController: NSObject {
             try? await Task.sleep(for: .milliseconds(350))
             guard let self, let tv = self.textView else { return }
             tv.becomeFirstResponder()
-            if self.insertAt.location <= tv.textStorage.length { tv.selectedRange = self.insertAt }
+            if NSMaxRange(self.insertAt) <= tv.textStorage.length, tv.selectedRange != self.insertAt { tv.selectedRange = self.insertAt }
         }
     }
 
