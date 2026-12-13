@@ -177,6 +177,52 @@
         }
       }
     },
+    "+%lld more" : {
+      "localizations" : {
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "+%lld další"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "+%lld další"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "+%lld další"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "+%lld more"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "+%lld more"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "A password has at least 8 characters." : {
       "localizations" : {
         "cs" : {
@@ -1696,6 +1742,46 @@
         }
       }
     },
+    "In 10 Minutes" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Za 10 minut"
+          }
+        }
+      }
+    },
+    "In 30 Minutes" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Za 30 minut"
+          }
+        }
+      }
+    },
+    "In 5 Minutes" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Za 5 minut"
+          }
+        }
+      }
+    },
+    "In an Hour" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Za hodinu"
+          }
+        }
+      }
+    },
     "In This Collection" : {
       "localizations" : {
         "cs" : {
@@ -3062,6 +3148,52 @@
         }
       }
     },
+    "rings %lld more times" : {
+      "localizations" : {
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "zazvoní ještě %lld×"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "zazvoní ještě %lld×"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "zazvoní ještě %lld×"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "rings %lld more time"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "rings %lld more times"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Save Version" : {
       "localizations" : {
         "cs" : {
@@ -3282,6 +3414,16 @@
         }
       }
     },
+    "Snooze" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odložit"
+          }
+        }
+      }
+    },
     "Space" : {
       "localizations" : {
         "cs" : {
@@ -3438,6 +3580,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tento člověk už je členem kolekce."
+          }
+        }
+      }
+    },
+    "Tomorrow Morning" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zítra ráno"
           }
         }
       }

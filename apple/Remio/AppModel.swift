@@ -296,7 +296,8 @@ final class AppModel {
 
     /// Complete or Snooze on a notification, or the notification opened. Waits until the change is stored and sent,
     /// because an action answered from the lock screen may run with the app in the background.
-    func answerReminder(taskId: String, key: String, kind: ReminderKind, at: Int, action: String) async {
+    func answerReminder(taskId: String, key: String, kind: ReminderKind, at: Int, action: String,
+                        snoozeMinutes: Int = Reminders.snoozeMinutes) async {
         reminders.acknowledge(key: key, at: at)
         await start()
         guard let userId, let engine else { return }
@@ -307,7 +308,7 @@ final class AppModel {
         case ReminderScheduler.completeAction:
             if !task.isDone { edits = Edits.toggleDone(task, userId: userId, today: Day.today().description) } // a stale one must not reopen it
         case ReminderScheduler.snoozeAction:
-            if kind == .due && !task.isDone { edits = [Edits.snooze(task)] } // snoozing the early reminder only dismisses it
+            if kind == .due && !task.isDone { edits = [Edits.snooze(task, minutes: snoozeMinutes)] } // snoozing the early reminder only dismisses it
         default:
             break
         }
