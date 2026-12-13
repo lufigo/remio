@@ -39,7 +39,7 @@ To tell your devices about changes, your server sends push messages through Fire
 
 ## Deleting your data
 
-To delete your account and your data, ask the operator of your server, who can delete them on the server. An option to delete your account yourself, in the app and in the web app, is being added; it will delete your account and your data on that server, and lists and notes you share with others will pass to another member. Uninstalling the app removes all remio data from the device; on Android, signing out does the same. Because the developer holds no data, there is nothing for the developer to delete.
+You can delete your account yourself, in the app (Settings → Account → Delete account) or in the web app. It deletes your account and your data on that server at once; lists and notes you share with others pass to another member. Details are in [Deleting your remio account](DELETE-ACCOUNT.md). If you can no longer sign in, ask the operator of your server. Uninstalling the app removes all remio data from the device; on Android, signing out does the same. Because the developer holds no data, there is nothing for the developer to delete.
 
 ## Children
 
@@ -94,7 +94,7 @@ O změnách dává váš server vědět zařízením přes Firebase Cloud Messag
 
 ## Smazání dat
 
-O smazání účtu a dat požádejte provozovatele svého serveru, který je na serveru smaže. Možnost smazat účet sami, v aplikaci i ve webové aplikaci, se připravuje: smaže váš účet a vaše data na daném serveru, seznamy a poznámky sdílené s dalšími lidmi přejdou na jiného člena. Odinstalace aplikace smaže všechna data remia ze zařízení, na Androidu stejně tak odhlášení. Vývojář žádná data nemá, a tak u něj není co mazat.
+Účet můžete smazat sami, v aplikaci (Nastavení → Účet → Smazat účet) nebo ve webové aplikaci. Smaže hned váš účet a vaše data na daném serveru, seznamy a poznámky sdílené s dalšími lidmi přejdou na jiného člena. Podrobnosti jsou v [Smazání účtu v remiu](DELETE-ACCOUNT.md#smazání-účtu-v-remiu). Pokud se už přihlásit nemůžete, požádejte provozovatele svého serveru. Odinstalace aplikace smaže všechna data remia ze zařízení, na Androidu stejně tak odhlášení. Vývojář žádná data nemá, a tak u něj není co mazat.
 
 ## Děti
 
