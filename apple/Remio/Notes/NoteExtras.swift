@@ -1,4 +1,3 @@
-#if os(iOS) // notes on the Mac come with an editor of their own (APPLE.md, Mac)
 import RemioCore
 import SwiftUI
 import YrsBridge
@@ -18,6 +17,8 @@ final class NoteExtras {
     private(set) var uploading = 0
     /// A message for the user (an upload or a new property refused).
     var problem: LocalizedStringResource?
+    /// The Mac's history sheet over the note (the inspector's footer, ⌥⌘Y).
+    var historyShown = false
 
     @ObservationIgnored private let store: NotesStore
     @ObservationIgnored private weak var document: NoteDocument?
@@ -199,4 +200,3 @@ final class NoteExtras {
         }
     }
 }
-#endif

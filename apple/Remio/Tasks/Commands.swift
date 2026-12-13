@@ -15,6 +15,13 @@ struct RemioActions {
     var delete: (() -> Void)?
     var moveUp: (() -> Void)?
     var moveDown: (() -> Void)?
+    /// The selected task's priority (0 to 3) and flag, for the Task menu (MacMenu).
+    var priority: Int?
+    var setPriority: ((Int) -> Void)?
+    var flagged = false
+    var toggleFlag: (() -> Void)?
+    /// The list on screen, for Task › Share List….
+    var shareList: (() -> Void)?
     /// Where the window is, for opening it in a new window (Mac).
     var place: Destination?
     var inspectorShown = false
@@ -25,17 +32,25 @@ extension FocusedValues {
     @Entry var remioActions: RemioActions?
     /// Puts the caret in the search field of the note list (the notes module publishes no RemioActions).
     @Entry var notesSearch: (() -> Void)?
+    /// New Note of the notes list on screen: File › New makes a note there instead of a task (Mac, iPad keyboard).
+    @Entry var newNote: (() -> Void)?
 }
 
 struct RemioCommands: Commands {
     @FocusedValue(\.remioActions) private var actions
     @FocusedValue(\.notesSearch) private var notesSearch
+    @FocusedValue(\.newNote) private var newNote
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("New Task") { actions?.newTask?() }
-                .keyboardShortcut("n")
-                .disabled(actions?.newTask == nil)
+            if actions == nil, let newNote {
+                Button("New Note") { newNote() }
+                    .keyboardShortcut("n")
+            } else {
+                Button("New Task") { actions?.newTask?() }
+                    .keyboardShortcut("n")
+                    .disabled(actions?.newTask == nil)
+            }
             Button("New List") { actions?.newList() }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
                 .disabled(actions == nil)
@@ -47,16 +62,20 @@ struct RemioCommands: Commands {
                     .disabled(actions == nil)
             }
             Divider()
-            Button("Search") { if let actions { actions.search() } else { notesSearch?() } }
-                .keyboardShortcut("f")
-                .disabled(actions == nil && notesSearch == nil)
             Button("Sync Now") { actions?.sync() }
                 .keyboardShortcut("r")
                 .disabled(actions == nil)
             Divider()
         }
+        // Find is in Edit, after the text commands (MacMenu)
+        CommandGroup(after: .textEditing) {
+            Divider()
+            Button("Find") { if let actions { actions.search() } else { notesSearch?() } }
+                .keyboardShortcut("f")
+                .disabled(actions == nil && notesSearch == nil)
+        }
         CommandMenu("Task") {
-            Button(actions?.selectedIsDone == true ? "Mark as Not Completed" : "Mark as Completed") { actions?.toggleDone?() }
+            Button(actions?.selectedIsDone == true ? "Mark as Not Completed" : "Complete Task") { actions?.toggleDone?() }
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(actions?.toggleDone == nil)
             Button("Move Up") { actions?.moveUp?() }
@@ -66,7 +85,21 @@ struct RemioCommands: Commands {
                 .keyboardShortcut(.downArrow, modifiers: [.command, .option])
                 .disabled(actions?.moveDown == nil)
             Divider()
-            Button("Delete Task") { actions?.delete?() }
+            Picker("Priority", selection: Binding { actions?.priority ?? 0 } set: { actions?.setPriority?($0) }) {
+                Text("None").tag(0)
+                Text("Low").tag(1)
+                Text("Medium").tag(2)
+                Text("High").tag(3)
+            }
+            .disabled(actions?.setPriority == nil)
+            Button(actions?.flagged == true ? "Unflag" : "Flag") { actions?.toggleFlag?() }
+                .keyboardShortcut("f", modifiers: [.command, .shift])
+                .disabled(actions?.toggleFlag == nil)
+            Divider()
+            Button("Share List…") { actions?.shareList?() }
+                .disabled(actions?.shareList == nil)
+            Divider()
+            Button("Delete") { actions?.delete?() }
                 .keyboardShortcut(.delete, modifiers: .command)
                 .disabled(actions?.delete == nil)
         }

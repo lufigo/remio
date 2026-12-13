@@ -247,6 +247,28 @@ struct NoteDocumentTests {
         #expect(await cache.doc(note)?.dirty == false)
     }
 
+    @Test func windowsShowingTheSameNoteShareOneDocumentUntilTheLastLetsGo() async throws {
+        let server = FakeHocuspocus()
+        try server.doc.applyUpdate(update: vectorUpdate())
+        let other = "01890000-0000-7000-8000-0000000000bb"
+        let store = NotesStore(service: FakeNotes(NotesTreeData(collections: [], nodes: [], shared: []))) { id in
+            NoteDocument(id: id, channel: FakeChannel(server), cache: MemoryDocs())
+        }
+        store.show(note, viewer: "a")
+        let doc = try #require(store.document(note))
+        store.show(note, viewer: "b") // a second window on the same note
+        #expect(store.document(note) === doc)
+        store.show(other, viewer: "a") // the first window moves on: the second still shows the note
+        #expect(store.document(note) === doc)
+        #expect(store.document(other) != nil)
+        #expect(store.openNote === store.document(other))
+        store.show(nil, viewer: "b") // nobody shows it any more
+        #expect(store.document(note) == nil)
+        await store.closeNote()
+        #expect(store.openDocuments.isEmpty)
+        #expect(store.openNote == nil)
+    }
+
     @Test func theOpenNoteFollowsTheSelectionAndClosesBeforeTheNext() async throws {
         let server = FakeHocuspocus()
         try server.doc.applyUpdate(update: vectorUpdate())

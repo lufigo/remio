@@ -50,6 +50,8 @@ extension Smart {
 enum Destination: Hashable {
     case smart(Smart)
     case list(String)
+    /// Open tasks with a tag of this name in any list (the Mac sidebar's tags, MacUkoly).
+    case tag(String)
     case trash
 }
 
@@ -59,6 +61,7 @@ extension Destination {
         switch self {
         case .smart(let s): "smart:\(s.rawValue)"
         case .list(let id): "list:\(id)"
+        case .tag(let name): "tag:\(name)"
         case .trash: "trash"
         }
     }
@@ -68,6 +71,7 @@ extension Destination {
         switch parts.first {
         case "smart": guard parts.count == 2, let s = Smart(rawValue: parts[1]) else { return nil }; self = .smart(s)
         case "list": guard parts.count == 2 else { return nil }; self = .list(parts[1])
+        case "tag": guard parts.count == 2 else { return nil }; self = .tag(parts[1])
         case "trash": self = .trash
         default: return nil
         }

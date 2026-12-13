@@ -123,8 +123,12 @@ struct AttachmentsSection: View {
             AttachmentRow(attachment: a, opening: opening == a.id) { open(a) }
                 .swipeActions { Button("Delete", systemImage: "trash", role: .destructive) { model.deleteAttachment(a) } }
         }
+        #if os(macOS)
+        MacDropZone { importing = true }
+        #else
         PhotosPicker(selection: $photo, matching: .images) { Label("Add Photo", systemImage: "photo.badge.plus") }
         Button { importing = true } label: { Label("Add File", systemImage: "doc.badge.plus") }
+        #endif
     }
 
     private func addPhoto(_ item: PhotosPickerItem?) {

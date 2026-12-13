@@ -17,6 +17,8 @@ struct MainView: View {
     @State private var searchHit: String?
     @State private var newList = false
     @State private var addRequest = 0
+    /// Task › Share List… (the sidebar and the list have their own sheets).
+    @State private var sharingList: TaskList?
     @FocusState private var searchFocused: Bool
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// The Mac's task inspector, kept per window.
@@ -28,6 +30,9 @@ struct MainView: View {
 
     var body: some View {
         split
+        #if os(macOS)
+        .modifier(MacSidebarButton(columns: $columns, hidden: .detailOnly))
+        #endif
         .hidesOverlaySidebar(on: destination, columns: $columns)
         .onChange(of: destination) {
             savedPlace = destination?.key ?? ""
@@ -47,6 +52,7 @@ struct MainView: View {
         }
         .overlay(alignment: .bottom) { UndoBar() }
         .focusedSceneValue(\.remioActions, actions)
+        .sheet(item: $sharingList) { ShareListView(list: $0) }
     }
 
     /// iPad and iPhone: sidebar, list and detail. The Mac: sidebar and list, the task in an inspector on the right
@@ -54,11 +60,28 @@ struct MainView: View {
     @ViewBuilder private var split: some View {
         #if os(macOS)
         NavigationSplitView(columnVisibility: $columns) {
-            sidebarColumn
+            sidebarColumn.macSidebarButton(columns: $columns, hidden: .detailOnly)
+                // the width outermost, so the split view still sees it through the button's modifiers; the user's
+                // last width is kept (also in Notes)
+                .rememberedColumnWidth("tasks.sidebar", min: 240, ideal: 280, max: 360)
+                .background(MacSplitWidths(widths: [ColumnWidth.saved("tasks.sidebar", 280, 240...360)]))
         } detail: {
             contentColumn
+                // MacUkoly: no title in the toolbar (the list has its large one), New Task, the inspector and the
+                // search field at its end, before the inspector
+                .toolbar(removing: .title)
+                // no toolbar strip: the list's bar and the inspector's title sit at the top of the window (MacUkoly)
+                .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+                .modifier(MacNoTopEdge())
+                .overlay(alignment: .topTrailing) {
+                    MacTaskBar(canAdd: destination != nil && destination != .trash && !searching, inspector: $inspector,
+                               query: $query, focused: $searchFocused) { addRequest += 1 }
+                        .padding(.trailing, 16).padding(.top, 11)
+                        .ignoresSafeArea(.container, edges: .top)
+                }
                 .inspector(isPresented: $inspector) {
-                    detailColumn.inspectorColumnWidth(min: 300, ideal: 340, max: 440)
+                    detailColumn.rememberedInspectorWidth("tasks.inspector", min: 300, ideal: 340, max: 440)
+                        .toolbar { macInspectorToolbar }
                 }
         }
         #else
@@ -85,8 +108,11 @@ struct MainView: View {
                 SidebarView(me: me, destination: $destination, newList: $newList)
             }
         }
+        #if os(iOS)
+        // the Mac has the field at the top of the list instead, so the sidebar starts with the switcher (MacUkoly)
         .searchable(text: $query, placement: .sidebar, prompt: Text("Search tasks"))
         .searchFocused($searchFocused)
+        #endif
         .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 360)
     }
 
@@ -134,6 +160,7 @@ struct MainView: View {
             show: { destination = .smart($0) })
         if destination != nil && destination != .trash && !searching { a.newTask = { addRequest += 1 } }
         a.place = destination
+        if case .list(let id) = destination, let list = model.library.list(id) { a.shareList = { sharingList = list } }
         #if os(macOS)
         a.inspectorShown = inspector
         a.toggleInspector = { inspector.toggle() }
@@ -142,6 +169,10 @@ struct MainView: View {
             a.selectedIsDone = task.isDone
             a.toggleDone = { model.toggleDone(task) }
             a.delete = { selectedTask = nil; model.delete(task) }
+            a.priority = min(task.priority, 3)
+            a.setPriority = { model.update(task, ["priority": .number(Double($0))]) }
+            a.flagged = task.flagged
+            a.toggleFlag = { model.update(task, ["flagged": .bool(!task.flagged)]) }
             if case .list = destination {
                 if model.canNudge(task, by: -1) { a.moveUp = { model.nudge(task, by: -1) } }
                 if model.canNudge(task, by: 1) { a.moveDown = { model.nudge(task, by: 1) } }
@@ -154,11 +185,37 @@ struct MainView: View {
 /// "Task deleted · Undo", for a few seconds after a deletion (D-042).
 struct UndoBar: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.undoManager) private var undoManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
             if let offer = model.undo {
+                #if os(macOS)
+                // MacPoznamkySmazano: a dark panel, the bin, the message and "Undo ⌘Z"; ⌘Z is the window's Edit › Undo
+                HStack(spacing: 14) {
+                    Image(systemName: "trash")
+                    Text(verbatim: offer.message)
+                    Button { model.undoLast() } label: {
+                        Text("Undo") + Text(verbatim: " ⌘Z")
+                    }
+                    .buttonStyle(.plain)
+                    .fontWeight(.semibold).foregroundStyle(Color(hex: "#7cc0ff"))
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(Color.white.opacity(0.1), in: .rect(cornerRadius: 6))
+                }
+                .font(.body).foregroundStyle(.white)
+                .padding(.leading, 14).padding(.trailing, 8).padding(.vertical, 8)
+                .background(Color(red: 40 / 255, green: 40 / 255, blue: 44 / 255).opacity(0.92), in: .rect(cornerRadius: 12))
+                .shadow(color: .black.opacity(0.25), radius: 15, y: 10)
+                .padding(.bottom, 22)
+                .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                .onAppear {
+                    AccessibilityNotification.Announcement(offer.message).post()
+                    undoManager?.registerUndo(withTarget: model) { m in if m.undo == offer { m.undoLast() } }
+                    undoManager?.setActionName(offer.message)
+                }
+                #else
                 HStack(spacing: 16) {
                     Text(verbatim: offer.message)
                     Button("Undo") { model.undoLast() }.fontWeight(.semibold)
@@ -169,6 +226,7 @@ struct UndoBar: View {
                 .padding(.bottom, 24)
                 .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 .onAppear { AccessibilityNotification.Announcement(offer.message).post() }
+                #endif
             }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: model.undo)
@@ -194,6 +252,13 @@ struct SidebarView: View {
 
     var body: some View {
         List(selection: $destination) {
+            #if os(macOS)
+            Section {
+                MacSmartTiles(destination: $destination)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                    .listRowBackground(Color.clear)
+            }
+            #else
             Section {
                 // Large accessibility text gets one tile per row, two would cut the names.
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 10) {
@@ -205,6 +270,7 @@ struct SidebarView: View {
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             }
+            #endif
             Section("My Lists") {
                 ForEach(model.library.lists) { list in
                     NavigationLink(value: Destination.list(list.id)) {
@@ -231,6 +297,15 @@ struct SidebarView: View {
                     Text("No lists yet").foregroundStyle(.secondary)
                 }
             }
+            #if os(macOS)
+            if !model.extras.tagNames.isEmpty {
+                Section("Tags") {
+                    MacTagChips(destination: $destination)
+                        .listRowInsets(EdgeInsets(top: 2, leading: 4, bottom: 2, trailing: 4))
+                        .listRowBackground(Color.clear)
+                }
+            }
+            #endif
             Section {
                 NavigationLink(value: Destination.trash) {
                     Label { Text("Recently Deleted") } icon: { Image(systemName: "trash").foregroundStyle(.secondary) }
@@ -239,15 +314,13 @@ struct SidebarView: View {
         }
         .appSwitcher()
         #if os(macOS)
-        // Account lives in Settings (⌘,) on the Mac; the sidebar ends with the sync state and Add List (MacUkoly).
+        // Account lives in Settings (⌘,) on the Mac; the sidebar ends with the sync state and the avatar (MacUkoly).
         .safeAreaInset(edge: .bottom) {
             HStack {
                 syncStatus
                 Spacer()
-                Button { newList = true } label: { Image(systemName: "plus") }
-                    .buttonStyle(.borderless)
-                    .help(Text("Add List"))
-                    .accessibilityLabel(Text("Add List"))
+                // New List is in File (⇧⌘N), the footer only has the sync state and the account (MacUkoly)
+                MacAccountAvatar()
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
         }
@@ -324,10 +397,14 @@ struct ListRow: View {
     let list: TaskList
     let count: Int
     var shared = false
+    #if os(macOS)
+    @ScaledMetric(relativeTo: .body) private var icon: CGFloat = 20
+    #else
     @ScaledMetric(relativeTo: .body) private var icon: CGFloat = 28
+    #endif
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: platformMac ? 8 : 12) {
             Image(systemName: "list.bullet")
                 .font(.system(size: icon * 0.46, weight: .bold))
                 .foregroundStyle(.white)

@@ -1,4 +1,3 @@
-#if os(iOS) // notes on the Mac come with an editor of their own (APPLE.md, Mac)
 import RemioCore
 import SwiftUI
 
@@ -239,7 +238,7 @@ struct NoteHistoryView: View {
             }
         }
         .navigationTitle("History")
-        .navigationBarTitleDisplayMode(.inline)
+        .titleMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { Task { await social.saveVersion() } } label: { Label("Save Version", systemImage: "square.and.arrow.down") }
@@ -277,11 +276,35 @@ struct VersionRow: View {
 private struct NoteVersionView: View {
     let social: NoteSocial
     let version: NoteVersion
+    /// After a restore: the Mac closes its history sheet, iOS goes back.
+    var done: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @State private var text: String?
     @State private var confirm = false
 
     var body: some View {
+        #if os(macOS)
+        if done != nil {
+            // the Mac's history sheet: a header with Restore instead of a toolbar, which a sheet does not show
+            VStack(spacing: 0) {
+                HStack {
+                    Text(NoteDates.parse(version.createdAt)?.formatted(date: .abbreviated, time: .shortened) ?? "").font(.headline)
+                    Spacer()
+                    if social.canEdit { Button("Restore This Version…") { confirm = true } }
+                }
+                .padding(12)
+                Divider()
+                page
+            }
+        } else {
+            page
+        }
+        #else
+        page
+        #endif
+    }
+
+    private var page: some View {
         ScrollView {
             Text(verbatim: text ?? "")
                 .textSelection(.enabled)
@@ -290,17 +313,17 @@ private struct NoteVersionView: View {
         }
         .overlay { if text == nil { ProgressView() } }
         .navigationTitle(NoteDates.parse(version.createdAt)?.formatted(date: .abbreviated, time: .shortened) ?? "")
-        .navigationBarTitleDisplayMode(.inline)
+        .titleMode(.inline)
         .toolbar {
             if social.canEdit {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Restore") { confirm = true }
+                    Button("Restore This Version…") { confirm = true }
                 }
             }
         }
         .confirmationDialog("Restore this version?", isPresented: $confirm, titleVisibility: .visible) {
             Button("Restore") {
-                Task { if await social.restore(version) { dismiss() } }
+                Task { if await social.restore(version) { if let done { done() } else { dismiss() } } }
             }
         } message: {
             Text("The note will read as it did then, for everyone. Its current text is kept in the history.")
@@ -308,6 +331,60 @@ private struct NoteVersionView: View {
         .task { text = await social.text(of: version) }
     }
 }
+
+#if os(macOS)
+/// The Mac's history (MacPoznamkyHistorie): the versions on the left, the chosen one read-only on the right with
+/// Restore, Save Version Now under the list.
+struct MacNoteHistoryView: View {
+    let social: NoteSocial
+    let close: () -> Void
+    @State private var selected: NoteVersion.ID?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                VStack(spacing: 0) {
+                    List(selection: $selected) {
+                        if let versions = social.versions {
+                            if versions.isEmpty { Text("No saved versions yet").foregroundStyle(.secondary) }
+                            ForEach(versions) { VersionRow(version: $0).tag($0.id) }
+                        }
+                    }
+                    .overlay { if social.versions == nil { ProgressView() } }
+                    if social.canEdit {
+                        Divider()
+                        Button { Task { await social.saveVersion() } } label: {
+                            Label("Save Version Now", systemImage: "square.and.arrow.down").frame(maxWidth: .infinity)
+                        }
+                        .padding(10)
+                    }
+                }
+                .frame(width: 240)
+                Divider()
+                if let v = social.versions?.first(where: { $0.id == selected }) {
+                    NoteVersionView(social: social, version: v, done: close).id(v.id)
+                } else {
+                    ContentUnavailableView("Choose a version", systemImage: "clock.arrow.circlepath")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            Divider()
+            HStack {
+                Text("Restoring first saves the current text as a version, nothing is lost.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button("Close", action: close).keyboardShortcut(.cancelAction)
+            }
+            .padding(12)
+        }
+        .frame(minWidth: 680, idealWidth: 760, minHeight: 440, idealHeight: 560)
+        .task {
+            await social.loadVersions()
+            if selected == nil { selected = social.versions?.first?.id }
+        }
+    }
+}
+#endif
 
 // MARK: task from text
 
@@ -318,7 +395,9 @@ struct TaskListPicker: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
-    var body: some View {
+    var body: some View { content.macSheet() }
+
+    private var content: some View {
         NavigationStack {
             List {
                 Section {
@@ -342,10 +421,9 @@ struct TaskListPicker: View {
             }
             .tint(.primary)
             .navigationTitle("Make Task")
-            .navigationBarTitleDisplayMode(.inline)
+            .titleMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
     }
 }
-#endif

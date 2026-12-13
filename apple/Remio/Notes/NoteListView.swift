@@ -1,4 +1,3 @@
-#if os(iOS) // notes on the Mac come with an editor of their own (APPLE.md, Mac)
 import PhotosUI
 import QuickLook
 import RemioCore
@@ -12,6 +11,9 @@ struct NoteListView: View {
     @Binding var selection: String?
     let actions: NoteActions
     @Environment(\.horizontalSizeClass) private var sizeClass
+    #if os(macOS)
+    @Environment(\.openWindow) private var openWindow
+    #endif
     @State private var query = ""
     @FocusState private var searchFocused: Bool
 
@@ -21,6 +23,7 @@ struct NoteListView: View {
         case .collection(let c): return tree.collection(c)?.name ?? ""
         case .folder(let f): return tree.node(f)?.title ?? ""
         case .shared: return String(localized: "Shared with Me")
+        case .mentions: return String(localized: "Mentions")
         }
     }
 
@@ -30,7 +33,7 @@ struct NoteListView: View {
         switch scope {
         case .collection(let c): return tree.collection(c)?.canEdit == true ? (c, nil) : nil
         case .folder(let f): return tree.node(f).flatMap { tree.canEdit($0.id) ? ($0.collectionId, $0.id) : nil }
-        case .shared: return nil
+        case .shared, .mentions: return nil
         }
     }
 
@@ -38,7 +41,7 @@ struct NoteListView: View {
         switch scope {
         case .collection(let c): c
         case .folder(let f): store.tree?.node(f)?.collectionId
-        case .shared: nil
+        case .shared, .mentions: nil
         }
     }
 
@@ -50,23 +53,34 @@ struct NoteListView: View {
                 NoteSearchResults(store: store, query: query, collectionId: scopeCollection, selection: $selection)
             }
         }
+        #if os(macOS)
+        // the Mac: the field heads the list column, not the window toolbar (MacPoznamky)
+        .safeAreaInset(edge: .top, spacing: 0) { MacSearchField(text: $query, prompt: Text("Search in \(title)"), focused: $searchFocused) }
+        #else
         // always shown, as in the design (IphonePoznamky, IpadPoznamky)
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search notes and tasks"))
+        .searchable(text: $query, placement: .alwaysShown, prompt: Text("Search notes and tasks"))
         .searchFocused($searchFocused)
+        #endif
         // ⌘F (Search in the menu) while the notes module is on screen
         .focusedSceneValue(\.notesSearch) { searchFocused = true }
+        .focusedSceneValue(\.newNote, newNotePlace.map { p in { actions.newNote(p.collection, p.parent) } })
         .navigationTitle(Text(verbatim: title))
     }
 
     private var notesList: some View {
-        let items = store.tree?.notes(in: scope) ?? []
+        let items = scope == .mentions ? store.mentionItems : store.tree?.notes(in: scope) ?? []
         return List(selection: $selection) {
             ForEach(NoteDateGroup.sections(items, now: .now, calendar: .current), id: \.0) { group, notes in
                 Section {
                     ForEach(notes) { item in
                         NoteRow(item: item, showLocation: sizeClass != .compact)
                             .tag(item.id)
+                            #if os(macOS)
+                            .listRowSeparator(.hidden)
+                            #endif
+                            #if os(iOS)
                             .contextMenu { if let n = store.tree?.node(item.id) { NodeMenu(node: n, store: store, actions: actions) } }
+                            #endif
                             .swipeActions {
                                 if let n = store.tree?.node(item.id), store.tree?.canEdit(n.id) == true {
                                     Button("Delete", systemImage: "trash", role: .destructive) { actions.delete(n) }
@@ -74,28 +88,57 @@ struct NoteListView: View {
                             }
                     }
                 } header: {
+                    #if os(macOS)
+                    // a small bold heading over rows with no lines between them (MacPoznamky)
+                    Text(group.title).font(.body.weight(.bold)).foregroundStyle(.primary).textCase(nil)
+                        .padding(.top, 8).padding(.bottom, 2)
+                    #else
                     Text(group.title).font(.title3.weight(.bold)).foregroundStyle(.primary).textCase(nil)
+                    #endif
                 }
             }
         }
-        .listStyle(.insetGrouped)
+        #if os(macOS)
+        .listStyle(.sidebar)
+        .scrollContentBackground(.hidden)
+        #else
+        .groupedList()
+        #endif
+        #if os(macOS)
+        // the Mac: the menu of the clicked note, and a double click opens it in a window of its own (MacOkna)
+        .contextMenu(forSelectionType: String.self) { ids in
+            if let id = ids.first, let n = store.tree?.node(id) { NodeMenu(node: n, store: store, actions: actions) }
+        } primaryAction: { ids in
+            if let id = ids.first { openWindow(id: "note", value: id) }
+        }
+        .focusedSceneValue(\.selectedNote, selection)
+        .onDeleteCommand {
+            if let id = selection, let n = store.tree?.node(id), store.tree?.canEdit(id) == true { actions.delete(n) }
+        }
+        #endif
         .overlay {
             if items.isEmpty && store.tree != nil {
-                ContentUnavailableView("No notes", systemImage: "doc.text", description: Text(newNotePlace == nil ? "Nothing here yet." : "Write the first one with the pencil button."))
+                if scope == .mentions {
+                    ContentUnavailableView("No mentions", systemImage: "at",
+                                           description: Text("Notes where someone mentions you with @ show up here."))
+                } else {
+                    ContentUnavailableView("No notes", systemImage: "doc.text",
+                                           description: Text(newNotePlace == nil ? "Nothing here yet." : "Write the first one with the pencil button."))
+                }
             }
         }
-        .navigationBarTitleDisplayMode(.large)
+        .titleMode(.large)
         .modifier(NoteCountSubtitle(count: items.count, show: sizeClass != .compact))
         .toolbar {
             // iPad: the pencil next to the title (IpadPoznamky); iPhone: "…" at the top, the pencil at the bottom (IphonePoznamky).
             if sizeClass == .compact {
                 if hasMenu {
-                    ToolbarItem(placement: .topBarTrailing) {
+                    ToolbarItem(placement: .trailingBar) {
                         Menu { scopeMenu } label: { Label("More", systemImage: "ellipsis") }
                     }
                 }
                 if let place = newNotePlace {
-                    ToolbarItemGroup(placement: .bottomBar) {
+                    ToolbarItemGroup(placement: .bottom) {
                         Spacer()
                         newNoteButton(place)
                     }
@@ -112,7 +155,6 @@ struct NoteListView: View {
         let templates = store.templates.filter { $0.collectionId == place.collection }
         if templates.isEmpty {
             Button { actions.newNote(place.collection, place.parent) } label: { Label("New Note", systemImage: "square.and.pencil") }
-                .keyboardShortcut("n", modifiers: .command)
         } else {
             Menu {
                 Section("New from Template") {
@@ -125,7 +167,6 @@ struct NoteListView: View {
             } primaryAction: {
                 actions.newNote(place.collection, place.parent)
             }
-            .keyboardShortcut("n", modifiers: .command)
         }
     }
 
@@ -133,7 +174,7 @@ struct NoteListView: View {
         switch scope {
         case .collection(let c): store.tree?.collection(c).map { $0.canEdit || $0.isOwner } ?? false
         case .folder(let f): store.tree?.canEdit(f) ?? false
-        case .shared: false
+        case .shared, .mentions: false
         }
     }
 
@@ -141,7 +182,7 @@ struct NoteListView: View {
         switch scope {
         case .collection(let c): if let col = store.tree?.collection(c) { CollectionMenu(collection: col, store: store, actions: actions) }
         case .folder(let f): if let n = store.tree?.node(f) { NodeMenu(node: n, store: store, actions: actions) }
-        case .shared: EmptyView()
+        case .shared, .mentions: EmptyView()
         }
     }
 }
@@ -165,6 +206,31 @@ struct NoteRow: View {
     var showLocation = true
 
     var body: some View {
+        #if os(macOS)
+        // MacPoznamky: bold title, the time in the ink colour before a grey preview, the place smaller under it
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Text(verbatim: displayTitle(item.title)).font(.body.weight(.bold)).lineLimit(1)
+                if item.template {
+                    Image(systemName: "doc.on.doc").font(.caption).foregroundStyle(.secondary)
+                        .accessibilityLabel(Text("Template"))
+                }
+            }
+            HStack(spacing: 6) {
+                if let at = item.changedAt { Text(shortDate(at)).fontWeight(.medium).foregroundStyle(.primary) }
+                Text(verbatim: item.preview.isEmpty ? String(localized: "No additional text") : item.preview).foregroundStyle(.secondary).lineLimit(1)
+            }
+            .font(.callout)
+            if let by = item.sharedBy {
+                HStack(spacing: 4) { Image(systemName: "person.2"); Text("Shared by \(by)") }.font(.subheadline).foregroundStyle(.secondary)
+            } else if let place = item.place {
+                // every row says where it is, even in its own folder (MacPoznamky)
+                HStack(spacing: 4) { Image(systemName: "folder"); Text(verbatim: place) }.font(.subheadline).foregroundStyle(.secondary)
+                    .padding(.top, 1)
+            }
+        }
+        .padding(.vertical, 6)
+        #else
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
                 Text(verbatim: displayTitle(item.title)).font(.headline).lineLimit(1)
@@ -185,6 +251,7 @@ struct NoteRow: View {
             }
         }
         .padding(.vertical, 2)
+        #endif
     }
 
     /// Time today, the weekday this week, else the day and month, with the year only for another year
@@ -231,13 +298,29 @@ struct NoteDetailView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.openURL) private var openURL
     @State private var editor = NoteEditorController()
+    #if os(macOS)
+    @State private var sharingHere = false
+    #endif
+
+    #if os(macOS)
+    private var inspectorToggle: NotesInspector {
+        NotesInspector(shown: info?.wrappedValue != nil) {
+            if info?.wrappedValue == nil { openInfo() } else { info?.wrappedValue = nil }
+        }
+    }
+
+    private var menuContext: NoteMenuContext? {
+        guard let node = store.tree?.node(noteId) else { return nil }
+        return NoteMenuContext(node: node, store: store, actions: actions)
+    }
+    #endif
     @State private var extras: NoteExtras?
     @State private var showInfo = false
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var preview: URL?
 
     var body: some View {
-        let document = store.openNote?.id == noteId ? store.openNote : nil
+        let document = store.document(noteId)
         let tree = store.tree
         let node = tree?.node(noteId)
         let shared = tree?.shared(noteId)
@@ -247,9 +330,10 @@ struct NoteDetailView: View {
         let gap: CGFloat = extras?.pills.isEmpty == false ? 40 : 0
         Group {
             if let document, document.loaded {
+                let header: String? = changed?.formatted(date: .long, time: .shortened)
+                let pills: NotePropertyPills? = extras.map { e in NotePropertyPills(extras: e) { openInfo() } }
                 NoteTextEditor(controller: editor, document: document, version: document.sync.version, editable: editable,
-                               header: changed?.formatted(date: .long, time: .shortened),
-                               pills: extras.map { e in NotePropertyPills(extras: e) { openInfo() } })
+                               header: header, pills: pills)
                     .ignoresSafeArea(.container, edges: .bottom)
             } else {
                 ScrollView {
@@ -276,6 +360,9 @@ struct NoteDetailView: View {
             .padding(.horizontal, 20)
         }
         .toolbar {
+            #if os(macOS)
+            macToolbar(node: node, editable: editable, loaded: document?.loaded == true, peers: document?.sync.peers ?? [])
+            #else
             // iPad shows the text tools in the bar as the design does, before Share and More (IpadPoznamky), also
             // while typing: a wide window has no bar over the keyboard
             if editable, document?.loaded == true, sizeClass != .compact {
@@ -304,20 +391,23 @@ struct NoteDetailView: View {
             }
             if editable, document?.loaded == true, !editor.editing {
                 if sizeClass == .compact {
-                    ToolbarItemGroup(placement: .bottomBar) {
+                    ToolbarItemGroup(placement: .bottom) {
                         formatButtons
                         Spacer()
                         if let node { Button { actions.newNote(node.collectionId, node.parentId) } label: { Label("New Note", systemImage: "square.and.pencil") } }
                     }
                 }
             } else if let node, tree?.canEdit(node.id) == true, sizeClass == .compact, !editor.editing {
-                ToolbarItemGroup(placement: .bottomBar) {
+                ToolbarItemGroup(placement: .bottom) {
                     Spacer()
                     Button { actions.newNote(node.collectionId, node.parentId) } label: { Label("New Note", systemImage: "square.and.pencil") }
                 }
             }
+            #endif
         }
+        #if os(iOS)
         .sheet(isPresented: $editor.showFormat, onDismiss: { editor.formatClosed() }) { NoteFormatSheet(controller: editor) }
+        #endif
         .sheet(isPresented: requesting(.noteLink), onDismiss: { editor.sheetClosed() }) {
             NoteLinkPicker(store: store, exclude: noteId) { id, title in
                 editor.insertAtom("noteLink", ["noteId": .string(id), "title": .string(title)])
@@ -342,6 +432,10 @@ struct NoteDetailView: View {
             editor.sheetClosed()
             extras?.problem = "Write the task on the line first, then make it a task."
         }
+        #if os(macOS)
+        // ⇧⌘1 and the other Format menu items work on the note in this window (MacPoznamkyStyly)
+        .modifier(MacNoteFocus(editor: editable && document?.loaded == true ? editor : nil, menu: menuContext, inspector: inspectorToggle, extras: extras))
+        #endif
         .photosPicker(isPresented: requesting(.photo), selection: $photoItems, maxSelectionCount: 10, matching: .images)
         .fileImporter(isPresented: requesting(.file), allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             guard case .success(let urls) = result else { editor.sheetClosed(); return }
@@ -386,8 +480,65 @@ struct NoteDetailView: View {
             guard !Task.isCancelled else { return }
             await store.rename(node, to: String(editor.title.prefix(200)))
         }
-        .navigationBarTitleDisplayMode(.inline)
+        .titleMode(.inline)
     }
+
+    #if os(macOS)
+    /// The note's toolbar on the Mac (MacPoznamky): text tools, attachment, link, then Share, More and Information.
+    @ToolbarContentBuilder
+    private func macToolbar(node: NoteNode?, editable: Bool, loaded: Bool, peers: [NotePeer]) -> some ToolbarContent {
+        if editable, loaded {
+            // the text tools at the start of the note's toolbar, Share, More and Information at its end (MacPoznamky)
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button { editor.openFormat(keepFocus: true) } label: { Label { Text("Text Styles") } icon: { Text(verbatim: "Aa").font(.body.bold()) } }
+                    .help(Text("Text Styles"))
+                    .popover(isPresented: Binding(get: { editor.showFormat }, set: { if !$0 { editor.showFormat = false; editor.formatClosed() } }),
+                             arrowEdge: .bottom) {
+                        NoteFormatPopover(controller: editor)
+                    }
+                Button { editor.setStyle(.checklist) } label: { Label("Checklist", systemImage: "checklist") }
+                    .help(Text("Checklist"))
+                Button { editor.beginInsert(.file) } label: { Label("Image or Attachment", systemImage: "paperclip") }
+                    .help(Text("Image or Attachment"))
+                Button { editor.beginInsert(.noteLink) } label: { Label("Link to Note", systemImage: "link") }
+                    .help(Text("Link to Note"))
+                Button { editor.beginInsert(.mention) } label: { Label("Mention", systemImage: "at") }
+                    .help(Text("Mention"))
+            }
+        }
+        if #available(macOS 26.0, *) {
+            ToolbarSpacer(.flexible, placement: .primaryAction)
+        }
+        if !peers.isEmpty {
+            ToolbarItem(placement: .primaryAction) { NotePeersView(peers: peers) }
+        }
+        if let node, node.isNote, store.tree?.canEdit(node.id) == true {
+            ToolbarItem(placement: .primaryAction) {
+                // a popover from the button, as the design has it (MacPoznamkySdileni)
+                Button { sharingHere = true } label: { Label("Share", systemImage: "square.and.arrow.up") }
+                    .help(Text("Share"))
+                    .popover(isPresented: $sharingHere, arrowEdge: .bottom) {
+                        MacSharePanel(store: store, note: node)
+                    }
+            }
+        }
+        if loaded {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    if editable { Button { editor.beginInsert(.task) } label: { Label("Make Task", systemImage: "checklist.checked") } }
+                    if let node { NodeMenu(node: node, store: store, actions: actions) }
+                } label: { Label("More", systemImage: "ellipsis.circle") }
+                .help(Text("More"))
+            }
+        }
+        ToolbarItem(placement: .primaryAction) {
+            Button { if info?.wrappedValue == nil { openInfo() } else { info?.wrappedValue = nil } } label: {
+                Label("Information", systemImage: "info.circle")
+            }
+            .help(Text("Information"))
+        }
+    }
+    #endif
 
     @ViewBuilder private var formatButtons: some View {
         Button { editor.openFormat() } label: { Text(verbatim: "Aa").font(.body.bold()) }
@@ -411,7 +562,7 @@ struct NoteDetailView: View {
         for (i, item) in items.enumerated() {
             guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
             // HEIC and other formats become JPEG, which every client shows; big photos are scaled down first
-            let jpeg = await Task.detached { NoteImages.decode(data, maxPixels: 2560)?.jpegData(compressionQuality: 0.85) }.value
+            let jpeg = await Task.detached { NoteImages.decode(data, maxPixels: 2560)?.noteJPEG(quality: 0.85) }.value
             guard let jpeg else { continue }
             let name = "IMG-\(Date.now.formatted(.iso8601.year().month().day()))-\(i + 1).jpg"
             if let f = await extras.upload(name: name, data: jpeg) { editor.insertFile(f) }
@@ -456,7 +607,7 @@ extension NoteDetailView {
     func openInfo() {
         guard let info, sizeClass != .compact else { showInfo = true; return }
         guard let extras else { return }
-        let document = store.openNote?.id == noteId ? store.openNote : nil
+        let document = store.document(noteId)
         info.wrappedValue = NoteInfoPanel(extras: extras, editable: store.tree?.canEdit(noteId) == true && document?.sync.denied == nil)
     }
 
@@ -523,9 +674,9 @@ struct NotesTrashView: View {
                 ContentUnavailableView("Trash is empty", systemImage: "trash", description: Text("Deleted notes, folders and collections stay here for 30 days."))
             }
         }
-        .listStyle(.insetGrouped)
+        .groupedList()
         .navigationTitle("Trash")
-        .navigationBarTitleDisplayMode(.large)
+        .titleMode(.large)
         .refreshable { await store.refresh() }
     }
 
@@ -545,4 +696,26 @@ struct NotesTrashView: View {
         .swipeActions { Button("Restore", systemImage: "arrow.uturn.backward", action: restore).tint(.blue) }
     }
 }
+
+#if os(macOS)
+/// What the Mac menus act on in the window showing a note: the editor for Format, the note for Note, the panel.
+private struct MacNoteFocus: ViewModifier {
+    let editor: NoteEditorController?
+    let menu: NoteMenuContext?
+    let inspector: NotesInspector
+    let extras: NoteExtras?
+
+    func body(content: Content) -> some View {
+        content
+            .focusedSceneValue(\.noteEditor, editor)
+            .focusedSceneValue(\.noteMenu, menu)
+            .focusedSceneValue(\.notesInspector, inspector)
+            .focusedSceneValue(\.noteHistory, extras?.social.canEdit == true ? { [weak extras] in extras?.historyShown = true } : nil)
+            // the history over the note (MacPoznamkyHistorie): from the inspector's footer or ⌥⌘Y
+            .sheet(isPresented: Binding(get: { extras?.historyShown == true }, set: { extras?.historyShown = $0 })) {
+                if let extras { MacNoteHistoryView(social: extras.social) { extras.historyShown = false } }
+            }
+    }
+}
 #endif
+

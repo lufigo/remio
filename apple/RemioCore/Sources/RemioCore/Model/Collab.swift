@@ -107,6 +107,18 @@ public struct Extras: Sendable, Equatable {
         return (tags[listId] ?? []).filter { ids.contains($0.id) }
     }
 
+    /// Every tag name once, across the lists, sorted by name (the first list's tag stands for the others).
+    public var tagNames: [Tag] {
+        var seen = Set<String>()
+        return tags.values.flatMap { $0 }.sorted { ($0.name.lowercased(), $0.id) < ($1.name.lowercased(), $1.id) }
+            .filter { !$0.name.isEmpty && seen.insert($0.name.lowercased()).inserted }
+    }
+
+    /// A tag of this name in any list, its letter case ignored.
+    public func anyTag(named name: String) -> Tag? {
+        tags.values.lazy.flatMap { $0 }.first { $0.name.lowercased() == name.lowercased() }
+    }
+
     /// Shared lists have more than one member; only those offer assignment.
     public func isShared(_ listId: String) -> Bool { (members[listId]?.count ?? 0) > 1 }
 

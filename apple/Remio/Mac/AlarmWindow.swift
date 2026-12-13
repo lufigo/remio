@@ -195,7 +195,7 @@ struct AlarmView: View {
             Divider()
             VStack(spacing: 0) {
                 ActionButton(prominent: true) { answer(r, ReminderScheduler.completeAction, Reminders.snoozeMinutes) } label: {
-                    Text("Complete")
+                    Text("Complete Task")
                 }
                 Divider()
                 Menu {

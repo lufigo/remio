@@ -36,6 +36,148 @@
         }
       }
     },
+    "%lld completed" : {
+      "localizations" : {
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld vyřízený"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld vyřízené"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld vyřízených"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld mentions" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld mention"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld mentions"
+                }
+              }
+            }
+          }
+        },
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld zmínka"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld zmínky"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld zmínky"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld zmínek"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld minutes before" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld minut před"
+          }
+        }
+      }
+    },
+    "%lld today" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld today"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld today"
+                }
+              }
+            }
+          }
+        },
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld na dnes"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld na dnes"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld na dnes"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld na dnes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "(you)" : {
       "localizations" : {
         "cs" : {
@@ -223,6 +365,36 @@
         }
       }
     },
+    "1 day before" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 den před"
+          }
+        }
+      }
+    },
+    "1 hour before" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 hodinu před"
+          }
+        }
+      }
+    },
+    "2 hours before" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2 hodiny před"
+          }
+        }
+      }
+    },
     "A password has at least 8 characters." : {
       "localizations" : {
         "cs" : {
@@ -269,6 +441,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Přidat"
+          }
+        }
+      }
+    },
+    "Add a person (name or e-mail)" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přidat člověka (jméno nebo e-mail)"
           }
         }
       }
@@ -449,6 +631,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kdokoli s adresou si poznámku přečte i bez přihlášení."
+          }
+        }
+      }
+    },
+    "Anyone with the link can read" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kdokoli s odkazem může číst"
           }
         }
       }
@@ -723,6 +915,16 @@
         }
       }
     },
+    "Choose a version" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vyber verzi"
+          }
+        }
+      }
+    },
     "Choose File" : {
       "localizations" : {
         "cs" : {
@@ -793,6 +995,16 @@
         }
       }
     },
+    "Complete Task" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Splnit"
+          }
+        }
+      }
+    },
     "Completed" : {
       "localizations" : {
         "cs" : {
@@ -859,6 +1071,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kopírovat odkaz"
+          }
+        }
+      }
+    },
+    "Copy Link to Note" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopírovat odkaz na poznámku"
           }
         }
       }
@@ -1113,6 +1335,16 @@
         }
       }
     },
+    "Drag a file here or click" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přetáhni sem soubor nebo klikni"
+          }
+        }
+      }
+    },
     "Early reminder" : {
       "localizations" : {
         "cs" : {
@@ -1139,6 +1371,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Upravit seznam"
+          }
+        }
+      }
+    },
+    "Edited %@ · %lld words" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Edited %1$@ · %2$lld word"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Edited %1$@ · %2$lld words"
+                }
+              }
+            }
+          }
+        },
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Upraveno %1$@ · %2$lld slovo"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Upraveno %1$@ · %2$lld slova"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Upraveno %1$@ · %2$lld slova"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Upraveno %1$@ · %2$lld slov"
+                }
+              }
+            }
           }
         }
       }
@@ -1521,6 +1805,16 @@
         }
       }
     },
+    "Find" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hledat"
+          }
+        }
+      }
+    },
     "Flag" : {
       "localizations" : {
         "cs" : {
@@ -1642,6 +1936,16 @@
         }
       }
     },
+    "Hide Information" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skrýt informace"
+          }
+        }
+      }
+    },
     "Hide Inspector" : {
       "localizations" : {
         "cs" : {
@@ -1668,6 +1972,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Skrýt heslo"
+          }
+        }
+      }
+    },
+    "Hide Sidebar" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skrýt postranní panel"
           }
         }
       }
@@ -1728,6 +2042,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Obrázek"
+          }
+        }
+      }
+    },
+    "Image or Attachment" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obrázek nebo příloha"
           }
         }
       }
@@ -1838,6 +2162,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Informace"
+          }
+        }
+      }
+    },
+    "Inspector" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inspektor"
+          }
+        }
+      }
+    },
+    "It was deleted or is no longer shared with you." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Byla smazána nebo už s tebou není sdílená."
           }
         }
       }
@@ -1958,6 +2302,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Odkazy"
+          }
+        }
+      }
+    },
+    "Links Here" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odkazy sem"
           }
         }
       }
@@ -2128,6 +2482,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zmínka"
+          }
+        }
+      }
+    },
+    "Mentions" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zmínky"
           }
         }
       }
@@ -2352,6 +2716,16 @@
         }
       }
     },
+    "New task, try “Top up phone tomorrow at 12 every year #home”" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nový úkol, zkus „Dobít O2 zítra v 12 každý rok #live“"
+          }
+        }
+      }
+    },
     "New Task…" : {
       "localizations" : {
         "cs" : {
@@ -2422,6 +2796,26 @@
         }
       }
     },
+    "No mentions" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Žádné zmínky"
+          }
+        }
+      }
+    },
+    "No password" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bez hesla"
+          }
+        }
+      }
+    },
     "No properties" : {
       "localizations" : {
         "cs" : {
@@ -2458,6 +2852,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Výchozí je bez zkratky. Klikni do pole a stiskni kombinaci kláves s ⌘, ⌥ nebo ⌃."
+          }
+        }
+      }
+    },
+    "No tags" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Žádné"
           }
         }
       }
@@ -2568,6 +2972,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Poznámky bez připojení hledat nejde."
+          }
+        }
+      }
+    },
+    "Notes where someone mentions you with @ show up here." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tady se ukážou poznámky, ve kterých tě někdo zmíní přes @."
           }
         }
       }
@@ -2764,6 +3178,16 @@
         }
       }
     },
+    "On the Mac a notification sounds 5 times, 2 minutes apart. While remio is running, a window with sound appears as well." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na Macu se ozve oznámení 5× po 2 minutách. Když remio běží, ukáže se navíc okno se zvukem."
+          }
+        }
+      }
+    },
     "Only the menu bar icon" : {
       "localizations" : {
         "cs" : {
@@ -2910,6 +3334,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stiskni klávesy…"
+          }
+        }
+      }
+    },
+    "Public Link" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veřejný odkaz"
           }
         }
       }
@@ -3068,12 +3502,32 @@
         }
       }
     },
+    "Remove Tag" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odebrat značku"
+          }
+        }
+      }
+    },
     "Reopen" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Znovu otevřít"
+          }
+        }
+      }
+    },
+    "Repeat and Alerts" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opakování a upozornění"
           }
         }
       }
@@ -3128,6 +3582,26 @@
         }
       }
     },
+    "Restore This Version…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obnovit tuto verzi…"
+          }
+        }
+      }
+    },
+    "Restoring first saves the current text as a version, nothing is lost." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obnovení nejdřív uloží aktuální text jako verzi, nic se neztratí."
+          }
+        }
+      }
+    },
     "Return adds · Esc closes" : {
       "localizations" : {
         "cs" : {
@@ -3144,6 +3618,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zrušit"
+          }
+        }
+      }
+    },
+    "Revoke Link" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zrušit odkaz"
           }
         }
       }
@@ -3204,6 +3688,16 @@
         }
       }
     },
+    "Save Version Now" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uložit verzi teď"
+          }
+        }
+      }
+    },
     "Saved automatically" : {
       "localizations" : {
         "cs" : {
@@ -3220,6 +3714,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uloženo ručně"
+          }
+        }
+      }
+    },
+    "Search in %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hledat v: %@"
           }
         }
       }
@@ -3294,6 +3798,16 @@
         }
       }
     },
+    "Share List…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sdílet seznam…"
+          }
+        }
+      }
+    },
     "Share Note" : {
       "localizations" : {
         "cs" : {
@@ -3334,6 +3848,16 @@
         }
       }
     },
+    "Show History" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zobrazit historii"
+          }
+        }
+      }
+    },
     "Show icon in the menu bar" : {
       "localizations" : {
         "cs" : {
@@ -3344,12 +3868,32 @@
         }
       }
     },
+    "Show Information" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zobrazit informace"
+          }
+        }
+      }
+    },
     "Show Inspector" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zobrazit inspektor"
+          }
+        }
+      }
+    },
+    "Show Sidebar" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zobrazit postranní panel"
           }
         }
       }
@@ -3474,6 +4018,16 @@
         }
       }
     },
+    "The link shows only once; it stays in the clipboard for 10 minutes and only on this Mac." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odkaz se ukáže jen jednou; ve schránce zůstane 10 minut a jen v tomto Macu."
+          }
+        }
+      }
+    },
     "The notification always comes and repeats 5 times, 2 minutes apart, until you complete or snooze it. The Mac has no alarms like the iPhone, so the window and its sound need remio running." : {
       "localizations" : {
         "cs" : {
@@ -3574,6 +4128,16 @@
         }
       }
     },
+    "This note is gone" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tato poznámka už není"
+          }
+        }
+      }
+    },
     "This person is already a member of the collection." : {
       "localizations" : {
         "cs" : {
@@ -3600,6 +4164,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Příliš mnoho exportů za krátkou dobu. Zkus to za minutu."
+          }
+        }
+      }
+    },
+    "Unflag" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zrušit označení"
           }
         }
       }
@@ -3650,6 +4224,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kde"
+          }
+        }
+      }
+    },
+    "With password" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S heslem"
           }
         }
       }

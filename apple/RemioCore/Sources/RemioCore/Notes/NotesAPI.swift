@@ -45,6 +45,8 @@ public protocol NotesService: Sendable {
     func createNoteLink(_ noteId: String, password: String?, expiresAt: Date?) async throws(APIError) -> NoteLink
     func revokeNoteLink(_ id: String) async throws(APIError)
     func searchNotes(_ q: String) async throws(APIError) -> [NoteSearchHit]
+    /// Notes that mention the user and that the user may read, the latest changed first.
+    func noteMentions() async throws(APIError) -> [NoteMention]
     /// Markdown of a note (a ZIP when it has files) or of a whole collection (always a ZIP).
     func exportMarkdown(collection: Bool, _ id: String) async throws(APIError) -> Data
     func importMarkdown(collectionId: String, parentId: String?, name: String, data: Data) async throws(APIError) -> NoteImportResult

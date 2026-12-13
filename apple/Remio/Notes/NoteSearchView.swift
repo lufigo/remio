@@ -1,4 +1,3 @@
-#if os(iOS) // notes on the Mac come with an editor of their own (APPLE.md, Mac)
 import RemioCore
 import SwiftUI
 
@@ -65,7 +64,7 @@ struct NoteSearchResults: View {
                 }
             }
         }
-        .listStyle(.insetGrouped)
+        .groupedList()
         .tint(.primary)
         .overlay {
             if !loading && !failed && notes.isEmpty && tasks.isEmpty && trimmed.count >= 2 {
@@ -109,4 +108,3 @@ struct NoteSearchResults: View {
         return a
     }
 }
-#endif

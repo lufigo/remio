@@ -35,6 +35,10 @@ public final class NotesStore {
     public private(set) var error: String?
     /// The shown tree is the copy on the device, because the last reload could not reach the server.
     public private(set) var offline = false
+    /// Notes that mention the user, the latest changed first (reloaded with the tree; empty when it could not load).
+    public private(set) var mentions: [NoteMention] = []
+    /// Rows of the Mentions list.
+    public var mentionItems: [NoteListItem] { tree.map { t in mentions.map { t.item(for: $0) } } ?? [] }
     /// A reload of the tree is on its way.
     public private(set) var refreshing = false
 
@@ -56,27 +60,45 @@ public final class NotesStore {
 
     /// The live document of the selected note (step 3), nil without one or where none can be made (tests, previews).
     /// It follows the selection rather than the note screen's lifetime: SwiftUI may cancel a screen's task while the
-    /// screen stays, which would leave a closed document on show.
+    /// screen stays, which would leave a closed document on show. With several viewers (Mac windows, D-082) it is the
+    /// one shown last.
     public private(set) var openNote: NoteDocument?
+    /// Open documents by note id: one per note, however many windows show it.
+    public private(set) var openDocuments: [String: NoteDocument] = [:]
+    /// The note each viewer shows (`main` on iOS, a window on the Mac).
+    @ObservationIgnored private var viewers: [String: String] = [:]
     @ObservationIgnored private var switching: Task<Void, Never>?
 
-    /// Opens the document of `id` and closes the one before; switches run one after another.
-    public func show(_ id: String?) {
-        guard openNote?.id != id else { return }
-        let old = openNote
-        let new = id.flatMap { documents?($0) }
-        openNote = new
+    /// The open document of a note, nil when no viewer shows it.
+    public func document(_ id: String) -> NoteDocument? { openDocuments[id] }
+
+    /// Shows `id` in a viewer: its document opens unless another viewer has it open already, and the document the
+    /// viewer showed before closes once no viewer shows it. Opens and closes run one after another.
+    public func show(_ id: String?, viewer: String = "main") {
+        let before = viewers[viewer]
+        guard before != id else { return }
+        viewers[viewer] = id
+        var opened: NoteDocument?
+        if let id, openDocuments[id] == nil, let d = documents?(id) {
+            openDocuments[id] = d
+            opened = d
+        }
+        var closed: NoteDocument?
+        if let before, before != id, !viewers.values.contains(before) { closed = openDocuments.removeValue(forKey: before) }
+        if let id { openNote = openDocuments[id] } else if openNote.map({ openDocuments[$0.id] == nil }) ?? false {
+            openNote = viewers.values.lazy.compactMap { self.openDocuments[$0] }.first
+        }
         let previous = switching
         switching = Task {
             await previous?.value
-            await old?.close()
-            await new?.open()
+            await closed?.close()
+            await opened?.open()
         }
     }
 
-    /// Closes the open note and waits until it is saved and disconnected (sign-out).
+    /// Closes every open note and waits until each is saved and disconnected (sign-out).
     public func closeNote() async {
-        show(nil)
+        for v in Array(viewers.keys) { show(nil, viewer: v) }
         await switching?.value
     }
 
@@ -92,7 +114,9 @@ public final class NotesStore {
         do {
             async let t = service.notesTree()
             async let tr = service.notesTrash()
+            async let m = { [service] in try? await service.noteMentions() }()
             let (newTree, newTrash) = try await (t, tr)
+            if let newMentions = await m, newMentions != mentions { mentions = newMentions }
             if tree?.data != newTree { tree = NoteTree(newTree) }
             if trash != newTrash { trash = newTrash }
             offline = false

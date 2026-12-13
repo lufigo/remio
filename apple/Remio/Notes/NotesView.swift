@@ -1,4 +1,3 @@
-#if os(iOS) // notes on the Mac come with an editor of their own (APPLE.md, Mac)
 import RemioCore
 import SwiftUI
 import UniformTypeIdentifiers
@@ -40,10 +39,20 @@ struct NotesView: View {
     @State private var exported: ExportedFile?
     @State private var importing: ImportTarget?
     @State private var notice: LocalizedStringResource?
+    /// This window's hold on the note it shows: a note open in another Mac window stays open (D-082).
+    @State private var viewer = UUID().uuidString
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        #if os(macOS)
+        split.modifier(MacSidebarButton(columns: $columns, hidden: .doubleColumn))
+        #else
+        iosBody
+        #endif
+    }
+
+    private var iosBody: some View {
         // Info of the note is a column beside the whole split view: the system inspector inside the note's column sits
         // under the note's toolbar, and on the split view it breaks the list's layout and lies over the note
         HStack(spacing: 0) {
@@ -59,35 +68,62 @@ struct NotesView: View {
         .animation(reduceMotion ? nil : .default, value: info != nil)
     }
 
+    @ViewBuilder private var detailColumn: some View {
+        if let id = selectedNote, let tree = store.tree, tree.node(id) != nil || tree.shared(id) != nil {
+            NoteDetailView(store: store, noteId: id, actions: actions, fresh: freshNote == id, info: $info)
+        } else {
+            ContentUnavailableView("No note selected", systemImage: "doc.text", description: Text("Pick a note to read it."))
+        }
+    }
+
     private var split: some View {
         NavigationSplitView(columnVisibility: $columns) {
             NotesSidebar(store: store, destination: $destination, actions: actions)
                 .navigationSplitViewColumnWidth(min: 250, ideal: 280, max: 340)
+                #if os(macOS)
+                .macSidebarButton(columns: $columns, hidden: .doubleColumn)
+                .rememberedColumnWidth("notes.sidebar", min: 250, ideal: 280, max: 340)
+                .background(MacSplitWidths(widths: [ColumnWidth.saved("notes.sidebar", 280, 250...340),
+                                                    ColumnWidth.saved("notes.list", 320, 300...600)]))
+                #endif
         } content: {
             switch destination {
             case .scope(let scope)?:
                 NoteListView(store: store, scope: scope, selection: $selectedNote, actions: actions)
-                    .navigationSplitViewColumnWidth(min: 300, ideal: 320)
+                    .rememberedColumnWidth("notes.list", min: 300, ideal: 320, max: 600)
             case .trash?:
-                NotesTrashView(store: store).navigationSplitViewColumnWidth(min: 300, ideal: 360)
+                NotesTrashView(store: store).rememberedColumnWidth("notes.list", min: 300, ideal: 360, max: 600)
             case nil:
                 ContentUnavailableView("Choose a collection", systemImage: "folder")
             }
         } detail: {
-            if let id = selectedNote, let tree = store.tree, tree.node(id) != nil || tree.shared(id) != nil {
-                NoteDetailView(store: store, noteId: id, actions: actions, fresh: freshNote == id, info: $info)
-            } else {
-                ContentUnavailableView("No note selected", systemImage: "doc.text", description: Text("Pick a note to read it."))
-            }
+            #if os(macOS)
+            // Information is the note column's inspector, a full-height column of its own on the right with no
+            // toolbar over it (MacPoznamky), as the task inspector in Tasks
+            detailColumn
+                .inspector(isPresented: Binding(get: { info != nil }, set: { if !$0 { info = nil } })) {
+                    Group {
+                        if let info {
+                            NoteInfoView(extras: info.extras, store: store, editable: info.editable, openNote: { actions.open($0) },
+                                         panel: true, close: { self.info = nil })
+                        }
+                    }
+                    .rememberedInspectorWidth("notes.inspector", min: 280, ideal: 300, max: 420)
+                    // a toolbar section of its own, so the note's buttons end where the inspector starts
+                    .toolbar { macInspectorToolbar }
+                }
+            #else
+            detailColumn
+            #endif
         }
         // The selected note's document stays open while it is selected and this module is on screen.
         .onChange(of: selectedNote, initial: true) {
-            store.show(selectedNote)
+            store.show(selectedNote, viewer: viewer)
             if selectedNote == nil { info = nil } // another note: the open panel follows it (NoteDetailView)
             if freshNote != selectedNote, pendingNote != freshNote { freshNote = nil }
         }
-        .onAppear { store.show(selectedNote) }
-        .onDisappear { store.show(nil) }
+        .onAppear { store.show(selectedNote, viewer: viewer) }
+        .onDisappear { store.show(nil, viewer: viewer) }
         .hidesOverlaySidebar(on: destination, columns: $columns)
         .onChange(of: destination) {
             selectedNote = pendingNote
@@ -136,6 +172,7 @@ struct NotesView: View {
         }
         .sheet(item: $moving) { n in MoveSheet(store: store, node: n) }
         .sheet(item: $sharing) { t in NoteShareSheet(store: store, target: t) }
+        #if os(iOS)
         .sheet(item: $exported) { f in ActivityView(items: [f.url]).ignoresSafeArea() }
         // a document picker of its own: a second `fileImporter` here would lose to the one of the open note's editor
         .sheet(item: $importing) { target in
@@ -145,6 +182,21 @@ struct NotesView: View {
             }
             .ignoresSafeArea()
         }
+        #else
+        // the Mac saves an export where the user says and opens an import from a panel (MacPoznamkyMenu)
+        .onChange(of: exported?.id) {
+            guard let f = exported else { return }
+            exported = nil
+            MacFilePanels.save(f.url)
+        }
+        .onChange(of: importing?.id) {
+            guard let target = importing else { return }
+            importing = nil
+            if let url = MacFilePanels.open([.zip, UTType(filenameExtension: "md") ?? .plainText, .plainText]) {
+                Task { await importFile(url, into: target) }
+            }
+        }
+        #endif
         .alert(Text(notice ?? ""), isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
             Button("OK", role: .cancel) {}
         }
@@ -235,7 +287,8 @@ struct NotesView: View {
                         model.offerUndo(String(localized: "Collection “\(c.name)” is in the trash")) { Task { await store.restoreCollection(c.id) } }
                     }
                 }
-            })
+            },
+            copyLink: { [model] n in if let u = noteWebLink(model.serverURL, n.id) { copyToClipboard(u.absoluteString) } })
     }
 }
 
@@ -262,6 +315,23 @@ struct NoteActions {
     var open: (String) -> Void
     var delete: (NoteNode) -> Void
     var deleteCollection: (NoteCollection) -> Void
+    /// The note's address on the web (`#/notes/<id>`) to the clipboard; it opens only for those who may read it.
+    var copyLink: ((NoteNode) -> Void)? = nil
+}
+
+/// The web address of a note on this server, nil without a server.
+func noteWebLink(_ server: URL?, _ id: String) -> URL? {
+    server.flatMap { URL(string: "#/notes/" + id, relativeTo: $0)?.absoluteURL }
+}
+
+/// A plain string to the clipboard (a note's address).
+func copyToClipboard(_ s: String) {
+    #if os(iOS)
+    UIPasteboard.general.string = s
+    #else
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(s, forType: .string)
+    #endif
 }
 
 /// Error codes of the notes API in words (the server's codes, D-061).
@@ -304,12 +374,15 @@ struct NotesSidebar: View {
     var body: some View {
         List(selection: $destination) {
             if let tree = store.tree {
-                if !tree.data.shared.isEmpty {
-                    Section {
-                        NavigationLink(value: NotesDestination.scope(.shared)) {
-                            TreeRow(title: Text("Shared with Me"), symbol: "person.2.fill", color: Color(hex: "#0066cc"), badge: compact,
-                                    count: tree.data.shared.count)
-                        }
+                // always there, as in the design (IpadPoznamky, MacPoznamky), so the places do not jump around
+                Section {
+                    NavigationLink(value: NotesDestination.scope(.mentions)) {
+                        TreeRow(title: Text("Mentions"), symbol: "at", color: Color(hex: "#0066cc"), badge: compact,
+                                count: store.mentions.count)
+                    }
+                    NavigationLink(value: NotesDestination.scope(.shared)) {
+                        TreeRow(title: Text("Shared with Me"), symbol: "person.2.fill", color: Color(hex: "#0066cc"), badge: compact,
+                                count: tree.data.shared.count)
                     }
                 }
                 Section("Collections") {
@@ -349,10 +422,27 @@ struct NotesSidebar: View {
             }
         }
         .appSwitcher(title: "Notes")
+        #if os(macOS)
+        // like Tasks on the Mac (MacPoznamky): the sidebar ends with the sync state and + for a collection or folder
+        .safeAreaInset(edge: .bottom) {
+            HStack {
+                syncStatus
+                Spacer()
+                newFolderMenu
+                    .labelStyle(.iconOnly)
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help(Text("New Folder"))
+                MacAccountAvatar()
+            }
+            .padding(.horizontal, 14).padding(.vertical, 10)
+        }
+        #else
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { newFolderMenu }
+            ToolbarItem(placement: .trailingBar) { newFolderMenu }
             if compact, let place = defaultNotePlace(store.tree) {
-                ToolbarItemGroup(placement: .bottomBar) {
+                ToolbarItemGroup(placement: .bottom) {
                     Spacer()
                     Button { actions.newNote(place, nil) } label: { Label("New Note", systemImage: "square.and.pencil") }
                 }
@@ -364,6 +454,7 @@ struct NotesSidebar: View {
                 ToolbarItem(placement: .status) { syncStatus }
             }
         }
+        #endif
         .refreshable { await store.refresh() }
     }
 
@@ -436,6 +527,14 @@ struct TreeRow: View {
     var toggle: () -> Void = {}
     var depth = 0
     @ScaledMetric(relativeTo: .body) private var icon: CGFloat = 28
+    #if os(macOS)
+    /// Places with nothing to open (Mentions, Shared with Me, Trash) start at the edge, not under the arrow.
+    private static let flushTop = true
+    private static let disclosureHeight: CGFloat = 20
+    #else
+    private static let flushTop = false
+    private static let disclosureHeight: CGFloat = 28
+    #endif
 
     var body: some View {
         HStack(spacing: 10) {
@@ -443,11 +542,11 @@ struct TreeRow: View {
                 Button(action: toggle) {
                     Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Color.secondary)
                         .rotationEffect(.degrees(open ? 90 : 0))
-                        .frame(width: 18, height: 28).contentShape(.rect)
+                        .frame(width: 18, height: Self.disclosureHeight).contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(open ? Text("Collapse") : Text("Expand"))
-            } else if depth > 0 || !badge {
+            } else if depth > 0 || (!badge && !Self.flushTop) {
                 Color.clear.frame(width: 18, height: 1)
             }
             if badge {
@@ -504,6 +603,8 @@ struct NodeMenu: View {
     let node: NoteNode
     let store: NotesStore
     let actions: NoteActions
+    /// The Mac's Note menu shows the shortcuts of the design (MacPoznamkyMenu).
+    var shortcuts = false
 
     var body: some View {
         if store.tree?.canEdit(node.id) == true {
@@ -531,9 +632,15 @@ struct NodeMenu: View {
             Button("Duplicate", systemImage: "plus.square.on.square") {
                 Task { await store.duplicate(node, title: String(localized: "\(displayTitle(node.title)) copy")) }
             }
+            .keyboardShortcut(shortcuts ? KeyboardShortcut("d") : nil)
             Button("Move To…", systemImage: "folder") { actions.move(node) }
+            if node.isNote, let copy = actions.copyLink {
+                Button("Copy Link to Note", systemImage: "link") { copy(node) }
+                    .keyboardShortcut(shortcuts ? KeyboardShortcut("l", modifiers: [.command, .option]) : nil)
+            }
             // a folder exports with everything in it, as a ZIP
             Button("Export as Markdown", systemImage: "square.and.arrow.up") { actions.export(false, node.id, displayTitle(node.title)) }
+                .keyboardShortcut(shortcuts ? KeyboardShortcut("e", modifiers: [.command, .shift]) : nil)
             Divider()
             Button("Delete", systemImage: "trash", role: .destructive) { actions.delete(node) }
         } else {
@@ -549,7 +656,9 @@ struct ColorPickerSheet: View {
     let current: String?
     let save: (String?) -> Void
 
-    var body: some View {
+    var body: some View { content.macSheet() }
+
+    private var content: some View {
         NavigationStack {
             Form {
                 Section {
@@ -569,7 +678,7 @@ struct ColorPickerSheet: View {
                 Section { Button("No Colour") { save(nil); dismiss() } }
             }
             .navigationTitle("Colour")
-            .navigationBarTitleDisplayMode(.inline)
+            .titleMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
         .presentationDetents([.medium])
@@ -582,7 +691,9 @@ struct MoveSheet: View {
     let store: NotesStore
     let node: NoteNode
 
-    var body: some View {
+    var body: some View { content.macSheet() }
+
+    private var content: some View {
         NavigationStack {
             List {
                 ForEach(store.tree?.moveTargets(for: node) ?? []) { t in
@@ -603,9 +714,8 @@ struct MoveSheet: View {
                 }
             }
             .navigationTitle("Move To")
-            .navigationBarTitleDisplayMode(.inline)
+            .titleMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
     }
 }
-#endif

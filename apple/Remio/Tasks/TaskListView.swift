@@ -24,9 +24,17 @@ struct TaskListView: View {
         if case .smart(let s) = destination { s } else { nil }
     }
 
-    private var tint: Color { list.map { Color(hex: $0.color) } ?? smart?.color ?? .accentColor }
+    private var tagName: String? {
+        if case .tag(let n) = destination { n } else { nil }
+    }
+
+    private var tint: Color {
+        if let tagName { return Color(hex: model.extras.anyTag(named: tagName)?.color) }
+        return list.map { Color(hex: $0.color) } ?? smart?.color ?? .accentColor
+    }
 
     private var title: String {
+        if let tagName { return "#\(model.extras.anyTag(named: tagName)?.name ?? tagName)" }
         if let list { return list.name }
         return smart.map { String(localized: $0.title) } ?? ""
     }
@@ -50,6 +58,12 @@ struct TaskListView: View {
 
     private var groups: [Group] {
         if let list { return [Group(id: "open", header: nil, tasks: lib.open(in: list.id))] }
+        if let tagName {
+            let tasks = lib.tasks(in: .all).filter { t in
+                model.extras.tags(of: t.id, in: t.listId).contains { $0.name.lowercased() == tagName }
+            }
+            return [Group(id: "tag", header: nil, tasks: tasks)]
+        }
         guard let smart else { return [] }
         let tasks = lib.tasks(in: smart)
         if smart == .today { // Today groups Overdue and Today (DESIGN.md)
@@ -67,13 +81,19 @@ struct TaskListView: View {
         List(selection: $selection) {
             #if os(macOS)
             // The Mac has no large navigation title: the list's own coloured heading and count (MacUkoly).
-            HStack(alignment: .firstTextBaseline) {
-                Text(verbatim: title).font(.largeTitle.weight(.bold)).foregroundStyle(tint)
-                Spacer()
-                Text(groups.reduce(0) { $0 + $1.tasks.count }, format: .number)
-                    .font(.largeTitle.weight(.semibold)).foregroundStyle(tint).monospacedDigit()
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(verbatim: title).font(.system(size: 26, weight: .heavy))
+                    Spacer()
+                    Text(groups.reduce(0) { $0 + $1.tasks.count }, format: .number)
+                        .font(.system(size: 26, weight: .heavy)).monospacedDigit()
+                }
+                .foregroundStyle(tint)
+                if let subtitle = macSubtitle(done: done.count) {
+                    Text(verbatim: subtitle).font(.caption).foregroundStyle(.secondary)
+                }
             }
-            .padding(.top, 6)
+            .padding(.top, 6).padding(.bottom, 4)
             .listRowSeparator(.hidden)
             .selectionDisabled()
             .accessibilityAddTraits(.isHeader)
@@ -93,10 +113,16 @@ struct TaskListView: View {
             }
             if let target {
                 Section {
-                    HStack(spacing: 12) {
+                    HStack(spacing: platformMac ? 10 : 12) {
+                        #if os(macOS)
+                        // a dashed circle, a hint of the smart syntax and ⌘N (MacUkoly)
+                        Circle().strokeBorder(Color.secondary.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
+                            .frame(width: 18, height: 18).accessibilityHidden(true)
+                        #else
                         Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(tint).accessibilityHidden(true)
+                        #endif
                         VStack(alignment: .leading, spacing: 4) {
-                            TextField("New task", text: $newTitle)
+                            TextField(platformMac ? LocalizedStringKey("New task, try “Top up phone tomorrow at 12 every year #home”") : "New task", text: $newTitle)
                                 .focused($adding)
                                 .submitLabel(.done)
                                 .onSubmit {
@@ -106,6 +132,9 @@ struct TaskListView: View {
                                 }
                             SmartPreview(line: newTitle, today: lib.today)
                         }
+                        #if os(macOS)
+                        Text(verbatim: "⌘N").font(.caption).foregroundStyle(.tertiary)
+                        #endif
                     }
                 }
             }
@@ -147,6 +176,25 @@ struct TaskListView: View {
         .task(id: list?.id) { if let list, model.extras.isShared(list.id) { await model.loadMembers(list.id) } }
         .onChange(of: addRequest) { if target != nil { adding = true } }
     }
+
+    #if os(macOS)
+    /// Under the Mac heading (MacUkoly): today's completed tasks and the date in Today, the completed ones in a list.
+    private func macSubtitle(done: Int) -> String? {
+        if smart == .today {
+            let iso = ISO8601DateFormatter()
+            iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            let plain = ISO8601DateFormatter()
+            let n = lib.tasks(in: .done).filter { t in
+                guard let c = t.completedAt, let d = iso.date(from: c) ?? plain.date(from: c) else { return false }
+                return Calendar.current.isDateInToday(d)
+            }.count
+            let date = Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide))
+            return n > 0 ? String(localized: "\(n) completed") + " · " + date : date
+        }
+        if list != nil && done > 0 { return String(localized: "\(done) completed") }
+        return nil
+    }
+    #endif
 
     @ViewBuilder private var emptyState: some View {
         if lib.lists.isEmpty {
@@ -219,7 +267,7 @@ struct TaskRow: View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Button { model.toggleDone(task) } label: {
                 Image(systemName: task.isDone ? "checkmark.circle.fill" : "circle")
-                    .font(.title2)
+                    .font(platformMac ? .title3 : .title2)
                     .foregroundStyle(task.isDone ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
                     .contentTransition(.symbolEffect(.replace))
             }

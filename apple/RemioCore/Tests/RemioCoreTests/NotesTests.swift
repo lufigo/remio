@@ -42,6 +42,16 @@ struct NoteTreeTests {
         #expect(t.notes(in: .collection("c1"))[0].location == "Projects")
         #expect(t.notes(in: .shared).map(\.sharedBy) == ["Jana"])
         #expect(t.noteCount(.folder("f2")) == 1)
+        #expect(items.map(\.place) == ["Projects", "Remio"])
+        #expect(t.notes(in: .collection("c1")).first { $0.id == "n1" }?.place == "Mine")
+    }
+
+    @Test func previewLeavesOutTheTitle() {
+        #expect(NoteTree.body("Plan Second line", "Plan") == "Second line")
+        #expect(NoteTree.body("Plan", "Plan") == "")
+        #expect(NoteTree.body("Planet earth", "Plan") == "Planet earth") // only a whole first line goes
+        #expect(NoteTree.body("Other text", "Plan") == "Other text")
+        #expect(NoteTree.body(nil, "Plan") == "")
     }
 
     @Test func rolesComeFromTheCollectionOrTheShare() {
@@ -218,6 +228,8 @@ final class FakeNotes: NotesService, @unchecked Sendable {
     func createNoteLink(_ noteId: String, password: String?, expiresAt: Date?) async throws(APIError) -> NoteLink { try step("link"); throw .server(status: 409, code: "links_disabled") }
     func revokeNoteLink(_ id: String) async throws(APIError) { try step("revoke") }
     func searchNotes(_ q: String) async throws(APIError) -> [NoteSearchHit] { try step("search \(q)"); return [] }
+    var mentioned: [NoteMention] = []
+    func noteMentions() async throws(APIError) -> [NoteMention] { lock.withLock { mentioned } }
     func exportMarkdown(collection: Bool, _ id: String) async throws(APIError) -> Data { try step("export"); return Data() }
     func importMarkdown(collectionId: String, parentId: String?, name: String, data: Data) async throws(APIError) -> NoteImportResult {
         try step("import \(name)"); return NoteImportResult(notes: 1, folders: 0, files: 0)
@@ -232,6 +244,21 @@ private actor MemoryCache: NotesTreeCache {
 
 @MainActor
 struct NotesStoreTests {
+    @Test func mentionsComeWithTheTreeAndShowWhatTheTreeKnows() async {
+        let server = FakeNotes(sample)
+        server.mentioned = [NoteMention(id: "n2", title: "Plan", updatedAt: "2026-12-12T09:41:00.000Z"),
+                            NoteMention(id: "s1", title: "From Jana", updatedAt: "2026-12-10T12:00:00.000Z"),
+                            NoteMention(id: "x9", title: "Elsewhere", updatedAt: "2026-12-01T10:00:00.000Z")]
+        let store = NotesStore(service: server)
+        await store.refresh()
+        let items = store.mentionItems
+        #expect(items.map(\.id) == ["n2", "s1", "x9"]) // the server's order, the latest changed first
+        #expect(items[0].preview == "p-n2" && items[0].location == "Projects")
+        #expect(items[1].sharedBy == "Jana")
+        #expect(items[2].title == "Elsewhere" && items[2].preview.isEmpty)
+        #expect(store.tree?.notes(in: .mentions).isEmpty == true)
+    }
+
     @Test func loadsAndKeepsACopyThatShowsOffline() async throws {
         let server = FakeNotes(sample)
         let cache = MemoryCache()

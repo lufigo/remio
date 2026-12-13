@@ -1,7 +1,8 @@
-#if os(iOS) // notes on the Mac come with an editor of their own (APPLE.md, Mac)
 import RemioCore
 import SwiftUI
+#if os(iOS)
 import UIKit
+#endif
 import UniformTypeIdentifiers
 
 /// What a share sheet is for: one note (people it is shared with, public links) or a collection (its members).
@@ -38,7 +39,9 @@ struct NoteShareSheet: View {
         }
     }
 
-    var body: some View {
+    var body: some View { content.macSheet() }
+
+    private var content: some View {
         NavigationStack {
             List {
                 Section {
@@ -54,7 +57,7 @@ struct NoteShareSheet: View {
                 if canManage {
                     Section("Add Person") {
                         TextField("Name or e-mail", text: $query)
-                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .capitalization(.never).autocorrectionDisabled()
                         ForEach(found) { u in
                             Button { add(u) } label: { Label { Text(verbatim: u.displayName) } icon: { Image(systemName: "person.badge.plus") } }
                         }
@@ -75,7 +78,7 @@ struct NoteShareSheet: View {
                 }
             }
             .navigationTitle(isCollection ? "Share Collection" : "Share Note")
-            .navigationBarTitleDisplayMode(.inline)
+            .titleMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .overlay { if !loaded { ProgressView() } }
             .task { await load() }
@@ -235,7 +238,9 @@ private struct NewLinkSheet: View {
     @State private var problem: LocalizedStringResource?
     @State private var busy = false
 
-    var body: some View {
+    var body: some View { content.macSheet() }
+
+    private var content: some View {
         NavigationStack {
             Form {
                 if let url {
@@ -261,7 +266,7 @@ private struct NewLinkSheet: View {
                 }
             }
             .navigationTitle("New Public Link")
-            .navigationBarTitleDisplayMode(.inline)
+            .titleMode(.inline)
             .toolbar {
                 if url == nil {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -297,7 +302,12 @@ private struct NewLinkSheet: View {
 
     private func copy(_ u: URL) {
         // the address opens the note: kept off other devices and out of the clipboard after a while
+        #if os(iOS)
         UIPasteboard.general.setItems([[UIPasteboard.typeAutomatic: u]], options: [.localOnly: true, .expirationDate: Date.now.addingTimeInterval(600)])
+        #else
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(u.absoluteString, forType: .string)
+        #endif
     }
 }
 
@@ -344,6 +354,7 @@ enum NoteTransfer {
     }
 }
 
+#if os(iOS)
 /// Picks one file to read (a copy, so it needs no security scope); nil when the picker is cancelled.
 struct DocumentPicker: UIViewControllerRepresentable {
     let types: [UTType]

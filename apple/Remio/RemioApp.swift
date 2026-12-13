@@ -19,9 +19,14 @@ struct RemioApp: App {
         .defaultSize(width: 1200, height: 780)
         .commands {
             RemioCommands()
-            MacCommands()
+            MacCommands(model: model)
             SidebarCommands()
         }
+        // a note in a window of its own (MacOkna), one window per note
+        WindowGroup(id: "note", for: String.self) { $noteId in
+            window(NoteWindowRoot(noteId: noteId))
+        }
+        .defaultSize(width: 760, height: 720)
         Settings {
             MacSettingsView().environment(model)
         }
@@ -49,7 +54,7 @@ struct RemioApp: App {
     }
     #endif
 
-    private func window(_ root: RootView) -> some View {
+    private func window(_ root: some View) -> some View {
         root
             .environment(model)
             .task { await model.start() }
@@ -74,15 +79,15 @@ struct RootView: View {
         case .signedOut:
             LoginView()
         case .signedIn(let me):
-            #if os(iOS)
             if AppModel.notesEnabled && model.module == .notes, let notes = model.notes {
                 NotesView(store: notes)
             } else {
+                #if os(iOS)
                 MainView(me: me)
+                #else
+                MainView(me: me, initial: initial)
+                #endif
             }
-            #else
-            MainView(me: me, initial: initial)
-            #endif
         }
     }
 }

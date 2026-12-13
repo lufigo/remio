@@ -1,4 +1,3 @@
-#if os(iOS) // notes on the Mac come with an editor of their own (APPLE.md, Mac)
 import RemioCore
 import SwiftUI
 
@@ -24,8 +23,11 @@ struct NoteInfoView: View {
                     HStack {
                         Text("Information").font(.title3.bold())
                         Spacer()
+                        #if os(iOS)
+                        // the Mac closes its inspector from the toolbar and with ⌥⌘I (MacPoznamky)
                         Button(action: close) { Label("Close", systemImage: "xmark.circle.fill") }
                             .labelStyle(.iconOnly).font(.title2).foregroundStyle(.secondary).buttonStyle(.plain)
+                        #endif
                     }
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 0, trailing: 4))
@@ -72,14 +74,14 @@ struct NoteInfoView: View {
                     }
                 }
                 if let backlinks = extras.info?.backlinks, !backlinks.isEmpty {
-                    Section("Backlinks") {
+                    Section(macPanel ? "Links Here" : "Backlinks") {
                         ForEach(backlinks) { b in
                             Button { open(b.id) } label: { Label(displayTitle(b.title), systemImage: "doc.text") }
                         }
                     }
                 }
                 NoteCommentsSection(social: extras.social)
-                if extras.social.canEdit {
+                if extras.social.canEdit && !macPanel {
                     Section("History") {
                         let versions = LabeledContent("Versions") {
                             if let n = extras.social.versions?.count { Text(n, format: .number) }
@@ -99,7 +101,7 @@ struct NoteInfoView: View {
                     }
                     .task { await extras.social.loadVersions() }
                 }
-                if let info = extras.info {
+                if let info = extras.info, !macPanel {
                     Section {
                         if !info.createdBy.isEmpty { LabeledContent("Created by", value: info.createdBy) }
                         if let d = NoteDates.parse(info.createdAt) { LabeledContent("Created", value: d.formatted(date: .abbreviated, time: .shortened)) }
@@ -110,7 +112,7 @@ struct NoteInfoView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(panel ? Text(verbatim: "") : Text("Information"))
-            .navigationBarTitleDisplayMode(.inline)
+            .titleMode(.inline)
             .toolbar {
                 if !panel {
                     ToolbarItem(placement: .confirmationAction) {
@@ -119,6 +121,10 @@ struct NoteInfoView: View {
                 }
             }
             .overlay { if extras.info == nil { ProgressView() } }
+            #if os(macOS)
+            // the Mac's inspector ends with one line: when, how long, and the history (MacPoznamky)
+            .safeAreaInset(edge: .bottom) { if panel { macFooter } }
+            #endif
             .sheet(isPresented: $newProperty) { NewPropertySheet(extras: extras) }
             .sheet(isPresented: $showHistory) {
                 NavigationStack {
@@ -129,12 +135,53 @@ struct NoteInfoView: View {
                             }
                         }
                 }
+                .macSheet(width: 560, height: 600)
             }
             .alert(Text(extras.social.problem ?? ""), isPresented: Binding(get: { extras.social.problem != nil }, set: { if !$0 { extras.social.problem = nil } })) {
                 Button("OK", role: .cancel) {}
             }
         }
     }
+
+    /// The Mac's inspector: a footer instead of the History section and the dates (MacPoznamky).
+    private var macPanel: Bool {
+        #if os(macOS)
+        panel
+        #else
+        false
+        #endif
+    }
+
+    #if os(macOS)
+    private var macFooter: some View {
+        HStack(spacing: 4) {
+            if let info = extras.info {
+                let edited = NoteDates.parse(info.updatedAt).map { NoteInfoView.relative.string(from: $0).localizedLowercase } ?? ""
+                Text("Edited \(edited) · \(info.words) words")
+            }
+            if extras.social.canEdit {
+                Text(verbatim: "·")
+                Button { extras.historyShown = true } label: { Text("History") + Text(verbatim: " ⌥⌘Y").foregroundStyle(.tertiary) }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Color.accentColor)
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
+    }
+
+    /// "dnes v 9:41", "včera v 18:03", otherwise the date.
+    private static let relative: DateFormatter = {
+        let f = DateFormatter()
+        f.dateStyle = .medium
+        f.timeStyle = .short
+        f.doesRelativeDateFormatting = true
+        return f
+    }()
+    #endif
 
     private func open(_ id: String) {
         dismiss()
@@ -192,13 +239,13 @@ private struct PropertyRow: View {
             Toggle(isOn: Binding(get: { NoteProps.checked(value) }, set: { extras.set(def.id, .bool($0)) })) { Text(verbatim: def.name) }
                 .labelsHidden()
         case "number":
-            CommitField(initial: NoteProps.number(value).map { $0.formatted(.number.grouping(.never)) } ?? "", keyboard: .decimalPad) { s in
+            CommitField(initial: NoteProps.number(value).map { $0.formatted(.number.grouping(.never)) } ?? "", keyboard: .decimal) { s in
                 let n = Double(s.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces))
                 extras.set(def.id, n.map(JSONValue.number))
             }
         case "url":
             HStack {
-                CommitField(initial: NoteProps.text(value), keyboard: .URL) { extras.set(def.id, .string($0.trimmingCharacters(in: .whitespaces))) }
+                CommitField(initial: NoteProps.text(value), keyboard: .url) { extras.set(def.id, .string($0.trimmingCharacters(in: .whitespaces))) }
                 if let u = URL(string: NoteProps.text(value)), ["http", "https"].contains(u.scheme?.lowercased() ?? "") {
                     Link(destination: u) { Image(systemName: "arrow.up.right.square") }.accessibilityLabel(Text("Open Link"))
                 }
@@ -250,7 +297,7 @@ private struct PropertyRow: View {
                 }
             } label: { menuLabel(extras.display(def, value)) }
         default:
-            CommitField(initial: NoteProps.text(value), keyboard: .default) { extras.set(def.id, .string($0)) }
+            CommitField(initial: NoteProps.text(value), keyboard: .text) { extras.set(def.id, .string($0)) }
         }
     }
 
@@ -267,7 +314,7 @@ private struct PropertyRow: View {
 /// A text field that writes its value when the user is done with it (Return or leaving the field), not per letter.
 private struct CommitField: View {
     let initial: String
-    let keyboard: UIKeyboardType
+    let keyboard: KeyboardKind
     let commit: (String) -> Void
     @State private var text = ""
     @FocusState private var focused: Bool
@@ -275,8 +322,8 @@ private struct CommitField: View {
     var body: some View {
         TextField("Empty", text: $text)
             .multilineTextAlignment(.trailing)
-            .keyboardType(keyboard)
-            .textInputAutocapitalization(keyboard == .default ? .sentences : .never)
+            .keyboard(keyboard)
+            .capitalization(keyboard == .text ? .sentences : .never)
             .focused($focused)
             .onAppear { text = initial }
             .onChange(of: initial) { if !focused { text = initial } }
@@ -293,7 +340,9 @@ private struct NewPropertySheet: View {
     @State private var type = "text"
     @State private var saving = false
 
-    var body: some View {
+    var body: some View { content.macSheet() }
+
+    private var content: some View {
         NavigationStack {
             Form {
                 TextField("Property Name", text: $name)
@@ -305,7 +354,7 @@ private struct NewPropertySheet: View {
                 Section {} footer: { Text("Choices for select properties are set up in the web app.") }
             }
             .navigationTitle("New Property")
-            .navigationBarTitleDisplayMode(.inline)
+            .titleMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -339,12 +388,12 @@ struct NotePropertyPills: View {
                         .lineLimit(1)
                         .padding(.horizontal, 10).padding(.vertical, 4)
                         .foregroundStyle(i == 0 ? Color.accentColor : Color.primary)
-                        .background(i == 0 ? Color.accentColor.opacity(0.14) : Color(.tertiarySystemFill), in: Capsule())
+                        .background(i == 0 ? Color.accentColor.opacity(0.14) : Color.tertiaryFill, in: Capsule())
                 }
                 if pills.count > 3 {
                     Text(verbatim: "+\(pills.count - 3)").font(.footnote.weight(.medium))
                         .padding(.horizontal, 10).padding(.vertical, 4)
-                        .background(Color(.tertiarySystemFill), in: Capsule())
+                        .background(Color.tertiaryFill, in: Capsule())
                 }
                 Image(systemName: "chevron.down").font(.footnote).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
@@ -367,7 +416,9 @@ struct NoteLinkPicker: View {
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
 
-    var body: some View {
+    var body: some View { content.macSheet() }
+
+    private var content: some View {
         NavigationStack {
             List(items, id: \.id) { n in
                 Button {
@@ -382,9 +433,9 @@ struct NoteLinkPicker: View {
                 .tint(.primary)
             }
             .overlay { if items.isEmpty { ContentUnavailableView.search(text: query) } }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
+            .searchable(text: $query, placement: .alwaysShown)
             .navigationTitle("Link to Note")
-            .navigationBarTitleDisplayMode(.inline)
+            .titleMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
     }
@@ -406,7 +457,9 @@ struct MentionPicker: View {
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
 
-    var body: some View {
+    var body: some View { content.macSheet() }
+
+    private var content: some View {
         NavigationStack {
             List(items) { p in
                 Button {
@@ -426,9 +479,9 @@ struct MentionPicker: View {
                     else { ContentUnavailableView.search(text: query) }
                 }
             }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
+            .searchable(text: $query, placement: .alwaysShown)
             .navigationTitle("Mention")
-            .navigationBarTitleDisplayMode(.inline)
+            .titleMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
@@ -463,11 +516,10 @@ struct NotePeersView: View {
     var body: some View {
         HStack(spacing: -8) {
             ForEach(peers.prefix(4), id: \.name) { p in
-                PeerAvatar(name: p.name, color: p.color, size: 26).overlay(Circle().stroke(Color(.systemBackground), lineWidth: 2))
+                PeerAvatar(name: p.name, color: p.color, size: 26).overlay(Circle().stroke(Color.pageBackground, lineWidth: 2))
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Also editing: \(peers.map(\.name).formatted(.list(type: .and)))"))
     }
 }
-#endif

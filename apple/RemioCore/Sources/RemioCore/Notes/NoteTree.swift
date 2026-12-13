@@ -5,6 +5,8 @@ public enum NoteScope: Hashable, Sendable {
     case collection(String)
     case folder(String)
     case shared
+    /// Notes that mention the user; they come from the store (`NotesStore.mentions`), not from the tree.
+    case mentions
 }
 
 /// A row of a note list: the note, and where it lives when that is not the scope itself (artifact IpadPoznamky).
@@ -14,6 +16,8 @@ public struct NoteListItem: Hashable, Sendable, Identifiable {
     public var preview: String
     public var changedAt: Date?
     public var location: String?
+    /// Where the note is, always: its folder, or the collection for a note at its top (the Mac's list, MacPoznamky).
+    public var place: String?
     public var sharedBy: String?
     public var template = false
 }
@@ -72,8 +76,10 @@ public struct NoteTree: Sendable, Equatable {
         switch scope {
         case .shared:
             return data.shared.map {
-                NoteListItem(id: $0.id, title: $0.title, preview: $0.preview ?? "", changedAt: NoteDates.parse($0.changedAt), location: nil, sharedBy: $0.sharedBy)
+                NoteListItem(id: $0.id, title: $0.title, preview: Self.body($0.preview, $0.title), changedAt: NoteDates.parse($0.changedAt), location: nil, place: nil, sharedBy: $0.sharedBy)
             }.sorted(by: Self.newestFirst)
+        case .mentions:
+            return []
         case .collection(let cid):
             return data.nodes.filter { $0.isNote && $0.collectionId == cid }.map { item($0, scopeParent: nil) }.sorted(by: Self.newestFirst)
         case .folder(let fid):
@@ -83,9 +89,31 @@ public struct NoteTree: Sendable, Equatable {
         }
     }
 
+    /// A row for a mention: the note as the tree knows it (preview, where it lives), else just its title.
+    public func item(for m: NoteMention) -> NoteListItem {
+        if let n = node(m.id), n.isNote { return item(n, scopeParent: nil) }
+        if let s = shared(m.id) {
+            return NoteListItem(id: s.id, title: s.title, preview: Self.body(s.preview, s.title), changedAt: NoteDates.parse(s.changedAt), location: nil, place: nil, sharedBy: s.sharedBy)
+        }
+        return NoteListItem(id: m.id, title: m.title, preview: "", changedAt: NoteDates.parse(m.updatedAt), location: nil, place: nil, sharedBy: nil)
+    }
+
     private func item(_ n: NoteNode, scopeParent: String?) -> NoteListItem {
         let location = n.parentId == scopeParent ? nil : node(n.parentId)?.title
-        return NoteListItem(id: n.id, title: n.title, preview: n.preview ?? "", changedAt: NoteDates.parse(n.changedAt), location: location, sharedBy: nil, template: n.template)
+        let place = node(n.parentId)?.title ?? collection(n.collectionId)?.name
+        return NoteListItem(id: n.id, title: n.title, preview: Self.body(n.preview, n.title), changedAt: NoteDates.parse(n.changedAt), location: location,
+                            place: place, sharedBy: nil, template: n.template)
+    }
+
+    /// The preview without the title: the server's starts with the first line, which is the title (MacPoznamky shows
+    /// only what follows it).
+    static func body(_ preview: String?, _ title: String) -> String {
+        guard let p = preview else { return "" }
+        let t = title.trimmingCharacters(in: .whitespaces)
+        guard !t.isEmpty, p.hasPrefix(t) else { return p }
+        let rest = p.dropFirst(t.count)
+        guard rest.first.map({ $0.isWhitespace }) ?? true else { return p } // "Planet" is not "Plan" and more
+        return rest.trimmingCharacters(in: .whitespaces)
     }
 
     private static func newestFirst(_ a: NoteListItem, _ b: NoteListItem) -> Bool {

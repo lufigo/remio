@@ -80,6 +80,15 @@ public struct NoteLink: Codable, Hashable, Sendable, Identifiable {
     enum CodingKeys: String, CodingKey { case id, createdAt = "created_at", expiresAt = "expires_at", hasPassword = "has_password", path }
 }
 
+/// A note that mentions the user (`GET /notes/mentions`, the sidebar's Mentions).
+public struct NoteMention: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var title: String
+    public var updatedAt: String
+    enum CodingKeys: String, CodingKey { case id, title, updatedAt = "updated_at" }
+    public init(id: String, title: String, updatedAt: String) { self.id = id; self.title = title; self.updatedAt = updatedAt }
+}
+
 public struct NoteSearchHit: Codable, Hashable, Sendable, Identifiable {
     public var id: String
     public var title: String
@@ -211,6 +220,10 @@ extension APIClient {
 
     public func searchNotes(_ q: String) async throws(APIError) -> [NoteSearchHit] {
         try await send("GET", "notes/search", query: [URLQueryItem(name: "q", value: q)])
+    }
+
+    public func noteMentions() async throws(APIError) -> [NoteMention] {
+        try await send("GET", "notes/mentions")
     }
 
     public func exportMarkdown(collection: Bool, _ id: String) async throws(APIError) -> Data {

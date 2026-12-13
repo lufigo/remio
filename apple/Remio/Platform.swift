@@ -9,8 +9,8 @@ import AppKit
 /// iOS modifier did; on the Mac it does the nearest native thing, or nothing where the Mac has no such idea.
 
 enum TitleMode { case inline, large }
-enum KeyboardKind { case email, url }
-enum Capitalization { case never, words }
+enum KeyboardKind { case email, url, text, decimal }
+enum Capitalization { case never, words, sentences }
 
 extension View {
     /// The navigation bar's title size; the Mac has one title in its window toolbar.
@@ -25,7 +25,12 @@ extension View {
     /// The on-screen keyboard for a field; a Mac types on its own keyboard.
     @ViewBuilder func keyboard(_ kind: KeyboardKind) -> some View {
         #if os(iOS)
-        keyboardType(kind == .email ? .emailAddress : .URL)
+        switch kind {
+        case .email: keyboardType(.emailAddress)
+        case .url: keyboardType(.URL)
+        case .text: keyboardType(.default)
+        case .decimal: keyboardType(.decimalPad)
+        }
         #else
         self
         #endif
@@ -34,7 +39,17 @@ extension View {
     /// Automatic capitals in a field; the Mac does not add them.
     @ViewBuilder func capitalization(_ c: Capitalization) -> some View {
         #if os(iOS)
-        textInputAutocapitalization(c == .never ? .never : .words)
+        textInputAutocapitalization(c == .never ? .never : c == .words ? .words : .sentences)
+        #else
+        self
+        #endif
+    }
+
+    /// A sheet's size on the Mac, where a sheet is only as big as its content and a list in it would collapse; iOS
+    /// sizes sheets itself.
+    @ViewBuilder func macSheet(width: CGFloat = 440, height: CGFloat = 520) -> some View {
+        #if os(macOS)
+        frame(minWidth: width, idealWidth: width, minHeight: height * 0.6, idealHeight: height)
         #else
         self
         #endif
@@ -79,17 +94,30 @@ extension ToolbarItemPlacement {
     }
 }
 
+extension SearchFieldPlacement {
+    /// A search field always on screen: the navigation bar's drawer on iOS, the window toolbar on the Mac.
+    static var alwaysShown: Self {
+        #if os(iOS)
+        .navigationBarDrawer(displayMode: .always)
+        #else
+        .toolbar
+        #endif
+    }
+}
+
 extension Color {
     #if os(iOS)
     static let groupedBackground = Color(.systemGroupedBackground)
     static let secondaryGroupedBackground = Color(.secondarySystemGroupedBackground)
     static let separatorLine = Color(.separator)
     static let tertiaryFill = Color(.tertiarySystemFill)
+    static let pageBackground = Color(.systemBackground)
     #else
     static let groupedBackground = Color(nsColor: .windowBackgroundColor)
     static let secondaryGroupedBackground = Color(nsColor: .controlBackgroundColor)
     static let separatorLine = Color(nsColor: .separatorColor)
     static let tertiaryFill = Color(nsColor: .quaternaryLabelColor)
+    static let pageBackground = Color(nsColor: .textBackgroundColor)
     #endif
 
     /// One colour for light and another for dark mode.
@@ -110,3 +138,10 @@ extension Color {
     static let tile = Color(nsColor: .controlBackgroundColor)
     #endif
 }
+
+/// True on the Mac, for small layout differences that do not need their own view.
+#if os(macOS)
+let platformMac = true
+#else
+let platformMac = false
+#endif
