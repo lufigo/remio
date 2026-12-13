@@ -73,6 +73,16 @@ public struct NotePeer: Hashable, Sendable {
     public init(name: String, color: String = "") { self.name = name; self.color = color }
 }
 
+/// Where someone else's caret is: Yjs relative positions as JSON (`cursor.anchor` and `cursor.head` of their
+/// awareness state, written by the web editor or by `HocuspocusSession.setCursor`), resolved through the bridge.
+public struct NoteCursor: Hashable, Sendable {
+    public let client: Int
+    public let name: String
+    public let color: String
+    public let anchor: String
+    public let head: String
+}
+
 /// What the note screen shows of the connection.
 public struct NoteSyncState: Equatable, Sendable {
     /// The server's state has arrived (sync step 2).
@@ -85,6 +95,8 @@ public struct NoteSyncState: Equatable, Sendable {
     public var denied: String?
     /// Other people who have the note open right now (one entry per name).
     public var peers: [NotePeer] = []
+    /// Carets of the others that are in the note's text right now.
+    public var cursors: [NoteCursor] = []
     /// Counts every change of the document, local or remote: the view draws again when it moves.
     public var version = 0
     public init() {}
@@ -108,7 +120,9 @@ public final class HocuspocusSession: @unchecked Sendable {
     private var open = false
     private let clientId = Int.random(in: 1...Int(Int32.max))
     private var clock = 0
-    private var seen: [Int: (peer: NotePeer, at: Date)] = [:]
+    private var seen: [Int: (peer: NotePeer, cursor: NoteCursor?, at: Date)] = [:]
+    /// Our own caret as JSON objects, sent with our state.
+    private var cursor: (anchor: Any, head: Any)?
     private var subscription: Subscription?
     private var observer: (@Sendable (NoteSyncState) -> Void)?
 
@@ -197,9 +211,22 @@ public final class HocuspocusSession: @unchecked Sendable {
 
     private func announce() {
         guard let me, open else { return }
-        let user: [String: Any] = ["user": ["name": me.name, "color": me.color]]
-        guard let json = try? JSONSerialization.data(withJSONObject: user) else { return }
+        var state: [String: Any] = ["user": ["name": me.name, "color": me.color]]
+        state["cursor"] = cursor.map { ["anchor": $0.anchor, "head": $0.head] } ?? NSNull()
+        guard let json = try? JSONSerialization.data(withJSONObject: state) else { return }
         send(awareness(String(decoding: json, as: UTF8.self)))
+    }
+
+    /// Our caret as two relative positions (JSON from `YrsDoc.stickyIndex`), nil when the editor is not focused.
+    /// Sent at once; the caller throttles.
+    public func setCursor(anchor: String?, head: String?) {
+        lock.withLock {
+            let parse = { (s: String) in try? JSONSerialization.jsonObject(with: Data(s.utf8)) }
+            let next: (anchor: Any, head: Any)? = if let anchor, let head, let a = parse(anchor), let h = parse(head) { (a, h) } else { nil }
+            if next == nil && cursor == nil { return }
+            cursor = next
+            announce()
+        }
     }
 
     /// Called every ~15 s while connected: repeats our state (peers drop it after 30 s of silence) and forgets peers
@@ -217,7 +244,8 @@ public final class HocuspocusSession: @unchecked Sendable {
         var byName: [String: NotePeer] = [:]
         for p in seen.values.map(\.peer) where byName[p.name] == nil { byName[p.name] = p }
         let peers = byName.values.sorted { $0.name < $1.name }
-        change { $0.peers = peers }
+        let cursors = seen.values.compactMap(\.cursor).sorted { $0.client < $1.client }
+        change { $0.peers = peers; $0.cursors = cursors }
     }
 
     private func readAwareness(_ payload: Data) throws {
@@ -230,7 +258,13 @@ public final class HocuspocusSession: @unchecked Sendable {
             let object = try? JSONSerialization.jsonObject(with: Data(state.utf8)) as? [String: Any]
             let user = object?["user"] as? [String: Any]
             if let name = user?["name"] as? String {
-                seen[id] = (NotePeer(name: name, color: user?["color"] as? String ?? ""), now())
+                let color = user?["color"] as? String ?? ""
+                var caret: NoteCursor?
+                if let c = object?["cursor"] as? [String: Any], let a = c["anchor"], let h = c["head"],
+                   let aj = try? JSONSerialization.data(withJSONObject: a), let hj = try? JSONSerialization.data(withJSONObject: h) {
+                    caret = NoteCursor(client: id, name: name, color: color, anchor: String(decoding: aj, as: UTF8.self), head: String(decoding: hj, as: UTF8.self))
+                }
+                seen[id] = (NotePeer(name: name, color: color), caret, now())
             } else {
                 seen[id] = nil
             }

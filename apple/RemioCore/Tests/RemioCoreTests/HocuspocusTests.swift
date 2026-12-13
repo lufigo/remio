@@ -125,6 +125,39 @@ struct HocuspocusTests {
         #expect(String(decoding: box.sent.last!, as: UTF8.self).hasSuffix("null")) // leaving
     }
 
+    @Test func carets_goOutWithOurStateAndComeInFromTheWebShape() throws {
+        final class Box: @unchecked Sendable { var sent: [Data] = [] }
+        let box = Box()
+        let doc = YrsDoc()
+        let session = HocuspocusSession(name: note, doc: doc, me: NotePeer(name: "Me", color: "#0a7aff")) { box.sent.append($0) }
+        session.onOpen()
+        let e = NoteEdits(doc: doc)
+        e.replace(0, 0, with: "Hello")
+        let pos = try #require(NoteCursors.sticky(doc, e.flow(), offset: 3))
+        box.sent = []
+        session.setCursor(anchor: pos, head: pos)
+        let out = String(decoding: try #require(box.sent.last), as: UTF8.self)
+        #expect(out.contains("\"cursor\":{") && out.contains("\"anchor\":{\"") && out.contains("\"assoc\":-1"))
+        box.sent = []
+        session.setCursor(anchor: nil, head: nil)
+        #expect(String(decoding: try #require(box.sent.last), as: UTF8.self).contains("\"cursor\":null"))
+        box.sent = []
+        session.setCursor(anchor: nil, head: nil) // already gone: nothing to say
+        #expect(box.sent.isEmpty)
+        // what y-tiptap sends: relative positions with type, tname and item
+        let item = try #require(try JSONSerialization.jsonObject(with: Data(pos.utf8)) as? [String: Any])["item"]!
+        let itemJSON = String(decoding: try JSONSerialization.data(withJSONObject: item), as: UTF8.self)
+        let rel = #"{"type":null,"tname":null,"item":"# + itemJSON + #","assoc":-1}"#
+        session.receive(awareness(7, ##"{"user":{"name":"Jana","color":"#ff3b30"},"cursor":{"anchor":"## + rel + #","head":"# + rel + "}}"))
+        let c = try #require(session.state.cursors.first)
+        #expect(c.name == "Jana" && c.color == "#ff3b30" && c.client == 7)
+        #expect(NoteCursors.resolve(doc, e.flow(), c.head) == 3)
+        e.replace(0, 0, with: ">> ") // the caret moves with the text typed before it
+        #expect(NoteCursors.resolve(doc, e.flow(), c.anchor) == 6)
+        session.receive(awareness(7, #"{"user":{"name":"Jana"},"cursor":null}"#))
+        #expect(session.state.cursors.isEmpty && session.state.peers.count == 1)
+    }
+
     @Test func remoteUpdatesAreNotEchoedBack() throws {
         final class Box: @unchecked Sendable { var sent = 0 }
         let box = Box()

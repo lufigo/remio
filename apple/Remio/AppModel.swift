@@ -205,10 +205,11 @@ final class AppModel {
             return
         }
         let cache = DatabaseNotesCache(database)
-        let peer = NotePeer(name: me.displayName)
+        let peer = NotePeer(name: me.displayName, color: NotePalette.color(for: me.id))
         notes = NotesStore(service: api, cache: cache) { id in
             NoteDocument(id: id, channel: NoteSocket(api: api), cache: cache, me: peer)
         }
+        notes?.meId = me.id
         summaryTask = Task { [weak self] in
             do {
                 for try await s in database.summaries() { self?.summary = s }

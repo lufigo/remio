@@ -143,6 +143,16 @@
         }
       }
     },
+    "A property with this name already exists." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vlastnost s tímto názvem už existuje."
+          }
+        }
+      }
+    },
     "Account" : {
       "localizations" : {
         "cs" : {
@@ -159,6 +169,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Účet na serveru %@."
+          }
+        }
+      }
+    },
+    "Add" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přidat"
           }
         }
       }
@@ -199,6 +219,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Přidat fotku"
+          }
+        }
+      }
+    },
+    "Add Property" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přidat vlastnost"
           }
         }
       }
@@ -263,6 +293,16 @@
         }
       }
     },
+    "Also editing: %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upravují také: %@"
+          }
+        }
+      }
+    },
     "An account with this email already exists." : {
       "localizations" : {
         "cs" : {
@@ -323,6 +363,16 @@
         }
       }
     },
+    "Attachment" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Příloha"
+          }
+        }
+      }
+    },
     "Attachment deleted" : {
       "localizations" : {
         "cs" : {
@@ -339,6 +389,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Přílohy"
+          }
+        }
+      }
+    },
+    "Backlinks" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zpětné odkazy"
           }
         }
       }
@@ -433,6 +493,16 @@
         }
       }
     },
+    "Checkbox" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaškrtávací pole"
+          }
+        }
+      }
+    },
     "Checklist" : {
       "localizations" : {
         "cs" : {
@@ -443,12 +513,42 @@
         }
       }
     },
+    "Choices for select properties are set up in the web app." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Možnosti výběru se nastavují ve webové aplikaci."
+          }
+        }
+      }
+    },
     "Choose a list" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vyber seznam"
+          }
+        }
+      }
+    },
+    "Choose File" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vybrat soubor"
+          }
+        }
+      }
+    },
+    "Clear" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vymazat"
           }
         }
       }
@@ -569,6 +669,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vytvořit účet"
+          }
+        }
+      }
+    },
+    "Created" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vytvořeno"
+          }
+        }
+      }
+    },
+    "Created by" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autor"
           }
         }
       }
@@ -769,6 +889,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "E-mail a heslo"
+          }
+        }
+      }
+    },
+    "Empty" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prázdné"
           }
         }
       }
@@ -1282,6 +1412,16 @@
         }
       }
     },
+    "Information" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informace"
+          }
+        }
+      }
+    },
     "Italic" : {
       "localizations" : {
         "cs" : {
@@ -1318,6 +1458,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Světle modrá"
+          }
+        }
+      }
+    },
+    "Link" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odkaz"
+          }
+        }
+      }
+    },
+    "Link to Note" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odkaz na poznámku"
+          }
+        }
+      }
+    },
+    "Links" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odkazy"
           }
         }
       }
@@ -1442,6 +1612,26 @@
         }
       }
     },
+    "Mention" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zmínka"
+          }
+        }
+      }
+    },
+    "Modified" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Změněno"
+          }
+        }
+      }
+    },
     "Months" : {
       "localizations" : {
         "cs" : {
@@ -1468,6 +1658,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Posunout nahoru"
+          }
+        }
+      }
+    },
+    "Multi-select" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Více možností"
           }
         }
       }
@@ -1518,6 +1718,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nové heslo"
+          }
+        }
+      }
+    },
+    "New Property" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nová vlastnost"
+          }
+        }
+      }
+    },
+    "New Property…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nová vlastnost…"
           }
         }
       }
@@ -1592,6 +1812,16 @@
         }
       }
     },
+    "No properties" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Žádné vlastnosti"
+          }
+        }
+      }
+    },
     "No server? How to install one" : {
       "localizations" : {
         "cs" : {
@@ -1632,6 +1862,16 @@
         }
       }
     },
+    "Nobody to mention" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Není koho zmínit"
+          }
+        }
+      }
+    },
     "None" : {
       "localizations" : {
         "cs" : {
@@ -1648,6 +1888,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nevyřízené"
+          }
+        }
+      }
+    },
+    "Note" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poznámka"
           }
         }
       }
@@ -1678,6 +1928,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Upozornit na přiřazené úkoly"
+          }
+        }
+      }
+    },
+    "Number" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Číslo"
           }
         }
       }
@@ -1814,6 +2074,26 @@
         }
       }
     },
+    "Open Link" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otevřít odkaz"
+          }
+        }
+      }
+    },
+    "Opens the note's information" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otevře informace o poznámce"
+          }
+        }
+      }
+    },
     "or" : {
       "localizations" : {
         "cs" : {
@@ -1884,6 +2164,26 @@
         }
       }
     },
+    "Person" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Osoba"
+          }
+        }
+      }
+    },
+    "Photo Library" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Knihovna fotek"
+          }
+        }
+      }
+    },
     "Pick a task to see its details." : {
       "localizations" : {
         "cs" : {
@@ -1930,6 +2230,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zásady ochrany soukromí"
+          }
+        }
+      }
+    },
+    "Properties" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vlastnosti"
+          }
+        }
+      }
+    },
+    "Property Name" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Název"
           }
         }
       }
@@ -2085,6 +2405,16 @@
         }
       }
     },
+    "Select" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Výběr"
+          }
+        }
+      }
+    },
     "Send link" : {
       "localizations" : {
         "cs" : {
@@ -2171,6 +2501,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sdílet"
+          }
+        }
+      }
+    },
+    "Share the collection to mention people." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zmínit lze lidi, se kterými sdílíte kolekci."
           }
         }
       }
@@ -2405,12 +2745,32 @@
         }
       }
     },
+    "Task completed" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Úkol hotový"
+          }
+        }
+      }
+    },
     "Task deleted" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Úkol smazán"
+          }
+        }
+      }
+    },
+    "Task not completed" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Úkol nehotový"
           }
         }
       }
@@ -2537,6 +2897,26 @@
         }
       }
     },
+    "The file could not be downloaded." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soubor se nepodařilo stáhnout."
+          }
+        }
+      }
+    },
+    "The file is larger than 25 MB." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soubor je větší než 25 MB."
+          }
+        }
+      }
+    },
     "The first account on the server becomes its administrator." : {
       "localizations" : {
         "cs" : {
@@ -2568,12 +2948,42 @@
         }
       }
     },
+    "The server cannot be reached. Files need a connection." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server není dostupný. Soubory potřebují připojení."
+          }
+        }
+      }
+    },
     "The server does not answer. Check the address and your internet connection." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Server neodpovídá. Zkontroluj adresu a připojení k internetu."
+          }
+        }
+      }
+    },
+    "The server has no space left for files." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na serveru už není místo pro soubory."
+          }
+        }
+      }
+    },
+    "The server refused the file." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server soubor odmítl."
           }
         }
       }
@@ -2708,6 +3118,16 @@
         }
       }
     },
+    "Type" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Typ"
+          }
+        }
+      }
+    },
     "Type a new task below." : {
       "localizations" : {
         "cs" : {
@@ -2758,6 +3178,16 @@
         }
       }
     },
+    "Uploading…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nahrávání…"
+          }
+        }
+      }
+    },
     "Urgent" : {
       "localizations" : {
         "cs" : {
@@ -2804,6 +3234,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Týdny"
+          }
+        }
+      }
+    },
+    "Words" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slova"
           }
         }
       }

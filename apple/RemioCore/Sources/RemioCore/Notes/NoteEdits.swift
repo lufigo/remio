@@ -408,7 +408,7 @@ public struct NoteEdits {
         for parent in parents { try joinLists(parent) }
     }
 
-    private func flowPara(_ path: [Int]) -> NotePara? { flow().paras.first { $0.path == path } }
+    func flowPara(_ path: [Int]) -> NotePara? { flow().paras.first { $0.path == path } }
 
     /// Neighbouring lists of the same kind under `parent` become one.
     private func joinLists(_ parent: [Int]) throws {
@@ -503,7 +503,7 @@ public struct NoteEdits {
         }
     }
 
-    private func removeRange(_ p: NotePara, from: Int, to: Int) throws {
+    func removeRange(_ p: NotePara, from: Int, to: Int) throws {
         guard from < to else { return }
         if p.parts.contains(where: { $0.atom != nil && $0.start < to && $0.end > from && ($0.start < from || $0.end > to) }) { throw Refused() }
         for part in p.parts.reversed() where part.start < to && part.end > from || (part.start == part.end && part.start >= from && part.start < to) {
@@ -530,7 +530,7 @@ public struct NoteEdits {
     }
 
     /// Appends copied items to the block at `path`, from its child number `index`.
-    private func append(_ path: [Int], at index: Int, _ items: [Item]) throws {
+    func append(_ path: [Int], at index: Int, _ items: [Item]) throws {
         var at = index
         var text: Int?
         var len = 0
@@ -575,9 +575,9 @@ public struct NoteEdits {
         }
     }
 
-    private func u(_ p: [Int]) -> [UInt32] { p.map { UInt32($0) } }
+    func u(_ p: [Int]) -> [UInt32] { p.map { UInt32($0) } }
 
-    private func attrs(_ m: [String: JSONValue]) -> [AttrKv] {
+    func attrs(_ m: [String: JSONValue]) -> [AttrKv] {
         m.sorted { $0.key < $1.key }.map { AttrKv(key: $0.key, value: Self.json($0.value)) }
     }
 

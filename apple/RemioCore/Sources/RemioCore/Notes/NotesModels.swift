@@ -138,3 +138,118 @@ public struct NotesTrash: Codable, Hashable, Sendable {
     public var count: Int { collections.count + nodes.count }
     public init(collections: [TrashedCollection] = [], nodes: [TrashedNode] = []) { self.collections = collections; self.nodes = nodes }
 }
+
+// MARK: - Properties, info, people, files (D-062, D-063)
+
+public struct PropOption: Codable, Hashable, Sendable {
+    public var name: String
+    public var color: String?
+    public init(name: String, color: String? = nil) { self.name = name; self.color = color }
+}
+
+/// A property definition. `type`: text, number, date, checkbox, select, multi, url, user, note.
+public struct PropDef: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var name: String
+    public var type: String
+    public var options: [PropOption]
+    public var colored: Bool
+    public var defaultValue: JSONValue?
+    public var position: String
+
+    enum CodingKeys: String, CodingKey { case id, name, type, options, colored, defaultValue = "default_value", position }
+
+    public init(id: String, name: String, type: String, options: [PropOption] = [], colored: Bool = false, defaultValue: JSONValue? = nil, position: String = "a0") {
+        self.id = id; self.name = name; self.type = type; self.options = options; self.colored = colored; self.defaultValue = defaultValue; self.position = position
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        type = try c.decodeIfPresent(String.self, forKey: .type) ?? "text"
+        options = try c.decodeIfPresent([PropOption].self, forKey: .options) ?? []
+        colored = try c.decodeIfPresent(Bool.self, forKey: .colored) ?? false
+        defaultValue = try c.decodeIfPresent(JSONValue.self, forKey: .defaultValue)
+        position = try c.decodeIfPresent(String.self, forKey: .position) ?? "a0"
+    }
+
+    public static let types = ["text", "number", "date", "checkbox", "select", "multi", "url", "user", "note"]
+}
+
+public struct Backlink: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var title: String
+    public init(id: String, title: String = "") { self.id = id; self.title = title }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
+    }
+}
+
+/// `GET notes/nodes/:id/info`: the info panel of a note.
+public struct NoteInfo: Codable, Hashable, Sendable {
+    public var createdAt: String
+    public var updatedAt: String
+    public var createdBy: String
+    public var words: Int
+    public var properties: [PropDef]
+    public var backlinks: [Backlink]
+
+    enum CodingKeys: String, CodingKey { case createdAt = "created_at", updatedAt = "updated_at", createdBy = "created_by", words, properties, backlinks }
+
+    public init(createdAt: String = "", updatedAt: String = "", createdBy: String = "", words: Int = 0, properties: [PropDef] = [], backlinks: [Backlink] = []) {
+        self.createdAt = createdAt; self.updatedAt = updatedAt; self.createdBy = createdBy; self.words = words; self.properties = properties; self.backlinks = backlinks
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt) ?? ""
+        updatedAt = try c.decodeIfPresent(String.self, forKey: .updatedAt) ?? ""
+        createdBy = try c.decodeIfPresent(String.self, forKey: .createdBy) ?? ""
+        words = try c.decodeIfPresent(Int.self, forKey: .words) ?? 0
+        properties = try c.decodeIfPresent([PropDef].self, forKey: .properties) ?? []
+        backlinks = try c.decodeIfPresent([Backlink].self, forKey: .backlinks) ?? []
+    }
+}
+
+/// A member of a collection or someone a note is shared with: who can be mentioned or picked in a `user` property.
+public struct NotePerson: Codable, Hashable, Sendable, Identifiable {
+    public var userId: String
+    public var displayName: String
+    public var id: String { userId }
+    enum CodingKeys: String, CodingKey { case userId = "user_id", displayName = "display_name" }
+    public init(userId: String, displayName: String) { self.userId = userId; self.displayName = displayName }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        userId = try c.decode(String.self, forKey: .userId)
+        displayName = try c.decodeIfPresent(String.self, forKey: .displayName) ?? ""
+    }
+}
+
+/// An uploaded file of a note; `kind` is "image" when the server recognised an image, else "file".
+public struct NoteFile: Codable, Hashable, Sendable {
+    public var id: String
+    public var name: String
+    public var kind: String
+    public var size: Int
+    public init(id: String, name: String, kind: String, size: Int) { self.id = id; self.name = name; self.kind = kind; self.size = size }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        kind = try c.decodeIfPresent(String.self, forKey: .kind) ?? "file"
+        size = try c.decodeIfPresent(Int.self, forKey: .size) ?? 0
+    }
+    public var isImage: Bool { kind == "image" }
+}
+
+/// Done or not of a task the note was made from (D-058).
+public struct NoteTaskState: Codable, Hashable, Sendable {
+    public var taskId: String
+    public var done: Bool
+    public var deleted: Bool
+    enum CodingKeys: String, CodingKey { case taskId = "task_id", done, deleted }
+    public init(taskId: String, done: Bool = false, deleted: Bool = false) { self.taskId = taskId; self.done = done; self.deleted = deleted }
+}

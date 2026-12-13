@@ -184,6 +184,14 @@ final class FakeNotes: NotesService, @unchecked Sendable {
     }
 
     func notesEvents() async -> AsyncThrowingStream<Void, any Error> { AsyncThrowingStream { $0.finish() } }
+
+    func noteInfo(_ id: String) async throws(APIError) -> NoteInfo { try step("info"); return NoteInfo() }
+    func collectionProperties(_ collectionId: String) async throws(APIError) -> [PropDef] { try step("properties"); return [] }
+    func createCollectionProperty(_ collectionId: String, id: String, name: String, type: String, position: String) async throws(APIError) { try step("createProperty \(name)") }
+    func notePeople(collectionId: String?, noteId: String) async throws(APIError) -> [NotePerson] { try step("people"); return [] }
+    func uploadNoteFile(noteId: String, name: String, data: Data) async throws(APIError) -> NoteFile { try step("upload \(name)"); return NoteFile(id: UUID().uuidString.lowercased(), name: name, kind: "file", size: data.count) }
+    func noteFileBytes(_ id: String) async throws(APIError) -> Data { try step("file"); return Data() }
+    func noteTaskStates(_ noteId: String) async throws(APIError) -> [NoteTaskState] { try step("tasks"); return [] }
 }
 
 private actor MemoryCache: NotesTreeCache {

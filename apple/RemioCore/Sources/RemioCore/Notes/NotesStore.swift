@@ -36,8 +36,13 @@ public final class NotesStore {
     /// The shown tree is the copy on the device, because the last reload could not reach the server.
     public private(set) var offline = false
 
-    private let service: any NotesService
+    /// The server, for what the open note loads on its own (info, people, files).
+    public let service: any NotesService
+    /// The signed-in user: the value of `@author` property defaults.
+    public var meId = ""
     private let cache: (any NotesTreeCache)?
+    /// Notes made on this device in this session: they get their property defaults once opened.
+    @ObservationIgnored private var fresh: Set<String> = []
 
     private let documents: (@MainActor (String) -> NoteDocument)?
 
@@ -172,10 +177,15 @@ public final class NotesStore {
         if kind == .folder && t.isEmpty { return nil }
         let id = Uuid7.generate()
         let pos = tree.positionLast(collectionId, parent)
-        return await write { () async throws(APIError) in
+        let ok = await write { () async throws(APIError) in
             try await service.createNode(id: id, collectionId: collectionId, parentId: parent, kind: kind, title: t, position: pos)
-        } ? id : nil
+        }
+        if ok && kind == .note { fresh.insert(id) }
+        return ok ? id : nil
     }
+
+    /// True once for a note made here: the caller gives it the defaults of its properties.
+    public func takeFresh(_ id: String) -> Bool { fresh.remove(id) != nil }
 
     @discardableResult
     public func rename(_ n: NoteNode, to title: String) async -> Bool {

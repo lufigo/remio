@@ -133,6 +133,14 @@ struct NotesView: View {
                     }
                 }
             },
+            open: { id in
+                guard let tree = store.tree else { return }
+                let place: NotesDestination
+                if let n = tree.node(id) { place = .scope(n.parentId.map { .folder($0) } ?? .collection(n.collectionId)) }
+                else if tree.shared(id) != nil { place = .scope(.shared) }
+                else { return }
+                if destination == place { selectedNote = id } else { pendingNote = id; destination = place }
+            },
             delete: { n in
                 if selectedNote == n.id { selectedNote = nil }
                 Task {
@@ -167,6 +175,8 @@ struct NoteActions {
     var move: (NoteNode) -> Void
     var show: (NotesDestination) -> Void
     var newNote: (_ collection: String, _ parent: String?) -> Void
+    /// Opens a note by id (a link in a note, a backlink): its place in the sidebar, then the note.
+    var open: (String) -> Void
     var delete: (NoteNode) -> Void
     var deleteCollection: (NoteCollection) -> Void
 }

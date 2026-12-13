@@ -15,6 +15,32 @@ public protocol NotesService: Sendable {
     func duplicateNode(_ id: String, newId: String, position: String, title: String) async throws(APIError)
     /// One SSE connection that yields on every `notes` event (the tree of this user changed).
     func notesEvents() async -> AsyncThrowingStream<Void, any Error>
+
+    func noteInfo(_ id: String) async throws(APIError) -> NoteInfo
+    func collectionProperties(_ collectionId: String) async throws(APIError) -> [PropDef]
+    /// A new property made from a note: it belongs to the collection's owner and applies to that collection.
+    func createCollectionProperty(_ collectionId: String, id: String, name: String, type: String, position: String) async throws(APIError)
+    /// Who can be mentioned: the members of the collection, or for a note shared on its own, the people it is shared with.
+    func notePeople(collectionId: String?, noteId: String) async throws(APIError) -> [NotePerson]
+    func uploadNoteFile(noteId: String, name: String, data: Data) async throws(APIError) -> NoteFile
+    func noteFileBytes(_ id: String) async throws(APIError) -> Data
+    func noteTaskStates(_ noteId: String) async throws(APIError) -> [NoteTaskState]
+}
+
+/// Files of notes (25 MB, like attachments of tasks).
+public enum NoteFiles {
+    public static let maxBytes = 25 * 1024 * 1024
+
+    /// The file id in an image's `src`: only `/api/v1/notes/files/<uuid>` is fetched, since every request carries
+    /// the user's token and the document is written by others.
+    public static func id(fromSrc src: String) -> String? {
+        let prefix = "/api/v1/notes/files/"
+        guard src.hasPrefix(prefix) else { return nil }
+        let id = String(src.dropFirst(prefix.count))
+        return UUID(uuidString: id) != nil && id.count == 36 ? id : nil
+    }
+
+    public static func src(_ id: String) -> String { "/api/v1/notes/files/\(id)" }
 }
 
 extension APIClient: NotesService {
@@ -78,4 +104,43 @@ extension APIClient: NotesService {
     }
 
     public func notesEvents() async -> AsyncThrowingStream<Void, any Error> { await liveEvents(type: "notes") }
+
+    public func noteInfo(_ id: String) async throws(APIError) -> NoteInfo {
+        try uuid(id)
+        return try await send("GET", "notes/nodes/\(id)/info")
+    }
+
+    public func collectionProperties(_ collectionId: String) async throws(APIError) -> [PropDef] {
+        try uuid(collectionId)
+        return try await send("GET", "notes/collections/\(collectionId)/properties")
+    }
+
+    public func createCollectionProperty(_ collectionId: String, id: String, name: String, type: String, position: String) async throws(APIError) {
+        try uuid(collectionId, id)
+        let body: [String: JSONValue] = ["id": .string(id), "name": .string(name), "type": .string(type), "position": .string(position)]
+        let _: Empty = try await send("POST", "notes/collections/\(collectionId)/properties", body: body)
+    }
+
+    public func notePeople(collectionId: String?, noteId: String) async throws(APIError) -> [NotePerson] {
+        try uuid(collectionId, noteId)
+        if let collectionId { return try await send("GET", "notes/collections/\(collectionId)/members") }
+        return try await send("GET", "notes/nodes/\(noteId)/shares")
+    }
+
+    public func uploadNoteFile(noteId: String, name: String, data: Data) async throws(APIError) -> NoteFile {
+        try uuid(noteId)
+        guard data.count <= NoteFiles.maxBytes else { throw .server(status: 413, code: "too_large") }
+        let bytes = try await raw("POST", "notes/nodes/\(noteId)/files", query: [URLQueryItem(name: "name", value: name)], body: data)
+        do { return try JSONDecoder().decode(NoteFile.self, from: bytes) } catch { throw .decoding(String(describing: error)) }
+    }
+
+    public func noteFileBytes(_ id: String) async throws(APIError) -> Data {
+        try uuid(id)
+        return try await raw("GET", "notes/files/\(id)", body: nil)
+    }
+
+    public func noteTaskStates(_ noteId: String) async throws(APIError) -> [NoteTaskState] {
+        try uuid(noteId)
+        return try await send("GET", "notes/nodes/\(noteId)/tasks")
+    }
 }

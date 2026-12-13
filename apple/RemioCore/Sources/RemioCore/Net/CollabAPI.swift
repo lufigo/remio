@@ -77,9 +77,9 @@ extension APIClient {
     }
 
     /// A request with an octet-stream body or answer, with the same single refresh on 401 as `send`.
-    private func raw(_ method: String, _ path: String, body: Data?) async throws(APIError) -> Data {
+    func raw(_ method: String, _ path: String, query: [URLQueryItem] = [], body: Data?) async throws(APIError) -> Data {
         func once() async throws(APIError) -> (Data, Int) {
-            var req = URLRequest(url: endpoint(path))
+            var req = URLRequest(url: endpoint(path, query: query))
             req.httpMethod = method
             req.timeoutInterval = 120
             if let body { req.httpBody = body; req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type") }

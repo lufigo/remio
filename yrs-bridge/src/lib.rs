@@ -6,9 +6,10 @@ use yrs::types::text::YChange;
 use yrs::types::xml::XmlOut;
 use yrs::updates::decoder::Decode;
 use yrs::updates::encoder::Encode;
+use yrs::branch::BranchPtr;
 use yrs::{
-    Any, Doc, GetString, Out, Map, ReadTxn, StateVector, Text, Transact, Update, Xml, XmlElementPrelim,
-    XmlFragment, XmlTextPrelim,
+    Any, Assoc, Doc, GetString, IndexedSequence, Out, Map, ReadTxn, StateVector, StickyIndex, Text, Transact, Update, Xml,
+    XmlElementPrelim, XmlFragment, XmlTextPrelim,
 };
 use serde_json::{json, Map as JsonMap, Value};
 
@@ -218,6 +219,72 @@ impl YrsDoc {
         }
         Ok(())
     }
+
+    /// A position that moves with concurrent edits, as the JSON of a Yjs `RelativePosition` (what the web editor puts
+    /// into the awareness `cursor`). `index` counts UTF-16 units in the text node at `path`, or children of the element
+    /// there. `before`: stick to what precedes the index (Yjs assoc -1, the web's choice inside text).
+    pub fn sticky_index(&self, fragment: String, path: Vec<u32>, index: u32, before: bool) -> Result<String, YrsError> {
+        let frag = self.doc.get_or_insert_xml_fragment(fragment.as_str());
+        let txn = self.doc.transact();
+        let assoc = if before { Assoc::Before } else { Assoc::After };
+        let s = match resolve(&txn, &frag, &path)? {
+            Node::Frag(f) => f.sticky_index(&txn, index, assoc),
+            Node::El(e) => e.sticky_index(&txn, index, assoc),
+            Node::Text(t) => t.sticky_index(&txn, index, assoc),
+        }
+        .ok_or(YrsError::BadPath)?;
+        serde_json::to_string(&s).map_err(|e| YrsError::Decode(e.to_string()))
+    }
+
+    /// Where a relative position (JSON from `sticky_index` or from Yjs) is now: the node it lies in and the index
+    /// there. None when it cannot be read or points outside the fragment.
+    pub fn sticky_resolve(&self, fragment: String, json: String) -> Option<StickyPos> {
+        let s: StickyIndex = serde_json::from_str(&json).ok()?;
+        let frag = self.doc.get_or_insert_xml_fragment(fragment.as_str());
+        let txn = self.doc.transact();
+        let off = s.get_offset(&txn)?;
+        let mut path = Vec::new();
+        find_branch(&txn, Node::Frag(frag), off.branch, &mut path).then_some(StickyPos { path, index: off.index })
+    }
+}
+
+#[derive(uniffi::Record)]
+pub struct StickyPos {
+    pub path: Vec<u32>,
+    pub index: u32,
+}
+
+fn branch_of(n: &Node) -> BranchPtr {
+    match n {
+        Node::Frag(f) => BranchPtr::from(AsRef::<yrs::branch::Branch>::as_ref(f)),
+        Node::El(e) => BranchPtr::from(AsRef::<yrs::branch::Branch>::as_ref(e)),
+        Node::Text(t) => BranchPtr::from(AsRef::<yrs::branch::Branch>::as_ref(t)),
+    }
+}
+
+/// Depth-first search for the node that is `target`, leaving its child indices in `path`.
+fn find_branch<T: ReadTxn>(txn: &T, n: Node, target: BranchPtr, path: &mut Vec<u32>) -> bool {
+    if branch_of(&n) == target {
+        return true;
+    }
+    let children: Vec<XmlOut> = match &n {
+        Node::Frag(f) => f.children(txn).collect(),
+        Node::El(e) => e.children(txn).collect(),
+        Node::Text(_) => return false,
+    };
+    for (i, c) in children.into_iter().enumerate() {
+        path.push(i as u32);
+        let child = match c {
+            XmlOut::Element(e) => Node::El(e),
+            XmlOut::Fragment(f) => Node::Frag(f),
+            XmlOut::Text(t) => Node::Text(t),
+        };
+        if find_branch(txn, child, target, path) {
+            return true;
+        }
+        path.pop();
+    }
+    false
 }
 
 /// `value` is a JSON document (`{}`, `2`, `true`, `"x"`): the web stores marks and node attributes as JSON values, not strings.

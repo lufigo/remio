@@ -15,6 +15,8 @@ nonisolated struct NoteParaInfo: Hashable, Sendable {
         case rule
         case chip(symbol: String, label: String)
         case table(rows: [[String]])
+        /// A loaded image of the note (`NoteImages`), drawn to the width of the text.
+        case picture(id: String, size: CGSize)
     }
 
     var marker: NotePara.Marker?
@@ -33,8 +35,13 @@ struct NoteTextRenderer {
     nonisolated static let listIndent: CGFloat = 28
     static let quoteIndent: CGFloat = 18
     static let leafHeight: CGFloat = 44
+    static let maxImageHeight: CGFloat = 420
 
     var traits: UITraitCollection
+    /// The width of the text, for sizing images.
+    var width: CGFloat = 320
+    /// Space under the title, where the property pills sit.
+    var titleGap: CGFloat = 0
 
     func font(_ style: UIFont.TextStyle, bold: Bool = false) -> UIFont {
         let base = UIFont.preferredFont(forTextStyle: style, compatibleWith: traits)
@@ -75,6 +82,7 @@ struct NoteTextRenderer {
         style.firstLineHeadIndent = left
         style.headIndent = left
         style.paragraphSpacing = p.listDepth > 0 ? 4 : 8
+        if first { style.paragraphSpacing += titleGap }
         switch p.block {
         case .heading: style.paragraphSpacingBefore = 6
         case .code: style.paragraphSpacingBefore = 4; style.paragraphSpacing = 12
@@ -84,7 +92,14 @@ struct NoteTextRenderer {
         if !p.isText {
             switch p.block {
             case .rule: info.leaf = .rule
-            case .image(let alt, _): info.leaf = .chip(symbol: "photo", label: alt.isEmpty ? String(localized: "Image") : alt)
+            case .image(let alt, let src):
+                if let id = NoteFiles.id(fromSrc: src), let img = NoteImages.shared.image(id) {
+                    let w = min(img.size.width, max(width - 4, 40))
+                    let h = min(img.size.height * w / max(img.size.width, 1), Self.maxImageHeight)
+                    info.leaf = .picture(id: id, size: CGSize(width: w, height: h))
+                } else {
+                    info.leaf = .chip(symbol: "photo", label: alt.isEmpty ? String(localized: "Image") : alt)
+                }
             case .attachment(let name): info.leaf = .chip(symbol: "paperclip", label: name)
             case .embed(let url): info.leaf = .chip(symbol: "link", label: url)
             case .table(let rows): info.leaf = .table(rows: rows)
@@ -93,6 +108,7 @@ struct NoteTextRenderer {
             let height: CGFloat = switch info.leaf {
             case .rule: 24
             case .table(let rows): CGFloat(max(rows.count, 1)) * (font(.subheadline).lineHeight + 14) + 8
+            case .picture(_, let size): size.height + 12
             default: Self.leafHeight
             }
             style.minimumLineHeight = height
@@ -236,6 +252,16 @@ nonisolated final class NoteLayoutFragment: NSTextLayoutFragment, @unchecked Sen
 
     private func drawLeaf(_ leaf: NoteParaInfo.Leaf, _ info: NoteParaInfo, in rect: CGRect) {
         switch leaf {
+        case .picture(let id, let size):
+            guard let img = NoteImages.shared.image(id) else { return }
+            // the image keeps its proportions inside the box the renderer sized from it
+            let scale = min(size.width / max(img.size.width, 1), size.height / max(img.size.height, 1))
+            let box = CGRect(x: rect.minX, y: rect.minY + 6, width: img.size.width * scale, height: img.size.height * scale)
+            let ctx = UIGraphicsGetCurrentContext()
+            ctx?.saveGState()
+            UIBezierPath(roundedRect: box, cornerRadius: 10).addClip()
+            img.draw(in: box)
+            ctx?.restoreGState()
         case .rule:
             UIColor.separator.setFill()
             UIBezierPath(rect: CGRect(x: rect.minX, y: rect.midY, width: rect.width - 4, height: 1)).fill()

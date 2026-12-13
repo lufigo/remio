@@ -13,6 +13,16 @@ final class NoteEditorController: NSObject {
     /// The first line, which names the note.
     private(set) var title = ""
     var showFormat = false
+    /// What the attach and mention buttons ask the note screen to pick; the insert goes where the caret was.
+    var request: NoteInsertRequest?
+    /// Space under the title for the property pills.
+    var titleGap: CGFloat = 0 {
+        didSet { if titleGap != oldValue { restyle() } }
+    }
+    /// Hooks of the note screen: bytes of a note's file, opening another note, opening an image or a file.
+    @ObservationIgnored var loadFile: ((String) async -> Data?)?
+    @ObservationIgnored var openNote: ((String) -> Void)?
+    @ObservationIgnored var openBlock: ((NotePara) -> Void)?
 
     @ObservationIgnored private(set) var document: NoteDocument?
     @ObservationIgnored private(set) var editable = false
@@ -23,6 +33,10 @@ final class NoteEditorController: NSObject {
     @ObservationIgnored private var applying = false
     @ObservationIgnored private var remoteWaiting = false
     @ObservationIgnored private var refocus = false
+    @ObservationIgnored private var insertAt = NSRange(location: 0, length: 0)
+    @ObservationIgnored private var loadingImages: Set<String> = []
+    @ObservationIgnored private var cursorTask: Task<Void, Never>?
+    @ObservationIgnored private var remoteCursors: [NoteCursor] = []
     /// What the last paragraph draws when it is empty (TextKit has no character to carry it).
     @ObservationIgnored nonisolated(unsafe) var trailingInfo: NoteParaInfo?
 
@@ -62,6 +76,21 @@ final class NoteEditorController: NSObject {
             seenVersion = document.sync.version
             refresh()
         }
+        if document.sync.cursors != remoteCursors {
+            remoteCursors = document.sync.cursors
+            layoutCursors()
+        }
+    }
+
+    /// Attaches the property pills, which sit under the title.
+    func attachPills(_ view: UIView) {
+        textView?.pills = view
+        textView?.addSubview(view)
+    }
+
+    private func renderer(_ tv: UITextView) -> NoteTextRenderer {
+        let w = tv.textContainer.size.width > 0 ? tv.textContainer.size.width : tv.bounds.width - tv.textContainerInset.left - tv.textContainerInset.right
+        return NoteTextRenderer(traits: tv.traitCollection, width: max(w, 100), titleGap: titleGap)
     }
 
     private func edits<T>(_ f: (NoteEdits) -> T) -> T? {
@@ -88,8 +117,8 @@ final class NoteEditorController: NSObject {
         guard let tv = textView else { return }
         let old = shown
         shown = flow
-        let rendered = NoteTextRenderer(traits: tv.traitCollection).render(flow)
-        let trailing = flow.paras.last.flatMap { $0.length == 0 ? NoteTextRenderer(traits: tv.traitCollection).paragraphAttributes($0, first: flow.paras.count == 1)[.notePara] as? NoteParaInfo : nil }
+        let rendered = renderer(tv).render(flow)
+        let trailing = flow.paras.last.flatMap { $0.length == 0 ? renderer(tv).paragraphAttributes($0, first: flow.paras.count == 1)[.notePara] as? NoteParaInfo : nil }
         let trailingChanged = trailing != trailingInfo
         trailingInfo = trailing
         applying = true
@@ -125,6 +154,57 @@ final class NoteEditorController: NSObject {
         title = flow.title
         updateTyping()
         updateState()
+        loadImages(flow)
+        layoutCursors()
+        scheduleCursor()
+    }
+
+    /// Fetches the images the note shows and are not in memory yet; each shown again once decoded.
+    private func loadImages(_ flow: NoteFlow) {
+        guard let loadFile else { return }
+        for p in flow.paras {
+            guard case .image(_, let src) = p.block, let id = NoteFiles.id(fromSrc: src),
+                  NoteImages.shared.image(id) == nil, loadingImages.insert(id).inserted else { continue }
+            Task { [weak self] in
+                guard let data = await loadFile(id) else { return } // a failed image stays a chip until the note is opened again
+                let img = await Task.detached { NoteImages.decode(data) }.value
+                guard let img else { return }
+                NoteImages.shared.put(id, img)
+                self?.restyle()
+            }
+        }
+    }
+
+    // MARK: - Carets of the others, and ours for them
+
+    func layoutCursors() {
+        guard let tv = textView, let document else { return }
+        let flow = shown
+        let at: [(NoteCursor, Int)] = document.session.edit { doc in
+            remoteCursors.compactMap { c in NoteCursors.resolve(doc, flow, c.head).map { (c, $0) } }
+        }
+        tv.showCursors(at.filter { $0.1 <= tv.textStorage.length })
+    }
+
+    private func scheduleCursor() {
+        cursorTask?.cancel()
+        cursorTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled else { return }
+            self?.sendCursor()
+        }
+    }
+
+    private func sendCursor() {
+        guard let tv = textView, let document else { return }
+        guard tv.isFirstResponder else { document.session.setCursor(anchor: nil, head: nil); return }
+        guard tv.textStorage.string == shown.text else { return } // typing not applied yet: the next change sends it
+        let sel = tv.selectedRange
+        let flow = shown
+        let (a, h) = document.session.edit { doc in
+            (NoteCursors.sticky(doc, flow, offset: sel.location), NoteCursors.sticky(doc, flow, offset: sel.location + sel.length))
+        }
+        document.session.setCursor(anchor: a, head: h)
     }
 
     /// Moves a selection over a change made elsewhere (one contiguous edit between the two texts).
@@ -171,7 +251,7 @@ final class NoteEditorController: NSObject {
     private func updateTyping() {
         guard let tv = textView, let (i, o) = shown.locate(tv.selectedRange.location) else { return }
         let p = shown.paras[i]
-        let r = NoteTextRenderer(traits: tv.traitCollection)
+        let r = renderer(tv)
         tv.typingAttributes = r.attributes(r.paragraphAttributes(p, first: i == shown.paras.firstIndex(where: \.isText)),
                                            pendingMarks ?? (p.block == .code ? [:] : p.marks(at: o)))
     }
@@ -218,22 +298,98 @@ final class NoteEditorController: NSObject {
         showFormat = true
     }
 
-    func formatClosed() {
+    /// The attach or mention button: remembers the caret, then the screen shows its picker.
+    func beginInsert(_ r: NoteInsertRequest) {
+        guard editable, let tv = textView else { return }
+        insertAt = tv.selectedRange
+        refocus = tv.isFirstResponder
+        tv.resignFirstResponder()
+        request = r
+    }
+
+    /// A link to a note or a mention at the remembered caret.
+    func insertAtom(_ tag: String, _ attrs: [String: JSONValue]) {
+        guard editable else { return }
+        let caret = edits { $0.insertAtom(tag, attrs, at: insertAt.location, replacing: insertAt.length) } ?? nil
+        let flow = currentFlow()
+        let at = caret.flatMap { flow.offset(of: $0) }
+        show(flow, select: at)
+        if let at { insertAt = NSRange(location: at, length: 0) }
+    }
+
+    /// An uploaded file as an image or an attachment block at the remembered caret; several go one after another.
+    func insertFile(_ f: NoteFile) {
+        guard editable else { return }
+        let attrs: [String: JSONValue] = f.isImage
+            ? ["src": .string(NoteFiles.src(f.id)), "alt": .string(f.name)]
+            : ["id": .string(f.id), "name": .string(f.name), "size": .number(Double(f.size))]
+        let caret = edits { $0.insertBlock(f.isImage ? "image" : "attachment", attrs, at: insertAt.location) } ?? nil
+        let flow = currentFlow()
+        let at = caret.flatMap { flow.offset(of: $0) }
+        show(flow, select: at)
+        if let at { insertAt = NSRange(location: at, length: 0) }
+    }
+
+    func formatClosed() { sheetClosed() }
+
+    /// A sheet over the editor went away: the keyboard comes back if it was up.
+    func sheetClosed() {
         guard refocus else { return }
         refocus = false
-        // the sheet is still going away: the keyboard comes back once it is gone
+        // the sheet is still going away: the keyboard comes back once it is gone, the caret where the insert left it
         Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(350))
-            self?.textView?.becomeFirstResponder()
+            guard let self, let tv = self.textView else { return }
+            tv.becomeFirstResponder()
+            if self.insertAt.location <= tv.textStorage.length { tv.selectedRange = self.insertAt }
         }
     }
 
     func endEditing() { textView?.resignFirstResponder() }
 
     @objc private func tapped(_ g: UITapGestureRecognizer) {
-        guard let (item, checked) = taskMarker(at: g.location(in: textView)) else { return }
-        _ = edits { $0.setChecked(item: item, checked) }
-        show(currentFlow(), select: nil)
+        let point = g.location(in: textView)
+        if let (item, checked) = taskMarker(at: point) {
+            _ = edits { $0.setChecked(item: item, checked) }
+            show(currentFlow(), select: nil)
+            return
+        }
+        switch hit(at: point) {
+        case .note(let id)?: openNote?(id)
+        case .block(let p)?: openBlock?(p)
+        case nil: break
+        }
+    }
+
+    enum Hit { case note(String), block(NotePara) }
+
+    /// A link to a note, or an image or file block, under the point.
+    private func hit(at point: CGPoint) -> Hit? {
+        guard let tv = textView, let lm = tv.textLayoutManager else { return nil }
+        let p = CGPoint(x: point.x - tv.textContainerInset.left, y: point.y - tv.textContainerInset.top)
+        if let f = lm.textLayoutFragment(for: p) as? NoteLayoutFragment, let leaf = f.info?.leaf {
+            switch leaf {
+            case .rule, .table: return nil
+            default:
+                let o = lm.offset(from: lm.documentRange.location, to: f.rangeInElement.location)
+                guard let (i, _) = shown.locate(o), !shown.paras[i].isText else { return nil }
+                return .block(shown.paras[i])
+            }
+        }
+        guard let pos = tv.closestPosition(to: point) else { return nil }
+        let o = tv.offset(from: tv.beginningOfDocument, to: pos)
+        for at in [o, o - 1] where at >= 0 && at < tv.textStorage.length {
+            guard tv.textStorage.attribute(.noteAtom, at: at, effectiveRange: nil) as? String == "noteLink",
+                  let (i, po) = shown.locate(at) else { continue }
+            let para = shown.paras[i]
+            guard let part = para.parts.first(where: { $0.atom != nil && $0.start <= po && po < $0.end }), let id = part.atom?.str("noteId"),
+                  let start = tv.position(from: tv.beginningOfDocument, offset: para.start + part.start),
+                  let end = tv.position(from: start, offset: part.end - part.start),
+                  let range = tv.textRange(from: start, to: end),
+                  tv.firstRect(for: range).insetBy(dx: -4, dy: -4).contains(point) else { continue }
+            return .note(id)
+        }
+        return nil
     }
 
     /// The checkbox of a task under the point: the item and its new state.
@@ -256,9 +412,17 @@ final class NoteEditorController: NSObject {
         aa.setTitleTextAttributes([.font: UIFont.systemFont(ofSize: 17, weight: .bold)], for: .normal)
         let check = UIBarButtonItem(image: UIImage(systemName: "checklist"), primaryAction: UIAction { [weak self] _ in self?.setStyle(.checklist) })
         check.accessibilityLabel = String(localized: "Checklist")
+        let attach = UIBarButtonItem(image: UIImage(systemName: "paperclip"), menu: UIMenu(children: [
+            UIAction(title: String(localized: "Photo Library"), image: UIImage(systemName: "photo.on.rectangle")) { [weak self] _ in self?.beginInsert(.photo) },
+            UIAction(title: String(localized: "Choose File"), image: UIImage(systemName: "folder")) { [weak self] _ in self?.beginInsert(.file) },
+            UIAction(title: String(localized: "Link to Note"), image: UIImage(systemName: "link")) { [weak self] _ in self?.beginInsert(.noteLink) },
+        ]))
+        attach.accessibilityLabel = String(localized: "Attachment")
+        let mention = UIBarButtonItem(image: UIImage(systemName: "at"), primaryAction: UIAction { [weak self] _ in self?.beginInsert(.mention) })
+        mention.accessibilityLabel = String(localized: "Mention")
         let hide = UIBarButtonItem(image: UIImage(systemName: "keyboard.chevron.compact.down"), primaryAction: UIAction { [weak self] _ in self?.endEditing() })
         hide.accessibilityLabel = String(localized: "Hide Keyboard")
-        bar.items = [aa, .flexibleSpace(), check, .flexibleSpace(), hide]
+        bar.items = [aa, .flexibleSpace(), check, .flexibleSpace(), attach, .flexibleSpace(), mention, .flexibleSpace(), hide]
         bar.sizeToFit()
         return bar
     }
@@ -293,15 +457,17 @@ extension NoteEditorController: UITextViewDelegate {
         pendingMarks = nil
         updateTyping()
         updateState()
+        scheduleCursor()
     }
 
-    func textViewDidBeginEditing(_ tv: UITextView) { editing = true }
-    func textViewDidEndEditing(_ tv: UITextView) { editing = false }
+    func textViewDidBeginEditing(_ tv: UITextView) { editing = true; scheduleCursor() }
+    func textViewDidEndEditing(_ tv: UITextView) { editing = false; scheduleCursor() }
 }
 
 extension NoteEditorController: UIGestureRecognizerDelegate {
     func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
-        taskMarker(at: g.location(in: textView)) != nil
+        let p = g.location(in: textView)
+        return taskMarker(at: p) != nil || hit(at: p) != nil
     }
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { false }
@@ -336,6 +502,10 @@ final class NoteTextView: UITextView {
     weak var controller: NoteEditorController?
     let header = UILabel()
     let placeholder = UILabel()
+    /// The property pills, under the title.
+    var pills: UIView?
+    private var carets: [Int: RemoteCaretView] = [:]
+    private var lastWidth: CGFloat = 0
 
     override init(frame: CGRect, textContainer: NSTextContainer?) {
         super.init(frame: frame, textContainer: textContainer)
@@ -370,6 +540,43 @@ final class NoteTextView: UITextView {
         header.frame = CGRect(x: 0, y: 12, width: bounds.width, height: headerHeight)
         placeholder.font = UIFont(descriptor: UIFont.preferredFont(forTextStyle: .title1).fontDescriptor.withSymbolicTraits(.traitBold)!, size: 0)
         placeholder.frame = CGRect(x: side, y: inset.top, width: bounds.width - 2 * side, height: placeholder.font.lineHeight)
+        if let pills, let lm = textLayoutManager, let f = lm.textLayoutFragment(for: lm.documentRange.location) {
+            let w = bounds.width - 2 * side
+            let h = pills.sizeThatFits(CGSize(width: w, height: 200)).height
+            let lineEnd = f.textLineFragments.last.map { $0.typographicBounds.maxY } ?? f.layoutFragmentFrame.height
+            pills.frame = CGRect(x: side, y: inset.top + f.layoutFragmentFrame.minY + lineEnd + 6, width: w, height: h)
+            pills.isHidden = (controller?.titleGap ?? 0) == 0
+        }
+        // images are sized to the width of the text
+        if abs(bounds.width - lastWidth) > 1 {
+            let first = lastWidth == 0
+            lastWidth = bounds.width
+            if !first { controller?.restyle() }
+        }
+        controller?.layoutCursors()
+    }
+
+    /// Others' carets: a bar in their colour with their name above it.
+    func showCursors(_ list: [(NoteCursor, Int)]) {
+        var keep = Set<Int>()
+        for (c, offset) in list {
+            guard let pos = position(from: beginningOfDocument, offset: offset) else { continue }
+            let rect = caretRect(for: pos)
+            guard !rect.isNull, !rect.isInfinite else { continue }
+            keep.insert(c.client)
+            let v = carets[c.client] ?? {
+                let v = RemoteCaretView()
+                addSubview(v)
+                carets[c.client] = v
+                return v
+            }()
+            v.set(name: c.name, color: UIColor(hex: c.color) ?? .systemBlue)
+            v.place(at: rect)
+        }
+        for (id, v) in carets where !keep.contains(id) {
+            v.removeFromSuperview()
+            carets[id] = nil
+        }
     }
 
     // ⌘B, ⌘I, ⌘U from a hardware keyboard and the edit menu change the document, never the view's attributes
@@ -392,10 +599,26 @@ struct NoteTextEditor: UIViewRepresentable {
     let version: Int
     let editable: Bool
     let header: String?
+    var pills: NotePropertyPills?
 
-    func makeUIView(context: Context) -> NoteTextView { controller.makeView() }
+    final class Coordinator { var host: UIHostingController<NotePropertyPills>? }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> NoteTextView {
+        let v = controller.makeView()
+        if let pills {
+            let host = UIHostingController(rootView: pills)
+            host.view.backgroundColor = .clear
+            host.sizingOptions = .intrinsicContentSize
+            controller.attachPills(host.view)
+            context.coordinator.host = host
+        }
+        return v
+    }
 
     func updateUIView(_ v: NoteTextView, context: Context) {
+        if let pills { context.coordinator.host?.rootView = pills }
         controller.update(document: document, editable: editable, header: header)
     }
 }
@@ -466,5 +689,55 @@ struct NoteFormatSheet: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(controller.style == s ? .isSelected : [])
+    }
+}
+
+/// What the attach and mention buttons ask for.
+enum NoteInsertRequest: String, Identifiable {
+    case photo, file, noteLink, mention
+    var id: String { rawValue }
+}
+
+/// Someone else's caret in the text (the web's look: a bar and a name tag in their colour).
+final class RemoteCaretView: UIView {
+    private let bar = UIView()
+    private let label = UILabel()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        label.font = .systemFont(ofSize: 11, weight: .semibold)
+        label.textColor = .white
+        label.layer.cornerRadius = 4
+        label.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner, .layerMaxXMaxYCorner]
+        label.clipsToBounds = true
+        label.textAlignment = .center
+        addSubview(bar)
+        addSubview(label)
+        isAccessibilityElement = false
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    func set(name: String, color: UIColor) {
+        label.text = name
+        label.backgroundColor = color
+        bar.backgroundColor = color
+    }
+
+    func place(at caret: CGRect) {
+        let size = label.intrinsicContentSize
+        let tagFrame = CGRect(x: 0, y: 0, width: size.width + 10, height: size.height + 2)
+        frame = CGRect(x: caret.minX - 1, y: caret.minY - tagFrame.height, width: max(tagFrame.width, 2), height: caret.height + tagFrame.height)
+        label.frame = tagFrame
+        bar.frame = CGRect(x: 0, y: tagFrame.height, width: 2, height: caret.height)
+    }
+}
+
+extension UIColor {
+    /// `#rrggbb`, nil for anything else.
+    convenience init?(hex: String) {
+        guard hex.count == 7, hex.hasPrefix("#"), let v = Int(hex.dropFirst(), radix: 16) else { return nil }
+        self.init(red: CGFloat((v >> 16) & 0xff) / 255, green: CGFloat((v >> 8) & 0xff) / 255, blue: CGFloat(v & 0xff) / 255, alpha: 1)
     }
 }

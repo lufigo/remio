@@ -112,3 +112,34 @@ fn format_sets_and_clears_marks() {
     assert_eq!(runs[0]["text"], "one two");
     assert!(d.text_format(f(), vec![0], 0, 1, vec![]).is_err());
 }
+
+#[test]
+fn sticky_positions_follow_concurrent_edits_and_read_yjs_json() {
+    let a = YrsDoc::new();
+    a.insert_element("default".into(), vec![], 0, "paragraph".into(), vec![]).unwrap();
+    a.insert_text_node("default".into(), vec![0], 0).unwrap();
+    a.text_insert("default".into(), vec![0, 0], 0, "hello world".into(), vec![]).unwrap();
+    // the caret after "hello"
+    let json = a.sticky_index("default".into(), vec![0, 0], 5, true).unwrap();
+    let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(v["assoc"], -1);
+    assert!(v["item"]["client"].is_u64());
+    // someone types before it: the position moves with the text
+    let b = YrsDoc::new();
+    b.apply_update(a.encode_state()).unwrap();
+    b.text_insert("default".into(), vec![0, 0], 0, ">> ".into(), vec![]).unwrap();
+    a.apply_update(b.encode_diff(a.encode_state_vector()).unwrap()).unwrap();
+    let p = a.sticky_resolve("default".into(), json.clone()).unwrap();
+    assert_eq!((p.path, p.index), (vec![0, 0], 8));
+    // the shape Yjs writes (`type` and `tname` present, null or not) reads the same
+    let yjs = format!(r#"{{"type":null,"tname":null,"item":{},"assoc":-1}}"#, v["item"]);
+    assert_eq!(a.sticky_resolve("default".into(), yjs).unwrap().index, 8);
+    // a position at the start of the fragment (Yjs: tname only)
+    let root = a.sticky_resolve("default".into(), r#"{"type":null,"tname":"default","item":null,"assoc":-1}"#.into()).unwrap();
+    assert_eq!((root.path, root.index), (vec![], 0));
+    // between children of an element
+    let el = a.sticky_index("default".into(), vec![0], 0, false).unwrap();
+    let p = a.sticky_resolve("default".into(), el).unwrap();
+    assert_eq!((p.path, p.index), (vec![0], 0));
+    assert!(a.sticky_resolve("default".into(), "nonsense".into()).is_none());
+}

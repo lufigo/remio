@@ -1,3 +1,5 @@
+import PhotosUI
+import QuickLook
 import RemioCore
 import SwiftUI
 
@@ -164,14 +166,20 @@ extension NoteDateGroup {
     }
 }
 
-/// The note itself (IphoneEditor, IpadPoznamky). The editor comes in step 4 (APPLE.md, stage 2); until then the date,
-/// the title and the start of the text.
+/// The note itself (IphoneEditor, IpadPoznamky): the editor once the document is there (from the device or the
+/// server), before that the date, the title and the start of the text. Information (properties, links) opens as a
+/// sheet on iPhone and a side panel on iPad (IphoneVlastnosti, IpadPoznamkyInfo).
 struct NoteDetailView: View {
     let store: NotesStore
     let noteId: String
     let actions: NoteActions
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.openURL) private var openURL
     @State private var editor = NoteEditorController()
+    @State private var extras: NoteExtras?
+    @State private var showInfo = false
+    @State private var photoItems: [PhotosPickerItem] = []
+    @State private var preview: URL?
 
     var body: some View {
         let document = store.openNote?.id == noteId ? store.openNote : nil
@@ -181,10 +189,12 @@ struct NoteDetailView: View {
         let title = node?.title ?? shared?.title ?? ""
         let changed = NoteDates.parse(node?.changedAt ?? shared?.changedAt)
         let editable = tree?.canEdit(noteId) == true && document?.sync.denied == nil
+        let gap: CGFloat = extras?.pills.isEmpty == false ? 40 : 0
         Group {
             if let document, document.loaded {
                 NoteTextEditor(controller: editor, document: document, version: document.sync.version, editable: editable,
-                               header: changed?.formatted(date: .long, time: .shortened))
+                               header: changed?.formatted(date: .long, time: .shortened),
+                               pills: extras.map { e in NotePropertyPills(extras: e) { showInfo = true } })
                     .ignoresSafeArea(.container, edges: .bottom)
             } else {
                 ScrollView {
@@ -204,17 +214,27 @@ struct NoteDetailView: View {
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if let document { NoteSyncLabel(sync: document.sync, loaded: document.loaded).padding(.horizontal, 20) }
+            VStack(spacing: 4) {
+                if let document { NoteSyncLabel(sync: document.sync, loaded: document.loaded) }
+                if (extras?.uploading ?? 0) > 0 { Label("Uploading…", systemImage: "arrow.up.circle").font(.footnote).foregroundStyle(.secondary) }
+            }
+            .padding(.horizontal, 20)
         }
         .toolbar {
             if editor.editing {
                 ToolbarItem(placement: .confirmationAction) {
                     Button { editor.endEditing() } label: { Label("Done", systemImage: "checkmark") }
                 }
-            } else if let node, tree?.canEdit(node.id) == true {
+            } else if document?.loaded == true {
                 ToolbarItem(placement: .primaryAction) {
-                    Menu { NodeMenu(node: node, store: store, actions: actions) } label: { Label("More", systemImage: "ellipsis") }
+                    Menu {
+                        Button { showInfo = true } label: { Label("Information", systemImage: "info.circle") }
+                        if let node, tree?.canEdit(node.id) == true { NodeMenu(node: node, store: store, actions: actions) }
+                    } label: { Label("More", systemImage: "ellipsis") }
                 }
+            }
+            if let peers = document?.sync.peers, !peers.isEmpty {
+                ToolbarItem(placement: .primaryAction) { NotePeersView(peers: peers) }
             }
             if editable, document?.loaded == true, !editor.editing {
                 if sizeClass == .compact {
@@ -234,6 +254,46 @@ struct NoteDetailView: View {
             }
         }
         .sheet(isPresented: $editor.showFormat, onDismiss: { editor.formatClosed() }) { NoteFormatSheet(controller: editor) }
+        .sheet(isPresented: requesting(.noteLink), onDismiss: { editor.sheetClosed() }) {
+            NoteLinkPicker(store: store, exclude: noteId) { id, title in
+                editor.insertAtom("noteLink", ["noteId": .string(id), "title": .string(title)])
+            }
+        }
+        .sheet(isPresented: requesting(.mention), onDismiss: { editor.sheetClosed() }) {
+            MentionPicker(people: extras?.people ?? []) { p in
+                editor.insertAtom("mention", ["userId": .string(p.userId), "name": .string(p.displayName)])
+            }
+        }
+        .photosPicker(isPresented: requesting(.photo), selection: $photoItems, maxSelectionCount: 10, matching: .images)
+        .fileImporter(isPresented: requesting(.file), allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+            guard case .success(let urls) = result else { editor.sheetClosed(); return }
+            Task { await uploadFiles(urls) }
+        }
+        .onChange(of: photoItems) {
+            let items = photoItems
+            photoItems = []
+            guard !items.isEmpty else { editor.sheetClosed(); return }
+            Task { await uploadPhotos(items) }
+        }
+        .modifier(InfoPresenter(compact: sizeClass == .compact, isPresented: $showInfo) {
+            if let extras { NoteInfoView(extras: extras, store: store, editable: editable) { actions.open($0) } }
+        })
+        .quickLookPreview($preview)
+        .alert(Text(extras?.problem ?? "The server refused the change. Try again."), isPresented: Binding(get: { extras?.problem != nil }, set: { if !$0 { extras?.problem = nil } })) {
+            Button("OK", role: .cancel) {}
+        }
+        .task(id: noteId) {
+            let e = extras?.noteId == noteId ? extras! : NoteExtras(store: store, noteId: noteId)
+            extras = e
+            editor.loadFile = { [weak e] id in await e?.file(id) }
+            editor.openNote = { id in actions.open(id) }
+            editor.openBlock = { p in openBlock(p) }
+            if let document { e.follow(document) }
+            await e.load()
+        }
+        .onChange(of: document?.sync.version, initial: true) { if let document, let extras, extras.noteId == noteId { extras.follow(document) } }
+        .onChange(of: document?.loaded) { if let document, let extras, extras.noteId == noteId { extras.follow(document) } }
+        .onChange(of: gap, initial: true) { editor.titleGap = gap }
         // the first line names the note (D-065), once typing pauses and only while connected
         .task(id: "\(editor.title)|\(document?.sync.synced == true)") {
             guard let node, editable, document?.sync.synced == true, !editor.title.isEmpty, editor.title != node.title else { return }
@@ -248,6 +308,77 @@ struct NoteDetailView: View {
         Button { editor.openFormat() } label: { Text(verbatim: "Aa").font(.body.bold()) }
             .accessibilityLabel(Text("Text Styles"))
         Button { editor.setStyle(.checklist) } label: { Label("Checklist", systemImage: "checklist") }
+        Menu {
+            Button { editor.beginInsert(.photo) } label: { Label("Photo Library", systemImage: "photo.on.rectangle") }
+            Button { editor.beginInsert(.file) } label: { Label("Choose File", systemImage: "folder") }
+            Button { editor.beginInsert(.noteLink) } label: { Label("Link to Note", systemImage: "link") }
+        } label: { Label("Attachment", systemImage: "paperclip") }
+        Button { editor.beginInsert(.mention) } label: { Label("Mention", systemImage: "at") }
+    }
+
+    /// A picker is up while the editor asks for it; closing it clears the request.
+    private func requesting(_ r: NoteInsertRequest) -> Binding<Bool> {
+        Binding(get: { editor.request == r }, set: { if !$0, editor.request == r { editor.request = nil } })
+    }
+
+    private func uploadPhotos(_ items: [PhotosPickerItem]) async {
+        guard let extras else { return }
+        for (i, item) in items.enumerated() {
+            guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
+            // HEIC and other formats become JPEG, which every client shows; big photos are scaled down first
+            let jpeg = await Task.detached { NoteImages.decode(data, maxPixels: 2560)?.jpegData(compressionQuality: 0.85) }.value
+            guard let jpeg else { continue }
+            let name = "IMG-\(Date.now.formatted(.iso8601.year().month().day()))-\(i + 1).jpg"
+            if let f = await extras.upload(name: name, data: jpeg) { editor.insertFile(f) }
+        }
+        editor.sheetClosed()
+    }
+
+    private func uploadFiles(_ urls: [URL]) async {
+        guard let extras else { return }
+        for url in urls {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            guard size <= NoteFiles.maxBytes else { extras.problem = "The file is larger than 25 MB."; continue }
+            guard let data = try? Data(contentsOf: url) else { continue }
+            if let f = await extras.upload(name: url.lastPathComponent, data: data) { editor.insertFile(f) }
+        }
+        editor.sheetClosed()
+    }
+
+    /// A tap on an image or a file opens it in Quick Look, on an embedded page opens the page.
+    private func openBlock(_ p: NotePara) {
+        guard let extras else { return }
+        switch p.block {
+        case .image(let alt, let src):
+            guard let id = NoteFiles.id(fromSrc: src) else { return }
+            let name = (alt as NSString).pathExtension.isEmpty ? "image.jpg" : alt
+            Task { preview = await extras.localCopy(id: id, name: name) }
+        case .attachment(let name):
+            guard let id = p.attrs["id"]?.string else { return }
+            Task { preview = await extras.localCopy(id: id, name: name) }
+        case .embed(let url):
+            if let u = URL(string: url), ["http", "https"].contains(u.scheme?.lowercased() ?? "") { openURL(u) }
+        default:
+            break
+        }
+    }
+}
+
+/// The information of a note: a sheet on iPhone, a side panel on iPad (an inspector in a collapsed split view puts
+/// its toolbar into the note's own, so iPhone does not get one).
+private struct InfoPresenter<Info: View>: ViewModifier {
+    let compact: Bool
+    @Binding var isPresented: Bool
+    @ViewBuilder let info: () -> Info
+
+    func body(content: Content) -> some View {
+        if compact {
+            content.sheet(isPresented: $isPresented) { info().presentationDetents([.medium, .large]) }
+        } else {
+            content.inspector(isPresented: $isPresented) { info().inspectorColumnWidth(min: 300, ideal: 340, max: 420) }
+        }
     }
 }
 
