@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<!-- Google Play icon, 512x512, full bleed (Play applies its own mask and shadow). ?v=a|b|c -->
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:transparent}svg{display:block}</style></head>
+<body><svg id="i" width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4da3ff"/><stop offset="1" stop-color="#0a5dc2"/></linearGradient></defs>
+<rect width="512" height="512" fill="url(#g)"/>
+<g id="a"><path d="M150 266l78 78l146 -176" fill="none" stroke="#fff" stroke-width="54" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g id="b" style="display:none"><path d="M132 278l74 74l122 -146" fill="none" stroke="#fff" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/><circle cx="382" cy="140" r="38" fill="#ffb020"/></g>
+<g id="c" style="display:none"><circle cx="256" cy="256" r="150" fill="none" stroke="#fff" stroke-width="34"/><path d="M190 262l46 46l90 -104" fill="none" stroke="#fff" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>
+<script>const v=new URLSearchParams(location.search).get('v')||'c';for(const k of['a','b','c'])document.getElementById(k).style.display=k===v?'':'none'</script>
+</body></html>

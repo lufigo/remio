@@ -2,7 +2,7 @@
 
 @AGENTS.md
 
-> Účel a rozsah: [docs/PROJECT.md](docs/PROJECT.md) · Architektura: [docs/DESIGN.md](docs/DESIGN.md) · Sync: [docs/SYNC.md](docs/SYNC.md) · Datový model: [docs/DATA-MODEL.md](docs/DATA-MODEL.md) · Server: [docs/SERVER.md](docs/SERVER.md) · Poznámky: [docs/NOTES.md](docs/NOTES.md) · Poznámky na Androidu: [docs/ANDROID-NOTES.md](docs/ANDROID-NOTES.md) · Apple: [docs/APPLE.md](docs/APPLE.md) · App Store: [docs/APP-STORE.md](docs/APP-STORE.md) · API: [api/openapi.yaml](api/openapi.yaml) · Rozhodnutí: [docs/decisions.md](docs/decisions.md) · Historie: [docs/history.md](docs/history.md)
+> Účel a rozsah: [docs/PROJECT.md](docs/PROJECT.md) · Architektura: [docs/DESIGN.md](docs/DESIGN.md) · Sync: [docs/SYNC.md](docs/SYNC.md) · Datový model: [docs/DATA-MODEL.md](docs/DATA-MODEL.md) · Server: [docs/SERVER.md](docs/SERVER.md) · Poznámky: [docs/NOTES.md](docs/NOTES.md) · Poznámky na Androidu: [docs/ANDROID-NOTES.md](docs/ANDROID-NOTES.md) · Apple: [docs/APPLE.md](docs/APPLE.md) · App Store: [docs/APP-STORE.md](docs/APP-STORE.md) · Google Play: [docs/GOOGLE-PLAY.md](docs/GOOGLE-PLAY.md) · API: [api/openapi.yaml](api/openapi.yaml) · Rozhodnutí: [docs/decisions.md](docs/decisions.md) · Historie: [docs/history.md](docs/history.md)
 
 ## Stav projektu
 
@@ -44,6 +44,7 @@
 - 2026-12-12 – Apple: krok 8, podklady pro App Store (ikona z Androidu, texty CZ a EN, štítky soukromí a přístupnosti, poznámky pro review, Release archiv bez podpisu prošel)
 - 2026-12-12 – Apple: krok 7 (menu a klávesové zkratky iPadu, přesouvání úkolů tažením i z nabídky, přílohy přetažením, Dynamic Type, VoiceOver, Reduce Motion), ověřeno na iPadu v simulátoru
 - 2026-12-11 – Apple: krok 6 (sdílení a přiřazení, chytré zadání s testy, značky, podúkoly, přílohy, koš, hledání, nastavení a smazání účtu v aplikaci)
+- 2026-12-11 – Google Play: podklady k záznamu (texty CZ a EN, ikona, feature graphic, screenshoty telefonu a tabletu ve fastlane struktuře, návod k formulářům v `docs/GOOGLE-PLAY.md`)
 - 2026-12-11 – Server: `DELETE /me` (sdílené seznamy a kolekce přejdou na člena, nesdílené se smažou, účet zůstane jako anonymní záznam `deleted`)
 - 2026-12-11 – Apple: připomínky (lokální notifikace v okně 64, naléhavé přes AlarmKit nebo 5 opakování, akce Hotovo a Odložit, tichý push a sync na pozadí)
 - 2026-12-11 – Apple: UI kroku 4 (panel s chytrými seznamy, seznamy, úkoly, detail, Vrátit po smazání), model a opakování v `RemioCore` s testy
@@ -58,18 +59,19 @@
 - 2026-12-09 – Android: poznámky, kroky 2 až 5 (strom, vlastnosti, soubory, přítomnost, historie, komentáře, sdílení, hledání, export a import), ověřeno na emulátoru proti serveru (D-064)
 
 ### Důležité věci
+- Google Play: zásady ochrany soukromí aplikací jsou zveřejněné v `PRIVACY.md` na GitHubu (při přidání smazání účtu do klientů upravit odstavec o smazání). Před odesláním chybí smazání účtu v Android aplikaci i webový odkaz (povinné u aplikací s registrací), anglický návod k instalaci serveru a schválení `USE_FULL_SCREEN_INTENT` (detaily v `docs/GOOGLE-PLAY.md`). Ikona v obchodě se generuje z `design/store/`.
 - Android offline poznámky: strom a trash jsou v tabulce `meta` (klíče `notes.*`), stav Yjs každé otevřené poznámky v `note_docs` (limit 200, mažou se nejdéle neotevřené bez neodeslaných změn). Vytvoření, přesun a smazání uzlů i změna titulku zůstávají jen online. Odhlášení smaže i neodeslané offline změny poznámek.
 - Android poznámky: server odmítne přístupový token s platností delší než asi 24 dní (přetečení časovače, WebSocket se hned zavře). Id z textu poznámky se do cest požadavků pouští jen v tvaru bez `..` (`NotesApi`, `bad_id`). Rust se pinuje v `yrs-bridge/rust-toolchain.toml` (most je od D-076 v kořeni repa), build běží s `--locked`. Pád FCM registrace bez Play služeb (`Push.kt:31`) je starý a nesouvisí s poznámkami.
 - Poznámky: `sweepOrphans` by jejich soubory po dni smazal, WebSocket potřebuje kontrolu `Origin` a v NPM zapnuté Websockets Support (detaily v `docs/NOTES.md`).
 - Repo `lufigo/remio` je veřejné a patří organizaci. Testy a build serveru se lokálně pouští v dockeru, na GitHubu běží jen release workflow. **Tag nikdy nevytvářej bez výslovného souhlasu majitele**, schválení buildu dělá majitel sám.
 - Zabezpečení repa (D-045): Actions jen vybrané akce se SHA pinem, token `read`, rulesety na tagy a `main`, secret scanning, Dependabot. `pnpm-workspace.yaml` obsahuje override `esbuild@<0.25.0`.
-- Na weby-de běží image postavený na serveru ze zdrojáků `main` (5ab77c2) pod jménem `ghcr.io/lufigo/remio:latest`. `docker compose pull` by ho přepsal starším vydáním 0.1.3 bez migrací 0017 a 0018, proto pull až po novém vydání. Zdrojáky se tam nahrávají přes `git archive main | ssh weby-de 'tar -x --no-same-owner -C /opt/remio'` (bez `remio-android` a `apple`), pak záloha a `docker compose up -d --build server`.
+- Na weby-de běží image postavený na serveru ze zdrojáků `main` (bac5ace s bezpečnostními opravami, migrace 0019, nasazeno 2026-12-11 23:37 UTC) pod jménem `ghcr.io/lufigo/remio:latest`. `docker compose pull` by ho přepsal starším vydáním 0.1.3 bez migrací 0017 a 0018, proto pull až po novém vydání. Zdrojáky se tam nahrávají přes `git archive main | ssh weby-de 'tar -x --no-same-owner -C /opt/remio'` (bez `remio-android` a `apple`), pak záloha, `docker compose build server` a `docker compose up -d --force-recreate server` (samotné `up -d --build` kontejner jednou nepřestavělo, ověř čas startu a tabulku migrací).
 - Nasazení: ssh `weby-de`, `/opt/remio`, `https://remio.bitori.cz` za NPM (`TRUST_PROXY=true`), OIDC přes PocketID. Tajemství jen v `/opt/remio/.env` a `/opt/remio/secrets`; složka `secrets` musí patřit uid 1000, jinak server padá.
 - `google-services.json` a podpisový keystore nikdy v repu ani v chatu.
 - Ikony jen z Tabler Icons (D-046), žádné emoji. Smazání úkolu a seznamu jde do koše s hláškou Vrátit, bez potvrzení.
 - Rizika: spolehlivost připomínek (iOS 64 slotů, tichý push, Android baterie), sync ve třech jazycích (sdílené testovací vektory), auto-založení účtů z PocketID a první přihlášený jako admin.
 - iOS má limit 64 lokálních notifikací, klient plánuje jen okno nejbližších. Apple build pro zařízení potřebuje tým s capability Push Notifications a Time Sensitive Notifications (`apple/Config/Remio.entitlements`). Server na weby-de posílá přes produkční APNs (`APNS_SANDBOX=false`), takže push dojde jen buildům z TestFlightu a App Storu, ne buildu spuštěnému z Xcode.
-- Apple v App Store: smazání účtu v aplikaci je podmínka review (D-069); server `DELETE /me` je v `main`, ale na weby-de ještě není a klienty ho zatím nevolají. App Review se přihlašuje demo účtem na ostré instanci (D-068). Apple buildy jdou ručně z Xcode, `release.yml` je nevydává.
+- Apple v App Store: smazání účtu v aplikaci je podmínka review (D-069); server `DELETE /me` je nasazený na weby-de, Android (Účet → Smazat účet) i Apple (Účet → Smazat účet) ho volají, web také (Nastavení → Účet). App Review se přihlašuje demo účtem na ostré instanci (D-068). Apple buildy jdou ručně z Xcode, `release.yml` je nevydává.
 - Import z Apple Reminders zatím mimo plán. Ruční vysypání koše před 30 dny záměrně chybí (D-015).
 - Design: artefakt [remio – návrh](https://claude.ai/artifact/G7u6CY93djfNkSDHm5bFKc) (Android, Web, iPad, iPhone), není v repu; export v `design/artifact/` je starý. Chování pro nativní klienty je v `docs/DESIGN.md`.
 - Nepotvrzené návrhy v SERVER.md: access token 15 min a otáčený refresh token, členové do seznamu bez potvrzení, web přes cookie.
@@ -115,13 +117,16 @@
 - D-070 – Naléhavé na Apple: AlarmKit na 26+, jinak 5 opakování po 2 minutách (nahrazuje D-039)
 - D-071 – Apple etapa 1: úkoly, sdílení, iPad klávesnice a drag & drop, přístupnost; poznámky v etapě 2
 - D-073 – Pořadí: místní účty, Apple klient, App Store; chytré zadání a přílohy ve v1
-- D-074 – Placená aplikace v App Store a Google Play jako podpora projektu, Universal Purchase, bez předvyplněného serveru a bez služby
+- D-074 – Universal Purchase, bez předvyplněného serveru a bez služby (placení nahradilo D-078)
 - D-075 – Místní účty v remiu (e-mail a heslo, OIDC jen tlačítkem, registrace přepínačem, pozvánky, místní účty vypnutelné), volitelný obecný OIDC a SMTP
 - D-065 – Apple: poznámky jako Apple Notes, přepínač klikem na remio, bez kreslení
 - D-076 – Apple poznámky: editor v jednom UITextView, sdílený most `yrs-bridge` v kořeni, náhled ve stromu
 - D-080 – Apple poznámky: první řádek podle stylu, nová poznámka začíná Nadpisem 1
 - D-081 – Mac: Mac App Store ručně z Xcode a DMG s Developer ID, notarizací a Sparkle z `release.yml` jen na tag `mac-vX.Y.Z`
 - D-082 – Mac: úkoly i poznámky, vydání spolu s iOS, návrh podle HIG v artefaktu napřed, sdílené jádro editoru, víc oken, chování po zavření a ikona v liště v nastavení, globální zkratka, okno alarmu
+- D-077 – Licence AGPL-3.0 s výjimkou pro Firebase, Google Play services a Apple
+- D-078 – Aplikace zdarma v obou obchodech, bez vlastních podmínek použití, vydavatel BMSL KV, s.r.o.
+- D-079 – Android: ID aplikace `cz.remio.app` (stejné jako Apple), redirect `cz.remio.app:/oauth`
 
 ## Údržba dokumentace
 

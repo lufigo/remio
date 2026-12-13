@@ -1,0 +1,40 @@
+remio je jednoduchá aplikace na úkoly a připomínky. Data neleží u nás ani u nikoho cizího: ukládá a synchronizuje je server remio, který si provozujete sami, doma nebo na vlastním VPS.
+
+<b>Důležité před nákupem:</b> aplikace potřebuje běžící server remio. Bez něj se nepřihlásíte. Server je open source a zdarma, návod k instalaci (Docker) najdete na https://github.com/lufigo/remio. Pokud server už máte, nebo vám ho někdo z rodiny či týmu zpřístupnil, stačí zadat jeho adresu a přihlásit se.
+
+<b>Úkoly a seznamy</b>
+• Chytré seznamy Dnes, Naplánované, Vše, Naléhavé a Vyřízené
+• Vlastní seznamy s barvou a ikonou, značky, podúkoly, vlajky a priorita
+• Opakování po dnech, týdnech, měsících i letech, s koncem opakování
+• Rychlé zadání větou: „zítra v 9 zavolat mámě #rodina“
+• Hledání napříč úkoly, poznámkami a značkami
+• Smazané věci jdou do koše a dají se vrátit ještě 30 dní
+
+<b>Připomínky, na které se dá spolehnout</b>
+• Připomínky se plánují přímo v telefonu, takže zazní i bez internetu
+• Naléhavé úkoly jako budík: přes celou obrazovku, i v tichém režimu, opakuje se, dokud ho nepotvrdíte
+• Z oznámení úkol rovnou odškrtnete nebo odložíte
+
+<b>Sdílení s rodinou a týmem</b>
+• Sdílené seznamy s členy a přiřazováním úkolů
+• Změny ostatních uvidíte hned, bez ručního obnovování
+
+<b>Poznámky</b>
+• Poznámky ve složkách, s formátováním, obrázky a přílohami
+• Společné úpravy více lidí najednou, komentáře a historie verzí
+• Otevřené poznámky fungují i offline
+
+<b>Kalendář a offline</b>
+• Úkoly s datem se mohou zobrazovat v kalendáři telefonu, úpravy v kalendáři se propíšou zpět
+• Všechno funguje i bez připojení, změny se odešlou, jakmile je síť
+
+<b>Soukromí</b>
+Vývojář aplikace od vás nesbírá žádná data. Aplikace komunikuje jen s vaším serverem, a to pouze šifrovaně přes HTTPS. Žádná reklama, žádné sledování.
+
+<b>Dále</b>
+• Material You s barvami podle tapety a tmavý režim
+• Rozložení pro tablety a skládací telefony
+• Čeština a angličtina
+• Webová verze a administrace jsou součástí serveru, klient pro iPhone a iPad se připravuje
+
+remio je zdarma a open source (AGPL-3.0), bez reklam, předplatného a nákupů v aplikaci.

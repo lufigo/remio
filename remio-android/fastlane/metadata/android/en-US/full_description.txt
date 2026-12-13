@@ -1,0 +1,40 @@
+remio is a simple app for tasks and reminders. Your data does not live with us or anyone else: it is stored and synced by a remio server that you run yourself, at home or on your own VPS.
+
+<b>Please read before you buy:</b> the app needs a running remio server. You cannot sign in without one. The server is open source and free, the installation guide (Docker) is at https://github.com/lufigo/remio. If you already have a server, or someone in your family or team gave you access to one, just enter its address and sign in.
+
+<b>Tasks and lists</b>
+• Smart lists Today, Scheduled, All, Urgent and Completed
+• Your own lists with a colour and icon, tags, subtasks, flags and priority
+• Repeats by day, week, month or year, with an end date
+• Quick entry in plain words: "tomorrow at 9 call mum #family"
+• Search across tasks, notes and tags
+• Deleted items go to the trash and can be restored for 30 days
+
+<b>Reminders you can rely on</b>
+• Reminders are scheduled on the phone itself, so they ring even without internet
+• Urgent tasks work like an alarm: full screen, even in silent mode, repeating until you confirm
+• Complete or snooze a task right from the notification
+
+<b>Sharing with family and team</b>
+• Shared lists with members and task assignment
+• Changes from others show up immediately, no manual refresh
+
+<b>Notes</b>
+• Notes in folders, with formatting, images and attachments
+• Edit together in real time, with comments and version history
+• Opened notes work offline
+
+<b>Calendar and offline</b>
+• Tasks with a date can appear in your phone's calendar, edits made there flow back
+• Everything works without a connection, changes are sent when you are back online
+
+<b>Privacy</b>
+The developer collects no data from you. The app only talks to your server, and only encrypted over HTTPS. No ads, no tracking.
+
+<b>Also</b>
+• Material You colours from your wallpaper and dark theme
+• Layouts for tablets and foldables
+• English and Czech
+• The web app and admin come with the server, an iPhone and iPad client is on the way
+
+remio is free and open source (AGPL-3.0), with no ads, no subscription and no in-app purchases.
