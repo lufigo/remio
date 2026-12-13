@@ -171,6 +171,7 @@ struct NoteDetailView: View {
     let noteId: String
     let actions: NoteActions
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var editor = NoteEditorController()
 
     var body: some View {
         let document = store.openNote?.id == noteId ? store.openNote : nil
@@ -179,78 +180,78 @@ struct NoteDetailView: View {
         let shared = tree?.shared(noteId)
         let title = node?.title ?? shared?.title ?? ""
         let changed = NoteDates.parse(node?.changedAt ?? shared?.changedAt)
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                if let changed {
-                    Text(changed.formatted(date: .long, time: .shortened)).font(.caption).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity)
+        let editable = tree?.canEdit(noteId) == true && document?.sync.denied == nil
+        Group {
+            if let document, document.loaded {
+                NoteTextEditor(controller: editor, document: document, version: document.sync.version, editable: editable,
+                               header: changed?.formatted(date: .long, time: .shortened))
+                    .ignoresSafeArea(.container, edges: .bottom)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        if let changed {
+                            Text(changed.formatted(date: .long, time: .shortened)).font(.caption).foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity)
+                        }
+                        Text(verbatim: displayTitle(title)).font(.title.bold())
+                        let preview = node?.preview ?? shared?.preview ?? ""
+                        if !preview.isEmpty { Text(verbatim: preview).font(.body).foregroundStyle(.secondary) }
+                    }
+                    .padding(.horizontal, sizeClass == .compact ? 20 : 48).padding(.vertical, 14)
+                    .frame(maxWidth: 760, alignment: .leading)
+                    .frame(maxWidth: .infinity)
                 }
-                if let document, document.loaded {
-                    let lines = NoteBody.lines(document.fragmentJSON)
-                    if lines.isEmpty { Text(verbatim: displayTitle(title)).font(.largeTitle.weight(.heavy)) }
-                    ForEach(lines) { NoteLineView(line: $0, first: $0.id == 0) }
-                } else {
-                    Text(verbatim: displayTitle(title)).font(.largeTitle.weight(.heavy))
-                    let preview = node?.preview ?? shared?.preview ?? ""
-                    if !preview.isEmpty { Text(verbatim: preview).font(.body).foregroundStyle(.secondary) }
-                }
-                if let document { NoteSyncLabel(sync: document.sync, loaded: document.loaded).padding(.top, 8) }
             }
-            .padding(.horizontal, sizeClass == .compact ? 20 : 48).padding(.vertical, 14)
-            .frame(maxWidth: 760, alignment: .leading)
-            .frame(maxWidth: .infinity)
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if let document { NoteSyncLabel(sync: document.sync, loaded: document.loaded).padding(.horizontal, 20) }
         }
         .toolbar {
-            if let node, tree?.canEdit(node.id) == true {
+            if editor.editing {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button { editor.endEditing() } label: { Label("Done", systemImage: "checkmark") }
+                }
+            } else if let node, tree?.canEdit(node.id) == true {
                 ToolbarItem(placement: .primaryAction) {
                     Menu { NodeMenu(node: node, store: store, actions: actions) } label: { Label("More", systemImage: "ellipsis") }
                 }
+            }
+            if editable, document?.loaded == true, !editor.editing {
                 if sizeClass == .compact {
                     ToolbarItemGroup(placement: .bottomBar) {
+                        formatButtons
                         Spacer()
-                        Button { actions.newNote(node.collectionId, node.parentId) } label: { Label("New Note", systemImage: "square.and.pencil") }
+                        if let node { Button { actions.newNote(node.collectionId, node.parentId) } label: { Label("New Note", systemImage: "square.and.pencil") } }
                     }
+                } else {
+                    ToolbarItemGroup(placement: .secondaryAction) { formatButtons }
+                }
+            } else if let node, tree?.canEdit(node.id) == true, sizeClass == .compact, !editor.editing {
+                ToolbarItemGroup(placement: .bottomBar) {
+                    Spacer()
+                    Button { actions.newNote(node.collectionId, node.parentId) } label: { Label("New Note", systemImage: "square.and.pencil") }
                 }
             }
         }
+        .sheet(isPresented: $editor.showFormat, onDismiss: { editor.formatClosed() }) { NoteFormatSheet(controller: editor) }
+        // the first line names the note (D-065), once typing pauses and only while connected
+        .task(id: "\(editor.title)|\(document?.sync.synced == true)") {
+            guard let node, editable, document?.sync.synced == true, !editor.title.isEmpty, editor.title != node.title else { return }
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled else { return }
+            await store.rename(node, to: String(editor.title.prefix(200)))
+        }
         .navigationBarTitleDisplayMode(.inline)
     }
-}
 
-/// One line of the read-only note body (the editor replaces it in step 4).
-private struct NoteLineView: View {
-    let line: NoteLine
-    let first: Bool
-
-    var body: some View {
-        let text = Text(verbatim: line.text)
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            switch line.kind {
-            case .bullet: Text(verbatim: "•").foregroundStyle(.secondary)
-            case .ordered(let n): Text(verbatim: "\(n).").monospacedDigit().foregroundStyle(.secondary)
-            case .task(let checked):
-                Image(systemName: checked ? "checkmark.circle.fill" : "circle").foregroundStyle(checked ? Color.accentColor : .secondary)
-            case .quote: Rectangle().fill(.tertiary).frame(width: 3)
-            default: EmptyView()
-            }
-            switch line.kind {
-            case .heading(let level) where first || level == 1: text.font(first ? .largeTitle.weight(.heavy) : .title.bold())
-            case .heading(let level): text.font(level == 2 ? .title2.bold() : .title3.bold())
-            case .paragraph where first: text.font(.largeTitle.weight(.heavy))
-            case .code: text.font(.body.monospaced()).padding(8).frame(maxWidth: .infinity, alignment: .leading)
-                .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
-            case .rule: Divider()
-            case .task(true): text.strikethrough().foregroundStyle(.secondary)
-            case .quote: text.italic().foregroundStyle(.secondary)
-            default: text
-            }
-        }
-        .padding(.leading, CGFloat(max(0, line.depth - 1)) * 20)
-        .frame(maxWidth: .infinity, alignment: .leading)
+    @ViewBuilder private var formatButtons: some View {
+        Button { editor.openFormat() } label: { Text(verbatim: "Aa").font(.body.bold()) }
+            .accessibilityLabel(Text("Text Styles"))
+        Button { editor.setStyle(.checklist) } label: { Label("Checklist", systemImage: "checklist") }
     }
 }
 
-/// Where the open note stands: offline with its copy on the device, saving, or refused.
+/// Where the open note stands when it is not simply connected: offline with its copy on the device, or refused.
 private struct NoteSyncLabel: View {
     let sync: NoteSyncState
     let loaded: Bool
@@ -262,8 +263,6 @@ private struct NoteSyncLabel: View {
             } else if !sync.synced {
                 if loaded { Label(sync.dirty ? "Offline. Changes stay on this device until the connection is back." : "Offline. Showing the copy on this device.", systemImage: "icloud.slash") }
                 else { Label("Connecting…", systemImage: "arrow.triangle.2.circlepath") }
-            } else if sync.saving {
-                Label("Saving…", systemImage: "arrow.up.circle")
             }
         }
         .font(.footnote).foregroundStyle(.secondary)

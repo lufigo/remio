@@ -93,3 +93,22 @@ fn offsets_are_utf16_not_bytes() {
     d.text_remove("default".into(), vec![0, 0], 0, 1).unwrap();
     assert_eq!(tree(&d)[0]["children"][0]["runs"][0]["text"], "au !😀");
 }
+
+#[test]
+fn format_sets_and_clears_marks() {
+    let d = YrsDoc::new();
+    let f = || "default".to_string();
+    d.insert_element(f(), vec![], 0, "paragraph".into(), vec![]).unwrap();
+    d.insert_text_node(f(), vec![0], 0).unwrap();
+    d.text_insert(f(), vec![0, 0], 0, "one two".into(), vec![]).unwrap();
+    d.text_format(f(), vec![0, 0], 4, 3, vec![AttrKv { key: "bold".into(), value: "{}".into() }]).unwrap();
+    let runs = tree(&d)[0]["children"][0]["runs"].clone();
+    assert_eq!(runs[0]["text"], "one ");
+    assert_eq!(runs[1]["text"], "two");
+    assert_eq!(runs[1]["attrs"]["bold"], serde_json::json!({}));
+    d.text_format(f(), vec![0, 0], 0, 7, vec![AttrKv { key: "bold".into(), value: "null".into() }]).unwrap();
+    let runs = tree(&d)[0]["children"][0]["runs"].clone();
+    assert_eq!(runs.as_array().unwrap().len(), 1);
+    assert_eq!(runs[0]["text"], "one two");
+    assert!(d.text_format(f(), vec![0], 0, 1, vec![]).is_err());
+}

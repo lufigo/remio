@@ -260,27 +260,3 @@ struct NoteDocumentTests {
         #expect(try db.noteDoc(note) == nil)
     }
 }
-
-struct NoteBodyTests {
-    @Test func flattensTheWebEditorsDocument() throws {
-        let d = YrsDoc()
-        try d.applyUpdate(update: vectorUpdate())
-        let lines = NoteBody.lines(d.fragmentJson(name: "default"))
-        #expect(lines.first == NoteLine(id: 0, kind: .heading(2), text: "Title", depth: 0))
-        #expect(lines.contains { $0.kind == .task(checked: true) && $0.depth == 1 })
-    }
-
-    @Test func listsQuotesAndAtoms() {
-        let json = """
-        [{"t":"el","tag":"orderedList","attrs":{"start":3},"children":[
-          {"t":"el","tag":"listItem","attrs":{},"children":[{"t":"el","tag":"paragraph","attrs":{},"children":[{"t":"text","runs":[{"text":"a","attrs":{}}]}]}]},
-          {"t":"el","tag":"listItem","attrs":{},"children":[{"t":"el","tag":"paragraph","attrs":{},"children":[
-            {"t":"text","runs":[{"text":"hi ","attrs":{}}]},{"t":"el","tag":"mention","attrs":{"name":"Jana"},"children":[]}]}]}]},
-         {"t":"el","tag":"blockquote","attrs":{},"children":[{"t":"el","tag":"paragraph","attrs":{},"children":[]}]},
-         {"t":"el","tag":"horizontalRule","attrs":{},"children":[]}]
-        """
-        #expect(NoteBody.lines(json).map(\.kind) == [.ordered(3), .ordered(4), .quote, .rule])
-        #expect(NoteBody.lines(json)[1].text == "hi @Jana")
-        #expect(NoteBody.lines("not json").isEmpty)
-    }
-}

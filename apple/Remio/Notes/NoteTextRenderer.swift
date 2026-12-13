@@ -1,0 +1,284 @@
+import RemioCore
+import UIKit
+
+extension NSAttributedString.Key {
+    /// `NoteParaInfo` on every character of a paragraph: what the layout fragment draws around its text.
+    nonisolated static let notePara = NSAttributedString.Key("cz.remio.notePara")
+    /// On the characters of an inline atom (mention, link to a note, ...): they are not edited as text.
+    nonisolated static let noteAtom = NSAttributedString.Key("cz.remio.noteAtom")
+}
+
+/// What a paragraph needs drawn besides its text: list marker, quote bar, code or callout background, or the whole
+/// block when it has no text (rule, image, attachment, table).
+nonisolated struct NoteParaInfo: Hashable, Sendable {
+    enum Leaf: Hashable {
+        case rule
+        case chip(symbol: String, label: String)
+        case table(rows: [[String]])
+    }
+
+    var marker: NotePara.Marker?
+    var markerX: CGFloat = 0
+    var quoteXs: [CGFloat] = []
+    var code = false
+    var callout: String?
+    var leaf: Leaf?
+    var checked = false
+    var fontSize: CGFloat = 17
+}
+
+/// Turns the editor's flat text (`NoteFlow`) into attributed text: fonts by block, marks, list indents, atoms as chips.
+@MainActor
+struct NoteTextRenderer {
+    nonisolated static let listIndent: CGFloat = 28
+    static let quoteIndent: CGFloat = 18
+    static let leafHeight: CGFloat = 44
+
+    var traits: UITraitCollection
+
+    func font(_ style: UIFont.TextStyle, bold: Bool = false) -> UIFont {
+        let base = UIFont.preferredFont(forTextStyle: style, compatibleWith: traits)
+        guard bold, let d = base.fontDescriptor.withSymbolicTraits(.traitBold) else { return base }
+        return UIFont(descriptor: d, size: base.pointSize)
+    }
+
+    func blockFont(_ p: NotePara, first: Bool) -> UIFont {
+        if first, p.isText, p.block != .code { return font(.title1, bold: true) }
+        switch p.block {
+        case .heading(let l): return l == 1 ? font(.title2, bold: true) : l == 2 ? font(.title3, bold: true) : font(.headline)
+        case .code: return UIFont.monospacedSystemFont(ofSize: font(.body).pointSize * 0.94, weight: .regular)
+        case .summary: return font(.headline)
+        default: return font(.body)
+        }
+    }
+
+    func render(_ flow: NoteFlow) -> NSAttributedString {
+        let out = NSMutableAttributedString()
+        let firstText = flow.paras.firstIndex(where: \.isText)
+        for (i, p) in flow.paras.enumerated() {
+            if i > 0 { out.append(NSAttributedString(string: "\n", attributes: paragraphAttributes(flow.paras[i - 1], first: i - 1 == firstText))) }
+            out.append(render(p, first: i == firstText))
+        }
+        return out
+    }
+
+    func paragraphAttributes(_ p: NotePara, first: Bool) -> [NSAttributedString.Key: Any] {
+        let f = blockFont(p, first: first)
+        var info = NoteParaInfo(marker: p.marker, code: p.block == .code, callout: p.callout, fontSize: f.pointSize)
+        let style = NSMutableParagraphStyle()
+        var left = CGFloat(p.quote) * Self.quoteIndent + CGFloat(p.indent) * Self.quoteIndent
+        for q in 0..<p.quote { info.quoteXs.append(CGFloat(q) * Self.quoteIndent + 2) }
+        if p.callout != nil { left += 12; style.tailIndent = -12 }
+        if p.listDepth > 0 { left += CGFloat(p.listDepth) * Self.listIndent }
+        info.markerX = left - Self.listIndent
+        if p.block == .code { left += 12; style.tailIndent = -12 }
+        style.firstLineHeadIndent = left
+        style.headIndent = left
+        style.paragraphSpacing = p.listDepth > 0 ? 4 : 8
+        switch p.block {
+        case .heading: style.paragraphSpacingBefore = 6
+        case .code: style.paragraphSpacingBefore = 4; style.paragraphSpacing = 12
+        default: break
+        }
+        if case .task(let checked, _) = p.marker { info.checked = checked }
+        if !p.isText {
+            switch p.block {
+            case .rule: info.leaf = .rule
+            case .image(let alt, _): info.leaf = .chip(symbol: "photo", label: alt.isEmpty ? String(localized: "Image") : alt)
+            case .attachment(let name): info.leaf = .chip(symbol: "paperclip", label: name)
+            case .embed(let url): info.leaf = .chip(symbol: "link", label: url)
+            case .table(let rows): info.leaf = .table(rows: rows)
+            default: info.leaf = .chip(symbol: "square.dashed", label: "")
+            }
+            let height: CGFloat = switch info.leaf {
+            case .rule: 24
+            case .table(let rows): CGFloat(max(rows.count, 1)) * (font(.subheadline).lineHeight + 14) + 8
+            default: Self.leafHeight
+            }
+            style.minimumLineHeight = height
+            style.maximumLineHeight = height
+        }
+        return [.font: f, .paragraphStyle: style, .notePara: info, .foregroundColor: UIColor.label]
+    }
+
+    private func render(_ p: NotePara, first: Bool) -> NSAttributedString {
+        var base = paragraphAttributes(p, first: first)
+        let checked = (base[.notePara] as? NoteParaInfo)?.checked == true
+        if checked {
+            base[.foregroundColor] = UIColor.secondaryLabel
+            base[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
+        }
+        guard p.isText else {
+            var a = base
+            a[.foregroundColor] = UIColor.clear
+            return NSAttributedString(string: p.text, attributes: a)
+        }
+        let out = NSMutableAttributedString()
+        for part in p.parts {
+            if let atom = part.atom {
+                var a = base
+                if atom.tag != "hardBreak" {
+                    a[.foregroundColor] = UIColor.tintColor
+                    a[.backgroundColor] = UIColor.tintColor.withAlphaComponent(0.12)
+                    a[.noteAtom] = atom.tag
+                }
+                out.append(NSAttributedString(string: NoteSchema.atomLabel(atom), attributes: a))
+                continue
+            }
+            for r in part.runs {
+                let shown = r.text.replacingOccurrences(of: "\n", with: NoteFlow.lineBreak)
+                out.append(NSAttributedString(string: shown, attributes: attributes(base, r.marks)))
+            }
+        }
+        if out.length == 0 { return NSAttributedString(string: "", attributes: base) }
+        return out
+    }
+
+    /// The attributes of text with `marks` in a paragraph with `base` attributes (also what typing there uses).
+    func attributes(_ base: [NSAttributedString.Key: Any], _ marks: [String: JSONValue]) -> [NSAttributedString.Key: Any] {
+        var a = base
+        guard var f = base[.font] as? UIFont else { return a }
+        var traits = f.fontDescriptor.symbolicTraits
+        if marks["bold"] != nil { traits.insert(.traitBold) }
+        if marks["italic"] != nil { traits.insert(.traitItalic) }
+        if marks["code"] != nil {
+            f = UIFont.monospacedSystemFont(ofSize: f.pointSize * 0.94, weight: traits.contains(.traitBold) ? .semibold : .regular)
+            a[.backgroundColor] = UIColor.secondarySystemFill
+        } else if let d = f.fontDescriptor.withSymbolicTraits(traits) {
+            f = UIFont(descriptor: d, size: f.pointSize)
+        }
+        a[.font] = f
+        if marks["underline"] != nil || marks["link"] != nil { a[.underlineStyle] = NSUnderlineStyle.single.rawValue }
+        if marks["strike"] != nil { a[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
+        if marks["link"] != nil { a[.foregroundColor] = UIColor.tintColor }
+        if marks["highlight"] != nil { a[.backgroundColor] = UIColor.systemYellow.withAlphaComponent(0.35) }
+        return a
+    }
+}
+
+/// Draws what a paragraph's text does not: the list marker (bullet, number, checkbox), quote bars, code and callout
+/// backgrounds, and blocks without text.
+nonisolated final class NoteLayoutFragment: NSTextLayoutFragment, @unchecked Sendable {
+    var info: NoteParaInfo?
+    /// What the empty line after this paragraph draws when it ends the note.
+    var trailing: NoteParaInfo?
+
+    /// The text container's width: backgrounds and leaves span it from its left edge.
+    private var containerWidth: CGFloat { textLayoutManager?.textContainer?.size.width ?? layoutFragmentFrame.maxX }
+
+    /// TextKit 2 puts an indented paragraph's fragment at its indent; markers and bars are drawn left of it.
+    override var renderingSurfaceBounds: CGRect {
+        super.renderingSurfaceBounds.union(CGRect(x: -layoutFragmentFrame.minX, y: 0, width: containerWidth, height: layoutFragmentFrame.height))
+    }
+
+    override func draw(at point: CGPoint, in context: CGContext) {
+        if let info { decorate(info, at: point, in: context) }
+        if let trailing, trailing.marker != nil, textLineFragments.count > 1, let last = textLineFragments.last {
+            UIGraphicsPushContext(context)
+            var line = last.typographicBounds.offsetBy(dx: 0, dy: point.y)
+            line.origin.x = point.x - layoutFragmentFrame.minX
+            drawMarker(trailing.marker!, trailing, line: line)
+            UIGraphicsPopContext()
+        }
+        super.draw(at: point, in: context)
+    }
+
+    /// The first line's box in the fragment, for placing the marker.
+    private var firstLine: CGRect {
+        textLineFragments.first?.typographicBounds ?? CGRect(x: 0, y: 0, width: 0, height: layoutFragmentFrame.height)
+    }
+
+    private func decorate(_ info: NoteParaInfo, at point: CGPoint, in ctx: CGContext) {
+        let edge = point.x - layoutFragmentFrame.minX
+        let frame = CGRect(x: edge, y: point.y, width: containerWidth, height: layoutFragmentFrame.height)
+        UIGraphicsPushContext(ctx)
+        defer { UIGraphicsPopContext() }
+        if let kind = info.callout {
+            let color = kind == "warning" ? UIColor.systemOrange : UIColor.tintColor
+            color.withAlphaComponent(0.12).setFill()
+            UIBezierPath(rect: frame).fill()
+        }
+        if info.code {
+            UIColor.secondarySystemFill.setFill()
+            UIBezierPath(roundedRect: frame.insetBy(dx: 0, dy: 0).inset(by: UIEdgeInsets(top: 0, left: 0, bottom: 6, right: 0)), cornerRadius: 8).fill()
+        }
+        for x in info.quoteXs {
+            UIColor.tertiaryLabel.setFill()
+            UIBezierPath(roundedRect: CGRect(x: edge + x, y: frame.minY, width: 3, height: frame.height), cornerRadius: 1.5).fill()
+        }
+        // the line's own x already includes the paragraph's indent: markers are placed from the fragment's edge
+        var line = firstLine.offsetBy(dx: 0, dy: point.y)
+        line.origin.x = edge
+        if let marker = info.marker { drawMarker(marker, info, line: line) }
+        if let leaf = info.leaf {
+            let left = max(info.markerX + NoteTextRenderer.listIndent, 0)
+            drawLeaf(leaf, info, in: CGRect(x: edge + left, y: frame.minY, width: frame.width - left, height: line.height))
+        }
+    }
+
+    private func drawMarker(_ marker: NotePara.Marker, _ info: NoteParaInfo, line: CGRect) {
+        let box = CGRect(x: line.minX + info.markerX, y: line.minY, width: NoteTextRenderer.listIndent - 6, height: line.height)
+        switch marker {
+        case .bullet, .ordered:
+            let s = if case .ordered(let n) = marker { "\(n)." } else { "•" }
+            let font = UIFont.monospacedDigitSystemFont(ofSize: info.fontSize, weight: .regular)
+            let a: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor.secondaryLabel]
+            let size = (s as NSString).size(withAttributes: a)
+            (s as NSString).draw(at: CGPoint(x: box.maxX - size.width, y: box.midY - size.height / 2), withAttributes: a)
+        case .task(let checked, _):
+            let config = UIImage.SymbolConfiguration(pointSize: info.fontSize * 1.1, weight: .regular)
+            let name = checked ? "checkmark.circle.fill" : "circle"
+            let color = checked ? UIColor.tintColor : UIColor.secondaryLabel
+            guard let img = UIImage(systemName: name, withConfiguration: config)?.withTintColor(color, renderingMode: .alwaysOriginal) else { return }
+            img.draw(at: CGPoint(x: box.maxX - img.size.width, y: box.midY - img.size.height / 2))
+        }
+    }
+
+    private func drawLeaf(_ leaf: NoteParaInfo.Leaf, _ info: NoteParaInfo, in rect: CGRect) {
+        switch leaf {
+        case .rule:
+            UIColor.separator.setFill()
+            UIBezierPath(rect: CGRect(x: rect.minX, y: rect.midY, width: rect.width - 4, height: 1)).fill()
+        case .chip(let symbol, let label):
+            let chip = CGRect(x: rect.minX, y: rect.minY + 4, width: min(rect.width - 4, 320), height: rect.height - 8)
+            UIColor.secondarySystemFill.setFill()
+            UIBezierPath(roundedRect: chip, cornerRadius: 10).fill()
+            let font = UIFont.preferredFont(forTextStyle: .subheadline)
+            if let img = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(font: font))?
+                .withTintColor(.secondaryLabel, renderingMode: .alwaysOriginal) {
+                img.draw(at: CGPoint(x: chip.minX + 12, y: chip.midY - img.size.height / 2))
+            }
+            let a: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor.label]
+            let textRect = CGRect(x: chip.minX + 40, y: chip.midY - font.lineHeight / 2, width: chip.width - 52, height: font.lineHeight)
+            (label as NSString).draw(with: textRect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: a, context: nil)
+        case .table(let rows):
+            let font = UIFont.preferredFont(forTextStyle: .subheadline)
+            let bold = UIFont.preferredFont(forTextStyle: .subheadline).withWeight(.semibold)
+            let rowH = font.lineHeight + 14
+            let cols = max(rows.map(\.count).max() ?? 1, 1)
+            let width = rect.width - 4
+            let grid = CGRect(x: rect.minX, y: rect.minY + 4, width: width, height: CGFloat(rows.count) * rowH)
+            UIColor.separator.setStroke()
+            let path = UIBezierPath(roundedRect: grid, cornerRadius: 6)
+            path.lineWidth = 1
+            path.stroke()
+            for (r, row) in rows.enumerated() {
+                let y = grid.minY + CGFloat(r) * rowH
+                if r > 0 { UIColor.separator.setFill(); UIRectFill(CGRect(x: grid.minX, y: y, width: width, height: 0.5)) }
+                for (c, cell) in row.enumerated() {
+                    let x = grid.minX + CGFloat(c) * width / CGFloat(cols)
+                    if c > 0, r == 0 { UIColor.separator.setFill(); UIRectFill(CGRect(x: x, y: grid.minY, width: 0.5, height: grid.height)) }
+                    let a: [NSAttributedString.Key: Any] = [.font: r == 0 ? bold : font, .foregroundColor: UIColor.label]
+                    (cell as NSString).draw(with: CGRect(x: x + 8, y: y + 7, width: width / CGFloat(cols) - 16, height: font.lineHeight),
+                                            options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: a, context: nil)
+                }
+            }
+        }
+    }
+}
+
+nonisolated private extension UIFont {
+    func withWeight(_ w: UIFont.Weight) -> UIFont {
+        UIFont(descriptor: fontDescriptor.addingAttributes([.traits: [UIFontDescriptor.TraitKey.weight: w]]), size: pointSize)
+    }
+}

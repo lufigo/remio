@@ -173,6 +173,19 @@ impl YrsDoc {
         Ok(())
     }
 
+    /// Sets or clears formatting attributes (marks) over `len` characters from `offset`: a `null` value removes the mark.
+    pub fn text_format(&self, fragment: String, path: Vec<u32>, offset: u32, len: u32, marks: Vec<AttrKv>) -> Result<(), YrsError> {
+        let attrs = marks
+            .into_iter()
+            .map(|m| Ok((m.key.into(), parse_any(&m.value)?)))
+            .collect::<Result<_, YrsError>>()?;
+        let frag = self.doc.get_or_insert_xml_fragment(fragment.as_str());
+        let mut txn = self.doc.transact_mut();
+        let Node::Text(t) = resolve(&txn, &frag, &path)? else { return Err(YrsError::BadPath) };
+        t.format(&mut txn, offset, len, attrs);
+        Ok(())
+    }
+
     pub fn text_remove(&self, fragment: String, path: Vec<u32>, offset: u32, len: u32) -> Result<(), YrsError> {
         let frag = self.doc.get_or_insert_xml_fragment(fragment.as_str());
         let mut txn = self.doc.transact_mut();

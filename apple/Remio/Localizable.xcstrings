@@ -353,6 +353,36 @@
         }
       }
     },
+    "Bold" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tučné"
+          }
+        }
+      }
+    },
+    "Bulleted List" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odrážky"
+          }
+        }
+      }
+    },
+    "Callout" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upozornění"
+          }
+        }
+      }
+    },
     "Cancel" : {
       "localizations" : {
         "cs" : {
@@ -403,12 +433,42 @@
         }
       }
     },
+    "Checklist" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaškrtávací seznam"
+          }
+        }
+      }
+    },
     "Choose a list" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vyber seznam"
+          }
+        }
+      }
+    },
+    "Close" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zavřít"
+          }
+        }
+      }
+    },
+    "Code" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kód"
           }
         }
       }
@@ -1082,6 +1142,16 @@
         }
       }
     },
+    "Format" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formát"
+          }
+        }
+      }
+    },
     "Green" : {
       "localizations" : {
         "cs" : {
@@ -1098,6 +1168,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Šedá"
+          }
+        }
+      }
+    },
+    "Heading 1" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nadpis 1"
+          }
+        }
+      }
+    },
+    "Heading 2" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nadpis 2"
+          }
+        }
+      }
+    },
+    "Heading 3" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nadpis 3"
+          }
+        }
+      }
+    },
+    "Hide Keyboard" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skrýt klávesnici"
           }
         }
       }
@@ -1152,12 +1262,32 @@
         }
       }
     },
+    "Image" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obrázek"
+          }
+        }
+      }
+    },
     "Indigo" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Indigová"
+          }
+        }
+      }
+    },
+    "Italic" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurzíva"
           }
         }
       }
@@ -1552,6 +1682,16 @@
         }
       }
     },
+    "Numbered List" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Číslovaný seznam"
+          }
+        }
+      }
+    },
     "Occurrences: %lld" : {
       "localizations" : {
         "cs" : {
@@ -1804,6 +1944,16 @@
         }
       }
     },
+    "Quote" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Citát"
+          }
+        }
+      }
+    },
     "Recently Deleted" : {
       "localizations" : {
         "cs" : {
@@ -1901,16 +2051,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uložit"
-          }
-        }
-      }
-    },
-    "Saving…" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ukládání…"
           }
         }
       }
@@ -2165,6 +2305,16 @@
         }
       }
     },
+    "Strikethrough" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přeškrtnuté"
+          }
+        }
+      }
+    },
     "Subtasks" : {
       "localizations" : {
         "cs" : {
@@ -2292,6 +2442,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tady se ukážou úkoly s dnešním datem a úkoly po termínu."
+          }
+        }
+      }
+    },
+    "Text" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text"
+          }
+        }
+      }
+    },
+    "Text Styles" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Styly textu"
           }
         }
       }
@@ -2544,6 +2714,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nový úkol napiš dole."
+          }
+        }
+      }
+    },
+    "Underline" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podtržené"
           }
         }
       }
@@ -3175,16 +3355,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Další"
-          }
-        }
-      }
-    },
-    "Editing the text comes with the editor in the next step." : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Úpravy textu přijdou s editorem v dalším kroku."
           }
         }
       }
