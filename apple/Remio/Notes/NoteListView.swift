@@ -12,6 +12,7 @@ struct NoteListView: View {
     let actions: NoteActions
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var query = ""
+    @FocusState private var searchFocused: Bool
 
     private var title: String {
         guard let tree = store.tree else { return "" }
@@ -50,6 +51,9 @@ struct NoteListView: View {
         }
         // always shown, as in the design (IphonePoznamky, IpadPoznamky)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search notes and tasks"))
+        .searchFocused($searchFocused)
+        // ⌘F (Search in the menu) while the notes module is on screen
+        .focusedSceneValue(\.notesSearch) { searchFocused = true }
         .navigationTitle(Text(verbatim: title))
     }
 

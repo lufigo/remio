@@ -19,10 +19,13 @@ struct RemioActions {
 
 extension FocusedValues {
     @Entry var remioActions: RemioActions?
+    /// Puts the caret in the search field of the note list (the notes module publishes no RemioActions).
+    @Entry var notesSearch: (() -> Void)?
 }
 
 struct RemioCommands: Commands {
     @FocusedValue(\.remioActions) private var actions
+    @FocusedValue(\.notesSearch) private var notesSearch
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
@@ -40,9 +43,9 @@ struct RemioCommands: Commands {
                     .disabled(actions == nil)
             }
             Divider()
-            Button("Search") { actions?.search() }
+            Button("Search") { if let actions { actions.search() } else { notesSearch?() } }
                 .keyboardShortcut("f")
-                .disabled(actions == nil)
+                .disabled(actions == nil && notesSearch == nil)
             Button("Sync Now") { actions?.sync() }
                 .keyboardShortcut("r")
                 .disabled(actions == nil)
