@@ -35,6 +35,8 @@ public final class NotesStore {
     public private(set) var error: String?
     /// The shown tree is the copy on the device, because the last reload could not reach the server.
     public private(set) var offline = false
+    /// A reload of the tree is on its way.
+    public private(set) var refreshing = false
 
     /// The server, for what the open note loads on its own (info, people, files).
     public let service: any NotesService
@@ -85,6 +87,8 @@ public final class NotesStore {
             tree = NoteTree(t) // the saved copy first: at once, and without a connection
             trash = saved.trash.flatMap { try? JSONDecoder().decode(NotesTrash.self, from: $0) } ?? NotesTrash()
         }
+        refreshing = true
+        defer { refreshing = false }
         do {
             async let t = service.notesTree()
             async let tr = service.notesTrash()

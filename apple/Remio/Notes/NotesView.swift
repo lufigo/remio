@@ -29,6 +29,8 @@ struct NotesView: View {
     /// The note just made with New Note, which opens with the caret in its title.
     @State private var freshNote: String?
     @State private var columns = NavigationSplitViewVisibility.all
+    /// Info of the selected note on iPad, a column of its own beside the note.
+    @State private var info: NoteInfoPanel?
     @State private var prompt: NamePrompt?
     @State private var promptText = ""
     @State private var coloring: ColorTarget?
@@ -38,8 +40,25 @@ struct NotesView: View {
     @State private var importing: ImportTarget?
     @State private var notice: LocalizedStringResource?
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        // Info of the note is a column beside the whole split view: the system inspector inside the note's column sits
+        // under the note's toolbar, and on the split view it breaks the list's layout and lies over the note
+        HStack(spacing: 0) {
+            split
+            if let info {
+                Divider().ignoresSafeArea()
+                NoteInfoView(extras: info.extras, store: store, editable: info.editable, openNote: { actions.open($0) },
+                             panel: true, close: { self.info = nil })
+                    .frame(width: 340)
+                    .transition(.move(edge: .trailing))
+            }
+        }
+        .animation(reduceMotion ? nil : .default, value: info != nil)
+    }
+
+    private var split: some View {
         NavigationSplitView(columnVisibility: $columns) {
             NotesSidebar(store: store, destination: $destination, actions: actions)
                 .navigationSplitViewColumnWidth(min: 250, ideal: 280, max: 340)
@@ -55,7 +74,7 @@ struct NotesView: View {
             }
         } detail: {
             if let id = selectedNote, let tree = store.tree, tree.node(id) != nil || tree.shared(id) != nil {
-                NoteDetailView(store: store, noteId: id, actions: actions, fresh: freshNote == id)
+                NoteDetailView(store: store, noteId: id, actions: actions, fresh: freshNote == id, info: $info)
             } else {
                 ContentUnavailableView("No note selected", systemImage: "doc.text", description: Text("Pick a note to read it."))
             }
@@ -63,6 +82,7 @@ struct NotesView: View {
         // The selected note's document stays open while it is selected and this module is on screen.
         .onChange(of: selectedNote, initial: true) {
             store.show(selectedNote)
+            if selectedNote == nil { info = nil } // another note: the open panel follows it (NoteDetailView)
             if freshNote != selectedNote, pendingNote != freshNote { freshNote = nil }
         }
         .onAppear { store.show(selectedNote) }
@@ -336,13 +356,22 @@ struct NotesSidebar: View {
                     Button { actions.newNote(place, nil) } label: { Label("New Note", systemImage: "square.and.pencil") }
                 }
             }
-            if store.offline {
-                ToolbarItem(placement: .status) {
-                    Label("Showing the copy saved on this device", systemImage: "wifi.slash").font(.caption).labelStyle(.titleAndIcon)
-                }
+            // the same status as in Tasks: plain text in the bottom bar, not a Liquid Glass button
+            if #available(iOS 26, *) {
+                ToolbarItem(placement: .status) { syncStatus }.sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItem(placement: .status) { syncStatus }
             }
         }
         .refreshable { await store.refresh() }
+    }
+
+    /// Offline when the tree or the open note cannot reach the server, syncing while either is on its way.
+    private var syncStatus: some View {
+        let note = store.openNote?.sync
+        let offline = store.offline || (note.map { !$0.synced && $0.dirty } ?? false)
+        let state: SyncState = offline ? .offline : store.refreshing || note?.saving == true ? .syncing : .idle
+        return SyncStatusLabel(state: state, pending: 0).font(.caption)
     }
 
     private func toggle(_ set: inout Set<String>, _ id: String) {

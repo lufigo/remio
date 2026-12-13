@@ -8,9 +8,8 @@ struct NoteInfoView: View {
     let store: NotesStore
     let editable: Bool
     let openNote: (String) -> Void
-    /// On iPad the information is an inspector panel: its navigation bar joins the note's toolbar (even while the
-    /// panel is closed, and hiding it hides the note's too), so the panel leaves it empty and shows its title and Close
-    /// in the list instead.
+    /// On iPad the information is a column beside the split view (`NotesView`): it shows its title and Close in the
+    /// list, as the design has them.
     var panel = false
     var close: () -> Void = {}
     @Environment(\.dismiss) private var dismiss

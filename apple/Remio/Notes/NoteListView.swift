@@ -223,6 +223,9 @@ struct NoteDetailView: View {
     let actions: NoteActions
     /// Just made: typing starts in its title.
     var fresh = false
+    /// Info on iPad: the split view shows it in a column of its own (a panel of the note's column would sit under
+    /// the note's toolbar); iPhone shows it as a sheet from here.
+    var info: Binding<NoteInfoPanel?>?
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.openURL) private var openURL
@@ -245,7 +248,7 @@ struct NoteDetailView: View {
             if let document, document.loaded {
                 NoteTextEditor(controller: editor, document: document, version: document.sync.version, editable: editable,
                                header: changed?.formatted(date: .long, time: .shortened),
-                               pills: extras.map { e in NotePropertyPills(extras: e) { showInfo = true } })
+                               pills: extras.map { e in NotePropertyPills(extras: e) { openInfo() } })
                     .ignoresSafeArea(.container, edges: .bottom)
             } else {
                 ScrollView {
@@ -284,7 +287,7 @@ struct NoteDetailView: View {
             } else if document?.loaded == true {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
-                        Button { showInfo = true } label: { Label("Information", systemImage: "info.circle") }
+                        Button { openInfo() } label: { Label("Information", systemImage: "info.circle") }
                         if editable { Button { editor.beginInsert(.task) } label: { Label("Make Task", systemImage: "checklist.checked") } }
                         if let node, tree?.canEdit(node.id) == true { NodeMenu(node: node, store: store, actions: actions) }
                     } label: { Label("More", systemImage: "ellipsis") }
@@ -349,12 +352,15 @@ struct NoteDetailView: View {
             guard !items.isEmpty else { editor.sheetClosed(); return }
             Task { await uploadPhotos(items) }
         }
-        .modifier(InfoPresenter(compact: sizeClass == .compact, isPresented: $showInfo) { panel in
+        .sheet(isPresented: $showInfo) {
             if let extras {
-                NoteInfoView(extras: extras, store: store, editable: editable, openNote: { actions.open($0) },
-                             panel: panel, close: { showInfo = false })
+                NoteInfoView(extras: extras, store: store, editable: editable, openNote: { actions.open($0) }, close: { showInfo = false })
+                    .presentationDetents([.medium, .large])
             }
-        })
+        }
+        // the panel follows the note's rights and, once the note's info is loaded anew, its info
+        .onChange(of: editable) { if info?.wrappedValue != nil, let extras { info?.wrappedValue = NoteInfoPanel(extras: extras, editable: editable) } }
+        .onChange(of: extras?.noteId) { if info?.wrappedValue != nil, let extras { info?.wrappedValue = NoteInfoPanel(extras: extras, editable: editable) } }
         .quickLookPreview($preview)
         .alert(Text(extras?.problem ?? "The server refused the change. Try again."), isPresented: Binding(get: { extras?.problem != nil }, set: { if !$0 { extras?.problem = nil } })) {
             Button("OK", role: .cancel) {}
@@ -444,20 +450,23 @@ struct NoteDetailView: View {
     }
 }
 
-/// The information of a note: a sheet on iPhone, a side panel on iPad (an inspector in a collapsed split view puts
-/// its toolbar into the note's own, so iPhone does not get one).
-private struct InfoPresenter<Info: View>: ViewModifier {
-    let compact: Bool
-    @Binding var isPresented: Bool
-    @ViewBuilder let info: (_ panel: Bool) -> Info
-
-    func body(content: Content) -> some View {
-        if compact {
-            content.sheet(isPresented: $isPresented) { info(false).presentationDetents([.medium, .large]) }
-        } else {
-            content.inspector(isPresented: $isPresented) { info(true).inspectorColumnWidth(min: 300, ideal: 340, max: 420) }
-        }
+extension NoteDetailView {
+    /// Opens Info: the split view's panel on iPad, a sheet on iPhone.
+    func openInfo() {
+        guard let info, sizeClass != .compact else { showInfo = true; return }
+        guard let extras else { return }
+        let document = store.openNote?.id == noteId ? store.openNote : nil
+        info.wrappedValue = NoteInfoPanel(extras: extras, editable: store.tree?.canEdit(noteId) == true && document?.sync.denied == nil)
     }
+
+}
+
+/// What the split view's Info panel shows: the open note's info and whether it may be changed.
+struct NoteInfoPanel: Equatable {
+    let extras: NoteExtras
+    let editable: Bool
+
+    static func == (a: Self, b: Self) -> Bool { a.extras === b.extras && a.editable == b.editable }
 }
 
 /// Where the open note stands when it is not simply connected: offline with its copy on the device, or refused.
