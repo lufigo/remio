@@ -1,6 +1,6 @@
 # remio – Apple (iPad, iPhone, později Mac)
 
-Klient v `apple/` (D-066 až D-071). Obrazovky jsou v designovém artefaktu (iPad a iPhone, D-040, D-065), chování sjednocené s webem v [DESIGN.md](DESIGN.md). Stav: 2026-12-12 hotové kroky 1 až 7 (kostra, server `DELETE /me`, přihlášení, sync, UI, připomínky, sdílení, chytré zadání, přílohy, koš, hledání, nastavení a smazání účtu, klávesové zkratky, přesouvání úkolů a přístupnost), z kroku 8 ikona, texty, štítky, poznámky pro review a screenshoty ([APP-STORE.md](APP-STORE.md)); chybí podpis a TestFlight.
+Klient v `apple/` (D-066 až D-071). Obrazovky jsou v designovém artefaktu (iPad a iPhone, D-040, D-065), chování sjednocené s webem v [DESIGN.md](DESIGN.md). Stav 2026-12-13: funkčně hotový pro iPad a iPhone, nic neověřené na zařízení. Etapa 1 (úkoly, kroky 1 až 7, D-071) i etapa 2 (poznámky, kroky 1 až 6, D-076) napsané a ověřené v simulátoru proti serveru v dockeru, z kroku 8 ikona, texty, štítky, poznámky pro review a screenshoty ([APP-STORE.md](APP-STORE.md)). Co chybí do vydání, je v oddílu Do vydání.
 
 ## Stack (D-066)
 - Jeden `.xcodeproj` se synchronizovanými složkami, jeden multiplatformní SwiftUI target. Minimum iOS a iPadOS 18, Mac (macOS 15, nativně) se později zapne jako další destinace.
@@ -68,6 +68,17 @@ Stav 2026-12-13, iPad: poznámky ověřené na iPadu Air 11" v simulátoru (na �
 4. Editor: jeden `UITextView` s TextKit 2, převod mezi `XmlFragment` a textem s atributy a zpět po malých změnách, všech 14 typů bloků, lišta nad klávesnicí, styly (Aa). Testy mapování proti vektorům.
 5. Vlastnosti, soubory a obrázky, odkazy a zmínky, přítomnost a kurzory.
 6. Úkol z textu, historie, komentáře, šablony, sdílení a veřejné odkazy, hledání přes oba moduly, import a export.
+
+## Do vydání (stav 2026-12-13)
+1. Zapnout poznámky ve vydávaném buildu: `AppModel.notesEnabled` vrací `true` jen v Debug, takže Release, TestFlight i App Store poznámky a přepínač modulů schovají. Bez změny vyjde jen modul Úkoly.
+2. Majitel podepíše a nahraje build do TestFlightu (postup v [APP-STORE.md](APP-STORE.md)); tým potřebuje capability Push Notifications a Time Sensitive Notifications.
+3. Ověřit na iPhonu a iPadu, co simulátor neumí nebo co v něm zkoušené nebylo:
+   - push z ostrého serveru (dojde jen buildu z TestFlightu a App Storu), tichý push a sync na pozadí, akce Hotovo a Odložit na oznámení
+   - AlarmKit u naléhavé připomínky (iOS 26+, D-070), jinak 5 opakování po 2 minutách
+   - přihlášení přes OIDC (redirect `cz.remio.app:/oauth`) a registrace v aplikaci
+   - tažení prstem (přesun úkolů, přílohy přetažením) a klávesové zkratky naživo, zkratky modulu Úkoly (⌘1 až ⌘5, ⌘F, ⌘↩)
+   - poznámky: psaní offline a odeslání po připojení, živá změna při psaní z druhého zařízení, vložení souboru z Files, vlastní kurzor viděný na webu, iPad na výšku a iPad 13" s panelem Informace
+4. Demo účet pro App Review na ostrém serveru s ukázkovými daty (D-068), pak odeslání k review.
 
 ## App Store (D-068, D-074)
 - Aplikace zdarma (D-078, dříve placená podle D-074), bez nákupů v aplikaci, Universal Purchase pro iPhone, iPad a později Mac, Family Sharing. Popis jasně řekne, že je potřeba vlastní server remio, a odkáže na návod.
