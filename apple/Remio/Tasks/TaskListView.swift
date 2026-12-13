@@ -65,6 +65,19 @@ struct TaskListView: View {
         let groups = self.groups
         let done = list.map { lib.done(in: $0.id) } ?? []
         List(selection: $selection) {
+            #if os(macOS)
+            // The Mac has no large navigation title: the list's own coloured heading and count (MacUkoly).
+            HStack(alignment: .firstTextBaseline) {
+                Text(verbatim: title).font(.largeTitle.weight(.bold)).foregroundStyle(tint)
+                Spacer()
+                Text(groups.reduce(0) { $0 + $1.tasks.count }, format: .number)
+                    .font(.largeTitle.weight(.semibold)).foregroundStyle(tint).monospacedDigit()
+            }
+            .padding(.top, 6)
+            .listRowSeparator(.hidden)
+            .selectionDisabled()
+            .accessibilityAddTraits(.isHeader)
+            #endif
             ForEach(groups) { g in
                 Section {
                     // Only a list has its own order; smart lists sort by date (drag to reorder, D-071).

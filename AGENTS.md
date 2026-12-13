@@ -42,7 +42,7 @@ Vše běží v dockeru, lokální Node ani pnpm není potřeba.
 - Texty UI v `apple/Remio/Localizable.xcstrings` (zdroj angličtina, překlad čeština), nový klíč vždy s českým překladem.
 - HTTP jen pro `localhost` v Debug buildu, jinak HTTPS (D-022). Tokeny jen v Keychainu.
 
-- Mac (D-081, D-082): stejný target, build `xcodebuild -project apple/Remio.xcodeproj -scheme Remio -destination 'platform=macOS' build`. Vydání pro GitHub jen tagem `mac-vX.Y.Z` (Sparkle jen v DMG buildu), Mac App Store ručně z Xcode. Tag jen po výslovném souhlasu majitele.
+- Mac (D-081, D-082): stejný target, build `xcodebuild -project apple/Remio.xcodeproj -scheme Remio -destination 'platform=macOS' build`. Spuštění na tomto Macu bez profilu: stejný příkaz s `CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Development"` a `CODE_SIGN_ENTITLEMENTS` bez APNs (jen sandbox, síť a soubory); podpis certifikátem, ne `-`, jinak se Keychain po každém buildu znovu ptá na přístup. Vydání pro GitHub jen tagem `mac-vX.Y.Z` (Sparkle jen v DMG buildu), Mac App Store ručně z Xcode. Tag jen po výslovném souhlasu majitele.
 
 ## Android
 - Build lokálně přes JBR z Android Studia (Docker image s Android SDK zatím není): `cd remio-android && JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew :core:testDebugUnitTest :app:assembleDebug`. SDK cestu drží `local.properties` (v `.gitignore`).

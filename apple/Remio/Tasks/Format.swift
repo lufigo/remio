@@ -53,6 +53,27 @@ enum Destination: Hashable {
     case trash
 }
 
+extension Destination {
+    /// A string for restoring a window (Mac): "smart:today", "list:<id>", "trash".
+    var key: String {
+        switch self {
+        case .smart(let s): "smart:\(s.rawValue)"
+        case .list(let id): "list:\(id)"
+        case .trash: "trash"
+        }
+    }
+
+    init?(key: String) {
+        let parts = key.split(separator: ":", maxSplits: 1).map(String.init)
+        switch parts.first {
+        case "smart": guard parts.count == 2, let s = Smart(rawValue: parts[1]) else { return nil }; self = .smart(s)
+        case "list": guard parts.count == 2 else { return nil }; self = .list(parts[1])
+        case "trash": self = .trash
+        default: return nil
+        }
+    }
+}
+
 enum DateText {
     /// "Today", "Tomorrow", "Yesterday", else a short date; the year only when it is not this year.
     static func day(_ s: String, today: String) -> String {

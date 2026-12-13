@@ -11,23 +11,61 @@ struct RemioApp: App {
     private var model: AppModel { delegate.model }
 
     var body: some Scene {
+        #if os(macOS)
+        // Several windows (D-082): each has its own place; File › New Window ⌃⌘N, a list in a new window ⌥⌘O.
+        WindowGroup(for: WindowPlace.self) { $place in
+            window(RootView(initial: place.destination))
+        } defaultValue: { WindowPlace() }
+        .defaultSize(width: 1200, height: 780)
+        .commands {
+            RemioCommands()
+            MacCommands()
+            SidebarCommands()
+        }
+        Settings {
+            MacSettingsView().environment(model)
+        }
+        MenuBarExtra(isInserted: menuBarIcon) {
+            MenuBarContent().environment(model)
+        } label: {
+            MenuBarLabel().environment(model)
+        }
+        .menuBarExtraStyle(.window)
+        #else
         WindowGroup {
-            RootView()
-                .environment(model)
-                .task { await model.start() }
-                .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { model.setActive(true) } else if phase == .background {
-                        model.setActive(false)
-                        delegate.scheduleRefresh()
-                    }
-                }
+            window(RootView())
         }
         .commands { RemioCommands() }
+        #endif
+    }
+
+    #if os(macOS)
+    /// "Menu bar only" needs the icon, whatever the switch said before (D-082).
+    @AppStorage(MacPrefs.menuBarIcon) private var menuBarIconSetting = true
+    @AppStorage(MacPrefs.closeBehavior) private var closeBehavior = CloseBehavior.dock
+    private var menuBarIcon: Binding<Bool> {
+        // Writes only a real change: SwiftUI sets the binding back on every update, and a write per update loops.
+        Binding { menuBarIconSetting || closeBehavior == .menuBar } set: { if $0 != menuBarIconSetting { menuBarIconSetting = $0 } }
+    }
+    #endif
+
+    private func window(_ root: RootView) -> some View {
+        root
+            .environment(model)
+            .task { await model.start() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { model.setActive(true) } else if phase == .background {
+                    model.setActive(false)
+                    delegate.scheduleRefresh()
+                }
+            }
     }
 }
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    /// Where a new Mac window starts (a list opened in a new window).
+    var initial: Destination?
 
     var body: some View {
         switch model.phase {
@@ -43,7 +81,7 @@ struct RootView: View {
                 MainView(me: me)
             }
             #else
-            MainView(me: me)
+            MainView(me: me, initial: initial)
             #endif
         }
     }

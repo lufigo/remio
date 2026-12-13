@@ -37,6 +37,9 @@ final class AppDelegate: NSObject, UNUserNotificationCenterDelegate {
         let kind = ReminderKind(rawValue: info["kind"] as? String ?? "") ?? .due
         let at = info["at"] as? Int ?? 0
         let action = response.actionIdentifier
+        #if os(macOS)
+        await MainActor.run { AlarmClock.shared.dismiss(taskId: taskId) }
+        #endif
         await model.answerReminder(taskId: taskId, key: key, kind: kind, at: at, action: action)
     }
 }
@@ -91,6 +94,16 @@ extension AppDelegate: NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         launched(clockChanged: .NSSystemClockDidChange)
         NSApplication.shared.registerForRemoteNotifications()
+        QuickEntry.shared.model = model
+        AlarmClock.shared.model = model
+        GlobalHotKey.shared.install(HotKey.saved)
+        // "Menu bar only" leaves the Dock when the last window closes, any new window brings it back (D-082).
+        let center = NotificationCenter.default
+        for name in [NSWindow.willCloseNotification, NSWindow.didBecomeKeyNotification] {
+            center.addObserver(forName: name, object: nil, queue: .main) { _ in
+                DispatchQueue.main.async { MainActor.assumeIsolated { DockPolicy.update() } }
+            }
+        }
     }
 
     func application(_ application: NSApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
@@ -105,8 +118,9 @@ extension AppDelegate: NSApplicationDelegate {
         Task { await model.backgroundSync() }
     }
 
-    /// The app stays after its last window closes, as Reminders does; a click on the Dock icon opens a new one.
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+    /// By default the app stays after its last window closes, as Reminders does, and a click on the Dock icon opens a
+    /// new one; Settings › General can make it quit instead (D-082).
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { CloseBehavior.current == .quit }
 
     func scheduleRefresh() {}
 }

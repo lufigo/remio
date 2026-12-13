@@ -26,6 +26,31 @@ struct TaskDetailView: View {
                     .focused($focus, equals: .notes)
             }
             Section {
+                #if os(macOS)
+                // The Mac inspector: the date and the time as fields beside their switches (MacUkoly), no calendar.
+                LabeledContent {
+                    HStack {
+                        if task.remindDate != nil {
+                            DatePicker("Date", selection: dateValue, displayedComponents: .date).labelsHidden().datePickerStyle(.field)
+                        }
+                        Toggle("Date", isOn: dateOn).labelsHidden().toggleStyle(.switch)
+                    }
+                } label: {
+                    Label { Text("Date") } icon: { Image(systemName: "calendar").foregroundStyle(.red) }
+                }
+                if task.remindDate != nil {
+                    LabeledContent {
+                        HStack {
+                            if task.remindTime != nil {
+                                DatePicker("Time", selection: timeValue, displayedComponents: .hourAndMinute).labelsHidden().datePickerStyle(.field)
+                            }
+                            Toggle("Time", isOn: timeOn).labelsHidden().toggleStyle(.switch)
+                        }
+                    } label: {
+                        Label { Text("Time") } icon: { Image(systemName: "clock").foregroundStyle(.blue) }
+                    }
+                }
+                #else
                 Toggle(isOn: dateOn) {
                     Label { VStack(alignment: .leading) {
                         Text("Date")
@@ -48,6 +73,7 @@ struct TaskDetailView: View {
                         DatePicker("Time", selection: timeValue, displayedComponents: .hourAndMinute)
                     }
                 }
+                #endif
                 Toggle(isOn: binding(\.urgent, "urgent")) {
                     Label("Urgent", systemImage: "bell.badge.fill").foregroundStyle(.primary).tint(Smart.urgent.color)
                 }

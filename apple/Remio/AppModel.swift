@@ -287,7 +287,11 @@ final class AppModel {
 
     func replanNow() async {
         guard let userId, engine != nil else { return } // an expired session keeps what was planned
-        await reminders.apply(Reminders.plan(library.allTasks, userId: userId, now: Date(), allDayTime: allDayTime))
+        let planned = Reminders.plan(library.allTasks, userId: userId, now: Date(), allDayTime: allDayTime)
+        await reminders.apply(planned)
+        #if os(macOS)
+        AlarmClock.shared.plan(planned) // the window with a sound while remio runs (D-082)
+        #endif
     }
 
     /// Complete or Snooze on a notification, or the notification opened. Waits until the change is stored and sent,

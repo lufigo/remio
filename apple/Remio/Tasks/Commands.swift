@@ -15,6 +15,10 @@ struct RemioActions {
     var delete: (() -> Void)?
     var moveUp: (() -> Void)?
     var moveDown: (() -> Void)?
+    /// Where the window is, for opening it in a new window (Mac).
+    var place: Destination?
+    var inspectorShown = false
+    var toggleInspector: (() -> Void)?
 }
 
 extension FocusedValues {

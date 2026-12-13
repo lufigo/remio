@@ -1,11 +1,45 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "CFBundleDisplayName" : {
+      "comment" : "Bundle display name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "remio"
+          }
+        }
+      }
+    },
+    "CFBundleName" : {
+      "comment" : "Bundle name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Remio"
+          }
+        }
+      }
+    },
     "NSAlarmKitUsageDescription" : {
       "comment" : "Why remio asks to schedule alarms.",
       "localizations" : {
-        "cs" : { "stringUnit" : { "state" : "translated", "value" : "Naléhavé úkoly zvoní jako budík, dokud ho nevypneš, i v tichém režimu." } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Urgent tasks ring as an alarm until you stop it, even in silent mode." } }
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naléhavé úkoly zvoní jako budík, dokud ho nevypneš, i v tichém režimu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Urgent tasks ring as an alarm until you stop it, even in silent mode."
+          }
+        }
       }
     }
   },

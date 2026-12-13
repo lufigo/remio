@@ -6,6 +6,8 @@ import SwiftUI
 struct MainView: View {
     @Environment(AppModel.self) private var model
     let me: Me
+    /// Where a new window starts (a list opened in a new window on the Mac); nil is Today.
+    var initial: Destination?
     @State private var destination: Destination? = .smart(.today)
     @State private var selectedTask: String?
     /// A task to select once a new destination is shown (a change of destination clears the selection).
@@ -17,48 +19,18 @@ struct MainView: View {
     @State private var addRequest = 0
     @FocusState private var searchFocused: Bool
     @Environment(\.horizontalSizeClass) private var sizeClass
+    /// The Mac's task inspector, kept per window.
+    @SceneStorage("inspector") private var inspector = true
+    /// The Mac window's place, so a reopened window shows the list it showed.
+    @SceneStorage("place") private var savedPlace = ""
 
     private var searching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
 
     var body: some View {
-        NavigationSplitView(columnVisibility: $columns) {
-            Group {
-                // The collapsed iPhone stack shows only this column, so results replace the home screen there.
-                if searching && sizeClass == .compact {
-                    // A selection in the first column does not push the detail, so the hit is pushed here.
-                    SearchResultsView(query: query, selection: $searchHit)
-                        .navigationDestination(item: $searchHit) { id in
-                            if let task = model.library.tasks.first(where: { $0.id == id }) { TaskDetailView(task: task) }
-                        }
-                } else {
-                    SidebarView(me: me, destination: $destination, newList: $newList)
-                }
-            }
-            .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 360)
-            .searchable(text: $query, placement: .sidebar, prompt: Text("Search tasks"))
-            .searchFocused($searchFocused)
-        } content: {
-            if searching {
-                SearchResultsView(query: query, selection: $selectedTask)
-                    .navigationSplitViewColumnWidth(min: 320, ideal: 420)
-            } else if destination == .trash {
-                TrashView().navigationSplitViewColumnWidth(min: 320, ideal: 420)
-            } else if let destination {
-                TaskListView(destination: destination, selection: $selectedTask, addRequest: addRequest)
-                    .navigationSplitViewColumnWidth(min: 320, ideal: 420)
-            } else {
-                ContentUnavailableView("Choose a list", systemImage: "list.bullet")
-            }
-        } detail: {
-            if let id = selectedTask, let task = model.library.tasks.first(where: { $0.id == id }) {
-                TaskDetailView(task: task)
-            } else {
-                ContentUnavailableView("No task selected", systemImage: "checklist",
-                                       description: Text("Pick a task to see its details."))
-            }
-        }
+        split
         .hidesOverlaySidebar(on: destination, columns: $columns)
         .onChange(of: destination) {
+            savedPlace = destination?.key ?? ""
             selectedTask = pendingTask
             pendingTask = nil
         }
@@ -70,11 +42,75 @@ struct MainView: View {
         }
         // iPhone starts on the home screen with tiles and lists (IphoneSeznamy), iPad opens Today next to the sidebar.
         .onAppear {
-            if sizeClass == .compact { destination = nil }
+            if let initial { destination = initial } else if let d = Destination(key: savedPlace) { destination = d } else if sizeClass == .compact { destination = nil }
             openRequested()
         }
         .overlay(alignment: .bottom) { UndoBar() }
         .focusedSceneValue(\.remioActions, actions)
+    }
+
+    /// iPad and iPhone: sidebar, list and detail. The Mac: sidebar and list, the task in an inspector on the right
+    /// (artifact MacUkoly), which ⌥⌘I hides and shows.
+    @ViewBuilder private var split: some View {
+        #if os(macOS)
+        NavigationSplitView(columnVisibility: $columns) {
+            sidebarColumn
+        } detail: {
+            contentColumn
+                .inspector(isPresented: $inspector) {
+                    detailColumn.inspectorColumnWidth(min: 300, ideal: 340, max: 440)
+                }
+        }
+        #else
+        NavigationSplitView(columnVisibility: $columns) {
+            sidebarColumn
+        } content: {
+            contentColumn
+        } detail: {
+            detailColumn
+        }
+        #endif
+    }
+
+    private var sidebarColumn: some View {
+        Group {
+            // The collapsed iPhone stack shows only this column, so results replace the home screen there.
+            if searching && sizeClass == .compact {
+                // A selection in the first column does not push the detail, so the hit is pushed here.
+                SearchResultsView(query: query, selection: $searchHit)
+                    .navigationDestination(item: $searchHit) { id in
+                        if let task = model.library.tasks.first(where: { $0.id == id }) { TaskDetailView(task: task) }
+                    }
+            } else {
+                SidebarView(me: me, destination: $destination, newList: $newList)
+            }
+        }
+        .searchable(text: $query, placement: .sidebar, prompt: Text("Search tasks"))
+        .searchFocused($searchFocused)
+        .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 360)
+    }
+
+    @ViewBuilder private var contentColumn: some View {
+        if searching {
+            SearchResultsView(query: query, selection: $selectedTask)
+                .navigationSplitViewColumnWidth(min: 320, ideal: 420)
+        } else if destination == .trash {
+            TrashView().navigationSplitViewColumnWidth(min: 320, ideal: 420)
+        } else if let destination {
+            TaskListView(destination: destination, selection: $selectedTask, addRequest: addRequest)
+                .navigationSplitViewColumnWidth(min: 320, ideal: 420)
+        } else {
+            ContentUnavailableView("Choose a list", systemImage: "list.bullet")
+        }
+    }
+
+    @ViewBuilder private var detailColumn: some View {
+        if let id = selectedTask, let task = model.library.tasks.first(where: { $0.id == id }) {
+            TaskDetailView(task: task)
+        } else {
+            ContentUnavailableView("No task selected", systemImage: "checklist",
+                                   description: Text("Pick a task to see its details."))
+        }
     }
 
     /// Shows the task the notes search asked for: its list, then the task (a subtask in its parent's detail).
@@ -97,6 +133,11 @@ struct MainView: View {
             sync: { model.syncNow() },
             show: { destination = .smart($0) })
         if destination != nil && destination != .trash && !searching { a.newTask = { addRequest += 1 } }
+        a.place = destination
+        #if os(macOS)
+        a.inspectorShown = inspector
+        a.toggleInspector = { inspector.toggle() }
+        #endif
         if let task {
             a.selectedIsDone = task.isDone
             a.toggleDone = { model.toggleDone(task) }
@@ -143,6 +184,9 @@ struct SidebarView: View {
     @State private var account = false
     @State private var editing: TaskList?
     @State private var sharing: TaskList?
+    #if os(macOS)
+    @Environment(\.openWindow) private var openWindow
+    #endif
 
     private var syncStatus: some View {
         SyncStatusLabel(state: model.syncState, pending: model.summary.pending).font(.caption)
@@ -169,6 +213,11 @@ struct SidebarView: View {
                     .contextMenu {
                         Button("Edit", systemImage: "pencil") { editing = list }
                         Button("Share", systemImage: "person.2") { sharing = list }
+                        #if os(macOS)
+                        Button("Open in New Window", systemImage: "macwindow.badge.plus") {
+                            openWindow(value: WindowPlace(destination: .list(list.id)))
+                        }
+                        #endif
                         Button("Mark All as Completed", systemImage: "checkmark.circle") { model.completeAll(in: list.id) }
                             .disabled(model.library.count(list: list.id) == 0)
                         Divider()
@@ -189,6 +238,20 @@ struct SidebarView: View {
             }
         }
         .appSwitcher()
+        #if os(macOS)
+        // Account lives in Settings (⌘,) on the Mac; the sidebar ends with the sync state and Add List (MacUkoly).
+        .safeAreaInset(edge: .bottom) {
+            HStack {
+                syncStatus
+                Spacer()
+                Button { newList = true } label: { Image(systemName: "plus") }
+                    .buttonStyle(.borderless)
+                    .help(Text("Add List"))
+                    .accessibilityLabel(Text("Add List"))
+            }
+            .padding(.horizontal, 14).padding(.vertical, 10)
+        }
+        #else
         .toolbar {
             ToolbarItem(placement: .trailingBar) {
                 Button { account = true } label: {
@@ -205,6 +268,7 @@ struct SidebarView: View {
                 ToolbarItem(placement: .status) { syncStatus }
             }
         }
+        #endif
         .refreshable { model.syncNow() }
         .sheet(isPresented: $account) { AccountView(me: me) }
         .sheet(isPresented: $newList) {

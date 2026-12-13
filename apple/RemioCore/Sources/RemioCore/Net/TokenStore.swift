@@ -46,9 +46,14 @@ public final class KeychainTokenStore: TokenStore {
     /// Keychain instead. iOS and every signed build use the data protection Keychain.
     private static let dataProtection: Bool = {
         #if os(macOS)
+        // A read of a missing item says "not found" even without the entitlement; only a write is refused.
         let probe: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "cz.remio.app.probe",
                                     kSecUseDataProtectionKeychain as String: true]
-        return SecItemCopyMatching(probe as CFDictionary, nil) != errSecMissingEntitlement
+        var add = probe
+        add[kSecValueData as String] = Data()
+        let status = SecItemAdd(add as CFDictionary, nil)
+        SecItemDelete(probe as CFDictionary)
+        return status != errSecMissingEntitlement
         #else
         true
         #endif
