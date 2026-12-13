@@ -116,6 +116,7 @@
 - D-075 – Místní účty v remiu (e-mail a heslo, OIDC jen tlačítkem, registrace přepínačem, pozvánky, místní účty vypnutelné), volitelný obecný OIDC a SMTP
 - D-065 – Apple: poznámky jako Apple Notes, přepínač klikem na remio, bez kreslení
 - D-076 – Apple poznámky: editor v jednom UITextView, sdílený most `yrs-bridge` v kořeni, náhled ve stromu
+- D-080 – Apple poznámky: první řádek podle stylu, nová poznámka začíná Nadpisem 1
 
 ## Údržba dokumentace
 

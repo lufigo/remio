@@ -358,9 +358,10 @@ public struct NoteEdits {
         }
     }
 
-    /// A new note has no block at all; like the web editor, give it one empty paragraph to type in.
+    /// A new note has no block at all: it starts with an empty Heading 1, its title, as in Apple Notes (D-080).
     public func ensureBlock() {
-        if tree().isEmpty { try? doc.insertElement(fragment: Self.frag, path: [], index: 0, tag: "paragraph", attrs: []) }
+        guard tree().isEmpty else { return }
+        try? doc.insertElement(fragment: Self.frag, path: [], index: 0, tag: "heading", attrs: attrs(["level": .number(1)]))
     }
 
     private func retag(_ p: NotePara, _ style: NoteStyle) throws {
@@ -410,6 +411,8 @@ public struct NoteEdits {
         }
         // paragraphs outside lists get an item each, then neighbouring lists of the same kind join
         let loose = affected.filter { $0.item == nil && !$0.inItem }
+        // a list item starts with a paragraph (the web schema): a heading or code line becomes plain text first
+        for p in loose.reversed() where p.tag != "paragraph" { try retag(p, .body) }
         var parents: [[Int]] = []
         for p in loose.reversed() {
             guard let node = tree().at(p.path) else { continue }

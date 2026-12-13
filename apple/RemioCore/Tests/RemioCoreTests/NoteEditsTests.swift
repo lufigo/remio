@@ -46,6 +46,14 @@ struct NoteEditsTests {
         #expect(f.offset(of: NoteCaret(path: [2, 0, 0], offset: 3)) == 29)
     }
 
+    /// A new note starts with Heading 1, its title; Enter at its end goes on with plain text (D-080).
+    @Test func aNewNoteStartsWithHeadingOne() throws {
+        let (_, e) = Self.typed("Title\nBody")
+        #expect(e.flow().paras.map(\.block) == [.heading(1), .paragraph])
+        e.setStyle(.body, 0, 0)
+        #expect(e.flow().paras.map(\.block) == [.paragraph, .paragraph])
+    }
+
     /// A paragraph of lines broken by Shift+Enter is one title; a style splits the lines first, so each gets it.
     @Test func aStyleSplitsLinesBrokenInsideAParagraph() throws {
         let (_, e) = Self.typed("Title")
@@ -175,15 +183,15 @@ struct NoteEditsTests {
         let (_, e) = Self.typed("Title\nOne\nTwo\nThree")
         e.setStyle(.bullets, 6, 0)
         e.setStyle(.bullets, 10, 0) // the list after joins the one before
-        #expect(tags(e) == ["paragraph", "bulletList", "paragraph"])
+        #expect(tags(e) == ["heading", "bulletList", "paragraph"])
         #expect(e.flow().paras[1...2].map(\.marker) == [.bullet, .bullet])
         e.setStyle(.checklist, 6, 5)
-        #expect(tags(e) == ["paragraph", "taskList", "paragraph"])
+        #expect(tags(e) == ["heading", "taskList", "paragraph"])
         #expect(e.flow().paras[2].marker == .task(checked: false, item: [1, 1]))
         e.setChecked(item: [1, 1], true)
         #expect(e.flow().paras[2].marker == .task(checked: true, item: [1, 1]))
         e.setStyle(.checklist, 6, 5)
-        #expect(tags(e) == ["paragraph", "paragraph", "paragraph", "paragraph"])
+        #expect(tags(e) == ["heading", "paragraph", "paragraph", "paragraph"])
         #expect(texts(e) == ["Title", "One", "Two", "Three"])
         e.setStyle(.numbered, 14, 0)
         #expect(e.flow().paras[3].marker == .ordered(1))
@@ -192,14 +200,14 @@ struct NoteEditsTests {
     @Test func quotesAndCalloutsWrapAndUnwrap() {
         let (_, e) = Self.typed("Title\nOne\nTwo")
         e.setStyle(.quote, 6, 5)
-        #expect(tags(e) == ["paragraph", "blockquote"])
+        #expect(tags(e) == ["heading", "blockquote"])
         #expect(e.flow().paras[1...2].map(\.quote) == [1, 1])
         #expect(e.style(at: 7) == .quote)
         // backspace at the start of the quote takes its first paragraph out
         e.replace(5, 1, with: "")
-        #expect(tags(e) == ["paragraph", "paragraph", "blockquote"])
+        #expect(tags(e) == ["heading", "paragraph", "blockquote"])
         e.setStyle(.quote, 10, 0)
-        #expect(tags(e) == ["paragraph", "paragraph", "paragraph"])
+        #expect(tags(e) == ["heading", "paragraph", "paragraph"])
         e.setStyle(.callout, 6, 0)
         #expect(e.flow().paras[1].callout == "info")
     }
@@ -212,10 +220,10 @@ struct NoteEditsTests {
         #expect(e.flow().text == "Title\n\u{FFFC}\nAfter")
         // typing before the rule starts a paragraph there
         #expect(e.replace(6, 0, with: "x") == NoteCaret(path: [1], offset: 1))
-        #expect(tags(e) == ["paragraph", "paragraph", "horizontalRule", "paragraph"])
+        #expect(tags(e) == ["heading", "paragraph", "horizontalRule", "paragraph"])
         // backspace at the start of the next paragraph removes the rule
         e.replace(9, 1, with: "")
-        #expect(tags(e) == ["paragraph", "paragraph", "paragraph"])
+        #expect(tags(e) == ["heading", "paragraph", "paragraph"])
         #expect(texts(e) == ["Title", "x", "After"])
     }
 

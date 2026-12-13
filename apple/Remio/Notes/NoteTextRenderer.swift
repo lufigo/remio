@@ -50,9 +50,9 @@ struct NoteTextRenderer {
     }
 
     func blockFont(_ p: NotePara, first: Bool) -> UIFont {
-        if first, p.isText, p.block != .code { return font(.title1, bold: true) }
+        // the first line takes its own style like any other (D-080); Heading 1 is what looks like the title
         switch p.block {
-        case .heading(let l): return l == 1 ? font(.title2, bold: true) : l == 2 ? font(.title3, bold: true) : font(.headline)
+        case .heading(let l): return l == 1 ? font(.title1, bold: true) : l == 2 ? font(.title2, bold: true) : font(.title3, bold: true)
         case .code: return UIFont.monospacedSystemFont(ofSize: font(.body).pointSize * 0.94, weight: .regular)
         case .summary: return font(.headline)
         default: return font(.body)
@@ -84,7 +84,7 @@ struct NoteTextRenderer {
         style.paragraphSpacing = p.listDepth > 0 ? 4 : 8
         if first { style.paragraphSpacing += titleGap }
         switch p.block {
-        case .heading: style.paragraphSpacingBefore = 6
+        case .heading: style.paragraphSpacingBefore = first ? 0 : 6
         case .code: style.paragraphSpacingBefore = 4; style.paragraphSpacing = 12
         default: break
         }

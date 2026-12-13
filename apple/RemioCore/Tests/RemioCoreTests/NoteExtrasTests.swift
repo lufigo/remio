@@ -68,11 +68,11 @@ struct NoteExtrasTests {
         // the caret is on the empty second paragraph: the image takes its place
         let c = e.insertBlock("image", ["src": .string(NoteFiles.src("0193e3a0-0000-7000-8000-000000000001")), "alt": .string("cat.png")], at: 6)
         var f = e.flow()
-        #expect(f.paras.map(\.tag) == ["paragraph", "image"])
+        #expect(f.paras.map(\.tag) == ["heading", "image"])
         #expect(c == NoteCaret(path: [1], offset: 1))
         e.insertBlock("attachment", ["id": .string("f1"), "name": .string("a.pdf"), "size": .number(10)], at: 2)
         f = e.flow()
-        #expect(f.paras.map(\.tag) == ["paragraph", "attachment", "image"])
+        #expect(f.paras.map(\.tag) == ["heading", "attachment", "image"])
         // typing after a block starts a paragraph after it
         e.replace(f.paras[2].start + 1, 0, with: "below")
         #expect(e.flow().paras.map(\.text).last == "below")

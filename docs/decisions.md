@@ -636,3 +636,11 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Rozhodnutí:** `applicationId` a schéma přihlášení OIDC jsou `cz.remio.app` (redirect `cz.remio.app:/oauth`), stejné ID jako Apple. `namespace` a balíčky Kotlinu zůstávají `cz.remio.android`. Stará aplikace `cz.remio.android` se ve Firebase i v PocketID ruší.
 - **Alternativy:** Nová aplikace v Play Console s ID `cz.remio.android`.
 - **Důsledky:** APK do 1.0.0 nejdou aktualizovat na novou verzi, je to jiná aplikace: odinstalovat a přihlásit znovu, staré přestanou dostávat push. `google-services.json` v secretu `ANDROID_GOOGLE_SERVICES_JSON` musí obsahovat `cz.remio.app`.
+
+## D-080 – Apple poznámky: první řádek podle stylu, nová poznámka začíná Nadpisem 1
+- **Datum:** 2026-12-13
+- **Stav:** Platné
+- **Kontext:** Apple kreslil první odstavec poznámky vždy jako velký titulek, ať měl jakýkoli styl, takže volba stylu na prvním řádku neměla viditelný účinek. Web první řádek kreslí podle jeho stylu.
+- **Rozhodnutí:** První řádek se na Apple řídí svým stylem jako ostatní. Titulkem je Nadpis 1 (velký tučný), nová poznámka začíná prázdným Nadpisem 1 a Enter za ním pokračuje textem, jako v Apple Notes. Název poznámky ve stromu se dál bere z prvního řádku.
+- **Alternativy:** První řádek jako titulek, jen pokud je to obyčejný text; titulek vždy bez ohledu na styl (dosavadní stav).
+- **Důsledky:** Starší poznámky s prvním řádkem jako obyčejný text ho mají na Apple malým písmem, stačí mu dát Nadpis 1. Nadpisy 2 a 3 jsou o stupeň větší než dřív. Položka seznamu začíná vždy odstavcem, nadpis se při převodu na seznam změní na text. Web a Android novou poznámku zatím začínají odstavcem.
