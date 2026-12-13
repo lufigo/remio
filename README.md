@@ -64,3 +64,7 @@ ops/       zálohy, obnova, Caddy
 [Účel a rozsah](docs/PROJECT.md) · [Architektura](docs/DESIGN.md) · [Sync](docs/SYNC.md) · [Datový model](docs/DATA-MODEL.md) · [Server](docs/SERVER.md) · [API](api/openapi.yaml) · [Rozhodnutí](docs/decisions.md) · [Provoz](docs/OPERATIONS.md)
 
 Pravidla pro práci v repozitáři jsou v [AGENTS.md](AGENTS.md).
+
+## Licence
+
+remio je open source pod licencí [GNU AGPL v3](LICENSE) (`AGPL-3.0-only`). Kód můžete používat, upravovat a šířit; kdo upravený server nebo aplikaci zpřístupní dalším lidem, musí jim zpřístupnit i upravený zdrojový kód. Placené aplikace v Google Play a App Storu jsou způsob, jak vývoj podpořit.

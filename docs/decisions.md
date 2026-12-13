@@ -612,3 +612,11 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Rozhodnutí:** Editor na iPadu a iPhonu je jeden `UITextView` s TextKit 2 pro celou poznámku (jako Apple Notes: výběr přes více bloků, diktování, Writing Tools), bloky se mapují na `Y.XmlFragment` stejně jako na webu a Androidu. Most `yrs-bridge` se přesouvá do kořene repa a sdílí ho Android i Apple; pro Apple se z něj staví XCFramework skriptem (v repu jen zdroj, Mac potřebuje Rust). Server vrací ve stromu u poznámky krátký náhled textu a čas změny obsahu. Jinak platí D-064: vlastní klient Hocuspocus, offline stav Yjs v lokální DB, sdílené testovací vektory.
 - **Alternativy:** Textové pole na blok jako Android; most ponechat v `remio-android/`; seznam jen s titulkem a datem.
 - **Důsledky:** Mapování mezi jedním textem a stromem bloků je nejrizikovější část, potřebuje testy proti vektorům z webu. Gradle, testy a pomocné skripty Androidu odkazují na nové umístění mostu. Náhled ve stromu můžou převzít i web a Android.
+
+## D-077 – Licence AGPL-3.0
+- **Datum:** 2026-12-13
+- **Stav:** Platné
+- **Kontext:** Repo bylo veřejné bez licence, tedy formálně „všechna práva vyhrazena“. Majitel chce projekt jako open source a zároveň prodávat aplikace v obchodech (D-074).
+- **Rozhodnutí:** Celé repo pod GNU AGPL v3 (`AGPL-3.0-only`), text v `LICENSE`. Podmínky použití aplikací jsou v `TERMS.md` a práva ze zdrojového kódu neomezují.
+- **Alternativy:** MIT nebo Apache 2.0 (dovolí uzavřené forky i hostovanou službu bez zveřejnění úprav), GPL-3.0 (nepokrývá provoz serveru přes síť).
+- **Důsledky:** Kdo upravený server nebo aplikaci zpřístupní dalším, musí zveřejnit úpravy. Distribuce v App Storu je bez problému, dokud autorská práva drží majitel; cizí příspěvky pod AGPL by mohly kolidovat s podmínkami App Storu, proto před přijetím externích příspěvků zvážit CLA nebo jiný souhlas autora.
