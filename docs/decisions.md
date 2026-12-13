@@ -617,6 +617,6 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Datum:** 2026-12-13
 - **Stav:** Platné
 - **Kontext:** Repo bylo veřejné bez licence, tedy formálně „všechna práva vyhrazena“. Majitel chce projekt jako open source a zároveň prodávat aplikace v obchodech (D-074).
-- **Rozhodnutí:** Celé repo pod GNU AGPL v3 (`AGPL-3.0-only`), text v `LICENSE`. Podmínky použití aplikací jsou v `TERMS.md` a práva ze zdrojového kódu neomezují.
+- **Rozhodnutí:** Celé repo pod GNU AGPL v3 (`AGPL-3.0-only`), text v `LICENSE`, s výjimkou podle čl. 7 pro Firebase, Google Play services a systémové frameworky Applu v `LICENSE-EXCEPTION.md`. Prodejce aplikací v obchodech je BMSL KV, s.r.o., vývojář a držitel práv Filip Šich. Podmínky použití aplikací jsou v `TERMS.md` a práva ze zdrojového kódu neomezují.
 - **Alternativy:** MIT nebo Apache 2.0 (dovolí uzavřené forky i hostovanou službu bez zveřejnění úprav), GPL-3.0 (nepokrývá provoz serveru přes síť).
 - **Důsledky:** Kdo upravený server nebo aplikaci zpřístupní dalším, musí zveřejnit úpravy. Distribuce v App Storu je bez problému, dokud autorská práva drží majitel; cizí příspěvky pod AGPL by mohly kolidovat s podmínkami App Storu, proto před přijetím externích příspěvků zvážit CLA nebo jiný souhlas autora.

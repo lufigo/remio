@@ -4,13 +4,13 @@
 
 **Effective date:** 13 December 2026
 
-These terms apply to the remio apps for Android, iPhone, iPad and Mac (the "app"), developed by Filip Šich (the "developer", contact: hello@bitori.cz), who holds the rights to the app and grants the licence below. In Google Play and the App Store the app is sold, with the developer's consent, by the seller named in the store listing (the "seller"). By buying, downloading or using the app you agree to them. How the developer handles personal data is described separately in the [Privacy Policy](PRIVACY.md).
+These terms apply to the remio apps for Android, iPhone, iPad and Mac (the "app"), developed by Filip Šich (the "developer", contact: hello@bitori.cz), who holds the rights to the app and grants the licence below. In Google Play and the App Store the app is sold, with the developer's consent, by BMSL KV, s.r.o., Nádražní 133, 364 64 Bečov nad Teplou, Czech Republic, company ID (IČO) 06909159 (the "seller"). By buying, downloading or using the app you agree to them. How the developer handles personal data is described separately in the [Privacy Policy](PRIVACY.md).
 
 ## 1. What you get
 
 - The app is sold for a one-time price in Google Play and the App Store. There is no subscription and no in-app purchase; the price unlocks all features of the app. Buying the app is a way to support the development of remio.
 - You receive a personal, non-exclusive, non-transferable licence to use the app on devices you own or control, within the rules of the store you bought it from (for example Google Play Family Library or Apple Family Sharing).
-- The source code of remio is published at https://github.com/lufigo/remio. It is open source under the GNU Affero General Public License v3 (AGPL-3.0). Your rights to the source code are governed by that licence, not by these terms, and nothing in these terms limits them.
+- The source code of remio is published at https://github.com/lufigo/remio. It is open source under the GNU Affero General Public License v3 (AGPL-3.0), with an [additional permission](LICENSE-EXCEPTION.md) for Firebase, Google Play services and Apple's system frameworks. Your rights to the source code are governed by that licence, not by these terms, and nothing in these terms limits them.
 
 ## 2. The app needs your own server
 
@@ -21,6 +21,7 @@ These terms apply to the remio apps for Android, iPhone, iPad and Mac (the "app"
 ## 3. Purchases and refunds
 
 - The seller sells the app through the store; purchases are processed by Google or Apple under the terms of their store. Payment, taxes and refunds are handled by the store, according to its refund policy.
+- The app is digital content supplied at once. As a consumer in the EU you can normally withdraw from an online purchase within 14 days, but for digital content this right ends when the download starts with your express consent and your acknowledgement that you lose it; the store asks for this when you buy. Refunds after that follow the store's refund policy and your statutory rights.
 - If you are a consumer, you keep all rights against the seller that the law of your country gives you, including rights for digital content that is faulty or not as described. Nothing in these terms limits them.
 
 ## 4. Updates and availability
@@ -52,7 +53,8 @@ If you bought the app from the App Store, Apple's Licensed Application End User 
 
 ## Contact
 
-Filip Šich, hello@bitori.cz
+Developer: Filip Šich, hello@bitori.cz  
+Seller: BMSL KV, s.r.o., Nádražní 133, 364 64 Bečov nad Teplou, Czech Republic, IČO 06909159, hello@bitori.cz
 
 ---
 
@@ -60,13 +62,13 @@ Filip Šich, hello@bitori.cz
 
 **Účinnost od:** 13. prosince 2026
 
-Tyto podmínky platí pro aplikace remio pro Android, iPhone, iPad a Mac („aplikace“), které vyvíjí Filip Šich („vývojář“, kontakt: hello@bitori.cz). Vývojáři patří práva k aplikaci a uděluje níže uvedenou licenci. V Google Play a App Storu aplikaci s jeho souhlasem prodává prodejce uvedený v záznamu obchodu („prodejce“). Koupí, stažením nebo používáním aplikace s nimi souhlasíte. Jak vývojář nakládá s osobními údaji, popisují samostatné [Zásady ochrany osobních údajů](PRIVACY.md#remio--zásady-ochrany-osobních-údajů).
+Tyto podmínky platí pro aplikace remio pro Android, iPhone, iPad a Mac („aplikace“), které vyvíjí Filip Šich („vývojář“, kontakt: hello@bitori.cz). Vývojáři patří práva k aplikaci a uděluje níže uvedenou licenci. V Google Play a App Storu aplikaci s jeho souhlasem prodává BMSL KV, s.r.o., Nádražní 133, 364 64 Bečov nad Teplou, IČO 06909159 („prodejce“). Koupí, stažením nebo používáním aplikace s nimi souhlasíte. Jak vývojář nakládá s osobními údaji, popisují samostatné [Zásady ochrany osobních údajů](PRIVACY.md#remio--zásady-ochrany-osobních-údajů).
 
 ## 1. Co získáte
 
 - Aplikace se v Google Play a App Storu prodává za jednorázovou cenu. Nemá předplatné ani nákupy v aplikaci, cena odemyká všechny funkce. Koupí aplikace podporujete vývoj remia.
 - Získáváte osobní, nevýhradní a nepřevoditelnou licenci používat aplikaci na zařízeních, která vlastníte nebo ovládáte, v rámci pravidel obchodu, kde jste ji koupili (například Rodinná knihovna v Google Play nebo Rodinné sdílení u Applu).
-- Zdrojový kód remia je zveřejněný na https://github.com/lufigo/remio. Je open source pod licencí GNU Affero General Public License v3 (AGPL-3.0). Práva ke zdrojovému kódu se řídí touto licencí, ne těmito podmínkami, a tyto podmínky je nijak neomezují.
+- Zdrojový kód remia je zveřejněný na https://github.com/lufigo/remio. Je open source pod licencí GNU Affero General Public License v3 (AGPL-3.0) s [výjimkou](LICENSE-EXCEPTION.md) pro Firebase, Google Play services a systémové frameworky Applu. Práva ke zdrojovému kódu se řídí touto licencí, ne těmito podmínkami, a tyto podmínky je nijak neomezují.
 
 ## 2. Aplikace potřebuje vlastní server
 
@@ -77,6 +79,7 @@ Tyto podmínky platí pro aplikace remio pro Android, iPhone, iPad a Mac („apl
 ## 3. Nákup a vrácení peněz
 
 - Aplikaci prodává prodejce prostřednictvím obchodu, nákup zpracovává Google nebo Apple podle podmínek svého obchodu. Platbu, daně a vrácení peněz řeší obchod podle svých pravidel.
+- Aplikace je digitální obsah dodaný ihned. Jako spotřebitel v EU můžete od nákupu na dálku obvykle odstoupit do 14 dnů, u digitálního obsahu ale toto právo zaniká, jakmile stahování začne s vaším výslovným souhlasem a potvrzením, že tím právo na odstoupení ztrácíte; obchod se na to při nákupu ptá. Vrácení peněz potom řeší obchod podle svých pravidel a vašich zákonných práv.
 - Jste-li spotřebitel, zůstávají vám vůči prodejci všechna práva, která vám dává právo vaší země, včetně práv z vadného digitálního obsahu nebo obsahu, který neodpovídá popisu. Tyto podmínky je nijak neomezují.
 
 ## 4. Aktualizace a dostupnost
@@ -108,4 +111,5 @@ Pokud jste aplikaci koupili v App Storu, platí také licenční smlouva Applu p
 
 ## Kontakt
 
-Filip Šich, hello@bitori.cz
+Vývojář: Filip Šich, hello@bitori.cz  
+Prodejce: BMSL KV, s.r.o., Nádražní 133, 364 64 Bečov nad Teplou, IČO 06909159, hello@bitori.cz
