@@ -8,12 +8,28 @@ struct NoteInfoView: View {
     let store: NotesStore
     let editable: Bool
     let openNote: (String) -> Void
+    /// On iPad the information is an inspector panel: its navigation bar joins the note's toolbar (even while the
+    /// panel is closed, and hiding it hides the note's too), so the panel leaves it empty and shows its title and Close
+    /// in the list instead.
+    var panel = false
+    var close: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
     @State private var newProperty = false
+    @State private var showHistory = false
 
     var body: some View {
         NavigationStack {
             List {
+                if panel {
+                    HStack {
+                        Text("Information").font(.title3.bold())
+                        Spacer()
+                        Button(action: close) { Label("Close", systemImage: "xmark.circle.fill") }
+                            .labelStyle(.iconOnly).font(.title2).foregroundStyle(.secondary).buttonStyle(.plain)
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 0, trailing: 4))
+                }
                 Section("Properties") {
                     ForEach(extras.shown) { d in
                         PropertyRow(def: d, value: extras.values[d.id], extras: extras, store: store, editable: editable)
@@ -65,10 +81,20 @@ struct NoteInfoView: View {
                 NoteCommentsSection(social: extras.social)
                 if extras.social.canEdit {
                     Section("History") {
-                        NavigationLink { NoteHistoryView(social: extras.social) } label: {
-                            LabeledContent("Versions") {
-                                if let n = extras.social.versions?.count { Text(n, format: .number) }
+                        let versions = LabeledContent("Versions") {
+                            if let n = extras.social.versions?.count { Text(n, format: .number) }
+                        }
+                        if panel {
+                            // a link in the panel would push onto the note's column, so the history gets its own sheet
+                            Button { showHistory = true } label: {
+                                HStack(spacing: 10) {
+                                    versions
+                                    Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.tertiary)
+                                }
                             }
+                            .tint(.primary)
+                        } else {
+                            NavigationLink { NoteHistoryView(social: extras.social) } label: { versions }
                         }
                     }
                     .task { await extras.social.loadVersions() }
@@ -83,15 +109,27 @@ struct NoteInfoView: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("Information")
+            .navigationTitle(panel ? Text(verbatim: "") : Text("Information"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button { dismiss() } label: { Label("Close", systemImage: "xmark") }
+                if !panel {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button { dismiss() } label: { Label("Close", systemImage: "xmark") }
+                    }
                 }
             }
             .overlay { if extras.info == nil { ProgressView() } }
             .sheet(isPresented: $newProperty) { NewPropertySheet(extras: extras) }
+            .sheet(isPresented: $showHistory) {
+                NavigationStack {
+                    NoteHistoryView(social: extras.social)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button { showHistory = false } label: { Label("Close", systemImage: "xmark") }
+                            }
+                        }
+                }
+            }
             .alert(Text(extras.social.problem ?? ""), isPresented: Binding(get: { extras.social.problem != nil }, set: { if !$0 { extras.social.problem = nil } })) {
                 Button("OK", role: .cancel) {}
             }

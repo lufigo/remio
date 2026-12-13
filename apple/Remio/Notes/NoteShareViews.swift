@@ -1,6 +1,7 @@
 import RemioCore
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// What a share sheet is for: one note (people it is shared with, public links) or a collection (its members).
 enum ShareTarget: Identifiable {
@@ -339,6 +340,28 @@ enum NoteTransfer {
         case "rate": return "Too many exports in a short time. Try again in a minute."
         default: return "The server refused the change. Try again."
         }
+    }
+}
+
+/// Picks one file to read (a copy, so it needs no security scope); nil when the picker is cancelled.
+struct DocumentPicker: UIViewControllerRepresentable {
+    let types: [UTType]
+    let pick: (URL?) -> Void
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let vc = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: true)
+        vc.allowsMultipleSelection = false
+        vc.delegate = context.coordinator
+        return vc
+    }
+    func updateUIViewController(_ vc: UIDocumentPickerViewController, context: Context) {}
+    func makeCoordinator() -> Coordinator { Coordinator(pick: pick) }
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        let pick: (URL?) -> Void
+        init(pick: @escaping (URL?) -> Void) { self.pick = pick }
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { pick(urls.first) }
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { pick(nil) }
     }
 }
 

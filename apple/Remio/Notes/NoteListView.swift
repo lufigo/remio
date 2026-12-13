@@ -266,6 +266,10 @@ struct NoteDetailView: View {
             .padding(.horizontal, 20)
         }
         .toolbar {
+            // iPad shows the text tools in the bar as the design does, before Share and More (IpadPoznamky)
+            if editable, document?.loaded == true, !editor.editing, sizeClass != .compact {
+                ToolbarItemGroup(placement: .primaryAction) { formatButtons }
+            }
             if editor.editing {
                 ToolbarItem(placement: .confirmationAction) {
                     Button { editor.endEditing() } label: { Label("Done", systemImage: "checkmark") }
@@ -294,8 +298,6 @@ struct NoteDetailView: View {
                         Spacer()
                         if let node { Button { actions.newNote(node.collectionId, node.parentId) } label: { Label("New Note", systemImage: "square.and.pencil") } }
                     }
-                } else {
-                    ToolbarItemGroup(placement: .secondaryAction) { formatButtons }
                 }
             } else if let node, tree?.canEdit(node.id) == true, sizeClass == .compact, !editor.editing {
                 ToolbarItemGroup(placement: .bottomBar) {
@@ -340,8 +342,11 @@ struct NoteDetailView: View {
             guard !items.isEmpty else { editor.sheetClosed(); return }
             Task { await uploadPhotos(items) }
         }
-        .modifier(InfoPresenter(compact: sizeClass == .compact, isPresented: $showInfo) {
-            if let extras { NoteInfoView(extras: extras, store: store, editable: editable) { actions.open($0) } }
+        .modifier(InfoPresenter(compact: sizeClass == .compact, isPresented: $showInfo) { panel in
+            if let extras {
+                NoteInfoView(extras: extras, store: store, editable: editable, openNote: { actions.open($0) },
+                             panel: panel, close: { showInfo = false })
+            }
         })
         .quickLookPreview($preview)
         .alert(Text(extras?.problem ?? "The server refused the change. Try again."), isPresented: Binding(get: { extras?.problem != nil }, set: { if !$0 { extras?.problem = nil } })) {
@@ -436,13 +441,13 @@ struct NoteDetailView: View {
 private struct InfoPresenter<Info: View>: ViewModifier {
     let compact: Bool
     @Binding var isPresented: Bool
-    @ViewBuilder let info: () -> Info
+    @ViewBuilder let info: (_ panel: Bool) -> Info
 
     func body(content: Content) -> some View {
         if compact {
-            content.sheet(isPresented: $isPresented) { info().presentationDetents([.medium, .large]) }
+            content.sheet(isPresented: $isPresented) { info(false).presentationDetents([.medium, .large]) }
         } else {
-            content.inspector(isPresented: $isPresented) { info().inspectorColumnWidth(min: 300, ideal: 340, max: 420) }
+            content.inspector(isPresented: $isPresented) { info(true).inspectorColumnWidth(min: 300, ideal: 340, max: 420) }
         }
     }
 }

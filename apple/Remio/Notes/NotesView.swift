@@ -110,11 +110,13 @@ struct NotesView: View {
         .sheet(item: $moving) { n in MoveSheet(store: store, node: n) }
         .sheet(item: $sharing) { t in NoteShareSheet(store: store, target: t) }
         .sheet(item: $exported) { f in ActivityView(items: [f.url]).ignoresSafeArea() }
-        .fileImporter(isPresented: Binding(get: { importing != nil }, set: { if !$0 { importing = nil } }),
-                      allowedContentTypes: [.zip, UTType(filenameExtension: "md") ?? .plainText, .plainText]) { result in
-            guard let target = importing, case .success(let url) = result else { return }
-            importing = nil
-            Task { await importFile(url, into: target) }
+        // a document picker of its own: a second `fileImporter` here would lose to the one of the open note's editor
+        .sheet(item: $importing) { target in
+            DocumentPicker(types: [.zip, UTType(filenameExtension: "md") ?? .plainText, .plainText]) { url in
+                importing = nil
+                if let url { Task { await importFile(url, into: target) } }
+            }
+            .ignoresSafeArea()
         }
         .alert(Text(notice ?? ""), isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
             Button("OK", role: .cancel) {}
