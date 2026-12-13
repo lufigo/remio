@@ -203,5 +203,5 @@ class SessionManager @Inject constructor(@ApplicationContext private val ctx: Co
         _auth.value = Auth.LoggedOut(serverUrl = server) // the next sign-in is most likely to the same server
     }
 
-    companion object { const val REDIRECT = "cz.remio.android:/oauth" }
+    companion object { const val REDIRECT = "cz.remio.app:/oauth" }
 }

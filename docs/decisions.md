@@ -628,3 +628,11 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Rozhodnutí:** Android v Google Play i Apple v App Storu zdarma, bez nákupů v aplikaci a bez reklam. Vlastní podmínky použití (`TERMS.md`) nejsou: aplikace se šíří pod AGPL-3.0 s výjimkou (D-077), jejíž články 15 a 16 vylučují záruku a odpovědnost, v App Storu navíc platí standardní licenční smlouva Applu. Vydavatel v obchodech je BMSL KV, s.r.o.
 - **Alternativy:** Placená aplikace (D-074), podmínky použití i pro aplikaci zdarma.
 - **Důsledky:** Odpadá platební profil v Google Play a Paid Applications Agreement u Applu. Popisy v obchodech říkají „zdarma a open source“. V Google Play už aplikaci nejde zpoplatnit; podporu by šlo přidat jen jako dobrovolný dar mimo aplikaci.
+
+## D-079 – Android: ID aplikace `cz.remio.app`
+- **Datum:** 2026-12-13
+- **Stav:** Platné, mění `applicationId` z D-047
+- **Kontext:** Záznam v Google Play je svázaný s ID `cz.remio.app` a to už nejde změnit. Android měl `cz.remio.android`.
+- **Rozhodnutí:** `applicationId` a schéma přihlášení OIDC jsou `cz.remio.app` (redirect `cz.remio.app:/oauth`), stejné ID jako Apple. `namespace` a balíčky Kotlinu zůstávají `cz.remio.android`. Stará aplikace `cz.remio.android` se ve Firebase i v PocketID ruší.
+- **Alternativy:** Nová aplikace v Play Console s ID `cz.remio.android`.
+- **Důsledky:** APK do 1.0.0 nejdou aktualizovat na novou verzi, je to jiná aplikace: odinstalovat a přihlásit znovu, staré přestanou dostávat push. `google-services.json` v secretu `ANDROID_GOOGLE_SERVICES_JSON` musí obsahovat `cz.remio.app`.

@@ -48,7 +48,7 @@ Vše běží v dockeru, lokální Node ani pnpm není potřeba.
 - Poznámky potřebují Rust (most `yrs-bridge/` v kořeni repa je sdílený s Apple, D-076; verze v `yrs-bridge/rust-toolchain.toml`, cíle `aarch64-linux-android` a `x86_64-linux-android`), `cargo-ndk` 4.1.2 a NDK 27.2.12479018; Gradle spouští `cargo` s `--locked`. Změna `Cargo.lock` nebo verze Rustu jen záměrně. Ve vydání se nativní knihovna staví před dekódováním keystoru.
 - Id z textu poznámky (příloha, odkaz na poznámku) nikdy nevkládej do cesty bez kontroly, `NotesApi.raw` pouští jen `[A-Za-z0-9/_-]` a `UUID_FORMAT` je pro názvy souborů.
 - Vydání Androidu: tag `vX.Y.Z` společně se serverem, nebo `android-vX.Y.Z` jen aplikace (D-051), secrets jsou v environmentu `release`, postup v `docs/ANDROID.md`. Tag vytvářej jen po výslovném souhlasu majitele.
-- `core` je sync, síť a Room (testy na JVM, `MemStore` + `FakeApi`), `app` je Hilt, AppAuth a Compose. Přihlášení vyžaduje v PocketID povolený redirect `cz.remio.android:/oauth`.
+- `core` je sync, síť a Room (testy na JVM, `MemStore` + `FakeApi`), `app` je Hilt, AppAuth a Compose. Přihlášení vyžaduje v PocketID povolený redirect `cz.remio.app:/oauth`.
 - Staví se podle skillu claude-android-ninja (https://github.com/Drjacky/claude-android-ninja, D-047). Rozhodnutí remio mají přednost před skillem. Po změně modulů, DI, navigace, Room schématu nebo verzí AGP/Kotlin/KSP: `./gradlew help` a `:app:assembleDebug`.
 
 ## Testování
