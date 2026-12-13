@@ -33,4 +33,4 @@ DÁLE
 • Čeština a angličtina
 • Aplikace pro Android a webová verze se stejnými daty
 
-Koupí aplikace podporujete další vývoj projektu remio. Všechny funkce jsou v ceně, bez předplatného a bez nákupů v aplikaci.
+remio je zdarma a open source (AGPL-3.0), bez reklam, předplatného a nákupů v aplikaci.

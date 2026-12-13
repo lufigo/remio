@@ -18,7 +18,7 @@ Podklady pro iPhone a iPad v App Store Connect (D-068, D-069, D-074). Texty jsou
 | Podpora | `https://github.com/lufigo/remio/issues` (do vzniku stránky projektu) |
 | Marketing | `https://github.com/lufigo/remio` |
 | Copyright | `2026 Filip Šich` |
-| Cena | placená, jednorázově, bez nákupů v aplikaci (D-074), částku zvolí majitel |
+| Cena | zdarma, bez nákupů v aplikaci (D-078) |
 | Universal Purchase | jedna aplikace pro iPhone a iPad (a později Mac), Family Sharing zapnout |
 | Licenční smlouva | standardní EULA Applu |
 
@@ -68,4 +68,4 @@ Kontrola bez podpisu (ověřeno 2026-12-12): `xcodebuild -project apple/Remio.xc
 
 ## Před odesláním chybí
 - Ověření na skutečném zařízení: připomínky, AlarmKit, push APNs, VoiceOver a Dynamic Type.
-- Majitel: Paid Applications Agreement, daně a banka, rezervace názvu, demo účet. APNs klíč je na serveru od 2026-12-12 (`docs/OPERATIONS.md`).
+- Majitel: rezervace názvu, demo účet (Paid Applications Agreement není potřeba, D-078). APNs klíč je na serveru od 2026-12-12 (`docs/OPERATIONS.md`).

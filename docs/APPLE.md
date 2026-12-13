@@ -58,7 +58,7 @@ Stav 2026-12-12: krok 1 hotový. Most je v `yrs-bridge/`, `apple/Tools/build-yrs
 6. Úkol z textu, historie, komentáře, šablony, sdílení a veřejné odkazy, hledání přes oba moduly, import a export.
 
 ## App Store (D-068, D-074)
-- Placená aplikace (jednorázová cena, bez nákupů v aplikaci), Universal Purchase pro iPhone, iPad a později Mac, Family Sharing. Popis jasně řekne, že je potřeba vlastní server remio, a odkáže na návod.
+- Aplikace zdarma (D-078, dříve placená podle D-074), bez nákupů v aplikaci, Universal Purchase pro iPhone, iPad a později Mac, Family Sharing. Popis jasně řekne, že je potřeba vlastní server remio, a odkáže na návod.
 - Předtím TestFlight. Upload ručně z Xcode, vydání spouští jen majitel.
 - Review dostane místní demo účet (D-075) na ostrém serveru a adresu serveru v poznámkách.
 - Smazání účtu v aplikaci (5.1.1(v)), privacy policy a support URL ze serveru, štítek soukromí „Data Not Collected“ (data jsou na serveru uživatele). `ITSAppUsesNonExemptEncryption = NO`.
@@ -69,7 +69,7 @@ Stav 2026-12-12: krok 1 hotový. Most je v `yrs-bridge/`, `apple/Tools/build-yrs
 - Pro OIDC přihlášení v PocketID povolit redirect aplikace `cz.remio.app:/oauth`.
 - V Apple Developer založit App ID `cz.remio.app` s Push Notifications, Time Sensitive Notifications a App Group `group.cz.remio`. APNs klíč `.p8` na server (`docs/OPERATIONS.md`), hotovo na weby-de 2026-12-12.
 - Demo účet pro App Review, před každým odesláním zkontrolovat, že existuje a má ukázková data (recenzent může zkusit smazání účtu).
-- V App Store Connect rezervovat název aplikace, podepsat Paid Applications Agreement, vyplnit daně a banku, zvolit cenu.
+- V App Store Connect rezervovat název aplikace, cenu nastavit na zdarma (D-078).
 
 ## Nesrovnalosti v návrhu (artefakt, ke srovnání při dokreslování)
 - Domovská obrazovka iPhonu nemá chytrý seznam Naléhavé ani Značky, iPad sidebar je má.

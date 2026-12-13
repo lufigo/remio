@@ -67,4 +67,4 @@ Pravidla pro práci v repozitáři jsou v [AGENTS.md](AGENTS.md).
 
 ## Licence
 
-remio je open source pod licencí [GNU AGPL v3](LICENSE) (`AGPL-3.0-only`) s [výjimkou](LICENSE-EXCEPTION.md) pro propojení s knihovnami Firebase a Google Play services a se systémovými frameworky Applu. Kód můžete používat, upravovat a šířit; kdo upravený server nebo aplikaci zpřístupní dalším lidem, musí jim zpřístupnit i upravený zdrojový kód. Placené aplikace v Google Play a App Storu jsou způsob, jak vývoj podpořit.
+remio je open source pod licencí [GNU AGPL v3](LICENSE) (`AGPL-3.0-only`) s [výjimkou](LICENSE-EXCEPTION.md) pro propojení s knihovnami Firebase a Google Play services a se systémovými frameworky Applu. Kód můžete používat, upravovat a šířit; kdo upravený server nebo aplikaci zpřístupní dalším lidem, musí jim zpřístupnit i upravený zdrojový kód. Aplikace v Google Play a App Storu jsou zdarma.

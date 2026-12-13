@@ -585,7 +585,7 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 
 ## D-074 – Placená aplikace jako podpora projektu, bez předvyplněného serveru
 - **Datum:** 2026-12-11
-- **Stav:** Platné
+- **Stav:** Placení nahrazeno D-078, zbytek (bez předvyplněného serveru, bez služby) platí
 - **Kontext:** Majitel zatím nechce provozovat službu pro cizí lidi. Placení má být forma podpory projektu.
 - **Rozhodnutí:** Apple aplikace je v App Store placená jednorázovou cenou, bez nákupů v aplikaci a se všemi funkcemi. Universal Purchase: jeden nákup platí pro iPhone, iPad a později Mac (stejné bundle ID), Family Sharing je zapnuté. Android je v Google Play také placený, APK v GitHub Release zůstává zdarma, web je zdarma. Adresa serveru v aplikaci není předvyplněná (mění D-068), uživatel zadá svůj server. Provozovaná služba (cloud) v plánu není.
 - **Alternativy:** Aplikace zdarma, Android zdarma.
@@ -617,6 +617,14 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Datum:** 2026-12-13
 - **Stav:** Platné
 - **Kontext:** Repo bylo veřejné bez licence, tedy formálně „všechna práva vyhrazena“. Majitel chce projekt jako open source a zároveň prodávat aplikace v obchodech (D-074).
-- **Rozhodnutí:** Celé repo pod GNU AGPL v3 (`AGPL-3.0-only`), text v `LICENSE`, s výjimkou podle čl. 7 pro Firebase, Google Play services a systémové frameworky Applu v `LICENSE-EXCEPTION.md`. Prodejce aplikací v obchodech je BMSL KV, s.r.o., vývojář a držitel práv Filip Šich. Podmínky použití aplikací jsou v `TERMS.md` a práva ze zdrojového kódu neomezují.
+- **Rozhodnutí:** Celé repo pod GNU AGPL v3 (`AGPL-3.0-only`), text v `LICENSE`, s výjimkou podle čl. 7 pro Firebase, Google Play services a systémové frameworky Applu v `LICENSE-EXCEPTION.md`. Vydavatel aplikací v obchodech je BMSL KV, s.r.o., vývojář a držitel práv Filip Šich. Podmínky použití aplikací byly v `TERMS.md`, D-078 je zrušilo.
 - **Alternativy:** MIT nebo Apache 2.0 (dovolí uzavřené forky i hostovanou službu bez zveřejnění úprav), GPL-3.0 (nepokrývá provoz serveru přes síť).
 - **Důsledky:** Kdo upravený server nebo aplikaci zpřístupní dalším, musí zveřejnit úpravy. Distribuce v App Storu je bez problému, dokud autorská práva drží majitel; cizí příspěvky pod AGPL by mohly kolidovat s podmínkami App Storu, proto před přijetím externích příspěvků zvážit CLA nebo jiný souhlas autora.
+
+## D-078 – Aplikace zdarma, bez vlastních podmínek použití
+- **Datum:** 2026-12-13
+- **Stav:** Platné
+- **Kontext:** Majitel si to rozmyslel a nechce aplikaci prodávat (mění D-074). Aplikace v Google Play ještě nebyla vydaná; z placené na zdarma jde kdykoli, ze zdarma na placenou v Google Play už nikdy.
+- **Rozhodnutí:** Android v Google Play i Apple v App Storu zdarma, bez nákupů v aplikaci a bez reklam. Vlastní podmínky použití (`TERMS.md`) nejsou: aplikace se šíří pod AGPL-3.0 s výjimkou (D-077), jejíž články 15 a 16 vylučují záruku a odpovědnost, v App Storu navíc platí standardní licenční smlouva Applu. Vydavatel v obchodech je BMSL KV, s.r.o.
+- **Alternativy:** Placená aplikace (D-074), podmínky použití i pro aplikaci zdarma.
+- **Důsledky:** Odpadá platební profil v Google Play a Paid Applications Agreement u Applu. Popisy v obchodech říkají „zdarma a open source“. V Google Play už aplikaci nejde zpoplatnit; podporu by šlo přidat jen jako dobrovolný dar mimo aplikaci.

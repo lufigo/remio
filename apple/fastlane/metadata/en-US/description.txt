@@ -33,4 +33,4 @@ ALSO
 • English and Czech
 • An Android app and a web app on the same data
 
-Buying the app supports the further development of remio. Every feature is included, with no subscription and no in-app purchases.
+remio is free and open source (AGPL-3.0), with no ads, no subscription and no in-app purchases.
