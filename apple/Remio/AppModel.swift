@@ -38,6 +38,8 @@ final class AppModel {
     private var undoTimer: Task<Void, Never>?
     /// The notes module (stage 2, D-065, D-076): the tree over REST, live while its screen is open.
     private(set) var notes: NotesStore?
+    /// A task to show in the tasks module (a hit of the notes search); the tasks screen opens it and clears this.
+    var taskToOpen: String?
     /// Tasks or notes, switched by a click on "remio" (D-065). Remembered across launches.
     var module: AppModule = .tasks {
         didSet { defaults.set(module.rawValue, forKey: Keys.module) }

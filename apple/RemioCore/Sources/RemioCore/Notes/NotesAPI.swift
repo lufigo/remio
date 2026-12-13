@@ -25,6 +25,29 @@ public protocol NotesService: Sendable {
     func uploadNoteFile(noteId: String, name: String, data: Data) async throws(APIError) -> NoteFile
     func noteFileBytes(_ id: String) async throws(APIError) -> Data
     func noteTaskStates(_ noteId: String) async throws(APIError) -> [NoteTaskState]
+
+    // stage 2, step 6 (NotesSocial.swift)
+    func noteComments(_ noteId: String) async throws(APIError) -> [NoteComment]
+    func addNoteComment(_ noteId: String, id: String, parentId: String?, body: String) async throws(APIError)
+    func resolveNoteComment(_ id: String, _ resolved: Bool) async throws(APIError)
+    func deleteNoteComment(_ id: String) async throws(APIError)
+    func noteVersions(_ noteId: String) async throws(APIError) -> [NoteVersion]
+    func saveNoteVersion(_ noteId: String) async throws(APIError)
+    func noteVersion(_ id: String) async throws(APIError) -> NoteVersionDoc
+    func restoreNoteVersion(_ id: String) async throws(APIError)
+    func instantiate(_ templateId: String, id: String, parentId: String?, position: String) async throws(APIError)
+    /// Members of a collection (`collection` true) or the people a note is shared with.
+    func sharePeople(collection: Bool, _ id: String) async throws(APIError) -> [NotePerson]
+    func setShareRole(collection: Bool, _ id: String, userId: String, role: NoteRole) async throws(APIError)
+    func removeShare(collection: Bool, _ id: String, userId: String) async throws(APIError)
+    func searchUsers(_ q: String) async throws(APIError) -> [Person]
+    func noteLinks(_ noteId: String) async throws(APIError) -> [NoteLink]
+    func createNoteLink(_ noteId: String, password: String?, expiresAt: Date?) async throws(APIError) -> NoteLink
+    func revokeNoteLink(_ id: String) async throws(APIError)
+    func searchNotes(_ q: String) async throws(APIError) -> [NoteSearchHit]
+    /// Markdown of a note (a ZIP when it has files) or of a whole collection (always a ZIP).
+    func exportMarkdown(collection: Bool, _ id: String) async throws(APIError) -> Data
+    func importMarkdown(collectionId: String, parentId: String?, name: String, data: Data) async throws(APIError) -> NoteImportResult
 }
 
 /// Files of notes (25 MB, like attachments of tasks).

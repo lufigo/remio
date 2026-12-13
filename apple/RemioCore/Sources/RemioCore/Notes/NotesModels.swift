@@ -218,13 +218,16 @@ public struct NoteInfo: Codable, Hashable, Sendable {
 public struct NotePerson: Codable, Hashable, Sendable, Identifiable {
     public var userId: String
     public var displayName: String
+    /// In the collection (owner, editor, viewer) or on the shared note (editor, viewer).
+    public var role: NoteRole?
     public var id: String { userId }
-    enum CodingKeys: String, CodingKey { case userId = "user_id", displayName = "display_name" }
-    public init(userId: String, displayName: String) { self.userId = userId; self.displayName = displayName }
+    enum CodingKeys: String, CodingKey { case userId = "user_id", displayName = "display_name", role }
+    public init(userId: String, displayName: String, role: NoteRole? = nil) { self.userId = userId; self.displayName = displayName; self.role = role }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         userId = try c.decode(String.self, forKey: .userId)
         displayName = try c.decodeIfPresent(String.self, forKey: .displayName) ?? ""
+        role = try? c.decodeIfPresent(NoteRole.self, forKey: .role)
     }
 }
 

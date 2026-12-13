@@ -62,6 +62,17 @@ struct NoteInfoView: View {
                         }
                     }
                 }
+                NoteCommentsSection(social: extras.social)
+                if extras.social.canEdit {
+                    Section("History") {
+                        NavigationLink { NoteHistoryView(social: extras.social) } label: {
+                            LabeledContent("Versions") {
+                                if let n = extras.social.versions?.count { Text(n, format: .number) }
+                            }
+                        }
+                    }
+                    .task { await extras.social.loadVersions() }
+                }
                 if let info = extras.info {
                     Section {
                         if !info.createdBy.isEmpty { LabeledContent("Created by", value: info.createdBy) }
@@ -71,6 +82,7 @@ struct NoteInfoView: View {
                     }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Information")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -80,6 +92,9 @@ struct NoteInfoView: View {
             }
             .overlay { if extras.info == nil { ProgressView() } }
             .sheet(isPresented: $newProperty) { NewPropertySheet(extras: extras) }
+            .alert(Text(extras.social.problem ?? ""), isPresented: Binding(get: { extras.social.problem != nil }, set: { if !$0 { extras.social.problem = nil } })) {
+                Button("OK", role: .cancel) {}
+            }
         }
     }
 

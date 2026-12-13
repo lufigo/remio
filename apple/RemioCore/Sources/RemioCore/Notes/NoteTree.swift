@@ -15,6 +15,7 @@ public struct NoteListItem: Hashable, Sendable, Identifiable {
     public var changedAt: Date?
     public var location: String?
     public var sharedBy: String?
+    public var template = false
 }
 
 /// The notes tree as the user sees it: collections with folders and notes in fractional-index order (the same rule as
@@ -84,7 +85,7 @@ public struct NoteTree: Sendable, Equatable {
 
     private func item(_ n: NoteNode, scopeParent: String?) -> NoteListItem {
         let location = n.parentId == scopeParent ? nil : node(n.parentId)?.title
-        return NoteListItem(id: n.id, title: n.title, preview: n.preview ?? "", changedAt: NoteDates.parse(n.changedAt), location: location, sharedBy: nil)
+        return NoteListItem(id: n.id, title: n.title, preview: n.preview ?? "", changedAt: NoteDates.parse(n.changedAt), location: location, sharedBy: nil, template: n.template)
     }
 
     private static func newestFirst(_ a: NoteListItem, _ b: NoteListItem) -> Bool {

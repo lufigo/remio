@@ -168,6 +168,7 @@ final class FakeNotes: NotesService, @unchecked Sendable {
             if let p = fields["parent_id"] { if case .string(let s) = p { data.nodes[i].parentId = s } else { data.nodes[i].parentId = nil } }
             if case .string(let c)? = fields["collection_id"] { data.nodes[i].collectionId = c }
             if case .string(let pos)? = fields["position"] { data.nodes[i].position = pos }
+            if case .bool(let t)? = fields["template"] { data.nodes[i].template = t }
         }
     }
 
@@ -192,6 +193,35 @@ final class FakeNotes: NotesService, @unchecked Sendable {
     func uploadNoteFile(noteId: String, name: String, data: Data) async throws(APIError) -> NoteFile { try step("upload \(name)"); return NoteFile(id: UUID().uuidString.lowercased(), name: name, kind: "file", size: data.count) }
     func noteFileBytes(_ id: String) async throws(APIError) -> Data { try step("file"); return Data() }
     func noteTaskStates(_ noteId: String) async throws(APIError) -> [NoteTaskState] { try step("tasks"); return [] }
+    func noteComments(_ noteId: String) async throws(APIError) -> [NoteComment] { try step("comments"); return [] }
+    func addNoteComment(_ noteId: String, id: String, parentId: String?, body: String) async throws(APIError) { try step("comment \(body)") }
+    func resolveNoteComment(_ id: String, _ resolved: Bool) async throws(APIError) { try step("resolve \(resolved)") }
+    func deleteNoteComment(_ id: String) async throws(APIError) { try step("uncomment") }
+    func noteVersions(_ noteId: String) async throws(APIError) -> [NoteVersion] { try step("versions"); return [] }
+    func saveNoteVersion(_ noteId: String) async throws(APIError) { try step("save version") }
+    func noteVersion(_ id: String) async throws(APIError) -> NoteVersionDoc { try step("version"); return NoteVersionDoc(id: id, createdAt: "", doc: .null) }
+    func restoreNoteVersion(_ id: String) async throws(APIError) { try step("restore version") }
+    func instantiate(_ templateId: String, id: String, parentId: String?, position: String) async throws(APIError) {
+        try step("instantiate \(templateId) \(parentId ?? "-")")
+        let ok = lock.withLock { () -> Bool in
+            guard let t = data.nodes.first(where: { $0.id == templateId && $0.template }) else { return false }
+            data.nodes.append(NoteNode(id: id, collectionId: t.collectionId, parentId: parentId, kind: .note, title: t.title, position: position))
+            return true
+        }
+        if !ok { throw .server(status: 409, code: "not_a_template") }
+    }
+    func sharePeople(collection: Bool, _ id: String) async throws(APIError) -> [NotePerson] { try step("share people"); return [] }
+    func setShareRole(collection: Bool, _ id: String, userId: String, role: NoteRole) async throws(APIError) { try step("role \(role.rawValue)") }
+    func removeShare(collection: Bool, _ id: String, userId: String) async throws(APIError) { try step("unshare") }
+    func searchUsers(_ q: String) async throws(APIError) -> [Person] { try step("users"); return [] }
+    func noteLinks(_ noteId: String) async throws(APIError) -> [NoteLink] { try step("links"); return [] }
+    func createNoteLink(_ noteId: String, password: String?, expiresAt: Date?) async throws(APIError) -> NoteLink { try step("link"); throw .server(status: 409, code: "links_disabled") }
+    func revokeNoteLink(_ id: String) async throws(APIError) { try step("revoke") }
+    func searchNotes(_ q: String) async throws(APIError) -> [NoteSearchHit] { try step("search \(q)"); return [] }
+    func exportMarkdown(collection: Bool, _ id: String) async throws(APIError) -> Data { try step("export"); return Data() }
+    func importMarkdown(collectionId: String, parentId: String?, name: String, data: Data) async throws(APIError) -> NoteImportResult {
+        try step("import \(name)"); return NoteImportResult(notes: 1, folders: 0, files: 0)
+    }
 }
 
 private actor MemoryCache: NotesTreeCache {
@@ -270,5 +300,21 @@ struct NotesStoreTests {
         s.clearError()
         #expect(s.error == nil)
         #expect(await s.rename(s.tree!.node("f1")!, to: "") == false) // a folder needs a name, nothing is sent
+    }
+
+    @Test func templatesAreMarkedAndMakeNewNotes() async throws {
+        let server = FakeNotes(sample)
+        let s = NotesStore(service: server)
+        await s.refresh()
+        #expect(await s.fromTemplate(s.tree!.node("n1")!, parent: nil) == nil) // not a template yet: nothing is sent
+        #expect(await s.setTemplate(s.tree!.node("n1")!, true))
+        #expect(s.tree?.node("n1")?.template == true)
+        #expect(s.templates.map(\.id) == ["n1"])
+        #expect(await s.setTemplate(s.tree!.node("f1")!, true) == false) // folders are never templates
+        let id = try #require(await s.fromTemplate(s.tree!.node("n1")!, parent: "f1"))
+        #expect(server.calls.contains("instantiate n1 f1"))
+        #expect(s.tree?.node(id)?.parentId == "f1")
+        #expect(s.tree!.node(id)!.position > "a2")
+        #expect(await s.importMarkdown(into: "c1", parent: nil, name: "x.md", data: Data("# x".utf8))?.notes == 1)
     }
 }

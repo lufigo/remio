@@ -1,5 +1,6 @@
 import RemioCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Where the notes sidebar points (artifact IpadPoznamky): a collection, a folder, the notes shared with me, or the trash.
 enum NotesDestination: Hashable {
@@ -30,6 +31,10 @@ struct NotesView: View {
     @State private var promptText = ""
     @State private var coloring: ColorTarget?
     @State private var moving: NoteNode?
+    @State private var sharing: ShareTarget?
+    @State private var exported: ExportedFile?
+    @State private var importing: ImportTarget?
+    @State private var notice: LocalizedStringResource?
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
@@ -103,7 +108,33 @@ struct NotesView: View {
             }
         }
         .sheet(item: $moving) { n in MoveSheet(store: store, node: n) }
+        .sheet(item: $sharing) { t in NoteShareSheet(store: store, target: t) }
+        .sheet(item: $exported) { f in ActivityView(items: [f.url]).ignoresSafeArea() }
+        .fileImporter(isPresented: Binding(get: { importing != nil }, set: { if !$0 { importing = nil } }),
+                      allowedContentTypes: [.zip, UTType(filenameExtension: "md") ?? .plainText, .plainText]) { result in
+            guard let target = importing, case .success(let url) = result else { return }
+            importing = nil
+            Task { await importFile(url, into: target) }
+        }
+        .alert(Text(notice ?? ""), isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
+            Button("OK", role: .cancel) {}
+        }
         .onChange(of: prompt?.id) { promptText = prompt?.initial ?? "" }
+    }
+
+    /// Reads the chosen Markdown file or ZIP and imports it into the collection or folder.
+    private func importFile(_ url: URL, into target: ImportTarget) async {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        guard size <= 64 * 1024 * 1024, let data = try? Data(contentsOf: url) else { notice = "That is too much to import at once."; return }
+        store.clearError()
+        if let r = await store.importMarkdown(into: target.collectionId, parent: target.parentId, name: url.lastPathComponent, data: data) {
+            notice = "Imported \(r.notes) notes."
+        } else if let code = store.error {
+            store.clearError()
+            notice = NoteTransfer.message(code == "network" ? .network("") : .server(status: 0, code: code))
+        }
     }
 
     private var errorTitle: LocalizedStringResource { store.error == "network" ? "No connection" : "Not saved" }
@@ -130,6 +161,22 @@ struct NotesView: View {
                         } else {
                             selectedNote = id
                         }
+                    }
+                }
+            },
+            share: { sharing = $0 },
+            export: { collection, id, title in
+                Task {
+                    do throws(APIError) { exported = ExportedFile(url: try await NoteTransfer.export(store, collection: collection, id: id, title: title)) }
+                    catch { notice = NoteTransfer.message(error) }
+                }
+            },
+            importInto: { importing = $0 },
+            fromTemplate: { template, parent in
+                Task {
+                    if let id = await store.fromTemplate(template, parent: parent) {
+                        let place = NotesDestination.scope(parent.map { .folder($0) } ?? .collection(template.collectionId))
+                        if destination == place { selectedNote = id } else { pendingNote = id; destination = place }
                     }
                 }
             },
@@ -175,6 +222,12 @@ struct NoteActions {
     var move: (NoteNode) -> Void
     var show: (NotesDestination) -> Void
     var newNote: (_ collection: String, _ parent: String?) -> Void
+    var share: (ShareTarget) -> Void
+    /// Markdown of a note (`false`) or a collection (`true`) to the share sheet.
+    var export: (_ collection: Bool, _ id: String, _ title: String) -> Void
+    var importInto: (ImportTarget) -> Void
+    /// A new note from a template into a folder (nil: the top of the template's collection), then opened.
+    var fromTemplate: (NoteNode, String?) -> Void
     /// Opens a note by id (a link in a note, a backlink): its place in the sidebar, then the note.
     var open: (String) -> Void
     var delete: (NoteNode) -> Void
@@ -390,6 +443,10 @@ struct CollectionMenu: View {
                 actions.ask(NamePrompt(title: "New Folder") { name in Task { await store.create(.folder, in: c.id, parent: nil, title: name) } })
             }
         }
+        Divider()
+        Button("Share Collection…", systemImage: "person.crop.circle.badge.plus") { actions.share(.collection(c)) }
+        if c.canEdit { Button("Import Markdown…", systemImage: "square.and.arrow.down") { actions.importInto(ImportTarget(collectionId: c.id, parentId: nil)) } }
+        Button("Export as Markdown", systemImage: "square.and.arrow.up") { actions.export(true, c.id, c.name) }
         if c.isOwner {
             Divider()
             Button("Rename", systemImage: "pencil") {
@@ -402,8 +459,8 @@ struct CollectionMenu: View {
     }
 }
 
-/// The menu of a folder or note (long press, artifact IpadPoznamkyMenu). A note's title is its first line, so notes
-/// have no Rename. Share and Template come with stage 2, step 6. Editing needs write access to the collection.
+/// The menu of a folder or note (long press, artifact IpadPoznamkyMenu, IphoneMenu). A note's title is its first line,
+/// so notes have no Rename. Editing needs write access to the collection; a reader can still export.
 struct NodeMenu: View {
     let node: NoteNode
     let store: NotesStore
@@ -421,13 +478,26 @@ struct NodeMenu: View {
                     actions.ask(NamePrompt(title: "Rename Folder", initial: node.title) { t in Task { await store.rename(node, to: t) } })
                 }
                 Button("Colour", systemImage: "paintpalette") { actions.color(ColorTarget(kind: .node(node))) }
+                Button("Import Markdown…", systemImage: "square.and.arrow.down") { actions.importInto(ImportTarget(collectionId: node.collectionId, parentId: node.id)) }
+            }
+            if node.isNote {
+                if node.template {
+                    Button("New Note from Template", systemImage: "doc.badge.plus") { actions.fromTemplate(node, node.parentId) }
+                }
+                Button("Share…", systemImage: "person.crop.circle.badge.plus") { actions.share(.note(node)) }
+                Toggle(isOn: Binding(get: { node.template }, set: { on in Task { await store.setTemplate(node, on) } })) {
+                    Label("Template", systemImage: "doc.on.doc")
+                }
             }
             Button("Duplicate", systemImage: "plus.square.on.square") {
                 Task { await store.duplicate(node, title: String(localized: "\(displayTitle(node.title)) copy")) }
             }
             Button("Move To…", systemImage: "folder") { actions.move(node) }
+            if node.isNote { Button("Export as Markdown", systemImage: "square.and.arrow.up") { actions.export(false, node.id, displayTitle(node.title)) } }
             Divider()
             Button("Delete", systemImage: "trash", role: .destructive) { actions.delete(node) }
+        } else if node.isNote {
+            Button("Export as Markdown", systemImage: "square.and.arrow.up") { actions.export(false, node.id, displayTitle(node.title)) }
         }
     }
 }

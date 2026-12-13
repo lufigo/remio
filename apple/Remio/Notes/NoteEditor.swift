@@ -330,6 +330,25 @@ final class NoteEditorController: NSObject {
         if let at { insertAt = NSRange(location: at, length: 0) }
     }
 
+    /// The text of the line at the remembered caret (task from text), trimmed; empty where it cannot become a task.
+    var lineForTask: String {
+        guard let (i, _) = shown.locate(insertAt.location) else { return "" }
+        let p = shown.paras[i]
+        guard p.isText, p.block != .code, !p.parts.contains(where: { $0.atom?.tag == "taskRef" }) else { return "" }
+        return p.text.replacingOccurrences(of: NoteFlow.lineBreak, with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Task from text: the line at the remembered caret becomes a reference to the new task.
+    func insertTaskRef(taskId: String, title: String) {
+        guard editable else { return }
+        let attrs: [String: JSONValue] = ["taskId": .string(taskId), "title": .string(title)]
+        let caret = edits { $0.replaceLine(at: insertAt.location, expected: title, with: "taskRef", attrs) } ?? nil
+        let flow = currentFlow()
+        let at = caret.flatMap { flow.offset(of: $0) }
+        show(flow, select: at)
+        if let at { insertAt = NSRange(location: at, length: 0) }
+    }
+
     func formatClosed() { sheetClosed() }
 
     /// A sheet over the editor went away: the keyboard comes back if it was up.
@@ -410,7 +429,11 @@ final class NoteEditorController: NSObject {
         let aa = UIBarButtonItem(title: "Aa", primaryAction: UIAction { [weak self] _ in self?.openFormat() })
         aa.accessibilityLabel = String(localized: "Text Styles")
         aa.setTitleTextAttributes([.font: UIFont.systemFont(ofSize: 17, weight: .bold)], for: .normal)
-        let check = UIBarButtonItem(image: UIImage(systemName: "checklist"), primaryAction: UIAction { [weak self] _ in self?.setStyle(.checklist) })
+        // a long press offers to make the line a task
+        let check = UIBarButtonItem(image: UIImage(systemName: "checklist"), primaryAction: UIAction { [weak self] _ in self?.setStyle(.checklist) },
+                                    menu: UIMenu(children: [
+                                        UIAction(title: String(localized: "Make Task"), image: UIImage(systemName: "checklist.checked")) { [weak self] _ in self?.beginInsert(.task) },
+                                    ]))
         check.accessibilityLabel = String(localized: "Checklist")
         let attach = UIBarButtonItem(image: UIImage(systemName: "paperclip"), menu: UIMenu(children: [
             UIAction(title: String(localized: "Photo Library"), image: UIImage(systemName: "photo.on.rectangle")) { [weak self] _ in self?.beginInsert(.photo) },
@@ -450,6 +473,14 @@ extension NoteEditorController: UITextViewDelegate {
         guard !applying, tv.markedTextRange == nil else { return }
         reconcile()
         if remoteWaiting { remoteWaiting = false; refresh() }
+    }
+
+    func textView(_ tv: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
+        guard editable else { return nil }
+        let task = UIAction(title: String(localized: "Make Task"), image: UIImage(systemName: "checklist.checked")) { [weak self] _ in
+            self?.beginInsert(.task)
+        }
+        return UIMenu(children: suggestedActions + [task])
     }
 
     func textViewDidChangeSelection(_ tv: UITextView) {
@@ -694,7 +725,7 @@ struct NoteFormatSheet: View {
 
 /// What the attach and mention buttons ask for.
 enum NoteInsertRequest: String, Identifiable {
-    case photo, file, noteLink, mention
+    case photo, file, noteLink, mention, task
     var id: String { rawValue }
 }
 

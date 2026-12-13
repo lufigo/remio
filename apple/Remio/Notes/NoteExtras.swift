@@ -23,9 +23,13 @@ final class NoteExtras {
     @ObservationIgnored private var seenVersion = -1
     @ObservationIgnored private var defaultsDone = false
 
+    /// Comments and history, loaded when the information is shown.
+    let social: NoteSocial
+
     init(store: NotesStore, noteId: String) {
         self.store = store
         self.noteId = noteId
+        social = NoteSocial(store: store, noteId: noteId)
     }
 
     var collectionId: String? { store.tree?.node(noteId)?.collectionId }

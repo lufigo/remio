@@ -56,4 +56,26 @@ extension NoteEdits {
             return nil
         }
     }
+
+    /// Replaces the text of the paragraph at `location` with an inline atom (task from text: a `taskRef` in place of
+    /// the line, like the web and Android). When the line no longer reads `expected` (someone changed it meanwhile)
+    /// the atom goes in at `location` instead. Returns the caret after the atom.
+    @discardableResult
+    public func replaceLine(at location: Int, expected: String, with tag: String, _ attrs: [String: JSONValue]) -> NoteCaret? {
+        ensureBlock()
+        do {
+            let caret = try caret(at: location)
+            guard let p = flowPara(caret.path), p.isText, p.block != .code else { throw Refused() }
+            guard p.text.trimmingCharacters(in: .whitespacesAndNewlines) == expected.trimmingCharacters(in: .whitespacesAndNewlines) else {
+                return insertAtom(tag, attrs, at: location)
+            }
+            try removeRange(p, from: 0, to: p.length)
+            guard let el = tree().at(p.path)?.element else { throw Refused() }
+            try append(p.path, at: el.children.count, [.atom(tag, attrs)])
+            let label = NoteSchema.atomLabel(XEl(tag: tag, attrs: attrs, children: [], path: []))
+            return NoteCaret(path: p.path, offset: (label as NSString).length)
+        } catch {
+            return nil
+        }
+    }
 }

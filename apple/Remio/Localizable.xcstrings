@@ -143,6 +143,16 @@
         }
       }
     },
+    "A password has at least 8 characters." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heslo má aspoň 8 znaků."
+          }
+        }
+      }
+    },
     "A property with this name already exists." : {
       "localizations" : {
         "cs" : {
@@ -233,12 +243,32 @@
         }
       }
     },
+    "Add a comment…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přidat komentář…"
+          }
+        }
+      }
+    },
     "Add subtask" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Přidat podúkol"
+          }
+        }
+      }
+    },
+    "Add to List" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přidat do seznamu"
           }
         }
       }
@@ -323,6 +353,16 @@
         }
       }
     },
+    "Anyone with the address can read the note, without signing in." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kdokoli s adresou si poznámku přečte i bez přihlášení."
+          }
+        }
+      }
+    },
     "Assigned to" : {
       "localizations" : {
         "cs" : {
@@ -403,6 +443,16 @@
         }
       }
     },
+    "Before a restore" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Před obnovením"
+          }
+        }
+      }
+    },
     "Blue" : {
       "localizations" : {
         "cs" : {
@@ -443,12 +493,42 @@
         }
       }
     },
+    "Can Edit" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upravuje"
+          }
+        }
+      }
+    },
+    "Can Read" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jen čte"
+          }
+        }
+      }
+    },
     "Cancel" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zrušit"
+          }
+        }
+      }
+    },
+    "Cancel Reply" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zrušit odpověď"
           }
         }
       }
@@ -523,6 +603,16 @@
         }
       }
     },
+    "Choose a Markdown file (.md) or a ZIP archive of them." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vyber soubor Markdown (.md) nebo archiv ZIP s nimi."
+          }
+        }
+      }
+    },
     "Choose a list" : {
       "localizations" : {
         "cs" : {
@@ -579,6 +669,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Barva"
+          }
+        }
+      }
+    },
+    "Comments" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Komentáře"
           }
         }
       }
@@ -653,6 +753,36 @@
         }
       }
     },
+    "Copy Link" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopírovat odkaz"
+          }
+        }
+      }
+    },
+    "Copy the address now: it cannot be shown again. You can revoke the link at any time." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresu si zkopíruj hned, znovu ji zobrazit nejde. Odkaz můžeš kdykoli zrušit."
+          }
+        }
+      }
+    },
+    "Create" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vytvořit"
+          }
+        }
+      }
+    },
     "Create a list in the sidebar, then add tasks to it." : {
       "localizations" : {
         "cs" : {
@@ -679,6 +809,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vytvořeno"
+          }
+        }
+      }
+    },
+    "Created %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vytvořen %@"
           }
         }
       }
@@ -1211,6 +1351,36 @@
         }
       }
     },
+    "Everywhere" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Všude"
+          }
+        }
+      }
+    },
+    "Expires" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Platnost"
+          }
+        }
+      }
+    },
+    "Export as Markdown" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportovat do Markdownu"
+          }
+        }
+      }
+    },
     "Fill in the email of your account first." : {
       "localizations" : {
         "cs" : {
@@ -1372,6 +1542,16 @@
         }
       }
     },
+    "History" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Historie"
+          }
+        }
+      }
+    },
     "If the address has an account, a link to set a new password is on its way. It is valid for 24 hours." : {
       "localizations" : {
         "cs" : {
@@ -1398,6 +1578,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Obrázek"
+          }
+        }
+      }
+    },
+    "Import Markdown…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importovat Markdown…"
+          }
+        }
+      }
+    },
+    "In This Collection" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "V této kolekci"
+          }
+        }
+      }
+    },
+    "In a day" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den"
+          }
+        }
+      }
+    },
+    "In a month" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Měsíc"
+          }
+        }
+      }
+    },
+    "In a week" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Týden"
           }
         }
       }
@@ -1432,6 +1662,36 @@
         }
       }
     },
+    "Its notes disappear from your devices. The owner can add you again." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Její poznámky zmizí z tvých zařízení. Vlastník tě může přidat znovu."
+          }
+        }
+      }
+    },
+    "Leave" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opustit"
+          }
+        }
+      }
+    },
+    "Leave Collection" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opustit kolekci"
+          }
+        }
+      }
+    },
     "Leave List" : {
       "localizations" : {
         "cs" : {
@@ -1448,6 +1708,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opustit seznam? Jeho úkoly z tohoto zařízení zmizí."
+          }
+        }
+      }
+    },
+    "Leave this collection?" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opustit tuto kolekci?"
           }
         }
       }
@@ -1552,6 +1822,26 @@
         }
       }
     },
+    "Make Task" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Udělat úkol"
+          }
+        }
+      }
+    },
+    "Make a list in Reminders first." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nejdřív si v Úkolech založ seznam."
+          }
+        }
+      }
+    },
     "Mark All as Completed" : {
       "localizations" : {
         "cs" : {
@@ -1608,6 +1898,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Členové"
+          }
+        }
+      }
+    },
+    "Members of the collection see this note too." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poznámku vidí i členové kolekce."
           }
         }
       }
@@ -1692,6 +1992,16 @@
         }
       }
     },
+    "Name or e-mail" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jméno nebo e-mail"
+          }
+        }
+      }
+    },
     "Never" : {
       "localizations" : {
         "cs" : {
@@ -1708,6 +2018,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nový seznam"
+          }
+        }
+      }
+    },
+    "New Note from Template" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nová poznámka ze šablony"
+          }
+        }
+      }
+    },
+    "New Public Link" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nový veřejný odkaz"
+          }
+        }
+      }
+    },
+    "New Public Link…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nový veřejný odkaz…"
+          }
+        }
+      }
+    },
+    "New from Template" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nová ze šablony"
           }
         }
       }
@@ -1792,6 +2142,16 @@
         }
       }
     },
+    "No comments yet" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zatím žádné komentáře"
+          }
+        }
+      }
+    },
     "No completed tasks" : {
       "localizations" : {
         "cs" : {
@@ -1818,6 +2178,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Žádné vlastnosti"
+          }
+        }
+      }
+    },
+    "No saved versions yet" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zatím žádné uložené verze"
           }
         }
       }
@@ -1892,6 +2262,16 @@
         }
       }
     },
+    "Not shared with anyone yet." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zatím ji nikdo další nevidí."
+          }
+        }
+      }
+    },
     "Note" : {
       "localizations" : {
         "cs" : {
@@ -1908,6 +2288,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Poznámky"
+          }
+        }
+      }
+    },
+    "Notes cannot be searched without a connection." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poznámky bez připojení hledat nejde."
           }
         }
       }
@@ -2074,6 +2464,26 @@
         }
       }
     },
+    "Only the owner and editors of the collection can share it." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sdílet může jen vlastník a ti, kdo kolekci upravují."
+          }
+        }
+      }
+    },
+    "Only you have this collection." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tuto kolekci máš jen ty."
+          }
+        }
+      }
+    },
     "Open Link" : {
       "localizations" : {
         "cs" : {
@@ -2090,6 +2500,386 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Otevře informace o poznámce"
+          }
+        }
+      }
+    },
+    "Password (optional)" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heslo (nepovinné)"
+          }
+        }
+      }
+    },
+    "People" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lidé"
+          }
+        }
+      }
+    },
+    "Public Links" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veřejné odkazy"
+          }
+        }
+      }
+    },
+    "Public links are turned off on this server." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veřejné odkazy jsou na tomto serveru vypnuté."
+          }
+        }
+      }
+    },
+    "Reopen" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Znovu otevřít"
+          }
+        }
+      }
+    },
+    "Reply" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odpovědět"
+          }
+        }
+      }
+    },
+    "Reply to %@…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odpovědět: %@…"
+          }
+        }
+      }
+    },
+    "Resolve" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vyřešit"
+          }
+        }
+      }
+    },
+    "Resolved (%lld)" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vyřešené (%lld)"
+          }
+        }
+      }
+    },
+    "Restore this version?" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obnovit tuto verzi?"
+          }
+        }
+      }
+    },
+    "Revoke" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zrušit"
+          }
+        }
+      }
+    },
+    "Save Version" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uložit verzi"
+          }
+        }
+      }
+    },
+    "Saved automatically" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uloženo automaticky"
+          }
+        }
+      }
+    },
+    "Saved by hand" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uloženo ručně"
+          }
+        }
+      }
+    },
+    "Search notes and tasks" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hledat v poznámkách a úkolech"
+          }
+        }
+      }
+    },
+    "Send" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odeslat"
+          }
+        }
+      }
+    },
+    "Share Collection" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sdílení kolekce"
+          }
+        }
+      }
+    },
+    "Share Collection…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sdílet kolekci…"
+          }
+        }
+      }
+    },
+    "Share Link" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sdílet odkaz"
+          }
+        }
+      }
+    },
+    "Share Note" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sdílení poznámky"
+          }
+        }
+      }
+    },
+    "Share…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sdílet…"
+          }
+        }
+      }
+    },
+    "Template" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Šablona"
+          }
+        }
+      }
+    },
+    "That is too much to import at once." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tolik najednou importovat nejde."
+          }
+        }
+      }
+    },
+    "The ZIP archive cannot be read." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archiv ZIP nejde přečíst."
+          }
+        }
+      }
+    },
+    "The note will read as it did then, for everyone. Its current text is kept in the history." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poznámka bude pro všechny vypadat jako tehdy. Současný text zůstane v historii."
+          }
+        }
+      }
+    },
+    "The owner of the collection cannot be changed here." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vlastníka kolekce tady změnit nejde."
+          }
+        }
+      }
+    },
+    "The server cannot be reached. Import and export need a connection." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server není dostupný. Import a export potřebují připojení."
+          }
+        }
+      }
+    },
+    "The server cannot be reached. Sharing needs a connection." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server není dostupný. Sdílení potřebuje připojení."
+          }
+        }
+      }
+    },
+    "The server cannot be reached. Try again with a connection." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server není dostupný. Zkus to znovu s připojením."
+          }
+        }
+      }
+    },
+    "There is no Markdown note in it." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Není v něm žádná poznámka v Markdownu."
+          }
+        }
+      }
+    },
+    "There is nothing saved in this note yet." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "V poznámce zatím nic uloženého není."
+          }
+        }
+      }
+    },
+    "This note already has 50 versions saved by hand. Older automatic versions are kept as well." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poznámka už má 50 ručně uložených verzí. Starší automatické verze se drží také."
+          }
+        }
+      }
+    },
+    "This person is already a member of the collection." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tento člověk už je členem kolekce."
+          }
+        }
+      }
+    },
+    "Too many exports in a short time. Try again in a minute." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Příliš mnoho exportů za krátkou dobu. Zkus to za minutu."
+          }
+        }
+      }
+    },
+    "Versions" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verze"
+          }
+        }
+      }
+    },
+    "Where" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kde"
+          }
+        }
+      }
+    },
+    "Write the task on the line first, then make it a task." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nejdřív úkol napiš na řádek, pak z něj udělej úkol."
+          }
+        }
+      }
+    },
+    "You can only read this note." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tuto poznámku můžeš jen číst."
           }
         }
       }
@@ -4016,6 +4806,78 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "zbývá %lld dní"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "until %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "do %@"
+          }
+        }
+      }
+    },
+    "with password" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "s heslem"
+          }
+        }
+      }
+    },
+    "Imported %lld notes." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Imported %lld note."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Imported %lld notes."
+                }
+              }
+            }
+          }
+        },
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Importována %lld poznámka."
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Importovány %lld poznámky."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Importováno %lld poznámek."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Importováno %lld poznámek."
                 }
               }
             }

@@ -219,6 +219,40 @@ public final class NotesStore {
         return await write { () async throws(APIError) in try await service.duplicateNode(n.id, newId: id, position: pos, title: title) } ? id : nil
     }
 
+    /// Marks a note as a template or back (D-062).
+    @discardableResult
+    public func setTemplate(_ n: NoteNode, _ on: Bool) async -> Bool {
+        guard n.isNote, n.template != on else { return false }
+        return await write { () async throws(APIError) in try await service.patchNode(n.id, ["template": .bool(on)]) }
+    }
+
+    /// A new note from a template at the end of `parent` (its collection's top level for nil); the server fills in
+    /// `{{datum}}` and `{{název}}`. Returns the new note's id.
+    public func fromTemplate(_ template: NoteNode, parent: String?) async -> String? {
+        guard let tree, template.template else { return nil }
+        let id = Uuid7.generate()
+        let pos = tree.positionLast(template.collectionId, parent)
+        return await write { () async throws(APIError) in
+            try await service.instantiate(template.id, id: id, parentId: parent, position: pos)
+        } ? id : nil
+    }
+
+    /// Imports Markdown (one `.md` or a ZIP of them, e.g. from Obsidian) into a collection or folder.
+    public func importMarkdown(into collectionId: String, parent: String?, name: String, data: Data) async -> NoteImportResult? {
+        var result: NoteImportResult?
+        await write { () async throws(APIError) in
+            result = try await service.importMarkdown(collectionId: collectionId, parentId: parent, name: name, data: data)
+        }
+        return result
+    }
+
+    /// Templates the user may make notes from: notes marked as templates in collections they can write to.
+    public var templates: [NoteNode] {
+        guard let tree else { return [] }
+        return tree.data.nodes.filter { $0.template && $0.isNote && tree.canEdit($0.id) }
+            .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
+
     @discardableResult
     public func delete(_ n: NoteNode) async -> Bool {
         await write { () async throws(APIError) in try await service.deleteNode(n.id) }

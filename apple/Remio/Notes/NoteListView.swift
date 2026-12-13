@@ -11,6 +11,7 @@ struct NoteListView: View {
     @Binding var selection: String?
     let actions: NoteActions
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var query = ""
 
     private var title: String {
         guard let tree = store.tree else { return "" }
@@ -31,9 +32,30 @@ struct NoteListView: View {
         }
     }
 
+    private var scopeCollection: String? {
+        switch scope {
+        case .collection(let c): c
+        case .folder(let f): store.tree?.node(f)?.collectionId
+        case .shared: nil
+        }
+    }
+
     var body: some View {
+        Group {
+            if query.trimmingCharacters(in: .whitespaces).isEmpty {
+                notesList
+            } else {
+                NoteSearchResults(store: store, query: query, collectionId: scopeCollection, selection: $selection)
+            }
+        }
+        // always shown, as in the design (IphonePoznamky, IpadPoznamky)
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search notes and tasks"))
+        .navigationTitle(Text(verbatim: title))
+    }
+
+    private var notesList: some View {
         let items = store.tree?.notes(in: scope) ?? []
-        List(selection: $selection) {
+        return List(selection: $selection) {
             ForEach(NoteDateGroup.sections(items, now: .now, calendar: .current), id: \.0) { group, notes in
                 Section {
                     ForEach(notes) { item in
@@ -57,7 +79,6 @@ struct NoteListView: View {
                 ContentUnavailableView("No notes", systemImage: "doc.text", description: Text(newNotePlace == nil ? "Nothing here yet." : "Write the first one with the pencil button."))
             }
         }
-        .navigationTitle(Text(verbatim: title))
         .navigationBarTitleDisplayMode(.large)
         .modifier(NoteCountSubtitle(count: items.count, show: sizeClass != .compact))
         .toolbar {
@@ -81,9 +102,26 @@ struct NoteListView: View {
         .refreshable { await store.refresh() }
     }
 
-    private func newNoteButton(_ place: (collection: String, parent: String?)) -> some View {
-        Button { actions.newNote(place.collection, place.parent) } label: { Label("New Note", systemImage: "square.and.pencil") }
+    /// The pencil; with templates in this collection a long press offers a new note from one of them.
+    @ViewBuilder private func newNoteButton(_ place: (collection: String, parent: String?)) -> some View {
+        let templates = store.templates.filter { $0.collectionId == place.collection }
+        if templates.isEmpty {
+            Button { actions.newNote(place.collection, place.parent) } label: { Label("New Note", systemImage: "square.and.pencil") }
+                .keyboardShortcut("n", modifiers: .command)
+        } else {
+            Menu {
+                Section("New from Template") {
+                    ForEach(templates) { t in
+                        Button { actions.fromTemplate(t, place.parent) } label: { Label(displayTitle(t.title), systemImage: "doc.on.doc") }
+                    }
+                }
+            } label: {
+                Label("New Note", systemImage: "square.and.pencil")
+            } primaryAction: {
+                actions.newNote(place.collection, place.parent)
+            }
             .keyboardShortcut("n", modifiers: .command)
+        }
     }
 
     private var hasMenu: Bool {
@@ -123,7 +161,13 @@ struct NoteRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: displayTitle(item.title)).font(.headline).lineLimit(1)
+            HStack(spacing: 6) {
+                Text(verbatim: displayTitle(item.title)).font(.headline).lineLimit(1)
+                if item.template {
+                    Image(systemName: "doc.on.doc").font(.caption).foregroundStyle(.secondary)
+                        .accessibilityLabel(Text("Template"))
+                }
+            }
             HStack(spacing: 8) {
                 if let at = item.changedAt { Text(shortDate(at)).foregroundStyle(.primary) }
                 Text(verbatim: item.preview.isEmpty ? String(localized: "No additional text") : item.preview).foregroundStyle(.secondary).lineLimit(1)
@@ -173,6 +217,7 @@ struct NoteDetailView: View {
     let store: NotesStore
     let noteId: String
     let actions: NoteActions
+    @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.openURL) private var openURL
     @State private var editor = NoteEditorController()
@@ -229,8 +274,14 @@ struct NoteDetailView: View {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
                         Button { showInfo = true } label: { Label("Information", systemImage: "info.circle") }
+                        if editable { Button { editor.beginInsert(.task) } label: { Label("Make Task", systemImage: "checklist.checked") } }
                         if let node, tree?.canEdit(node.id) == true { NodeMenu(node: node, store: store, actions: actions) }
                     } label: { Label("More", systemImage: "ellipsis") }
+                }
+            }
+            if let node, node.isNote, tree?.canEdit(node.id) == true, !editor.editing {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { actions.share(.note(node)) } label: { Label("Share", systemImage: "square.and.arrow.up") }
                 }
             }
             if let peers = document?.sync.peers, !peers.isEmpty {
@@ -263,6 +314,20 @@ struct NoteDetailView: View {
             MentionPicker(people: extras?.people ?? []) { p in
                 editor.insertAtom("mention", ["userId": .string(p.userId), "name": .string(p.displayName)])
             }
+        }
+        .sheet(isPresented: requesting(.task), onDismiss: { editor.sheetClosed() }) {
+            let line = editor.lineForTask
+            TaskListPicker(line: line) { list in
+                guard let id = model.addTask(line, to: list.id) else { return }
+                editor.insertTaskRef(taskId: id, title: line)
+            }
+        }
+        .onChange(of: editor.request) {
+            // a line without text (or one that already is a task) cannot become a task
+            guard editor.request == .task, editor.lineForTask.isEmpty else { return }
+            editor.request = nil
+            editor.sheetClosed()
+            extras?.problem = "Write the task on the line first, then make it a task."
         }
         .photosPicker(isPresented: requesting(.photo), selection: $photoItems, maxSelectionCount: 10, matching: .images)
         .fileImporter(isPresented: requesting(.file), allowedContentTypes: [.item], allowsMultipleSelection: true) { result in

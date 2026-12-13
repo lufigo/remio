@@ -8,6 +8,8 @@ struct MainView: View {
     let me: Me
     @State private var destination: Destination? = .smart(.today)
     @State private var selectedTask: String?
+    /// A task to select once a new destination is shown (a change of destination clears the selection).
+    @State private var pendingTask: String?
     @State private var columns = NavigationSplitViewVisibility.all
     @State private var query = ""
     @State private var searchHit: String?
@@ -55,15 +57,34 @@ struct MainView: View {
                                        description: Text("Pick a task to see its details."))
             }
         }
-        .onChange(of: destination) { selectedTask = nil }
+        .onChange(of: destination) {
+            selectedTask = pendingTask
+            pendingTask = nil
+        }
+        // a task found from the notes module: its list, then the task
+        .onChange(of: model.taskToOpen) { openRequested() }
         // A deleted task (here or by sync) clears the selection, so the collapsed iPhone stack pops back to the list.
         .onChange(of: model.library.tasks.map(\.id)) { _, ids in
             if let id = selectedTask, !ids.contains(id) { selectedTask = nil }
         }
         // iPhone starts on the home screen with tiles and lists (IphoneSeznamy), iPad opens Today next to the sidebar.
-        .onAppear { if sizeClass == .compact { destination = nil } }
+        .onAppear {
+            if sizeClass == .compact { destination = nil }
+            openRequested()
+        }
         .overlay(alignment: .bottom) { UndoBar() }
         .focusedSceneValue(\.remioActions, actions)
+    }
+
+    /// Shows the task the notes search asked for: its list, then the task (a subtask in its parent's detail).
+    private func openRequested() {
+        guard let id = model.taskToOpen else { return }
+        model.taskToOpen = nil
+        guard let hit = model.library.task(id) else { return }
+        let task = hit.parentId.flatMap { model.library.task($0) } ?? hit
+        query = ""
+        let place = Destination.list(task.listId)
+        if destination == place { selectedTask = task.id } else { pendingTask = task.id; destination = place }
     }
 
     /// The menu bar and keyboard shortcuts (RemioCommands).
