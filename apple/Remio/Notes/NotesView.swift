@@ -495,10 +495,11 @@ struct NodeMenu: View {
                 Task { await store.duplicate(node, title: String(localized: "\(displayTitle(node.title)) copy")) }
             }
             Button("Move To…", systemImage: "folder") { actions.move(node) }
-            if node.isNote { Button("Export as Markdown", systemImage: "square.and.arrow.up") { actions.export(false, node.id, displayTitle(node.title)) } }
+            // a folder exports with everything in it, as a ZIP
+            Button("Export as Markdown", systemImage: "square.and.arrow.up") { actions.export(false, node.id, displayTitle(node.title)) }
             Divider()
             Button("Delete", systemImage: "trash", role: .destructive) { actions.delete(node) }
-        } else if node.isNote {
+        } else {
             Button("Export as Markdown", systemImage: "square.and.arrow.up") { actions.export(false, node.id, displayTitle(node.title)) }
         }
     }
