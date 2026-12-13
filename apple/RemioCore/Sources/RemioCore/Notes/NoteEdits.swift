@@ -323,6 +323,9 @@ public struct NoteEdits {
     /// switched off.
     public func setStyle(_ style: NoteStyle, _ location: Int, _ length: Int) {
         ensureBlock()
+        // lines broken inside one paragraph (Shift+Enter, pasted HTML, a code block turned back) become paragraphs of
+        // their own, so a style changes each line, as in Apple Notes; a break and a separator are one character each
+        if style != .code { splitBreaks(location, length) }
         let f = flow()
         let affected = f.paras.filter { $0.isText && $0.start <= location + length && $0.start + $0.length >= location }
         guard !affected.isEmpty else { return }
@@ -330,6 +333,8 @@ public struct NoteEdits {
             switch style {
             case .heading1, .heading2, .heading3, .body, .code:
                 for p in affected.reversed() where p.block != .summary { try retag(p, style) }
+                // a code block's lines came out as breaks: they too become paragraphs
+                if style != .code { splitBreaks(location, length) }
             case .bullets, .numbered, .checklist:
                 try setList(style == .bullets ? "bulletList" : style == .numbered ? "orderedList" : "taskList", affected)
             case .quote, .callout:
@@ -340,6 +345,17 @@ public struct NoteEdits {
 
     public func setChecked(item: [Int], _ checked: Bool) {
         try? doc.setAttribute(fragment: Self.frag, path: u(item), key: "checked", jsonValue: checked ? "true" : "false")
+    }
+
+    /// Turns each line break inside the text paragraphs touching the range into a paragraph split.
+    func splitBreaks(_ location: Int, _ length: Int) {
+        let f = flow()
+        let breaks = f.paras.filter { $0.isText && $0.block != .code && $0.start <= location + length && $0.start + $0.length >= location }
+            .flatMap { p in p.parts.filter { $0.atom?.tag == "hardBreak" }.map { p.start + $0.start } }
+        for at in breaks.reversed() {
+            guard let caret = try? delete(at, 1) else { continue }
+            _ = try? enter(caret)
+        }
     }
 
     /// A new note has no block at all; like the web editor, give it one empty paragraph to type in.

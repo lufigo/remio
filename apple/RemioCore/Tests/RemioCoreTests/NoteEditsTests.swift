@@ -46,6 +46,32 @@ struct NoteEditsTests {
         #expect(f.offset(of: NoteCaret(path: [2, 0, 0], offset: 3)) == 29)
     }
 
+    /// A paragraph of lines broken by Shift+Enter is one title; a style splits the lines first, so each gets it.
+    @Test func aStyleSplitsLinesBrokenInsideAParagraph() throws {
+        let (_, e) = Self.typed("Title")
+        e.insertAtom("hardBreak", [:], at: 5, replacing: 0)
+        e.replace(6, 0, with: "One")
+        e.insertAtom("hardBreak", [:], at: 9, replacing: 0)
+        e.replace(10, 0, with: "Two")
+        #expect(texts(e).count == 1)
+        let n = e.flow().text.utf16.count
+        e.setStyle(.heading2, 0, n)
+        // insertAtom leaves a space after the break it puts in
+        #expect(texts(e).map { $0.trimmingCharacters(in: .whitespaces) } == ["Title", "One", "Two"])
+        #expect(e.flow().paras.map(\.block) == [.heading(2), .heading(2), .heading(2)])
+        #expect(e.flow().text.utf16.count == n)
+
+        // a code block of three lines turned into text is three paragraphs again
+        let (_, c) = Self.typed("Code")
+        c.setStyle(.code, 0, 0)
+        _ = c.enter(at: 4)
+        c.replace(5, 0, with: "More")
+        #expect(texts(c).count == 1)
+        c.setStyle(.body, 0, 9)
+        #expect(texts(c) == ["Code", "More"])
+        #expect(c.flow().paras.map(\.block) == [.paragraph, .paragraph])
+    }
+
     @Test func typingInsideBoldStaysBoldAndExplicitMarksWin() throws {
         let e = NoteEdits(doc: try Self.vectorDoc())
         #expect(e.replace(16, 0, with: "er") == NoteCaret(path: [1], offset: 12)) // "Hello bolder"
