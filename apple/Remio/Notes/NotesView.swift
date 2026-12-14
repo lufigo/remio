@@ -433,6 +433,7 @@ struct NotesSidebar: View {
                     .menuStyle(.borderlessButton)
                     .menuIndicator(.hidden)
                     .fixedSize()
+                    .frame(minWidth: 28, minHeight: 24).contentShape(.rect)
                     .help(Text("New Folder"))
                 MacAccountAvatar()
             }
@@ -542,7 +543,9 @@ struct TreeRow: View {
                 Button(action: toggle) {
                     Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Color.secondary)
                         .rotationEffect(.degrees(open ? 90 : 0))
-                        .frame(width: 18, height: Self.disclosureHeight).contentShape(.rect)
+                        // the arrow is small: its click area is 4 points larger all round than the place it takes
+                        .frame(width: 26, height: Self.disclosureHeight + 8).contentShape(.rect)
+                        .padding(.horizontal, -4).padding(.vertical, -4)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(open ? Text("Collapse") : Text("Expand"))
@@ -608,44 +611,130 @@ struct NodeMenu: View {
 
     var body: some View {
         if store.tree?.canEdit(node.id) == true {
-            if !node.isNote {
-                Button("New Note", systemImage: "square.and.pencil") { actions.newNote(node.collectionId, node.id) }
-                Button("New Folder", systemImage: "folder.badge.plus") {
-                    actions.ask(NamePrompt(title: "New Folder") { name in Task { await store.create(.folder, in: node.collectionId, parent: node.id, title: name) } })
-                }
-                Divider()
-                Button("Rename", systemImage: "pencil") {
-                    actions.ask(NamePrompt(title: "Rename Folder", initial: node.title) { t in Task { await store.rename(node, to: t) } })
-                }
-                Button("Colour", systemImage: "paintpalette") { actions.color(ColorTarget(kind: .node(node))) }
-                Button("Import Markdown…", systemImage: "square.and.arrow.down") { actions.importInto(ImportTarget(collectionId: node.collectionId, parentId: node.id)) }
-            }
-            if node.isNote {
-                if node.template {
-                    Button("New Note from Template", systemImage: "doc.badge.plus") { actions.fromTemplate(node, node.parentId) }
-                }
-                Button("Share…", systemImage: "person.crop.circle.badge.plus") { actions.share(.note(node)) }
-                Toggle(isOn: Binding(get: { node.template }, set: { on in Task { await store.setTemplate(node, on) } })) {
-                    Label("Template", systemImage: "doc.on.doc")
-                }
-            }
-            Button("Duplicate", systemImage: "plus.square.on.square") {
-                Task { await store.duplicate(node, title: String(localized: "\(displayTitle(node.title)) copy")) }
-            }
-            .keyboardShortcut(shortcuts ? KeyboardShortcut("d") : nil)
-            Button("Move To…", systemImage: "folder") { actions.move(node) }
-            if node.isNote, let copy = actions.copyLink {
-                Button("Copy Link to Note", systemImage: "link") { copy(node) }
-                    .keyboardShortcut(shortcuts ? KeyboardShortcut("l", modifiers: [.command, .option]) : nil)
-            }
-            // a folder exports with everything in it, as a ZIP
-            Button("Export as Markdown", systemImage: "square.and.arrow.up") { actions.export(false, node.id, displayTitle(node.title)) }
-                .keyboardShortcut(shortcuts ? KeyboardShortcut("e", modifiers: [.command, .shift]) : nil)
-            Divider()
-            Button("Delete", systemImage: "trash", role: .destructive) { actions.delete(node) }
+            if shortcuts { full } else { short }
         } else {
-            Button("Export as Markdown", systemImage: "square.and.arrow.up") { actions.export(false, node.id, displayTitle(node.title)) }
+            exportButton
         }
+    }
+
+    /// The Note menu in the menu bar: everything, with its shortcuts (MacPoznamkyMenu).
+    @ViewBuilder private var full: some View {
+        if !node.isNote {
+            newNote
+            newFolder
+            Divider()
+            rename
+            colour
+            importButton
+        }
+        if node.isNote {
+            fromTemplate
+            share
+            templateToggle
+        }
+        duplicate
+        moveTo
+        copyLink
+        exportButton
+        Divider()
+        delete
+    }
+
+    /// A context menu: what is done often first, the rest under More, so there are a few choices to read (Hick).
+    @ViewBuilder private var short: some View {
+        if node.isNote {
+            fromTemplate
+            share
+            copyLink
+            duplicate
+            moveTo
+            Menu("More", systemImage: "ellipsis.circle") {
+                templateToggle
+                exportButton
+            }
+        } else {
+            newNote
+            newFolder
+            Divider()
+            rename
+            moveTo
+            Menu("More", systemImage: "ellipsis.circle") {
+                colour
+                duplicate
+                importButton
+                exportButton
+            }
+        }
+        Divider()
+        delete
+    }
+
+    private var newNote: some View {
+        Button("New Note", systemImage: "square.and.pencil") { actions.newNote(node.collectionId, node.id) }
+    }
+
+    private var newFolder: some View {
+        Button("New Folder", systemImage: "folder.badge.plus") {
+            actions.ask(NamePrompt(title: "New Folder") { name in Task { await store.create(.folder, in: node.collectionId, parent: node.id, title: name) } })
+        }
+    }
+
+    private var rename: some View {
+        Button("Rename", systemImage: "pencil") {
+            actions.ask(NamePrompt(title: "Rename Folder", initial: node.title) { t in Task { await store.rename(node, to: t) } })
+        }
+    }
+
+    private var colour: some View {
+        Button("Colour", systemImage: "paintpalette") { actions.color(ColorTarget(kind: .node(node))) }
+    }
+
+    private var importButton: some View {
+        Button("Import Markdown…", systemImage: "square.and.arrow.down") { actions.importInto(ImportTarget(collectionId: node.collectionId, parentId: node.id)) }
+    }
+
+    @ViewBuilder private var fromTemplate: some View {
+        if node.template {
+            Button("New Note from Template", systemImage: "doc.badge.plus") { actions.fromTemplate(node, node.parentId) }
+        }
+    }
+
+    private var share: some View {
+        Button("Share…", systemImage: "person.crop.circle.badge.plus") { actions.share(.note(node)) }
+    }
+
+    private var templateToggle: some View {
+        Toggle(isOn: Binding(get: { node.template }, set: { on in Task { await store.setTemplate(node, on) } })) {
+            Label("Template", systemImage: "doc.on.doc")
+        }
+    }
+
+    private var duplicate: some View {
+        Button("Duplicate", systemImage: "plus.square.on.square") {
+            Task { await store.duplicate(node, title: String(localized: "\(displayTitle(node.title)) copy")) }
+        }
+        .keyboardShortcut(shortcuts ? KeyboardShortcut("d") : nil)
+    }
+
+    private var moveTo: some View {
+        Button("Move To…", systemImage: "folder") { actions.move(node) }
+    }
+
+    @ViewBuilder private var copyLink: some View {
+        if node.isNote, let copy = actions.copyLink {
+            Button("Copy Link to Note", systemImage: "link") { copy(node) }
+                .keyboardShortcut(shortcuts ? KeyboardShortcut("l", modifiers: [.command, .option]) : nil)
+        }
+    }
+
+    /// A folder exports with everything in it, as a ZIP.
+    private var exportButton: some View {
+        Button("Export as Markdown", systemImage: "square.and.arrow.up") { actions.export(false, node.id, displayTitle(node.title)) }
+            .keyboardShortcut(shortcuts ? KeyboardShortcut("e", modifiers: [.command, .shift]) : nil)
+    }
+
+    private var delete: some View {
+        Button("Delete", systemImage: "trash", role: .destructive) { actions.delete(node) }
     }
 }
 

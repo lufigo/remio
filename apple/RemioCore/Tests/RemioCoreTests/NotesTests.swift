@@ -26,6 +26,16 @@ private let sample = NotesTreeData(
 struct NoteTreeTests {
     let t = NoteTree(sample)
 
+    @Test func changesLocallyBeforeTheServerAnswers() {
+        let renamed = t.updating("n2") { $0.title = "Renamed" }
+        #expect(renamed.node("n2")?.title == "Renamed")
+        #expect(renamed.notes(in: .folder("f1")).first { $0.id == "n2" }?.title == "Renamed")
+        #expect(t.updating("nope") { $0.title = "X" } == t)
+        let gone = t.removing("f1") // the folder and everything below it
+        #expect(gone.node("f1") == nil && gone.node("f2") == nil && gone.node("n2") == nil && gone.node("n3") == nil)
+        #expect(gone.node("n1") != nil && gone.node("n4") != nil)
+    }
+
     @Test func ordersCollectionsAndSiblingsByPosition() {
         #expect(t.collections.map(\.id) == ["c1", "c2", "c3"])
         #expect(t.kids("c1", nil).map(\.id) == ["n1", "f1"])
@@ -327,6 +337,21 @@ struct NotesStoreTests {
         s.clearError()
         #expect(s.error == nil)
         #expect(await s.rename(s.tree!.node("f1")!, to: "") == false) // a folder needs a name, nothing is sent
+    }
+
+    @Test func aRefusedOrOfflineChangeIsUndone() async throws {
+        let server = FakeNotes(sample)
+        let s = NotesStore(service: server)
+        await s.refresh()
+        server.refuse = "forbidden"
+        #expect(await s.rename(s.tree!.node("n1")!, to: "X") == false)
+        #expect(s.tree?.node("n1")?.title == "Top") // the refresh after the refusal brings the server's name
+        server.refuse = nil
+        server.offline = true
+        #expect(await s.delete(s.tree!.node("f1")!) == false)
+        #expect(s.tree?.node("n3") != nil) // no connection to refresh: the tree is put back
+        #expect(await s.setTemplate(s.tree!.node("n1")!, true) == false)
+        #expect(s.tree?.node("n1")?.template == false)
     }
 
     @Test func templatesAreMarkedAndMakeNewNotes() async throws {

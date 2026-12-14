@@ -150,7 +150,7 @@ struct MacSharePanel: View {
             Button("Revoke Link", role: .destructive) { Task { await revokeAll() } }
                 .disabled(link == nil || busy)
             Spacer()
-            Button("Copy Link") { if let url { copy(url) } }
+            CopyButton(title: "Copy Link", symbol: nil) { if let url { copy(url) } }
                 .buttonStyle(.borderedProminent)
                 .disabled(url == nil)
         }

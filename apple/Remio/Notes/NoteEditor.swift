@@ -181,7 +181,30 @@ final class NoteEditorController: NSObject {
                 let img = await Task.detached { NoteImages.decode(data) }.value
                 guard let img else { return }
                 NoteImages.shared.put(id, img)
+                NoteImages.shared.startReveal(id)
                 self?.restyle()
+                self?.redrawWhileRevealing(id)
+            }
+        }
+    }
+
+    /// Lays out the image's paragraph again each frame while it is being revealed, and only that paragraph.
+    private func redrawWhileRevealing(_ id: String) {
+        Task { [weak self] in
+            var done = false
+            while !done {
+                try? await Task.sleep(for: .milliseconds(16))
+                done = NoteImages.shared.reveal(id) >= 1
+                guard let self, let lm = self.host?.noteLayout,
+                      let para = self.shown.paras.first(where: {
+                          if case .image(_, let src) = $0.block { return NoteFiles.id(fromSrc: src) == id }
+                          return false
+                      }),
+                      let start = lm.location(lm.documentRange.location, offsetBy: para.start),
+                      let end = lm.location(start, offsetBy: max(para.length, 1)),
+                      let range = NSTextRange(location: start, end: end) else { return }
+                lm.invalidateLayout(for: range)
+                lm.textViewportLayoutController.layoutViewport()
             }
         }
     }

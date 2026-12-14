@@ -247,7 +247,7 @@ private struct NewLinkSheet: View {
                     Section {
                         Text(verbatim: url.absoluteString).font(.callout.monospaced()).textSelection(.enabled)
                         ShareLink(item: url, subject: Text(verbatim: title)) { Label("Share Link", systemImage: "square.and.arrow.up") }
-                        Button { copy(url) } label: { Label("Copy Link", systemImage: "doc.on.doc") }
+                        CopyButton(title: "Copy Link") { copy(url) }
                     } footer: {
                         Text("Copy the address now: it cannot be shown again. You can revoke the link at any time.")
                     }

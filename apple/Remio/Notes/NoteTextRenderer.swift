@@ -256,7 +256,16 @@ nonisolated final class NoteLayoutFragment: NSTextLayoutFragment, @unchecked Sen
             // the image keeps its proportions inside the box the renderer sized from it
             let scale = min(size.width / max(img.size.width, 1), size.height / max(img.size.height, 1))
             let box = CGRect(x: rect.minX, y: rect.minY + 6, width: img.size.width * scale, height: img.size.height * scale)
-            NoteDraw.image(img, in: box, radius: 10)
+            // a picture that just arrived shows through a mask moving down (NoteImages.reveal)
+            let shown = NoteImages.shared.reveal(id)
+            if shown < 1, let ctx = NoteDraw.current {
+                ctx.saveGState()
+                ctx.clip(to: CGRect(x: box.minX, y: box.minY, width: box.width, height: box.height * shown))
+                NoteDraw.image(img, in: box, radius: 10)
+                ctx.restoreGState()
+            } else {
+                NoteDraw.image(img, in: box, radius: 10)
+            }
         case .rule:
             NoteDraw.fill(CGRect(x: rect.minX, y: rect.midY, width: rect.width - 4, height: 1), .noteSeparator)
         case .chip(let symbol, let label):

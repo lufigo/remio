@@ -255,6 +255,7 @@ struct TaskListView: View {
 
 struct TaskRow: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let task: TaskItem
     /// Shown in smart lists, where tasks of several lists mix.
     let list: TaskList?
@@ -265,14 +266,7 @@ struct TaskRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Button { model.toggleDone(task) } label: {
-                Image(systemName: task.isDone ? "checkmark.circle.fill" : "circle")
-                    .font(platformMac ? .title3 : .title2)
-                    .foregroundStyle(task.isDone ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                    .contentTransition(.symbolEffect(.replace))
-            }
-            .buttonStyle(.borderless)
-            .accessibilityLabel(Text(task.isDone ? "Mark as Not Completed" : "Mark as Completed"))
+            CheckCircle(done: task.isDone, font: platformMac ? .title3 : .title2) { model.toggleDone(task) }
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     if task.priority > 0 {
@@ -291,8 +285,10 @@ struct TaskRow: View {
             Spacer(minLength: 0)
             if task.flagged {
                 Image(systemName: "flag.fill").foregroundStyle(.orange).accessibilityLabel(Text("Flagged"))
+                    .transition(.blurReplace)
             }
         }
+        .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: task.flagged)
         .padding(.vertical, 2)
     }
 

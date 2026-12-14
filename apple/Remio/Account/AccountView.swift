@@ -65,14 +65,19 @@ struct AccountView: View {
 struct SyncStatusLabel: View {
     let state: SyncState
     let pending: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        // a state change crossfades the indicator (Motion.swift); only its opacity animates, never its place
         HStack(spacing: 6) {
-            if state == .syncing {
+            ZStack {
                 ProgressView().controlSize(.mini)
-            } else {
-                Circle().fill(color).frame(width: 8, height: 8).accessibilityHidden(true)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { $0.opacity(state == .syncing ? 1 : 0) }
+                Circle().fill(color).frame(width: 8, height: 8)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { $0.opacity(state == .syncing ? 0 : 1) }
             }
+            .frame(width: 12, height: 12)
+            .accessibilityHidden(true)
             Text(text)
         }
         .foregroundStyle(.secondary)

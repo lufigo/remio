@@ -44,6 +44,8 @@ struct MacAccountAvatar: View {
         if let me = model.me {
             SettingsLink {
                 PeerAvatar(name: me.displayName, color: NotePalette.color(for: me.id), size: 20)
+                    // a 28-point click area around the 20-point avatar, the footer keeps its height
+                    .padding(4).contentShape(.circle).padding(-4)
             }
             .buttonStyle(.plain)
             .help(Text(verbatim: me.displayName))

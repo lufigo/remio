@@ -157,6 +157,18 @@ public final class NotesStore {
         return ok
     }
 
+    /// A write the user sees at once (Doherty threshold): the tree changes here first, the server's answer and the
+    /// refresh after it confirm the change, and a refused one is undone.
+    private func write(showing change: (NoteTree) -> NoteTree, _ block: () async throws(APIError) -> Void) async -> Bool {
+        let before = tree
+        let shown = tree.map(change)
+        tree = shown
+        let ok = await write(block)
+        // after a refused write the refresh brings the server's tree; when it could not, the change is undone here
+        if !ok, tree == shown { tree = before }
+        return ok
+    }
+
     private static func code(_ e: APIError) -> String {
         if case .network = e { return "network" }
         return e.code ?? "error"
@@ -219,12 +231,16 @@ public final class NotesStore {
     public func rename(_ n: NoteNode, to title: String) async -> Bool {
         let t = Self.trimmed(title)
         guard t != n.title, !(t.isEmpty && !n.isNote) else { return false }
-        return await write { () async throws(APIError) in try await service.patchNode(n.id, ["title": .string(t)]) }
+        return await write(showing: { $0.updating(n.id) { $0.title = t } }) { () async throws(APIError) in
+            try await service.patchNode(n.id, ["title": .string(t)])
+        }
     }
 
     @discardableResult
     public func recolor(_ n: NoteNode, _ color: String?) async -> Bool {
-        await write { () async throws(APIError) in try await service.patchNode(n.id, ["color": color.map(JSONValue.string) ?? .null]) }
+        await write(showing: { $0.updating(n.id) { $0.color = color } }) { () async throws(APIError) in
+            try await service.patchNode(n.id, ["color": color.map(JSONValue.string) ?? .null])
+        }
     }
 
     /// Moves to the end of another folder or of a collection's top level; a move to another collection says so.
@@ -236,7 +252,12 @@ public final class NotesStore {
             "position": .string(tree.positionLast(target.collectionId, target.folderId)),
         ]
         if target.collectionId != n.collectionId { body["collection_id"] = .string(target.collectionId) }
-        return await write { () async throws(APIError) in try await service.patchNode(n.id, body) }
+        let position = tree.positionLast(target.collectionId, target.folderId)
+        // a move to another collection takes the folder's contents along on the server: it shows after the answer
+        let local = target.collectionId == n.collectionId
+        return await write(showing: { local ? $0.updating(n.id) { $0.parentId = target.folderId; $0.position = position } : $0 }) {
+            () async throws(APIError) in try await service.patchNode(n.id, body)
+        }
     }
 
     /// A copy right after the original, with everything inside (server side, up to 500 items). Returns the copy's id.
@@ -251,7 +272,9 @@ public final class NotesStore {
     @discardableResult
     public func setTemplate(_ n: NoteNode, _ on: Bool) async -> Bool {
         guard n.isNote, n.template != on else { return false }
-        return await write { () async throws(APIError) in try await service.patchNode(n.id, ["template": .bool(on)]) }
+        return await write(showing: { $0.updating(n.id) { $0.template = on } }) { () async throws(APIError) in
+            try await service.patchNode(n.id, ["template": .bool(on)])
+        }
     }
 
     /// A new note from a template at the end of `parent` (its collection's top level for nil); the server fills in
@@ -283,7 +306,7 @@ public final class NotesStore {
 
     @discardableResult
     public func delete(_ n: NoteNode) async -> Bool {
-        await write { () async throws(APIError) in try await service.deleteNode(n.id) }
+        await write(showing: { $0.removing(n.id) }) { () async throws(APIError) in try await service.deleteNode(n.id) }
     }
 
     @discardableResult

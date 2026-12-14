@@ -12,6 +12,32 @@ nonisolated final class NoteImages: @unchecked Sendable {
 
     func image(_ id: String) -> PImage? { lock.withLock { images[id] } }
 
+    /// Images that came from the network just now and are being revealed: when each started.
+    private var revealing: [String: Date] = [:]
+    static let revealTime: TimeInterval = 0.45
+
+    /// How far an image is revealed, 0 to 1 eased out: the editor draws it through a mask that moves down
+    /// (Motion.swift), so a picture arriving late does not pop in. Shown at once when not revealing.
+    func reveal(_ id: String) -> CGFloat {
+        lock.withLock {
+            guard let start = revealing[id] else { return 1 }
+            let t = min(Date().timeIntervalSince(start) / Self.revealTime, 1)
+            if t >= 1 { revealing[id] = nil }
+            return 1 - pow(1 - t, 3)
+        }
+    }
+
+    /// Starts revealing an image that was just loaded, unless Reduce Motion is on.
+    func startReveal(_ id: String) {
+        #if canImport(UIKit)
+        let reduce = UIAccessibility.isReduceMotionEnabled
+        #else
+        let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        #endif
+        guard !reduce else { return }
+        lock.withLock { revealing[id] = Date() }
+    }
+
     func put(_ id: String, _ image: PImage) {
         lock.withLock {
             images[id] = image

@@ -42,6 +42,28 @@ public struct NoteTree: Sendable, Equatable {
 
     public static func == (a: NoteTree, b: NoteTree) -> Bool { a.data == b.data }
 
+    /// The tree with one node changed, as the user expects it before the server answers (optimistic UI).
+    public func updating(_ id: String, _ change: (inout NoteNode) -> Void) -> NoteTree {
+        var d = data
+        guard let i = d.nodes.firstIndex(where: { $0.id == id }) else { return self }
+        change(&d.nodes[i])
+        return NoteTree(d)
+    }
+
+    /// The tree without a node and everything under it, as a delete leaves it.
+    public func removing(_ id: String) -> NoteTree {
+        var d = data
+        var gone: Set<String> = [id]
+        var grew = true
+        while grew {
+            let more = Set(d.nodes.filter { $0.parentId.map(gone.contains) == true }.map(\.id)).subtracting(gone)
+            grew = !more.isEmpty
+            gone.formUnion(more)
+        }
+        d.nodes.removeAll { gone.contains($0.id) }
+        return NoteTree(d)
+    }
+
     public func kids(_ collectionId: String, _ parentId: String?) -> [NoteNode] {
         byParent[ParentKey(collection: collectionId, parent: parentId)] ?? []
     }

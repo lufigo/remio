@@ -111,5 +111,20 @@ Postup:
 5. Připomínky: lokální oznámení, naléhavé 5× po 2 minutách a plovoucí okno se zvukem, když aplikace běží.
 6. Vydání: konfigurace pro DMG se Sparkle 2 (build pro App Store ho nemá), job `mac` v `release.yml` jen na tag `mac-vX.Y.Z` (Developer ID, notarizace, DMG, appcast do GitHub Release), Mac App Store ručně z Xcode. Majitel v GitHub UI rozšíří ruleset na tagy a environment `release` o `mac-v*` a doplní secrets (certifikát Developer ID, přístup k notarizaci, klíč Sparkle).
 
+## Pohyb a odezva (2026-12-14, platí pro iOS i Mac)
+
+Zásady podle krátkého videa „10 design tips for better UI/UX“, ve sdíleném kódu (`Remio/Motion.swift`):
+
+- Kliknutí, které se povede, odpoví krátce: kroužek úkolu a podúkolu (`CheckCircle`) vykreslí fajfku s odrazem a pulzem a úkol se splní až po něm (asi 0,7 s), jinak by z Dnes zmizel dřív, než je potvrzení vidět. Klávesnice (⌘↩) splní hned a jen vymění ikonu.
+- Změna stavu ikony se prolne se zmenšením a rozostřením: Kopírovat odkaz krátce ukáže Zkopírováno (`CopyButton`), praporek v řádku úkolu, ukazatel synchronizace (jen průhlednost, nikdy poloha).
+- Co se dělá často, nanimuje se: přepínání seznamů, výběr, zkratky. Reduce Motion vypne všechno.
+- Malé cíle mají větší plochu pro klik, než kolik zabírají: kroužek úkolu 30 × 30, šipka složky, avatar a + v patičce poznámek.
+- Kontextové menu poznámky a složky má časté akce nahoře a vzácné v podmenu Další; menu Poznámka v liště je celé se zkratkami podle návrhu.
+- Změny stromu poznámek (přejmenovat, barva, přesun v kolekci, šablona, smazat) se ukážou hned a server je potvrdí; odmítnutou nebo nedoručenou změnu klient vrátí (`NotesStore.write(showing:)`, testy).
+- Obrázek, který do poznámky dorazí ze sítě, se odkryje maskou shora dolů (0,45 s), obrázek z paměti se ukáže hned.
+- Dialogy a otevření poznámky v okně nechávají chování systému (list na Macu pozadí neztmavuje).
+
+Neověřeno: odkrytí obrázku a nové kontextové menu poznámek na Macu (testovací účet nemá obrázek, kontextové menu nejde otevřít na pozadí), nic z toho na iPhonu.
+
 ## Po první verzi
 Widgety, App Intents, share extension (D-038), zrcadlení do kalendáře přes EventKit (jako D-050).

@@ -16,11 +16,7 @@ struct SubtasksSection: View {
         Section("Subtasks") {
             ForEach(subs) { sub in
                 HStack(spacing: 10) {
-                    Button { model.toggleDone(sub) } label: {
-                        Image(systemName: sub.isDone ? "checkmark.circle.fill" : "circle").foregroundStyle(sub.isDone ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel(Text(sub.isDone ? "Mark as Not Completed" : "Mark as Completed"))
+                    CheckCircle(done: sub.isDone, font: .body) { model.toggleDone(sub) }
                     Text(verbatim: sub.title).strikethrough(sub.isDone).foregroundStyle(sub.isDone ? .secondary : .primary)
                 }
                 .swipeActions { Button("Delete", systemImage: "trash", role: .destructive) { model.delete(sub) } }
