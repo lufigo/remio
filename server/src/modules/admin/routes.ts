@@ -67,7 +67,7 @@ export function adminRoutes(app: FastifyInstance, o: {
     const disk = await statfs(o.config.DATA_DIR).catch(() => null);
     const services: Record<string, Svc> = { api: "ok", database };
     if (o.oidc) services.idp = (await o.oidc.ping()) ? "ok" : "down";
-    for (const p of ["apns", "fcm"] as const) {
+    for (const p of ["apns", "fcm", "relay"] as const) {
       const s = o.pusher?.status[p];
       if (s && s !== "off") services[p] = s;
     }

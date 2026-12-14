@@ -45,6 +45,7 @@ web/                        – webový klient a administrace (zatím jen admini
 | `DATA_DIR` | přílohy na disku |
 | `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_KEY_FILE`, `APNS_BUNDLE_ID` | push Apple (D-021) |
 | `FCM_SERVICE_ACCOUNT_FILE` | push Google |
+| `PUSH_RELAY_TOKEN`, `PUSH_RELAY_URL` | push přes relay pro platformu bez vlastních klíčů (D-084), výchozí URL `https://push.remio.bitori.cz` |
 | `MAX_ATTACHMENT_BYTES` | výchozí 26214400 (25 MB, D-008) |
 | `WEB_DIR` | statické soubory webu a administrace, v imagi `/app/web` |
 

@@ -42,6 +42,9 @@ const schema = z.object({
   // at most one silent push per device in this window; changes inside it collapse into one
   PUSH_MIN_GAP_MS: z.coerce.number().int().min(0).default(30000),
   FCM_SERVICE_ACCOUNT_FILE: z.string().optional(),
+  // push relay (D-084): used for a platform without its own keys above; the token comes from the relay account page
+  PUSH_RELAY_TOKEN: z.string().regex(/^rr_[\w-]{43}$/, "relay token has the form rr_…").optional(),
+  PUSH_RELAY_URL: httpsUrl.default("https://push.remio.bitori.cz"),
 });
 
 const apnsKeys = ["APNS_KEY_ID", "APNS_TEAM_ID", "APNS_KEY_FILE", "APNS_BUNDLE_ID"] as const;

@@ -33,6 +33,7 @@ Bez `TRUST_PROXY=true` za proxy by všichni klienti sdíleli jednu adresu a omez
 Klíče patří do `./secrets` (git je ignoruje, do kontejneru se připojí jen pro čtení jako `/secrets`):
 - APNs: soubor `.p8`, v `.env` všechny čtyři `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_KEY_FILE=/secrets/AuthKey.p8`, `APNS_BUNDLE_ID` (nebo žádnou). Vývojové sestavení aplikace potřebuje `APNS_SANDBOX=true`. Na weby-de nastaveno 2026-12-12: klíč z Apple Developer (Keys, služba APNs) v `/opt/remio/secrets/AuthKey.p8` (vlastník uid 1000, práva 600), `APNS_BUNDLE_ID=cz.remio.app`, `APNS_SANDBOX=false` pro TestFlight a App Store. Server klíč čte při startu; úspěch nehlásí, chyby doručení loguje jako `push delivery failed`. Po změně `docker compose up -d --force-recreate server`, ne `pull`.
 - FCM: JSON servisního účtu jako `FCM_SERVICE_ACCOUNT_FILE=/secrets/fcm.json`.
+- Relay (D-084): bez vlastních klíčů pro platformu jde push přes `push.remio.bitori.cz`. Na stránce účtu relay vytvoř instanci a token `rr_…` dej do `PUSH_RELAY_TOKEN`. Vlastní klíče mají pro svou platformu přednost. Server si zařízení na relay registruje sám při prvním pushi (tabulka `relay_devices`) a úloha `relay-sweep` každých 6 hodin odregistruje tokeny odhlášených zařízení. Stav je v administraci jako „Push relay“: varování znamená vyčerpaný limit zařízení nebo pushů tarifu relay.
 Stav klíčů ukazuje přehled v administraci. Bez klíčů fungují SSE a lokální připomínky, jen se zařízení v pozadí neprobudí.
 
 ## Každodenní provoz

@@ -348,3 +348,12 @@ export const appSettings = pgTable("app_settings", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
 });
+
+// D-084: push token → device id on the push relay. Keyed by token, so a rotated or forgotten token simply orphans
+// its row, and the relay sweep job unregisters it there.
+export const relayDevices = pgTable("relay_devices", {
+  provider: text("provider", { enum: ["apns", "fcm"] }).notNull(),
+  token: text("token").notNull(),
+  relayId: uuid("relay_id").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.provider, t.token] })]);

@@ -36,7 +36,7 @@ export function fakePusher() {
   const calls: { provider: string; token: string; kind: any }[] = [];
   const results = new Map<string, PushResult>();
   const p: Pusher & { calls: typeof calls; results: typeof results } = {
-    calls, results, status: { apns: "ok", fcm: "ok" },
+    calls, results, status: { apns: "ok", fcm: "ok", relay: "off" },
     async send(provider, token, kind) { calls.push({ provider, token, kind }); return results.get(token) ?? "ok"; },
     async check() {},
   };

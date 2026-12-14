@@ -94,6 +94,7 @@ export async function buildApp({ pool, config, oidc, mailer = noMail, pusher, qu
     const stop = startJobs([
       { name: "cleanup", everyMs: 6 * 3600_000, run: async () => { await cleanup.run(); } }, // idempotent, cheap when nothing is due
       ...(pusher ? [{ name: "push-credentials", everyMs: 24 * 3600_000, run: () => pusher.check() }] : []),
+      ...(pusher?.sweep ? [{ name: "relay-sweep", everyMs: 6 * 3600_000, run: async () => { await pusher.sweep!(); } }] : []),
     ], app.log);
     app.addHook("onClose", async () => stop());
   }
