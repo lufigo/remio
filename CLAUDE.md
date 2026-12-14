@@ -129,8 +129,12 @@
 - D-081 – Mac: Mac App Store ručně z Xcode a DMG s Developer ID, notarizací a Sparkle z `release.yml` jen na tag `mac-vX.Y.Z`
 - D-082 – Mac: úkoly i poznámky, vydání spolu s iOS, návrh podle HIG v artefaktu napřed, sdílené jádro editoru, víc oken, chování po zavření a ikona v liště v nastavení, globální zkratka, okno alarmu
 - D-083 – Mac: klávesy stylů poznámek jako Apple Notes (⇧⌘T, ⇧⌘H, ⇧⌘J, ⇧⌘B, ⇧⌘M, ⌘')
+<<<<<<< Updated upstream
 - D-084 – Push pro self-hosted instance přes relay majitele (repo `lufigo/remio-relay`, tarify přes Paddle), vlastní klíče per platforma, UnifiedPush na Androidu
 - D-085 – Prezentační web v `site/` na GitHub Pages (`lufigo.github.io/remio`), verze a odkazy doplní build
+=======
+- D-084 – Push pro self-hosted instance přes relay majitele (repo `lufigo/remio-relay`, tarify přes Gumroad), vlastní klíče per platforma, UnifiedPush na Androidu
+>>>>>>> Stashed changes
 - D-077 – Licence AGPL-3.0 s výjimkou pro Firebase, Google Play services a Apple
 - D-078 – Aplikace zdarma v obou obchodech, bez vlastních podmínek použití, vydavatel BMSL KV, s.r.o.
 - D-079 – Android: ID aplikace `cz.remio.app` (stejné jako Apple), redirect `cz.remio.app:/oauth`
