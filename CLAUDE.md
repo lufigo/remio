@@ -26,7 +26,7 @@
 ### Další kroky
 1. Pořadí podle D-073: místní účty (e-mail a heslo, OIDC jen tlačítkem), registrace, pozvánky, volitelný OIDC a SMTP (server, web, Android, D-075, plán v `docs/SERVER.md`), pak Apple klient (plán v `docs/APPLE.md`), nakonec App Store. Předtím dokreslit chybějící Apple obrazovky do artefaktu. Později Windows a Linux (D-052).
 2. Na weby-de přejít z buildu ze zdrojáků na `docker compose pull && up -d` z ghcr.io (D-044), pokud se tak ještě nestalo (?).
-3. Push relay pro self-hosted instance (D-084): služba v repu `lufigo/remio-relay` (lokálně `remio-relay/`, mimo toto repo). Relay krok 1 a provider relay na serveru hotové a otestované, zbývá UnifiedPush, web a admin panel relay, Gumroad, nasazení na `push.remio.bitori.cz`.
+3. Push relay pro self-hosted instance (D-084): služba v repu `lufigo/remio-relay` (lokálně `remio-relay/`, mimo toto repo). Relay krok 1, provider relay na serveru, UnifiedPush a web relay s admin panelem (ruční účty a limity, hromadné e-maily) hotové a otestované; zbývá Gumroad, mazání neaktivních účtů, nasazení na `push.remio.bitori.cz`.
 4. Dependabot upozornění č. 2 (`minimatch`, nízká závažnost).
 5. Rozhodnout otevřené: výchozí seznam při rychlém zadání, server push pro floating time, rotace podpisového klíče tokenů.
 6. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
