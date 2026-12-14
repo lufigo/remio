@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="%%CSP%%">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>remio – úkoly, připomínky a poznámky na vlastním serveru</title>
+<meta name="description" content="remio je open source aplikace na úkoly, připomínky a poznámky ve stylu Apple Reminders, kterou si provozuješ na vlastním serveru. Android, web, brzy iPhone, iPad a Mac.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111113" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="website">
+<meta property="og:title" content="remio">
+<meta property="og:description" content="Tasks, reminders and notes on your own server. Open source, offline-first, native apps.">
+<meta property="og:image" content="https://lufigo.github.io/remio/shots/en/light/web-note.webp">
+<link rel="canonical" href="https://lufigo.github.io/remio/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="app.js"></script>
+<!--if goatcounter--><script data-goatcounter="https://%%GOATCOUNTER%%.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!--end-->
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4l0 12"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12l14 0"/><path d="M13 18l6 -6"/><path d="M13 6l6 6"/></symbol>
+<symbol id="i-out" viewBox="0 0 24 24"><path d="M17 7l-10 10"/><path d="M8 7l9 0l0 9"/></symbol>
+<symbol id="i-github" viewBox="0 0 24 24"><path d="M9 19c-4.3 1.4 -4.3 -2.5 -6 -3m12 5v-3.5c0 -1 .1 -1.4 -.5 -2c2.8 -.3 5.5 -1.4 5.5 -6a4.6 4.6 0 0 0 -1.3 -3.2a4.2 4.2 0 0 0 -.1 -3.2s-1.1 -.3 -3.5 1.3a12.3 12.3 0 0 0 -6.2 0c-2.4 -1.6 -3.5 -1.3 -3.5 -1.3a4.2 4.2 0 0 0 -.1 3.2a4.6 4.6 0 0 0 -1.3 3.2c0 4.6 2.7 5.7 5.5 6c-.6 .6 -.6 1.2 -.5 2v3.5"/></symbol>
+<symbol id="i-alarm" viewBox="0 0 24 24"><path d="M5 13a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M12 10l0 3l2 0"/><path d="M7 4l-2.75 2"/><path d="M17 4l2.75 2"/></symbol>
+<symbol id="i-notes" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2l0 -14"/><path d="M9 7l6 0"/><path d="M9 11l6 0"/><path d="M9 15l4 0"/></symbol>
+<symbol id="i-cloudoff" viewBox="0 0 24 24"><path d="M9.58 5.548c.24 -.11 .492 -.207 .752 -.286c1.88 -.572 3.956 -.193 5.444 1c1.488 1.19 2.162 3.007 1.77 4.769h.99c1.913 0 3.464 1.56 3.464 3.486c0 .957 -.383 1.824 -1.003 2.454m-2.997 1.033h-11.343c-2.572 -.004 -4.657 -2.011 -4.657 -4.487c0 -2.475 2.085 -4.482 4.657 -4.482c.13 -.582 .37 -1.128 .7 -1.62"/><path d="M3 3l18 18"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0 -3 -3.85"/></symbol>
+<symbol id="i-listcheck" viewBox="0 0 24 24"><path d="M3.5 5.5l1.5 1.5l2.5 -2.5"/><path d="M3.5 11.5l1.5 1.5l2.5 -2.5"/><path d="M3.5 17.5l1.5 1.5l2.5 -2.5"/><path d="M11 6l9 0"/><path d="M11 12l9 0"/><path d="M11 18l9 0"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><path d="M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6"/><path d="M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0"/><path d="M8 11v-4a4 4 0 1 1 8 0v4"/></symbol>
+<symbol id="i-android" viewBox="0 0 24 24"><path d="M4 10l0 6"/><path d="M20 10l0 6"/><path d="M7 9h10v8a1 1 0 0 1 -1 1h-8a1 1 0 0 1 -1 -1v-8a5 5 0 0 1 10 0"/><path d="M8 3l1 2"/><path d="M16 3l-1 2"/><path d="M9 18l0 3"/><path d="M15 18l0 3"/></symbol>
+<symbol id="i-world" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M3.6 9h16.8"/><path d="M3.6 15h16.8"/><path d="M11.5 3a17 17 0 0 0 0 18"/><path d="M12.5 3a17 17 0 0 1 0 18"/></symbol>
+<symbol id="i-mobile" viewBox="0 0 24 24"><path d="M6 5a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-14"/><path d="M11 4h2"/><path d="M12 17v.01"/></symbol>
+<symbol id="i-apple" viewBox="0 0 24 24"><path d="M8.286 7.008c-3.216 0 -4.286 3.23 -4.286 5.92c0 3.229 2.143 8.072 4.286 8.072c1.165 -.05 1.799 -.538 3.214 -.538c1.406 0 1.607 .538 3.214 .538s4.286 -3.229 4.286 -5.381c-.03 -.011 -2.649 -.434 -2.679 -3.23c-.02 -2.335 2.589 -3.179 2.679 -3.228c-1.096 -1.606 -3.162 -2.113 -3.75 -2.153c-1.535 -.12 -3.032 1.077 -3.75 1.077c-.729 0 -2.036 -1.077 -3.214 -1.077"/><path d="M12 4a2 2 0 0 0 2 -2a2 2 0 0 0 -2 2"/></symbol>
+<symbol id="i-desktop" viewBox="0 0 24 24"><path d="M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10"/><path d="M7 20h10"/><path d="M9 16v4"/><path d="M15 16v4"/></symbol>
+<symbol id="i-windows" viewBox="0 0 24 24"><path d="M17.8 20l-12 -1.5c-1 -.1 -1.8 -.9 -1.8 -1.9v-9.2c0 -1 .8 -1.8 1.8 -1.9l12 -1.5c1.2 -.1 2.2 .8 2.2 1.9v12.1c0 1.2 -1.1 2.1 -2.2 1.9l0 .1"/><path d="M12 5l0 14"/><path d="M4 12l16 0"/></symbol>
+<symbol id="i-server" viewBox="0 0 24 24"><path d="M3 7a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-2"/><path d="M3 15a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3l0 -2"/><path d="M7 8l0 .01"/><path d="M7 16l0 .01"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5l10 -10"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666"/><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12"/><path d="M16 3l0 4"/><path d="M8 3l0 4"/><path d="M4 11l16 0"/></symbol>
+<symbol id="i-calevent" viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12"/><path d="M8 15h2v2h-2l0 -2"/></symbol>
+<symbol id="i-inbox" viewBox="0 0 24 24"><path d="M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12"/><path d="M4 13h3l3 3h4l3 -3h3"/></symbol>
+<symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 5a5 5 0 0 1 7 0a5 5 0 0 0 7 0v9a5 5 0 0 1 -7 0a5 5 0 0 0 -7 0v-9"/><path d="M5 21v-7"/></symbol>
+<symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 12v-3a3 3 0 0 1 3 -3h13m-3 -3l3 3l-3 3"/><path d="M20 12v3a3 3 0 0 1 -3 3h-13m3 3l-3 -3l3 -3"/></symbol>
+</svg>
+
+<header>
+<div class="wrap bar">
+<a class="brand" href="#top">
+<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4da3ff"/><stop offset="1" stop-color="#0a6cff"/></linearGradient></defs><rect width="24" height="24" rx="6" fill="url(#lg)"/><path d="M6.5 12.5l4 4l7.5 -9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+remio
+</a>
+<nav class="navlinks" aria-label="Hlavní navigace" data-label-cs="Hlavní navigace" data-label-en="Main navigation">
+<a href="#features"><span lang="cs">Funkce</span><span lang="en">Features</span></a>
+<a href="#platforms"><span lang="cs">Platformy</span><span lang="en">Platforms</span></a>
+<a href="#self-host">Self-hosting</a>
+</nav>
+<div class="row-wrap">
+<div class="seg" role="group" aria-label="Jazyk" data-label-cs="Jazyk" data-label-en="Language">
+<button type="button" data-lang="cs" aria-pressed="true">CZ</button>
+<button type="button" data-lang="en" aria-pressed="false">EN</button>
+</div>
+<a class="btn ghost" href="https://github.com/lufigo/remio" style="padding:0 .875rem" aria-label="GitHub"><svg class="i" aria-hidden="true"><use href="#i-github"/></svg><span class="gh-label">GitHub</span></a>
+</div>
+</div>
+</header>
+
+<main id="top">
+<div class="wrap hero">
+<div class="stack enter" style="gap:1.5rem">
+<span class="eyebrow">Open source · self-hosted</span>
+<h1 class="h1"><span lang="cs">Úkoly, připomínky a poznámky. Na tvém serveru.</span><span lang="en">Tasks, reminders and notes. On your own server.</span></h1>
+<p class="lead"><span lang="cs">remio je aplikace ve stylu Apple Reminders, kterou si provozuješ sám. Funguje offline, synchronizuje se mezi zařízeními a data zůstávají u tebe.</span><span lang="en">remio is an Apple Reminders–style app you run yourself. It works offline, syncs across your devices and your data stays with you.</span></p>
+<div class="row-wrap" style="padding-top:.5rem">
+<a class="btn primary" href="#platforms"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span lang="cs">Stáhnout</span><span lang="en">Download</span></a>
+<a class="btn ghost" href="#self-host"><span lang="cs">Hostuj si sám</span><span lang="en">Host it yourself</span><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+</div>
+</div>
+
+<div class="enter" style="position:relative;padding-bottom:2rem">
+<div class="mock" role="img" aria-label="Webový klient remio se seznamem Dnes" data-label-cs="Webový klient remio se seznamem Dnes" data-label-en="The remio web client showing the Today list">
+<div class="mbar"><div class="dots"><span></span><span></span><span></span></div><div class="url"><span lang="cs">remio.tvoje-domena.cz</span><span lang="en">remio.your-domain.com</span></div></div>
+<div class="mgrid">
+<div class="mside">
+<div class="tiles">
+<div class="tile on"><div><span class="dot" style="background:#0a6cff"><svg class="i"><use href="#i-cal"/></svg></span><b>4</b></div><span lang="cs">Dnes</span><span lang="en">Today</span></div>
+<div class="tile"><div><span class="dot" style="background:#d70015"><svg class="i"><use href="#i-calevent"/></svg></span><b>9</b></div><span lang="cs">Naplánované</span><span lang="en">Scheduled</span></div>
+<div class="tile"><div><span class="dot" style="background:#3a3a3c"><svg class="i"><use href="#i-inbox"/></svg></span><b>23</b></div><span lang="cs">Vše</span><span lang="en">All</span></div>
+<div class="tile"><div><span class="dot" style="background:#c46f00"><svg class="i"><use href="#i-flag"/></svg></span><b>2</b></div><span lang="cs">Naléhavé</span><span lang="en">Urgent</span></div>
+</div>
+<div class="lists">
+<span class="h"><span lang="cs">Moje seznamy</span><span lang="en">My lists</span></span>
+<span class="l"><i style="background:#0a6cff"></i><span lang="cs">Osobní</span><span lang="en">Personal</span></span>
+<span class="l"><i style="background:#34c759"></i><span lang="cs">Práce</span><span lang="en">Work</span></span>
+<span class="l"><i style="background:#ff9500"></i><span lang="cs">Nákup</span><span lang="en">Groceries</span><svg class="i" style="width:.875rem;height:.875rem;color:var(--muted);margin-left:auto"><use href="#i-users"/></svg></span>
+</div>
+</div>
+<div class="mmain">
+<div class="mtitle"><span lang="cs">Dnes</span><span lang="en">Today</span></div>
+<div class="task"><span class="chk"></span><div class="stack" style="gap:.125rem"><span><span lang="cs">Zavolat do servisu kvůli autu</span><span lang="en">Call the garage about the car</span></span><span class="meta"><svg class="i"><use href="#i-alarm"/></svg>9:00</span></div></div>
+<div class="task"><span class="chk"></span><div class="stack" style="gap:.125rem"><span><span lang="cs">Zaplatit nájem</span><span lang="en">Pay the rent</span></span><span class="meta"><svg class="i"><use href="#i-repeat"/></svg><span lang="cs">Každý měsíc</span><span lang="en">Monthly</span></span></div></div>
+<div class="task"><span class="chk"></span><div class="stack" style="gap:.125rem"><span><span lang="cs">Připravit podklady na poradu</span><span lang="en">Prepare notes for the meeting</span></span><span class="meta"><span lang="cs">Práce · 14:30</span><span lang="en">Work · 2:30 PM</span><svg class="i" style="color:#c46f00"><use href="#i-flag"/></svg></span></div></div>
+<div class="task"><span class="chk done"><svg class="i"><use href="#i-check"/></svg></span><span class="done-t"><span lang="cs">Vyzvednout balík</span><span lang="en">Pick up the parcel</span></span></div>
+</div>
+</div>
+</div>
+<div class="phone">
+<picture lang="cs"><source media="(prefers-color-scheme: dark)" srcset="shots/cs/dark/android-today.webp"><img src="shots/cs/light/android-today.webp" width="1080" height="2400" alt="remio na Androidu, seznam Dnes"></picture>
+<picture lang="en"><source media="(prefers-color-scheme: dark)" srcset="shots/en/dark/android-today.webp"><img src="shots/en/light/android-today.webp" width="1080" height="2400" alt="remio on Android, the Today list"></picture>
+</div>
+</div>
+</div>
+
+<section id="features" class="wrap sec">
+<div class="stack" style="gap:.75rem">
+<h2 class="sec-t"><span lang="cs">Všechno, co od úkolů čekáš</span><span lang="en">Everything you expect from a task app</span></h2>
+<p class="sec-l"><span lang="cs">Bez reklam, bez cizího cloudu. Jen aplikace, která připomene, co je potřeba, a nechá tě pracovat.</span><span lang="en">No ads, no third-party cloud. Just an app that reminds you what matters and lets you get on with it.</span></p>
+</div>
+<div class="features">
+<div class="card"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-alarm"/></svg></span><h3><span lang="cs">Připomínky, které nezmeškáš</span><span lang="en">Reminders you won’t miss</span></h3><p><span lang="cs">Čas, opakování, předběžné upozornění a naléhavý alarm přes celou obrazovku.</span><span lang="en">Times, repeats, early warnings and a full-screen urgent alarm.</span></p></div>
+<div class="card"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-notes"/></svg></span><h3><span lang="cs">Poznámky pro více lidí</span><span lang="en">Notes, together</span></h3><p><span lang="cs">Píšete současně, vidíte kurzory ostatních, komentujete a sdílíte. Z řádku uděláš úkol.</span><span lang="en">Write at the same time, see each other’s cursors, comment and share. Turn any line into a task.</span></p></div>
+<div class="card"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-cloudoff"/></svg></span><h3><span lang="cs">Funguje offline</span><span lang="en">Works offline</span></h3><p><span lang="cs">Všechno je uložené v zařízení. Po připojení se změny sloučí po jednotlivých polích.</span><span lang="en">Everything lives on the device. When you’re back online, changes merge field by field.</span></p></div>
+<div class="card"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg></span><h3><span lang="cs">Sdílené seznamy</span><span lang="en">Shared lists</span></h3><p><span lang="cs">Pozvi rodinu nebo tým, přiřazuj úkoly a sleduj, co je hotové.</span><span lang="en">Invite family or your team, assign tasks and see what’s done.</span></p></div>
+<div class="card"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-listcheck"/></svg></span><h3><span lang="cs">Chytré seznamy</span><span lang="en">Smart lists</span></h3><p><span lang="cs">Dnes, Naplánované, Naléhavé a Vyřízené se poskládají samy.</span><span lang="en">Today, Scheduled, Urgent and Completed build themselves.</span></p></div>
+<div class="card"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg></span><h3><span lang="cs">Tvoje data, tvoje pravidla</span><span lang="en">Your data, your rules</span></h3><p><span lang="cs">Vlastní server, jen HTTPS, export, zálohy a koš, ze kterého jde 30 dní obnovovat.</span><span lang="en">Your own server, HTTPS only, export, backups and a trash you can restore from for 30 days.</span></p></div>
+</div>
+</section>
+
+<section class="wrap sec">
+<div class="stack" style="gap:.75rem">
+<h2 class="sec-t"><span lang="cs">Jak to vypadá</span><span lang="en">See it</span></h2>
+<p class="sec-l"><span lang="cs">Telefon, skládací telefon i prohlížeč. Stejné úkoly všude.</span><span lang="en">Phone, foldable and browser. The same tasks everywhere.</span></p>
+</div>
+<div class="shots">
+<figure class="shot" lang="cs"><picture><source media="(prefers-color-scheme: dark)" srcset="shots/cs/dark/android-today.webp"><img src="shots/cs/light/android-today.webp" width="1080" height="2400" alt="Android, seznam Dnes" loading="lazy"></picture><figcaption><b>Android · Dnes</b> · Telefon</figcaption></figure>
+<figure class="shot" lang="en"><picture><source media="(prefers-color-scheme: dark)" srcset="shots/en/dark/android-today.webp"><img src="shots/en/light/android-today.webp" width="1080" height="2400" alt="Android, the Today list" loading="lazy"></picture><figcaption><b>Android · Today</b> · Phone</figcaption></figure>
+<figure class="shot" lang="cs"><picture><source media="(prefers-color-scheme: dark)" srcset="shots/cs/dark/android-detail.webp"><img src="shots/cs/light/android-detail.webp" width="1080" height="2400" alt="Android, detail úkolu" loading="lazy"></picture><figcaption><b>Android · Detail úkolu</b> · Telefon</figcaption></figure>
+<figure class="shot" lang="en"><picture><source media="(prefers-color-scheme: dark)" srcset="shots/en/dark/android-detail.webp"><img src="shots/en/light/android-detail.webp" width="1080" height="2400" alt="Android, task details" loading="lazy"></picture><figcaption><b>Android · Task detail</b> · Phone</figcaption></figure>
+<figure class="shot fold" lang="cs"><picture><source media="(prefers-color-scheme: dark)" srcset="shots/cs/dark/fold-two-pane.webp"><img src="shots/cs/light/fold-two-pane.webp" width="1856" height="2160" alt="Skládací telefon, seznam a detail vedle sebe" loading="lazy"></picture><figcaption><b>Galaxy Z Fold · Dva panely</b> · Skládací telefon</figcaption></figure>
+<figure class="shot fold" lang="en"><picture><source media="(prefers-color-scheme: dark)" srcset="shots/en/dark/fold-two-pane.webp"><img src="shots/en/light/fold-two-pane.webp" width="1856" height="2160" alt="Foldable, list and details side by side" loading="lazy"></picture><figcaption><b>Galaxy Z Fold · Two panes</b> · Foldable</figcaption></figure>
+<figure class="shot web" lang="cs"><picture><source media="(prefers-color-scheme: dark)" srcset="shots/cs/dark/web-note.webp"><img src="shots/cs/light/web-note.webp" width="2880" height="1800" alt="Web, sdílená poznámka s komentářem a kurzorem druhého člověka" loading="lazy"></picture><figcaption><b>Web · Poznámka</b> · Prohlížeč</figcaption></figure>
+<figure class="shot web" lang="en"><picture><source media="(prefers-color-scheme: dark)" srcset="shots/en/dark/web-note.webp"><img src="shots/en/light/web-note.webp" width="2880" height="1800" alt="Web, a shared note with a comment and another person’s cursor" loading="lazy"></picture><figcaption><b>Web · Note</b> · Browser</figcaption></figure>
+</div>
+</section>
+
+<section id="platforms" class="wrap sec">
+<div class="stack" style="gap:.75rem">
+<h2 class="sec-t"><span lang="cs">Na všech tvých zařízeních</span><span lang="en">On all your devices</span></h2>
+<p class="sec-l"><span lang="cs">Nativní aplikace pro každou platformu, žádný obal kolem webu.</span><span lang="en">A native app for every platform, not a web wrapper.</span></p>
+</div>
+<div class="plats">
+<div class="card span2">
+<div class="phead"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-android"/></svg></span><span class="pill ok"><span lang="cs">Dostupné</span><span lang="en">Available</span></span></div>
+<h3>Android</h3>
+<p style="max-width:30rem"><span lang="cs">Telefon, tablet i skládací telefon, s připomínkami, kalendářem zařízení a poznámkami.</span><span lang="en">Phones, tablets and foldables, with reminders, device calendar sync and notes.</span></p>
+<div class="row-wrap bottom" style="padding-top:.25rem">
+<!--if play--><a class="store" href="%%PLAY_URL%%"><svg class="i" aria-hidden="true"><use href="#i-android"/></svg><span><small><span lang="cs">Stáhnout na</span><span lang="en">Get it on</span></small><b>Google Play</b></span></a><!--else--><span class="store"><svg class="i" aria-hidden="true"><use href="#i-android"/></svg><span><small><span lang="cs">Brzy na</span><span lang="en">Coming to</span></small><b>Google Play</b></span></span><!--end-->
+<a class="btn primary" href="%%APK_URL%%"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span lang="cs">Stáhnout APK</span><span lang="en">Download APK</span></a>
+<!--if app--><span class="small"><span lang="cs">Verze %%APP_VERSION%% · %%APP_DATE_CS%% · Android 12 a novější</span><span lang="en">Version %%APP_VERSION%% · %%APP_DATE_EN%% · Android 12 or later</span></span><!--else--><span class="small"><span lang="cs">Android 12 a novější</span><span lang="en">Android 12 or later</span></span><!--end-->
+</div>
+</div>
+<div class="card">
+<div class="phead"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-world"/></svg></span><span class="pill ok"><span lang="cs">Dostupné</span><span lang="en">Available</span></span></div>
+<h3>Web</h3>
+<p><span lang="cs">Plnohodnotný klient i administrace, které servíruje přímo tvůj server.</span><span lang="en">A full client and admin, served straight from your server.</span></p>
+<div class="stack bottom" style="gap:.375rem">
+<!--if image--><code class="tag">ghcr.io/lufigo/remio:%%IMAGE_VERSION%%</code>
+<span class="small"><span lang="cs">Docker image %%IMAGE_VERSION%% · %%IMAGE_DATE_CS%% · amd64 a arm64</span><span lang="en">Docker image %%IMAGE_VERSION%% · %%IMAGE_DATE_EN%% · amd64 and arm64</span></span><!--else--><code class="tag">ghcr.io/lufigo/remio</code><!--end-->
+<a href="#self-host" style="font-weight:600;font-size:.9375rem;padding-top:.375rem"><span lang="cs">Jak nasadit</span><span lang="en">How to deploy</span></a>
+</div>
+</div>
+<div class="card">
+<div class="phead"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-mobile"/></svg></span><!--if appstore--><span class="pill ok"><span lang="cs">Dostupné</span><span lang="en">Available</span></span><!--else--><span class="pill soon"><span lang="cs">Brzy</span><span lang="en">Coming soon</span></span><!--end--></div>
+<h3><span lang="cs">iPhone a iPad</span><span lang="en">iPhone and iPad</span></h3>
+<p><span lang="cs">Nativní aplikace ve SwiftUI, poznámky jako v Apple Notes.</span><span lang="en">Native SwiftUI apps, with notes like Apple Notes.</span></p>
+<!--if appstore--><a class="store bottom" style="align-self:flex-start" href="%%APPSTORE_URL%%"><svg class="i" aria-hidden="true"><use href="#i-apple"/></svg><span><small><span lang="cs">Stáhnout v</span><span lang="en">Download on the</span></small><b>App Store</b></span></a><!--else--><span class="store bottom" style="align-self:flex-start"><svg class="i" aria-hidden="true"><use href="#i-apple"/></svg><span><small><span lang="cs">Brzy na</span><span lang="en">Coming to</span></small><b>App Store</b></span></span><!--end-->
+</div>
+<div class="card">
+<div class="phead"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-desktop"/></svg></span><!--if mac--><span class="pill ok"><span lang="cs">Dostupné</span><span lang="en">Available</span></span><!--else--><span class="pill soon"><span lang="cs">Brzy</span><span lang="en">Coming soon</span></span><!--end--></div>
+<h3>Mac</h3>
+<p><span lang="cs">Nativní aplikace s okny, lištou a klávesovými zkratkami.</span><span lang="en">A native app with windows, a menu bar and keyboard shortcuts.</span></p>
+<!--if mac--><a class="btn primary bottom" style="align-self:flex-start" href="%%MAC_URL%%"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span lang="cs">Stáhnout pro Mac</span><span lang="en">Download for Mac</span></a><!--else--><span class="store bottom" style="align-self:flex-start"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span><small><span lang="cs">Brzy</span><span lang="en">Coming soon</span></small><b><span lang="cs">Stáhnout pro Mac</span><span lang="en">Download for Mac</span></b></span></span><!--end-->
+</div>
+<div class="card">
+<div class="phead"><span class="ico off"><svg class="i" aria-hidden="true"><use href="#i-windows"/></svg></span><span class="pill later"><span lang="cs">Plánováno</span><span lang="en">Planned</span></span></div>
+<h3><span lang="cs">Windows a Linux</span><span lang="en">Windows and Linux</span></h3>
+<p><span lang="cs">Desktopové klienty přijdou později.</span><span lang="en">Desktop clients are planned for later.</span></p>
+</div>
+</div>
+</section>
+
+<section id="self-host" class="hostband">
+<div class="wrap host">
+<div class="stack" style="gap:1.25rem">
+<span class="ico"><svg class="i" aria-hidden="true"><use href="#i-server"/></svg></span>
+<h2 class="sec-t"><span lang="cs">Hostuj si sám</span><span lang="en">Host it yourself</span></h2>
+<p class="sec-l"><span lang="cs">Server s Postgresem a hotový image pro amd64 i arm64 na ghcr.io. Stačí jeden stroj s Dockerem.</span><span lang="en">A server with Postgres and ready-made amd64 and arm64 images on ghcr.io. One machine with Docker is enough.</span></p>
+<ul class="reqs">
+<li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span><span lang="cs">Docker s Compose</span><span lang="en">Docker with Compose</span></span></li>
+<li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span><span lang="cs">Doména s HTTPS: tvoje reverzní proxy, nebo přibalený Caddy</span><span lang="en">A domain with HTTPS: your reverse proxy, or the bundled Caddy</span></span></li>
+<li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span><span lang="cs">Přihlášení e-mailem a heslem, nebo přes OIDC (třeba PocketID)</span><span lang="en">Email and password sign-in, or OIDC (PocketID, for example)</span></span></li>
+<li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span><span lang="cs">Volitelně push na Android a iOS přes FCM a APNs</span><span lang="en">Optional push to Android and iOS via FCM and APNs</span></span></li>
+</ul>
+<a href="https://github.com/lufigo/remio/blob/main/docs/OPERATIONS.md" style="font-weight:600;font-size:.9375rem;display:inline-flex;align-items:center;gap:.375rem"><span lang="cs">Celý návod k nasazení</span><span lang="en">Full deployment guide</span><svg class="i" style="width:1rem;height:1rem" aria-hidden="true"><use href="#i-out"/></svg></a>
+</div>
+<div class="term">
+<div class="top"><span>Terminal</span><button type="button" class="copy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="l-copy"><span lang="cs">Kopírovat</span><span lang="en">Copy</span></span><span class="l-done" role="status"><span lang="cs">Zkopírováno</span><span lang="en">Copied</span></span></button></div>
+<pre><span class="c"><span lang="cs"># 1. Stáhni repozitář</span><span lang="en"># 1. Get the repository</span></span>
+<span class="p">$ </span>git clone https://github.com/lufigo/remio.git
+<span class="p">$ </span>cd remio
+
+<span class="c"><span lang="cs"># 2. Doplň adresu, přihlášení a hesla</span><span lang="en"># 2. Set your address, sign-in and passwords</span></span>
+<span class="p">$ </span>cp .env.example .env
+
+<span class="c"><span lang="cs"># 3. Spusť</span><span lang="en"># 3. Start it</span></span>
+<span class="p">$ </span>docker compose pull
+<span class="p">$ </span>docker compose up -d</pre>
+</div>
+</div>
+</section>
+
+<section class="wrap" style="padding-top:6rem;padding-bottom:6rem">
+<div class="card oss">
+<div class="stack" style="gap:.625rem;max-width:36rem">
+<span class="eyebrow">AGPL-3.0</span>
+<h2 class="sec-t" style="font-size:1.75rem"><span lang="cs">Otevřený kód</span><span lang="en">Open source</span></h2>
+<p class="muted"><span lang="cs">Celý remio, server i klienty, je na GitHubu. Nahlas chybu, navrhni změnu, nebo si ho uprav po svém.</span><span lang="en">All of remio, server and clients, is on GitHub. Report a bug, suggest a change, or make it your own.</span></p>
+<!--if release--><p class="small"><span lang="cs">Poslední vydání %%RELEASE_VERSION%% · %%RELEASE_DATE_CS%%</span><span lang="en">Latest release %%RELEASE_VERSION%% · %%RELEASE_DATE_EN%%</span></p><!--end-->
+</div>
+<div class="row-wrap">
+<a class="btn primary" href="https://github.com/lufigo/remio"><svg class="i" aria-hidden="true"><use href="#i-github"/></svg><span lang="cs">Repozitář</span><span lang="en">Repository</span></a>
+<a class="btn ghost" href="https://github.com/lufigo/remio/releases"><span lang="cs">Vydání</span><span lang="en">Releases</span></a>
+<a class="btn ghost" href="https://github.com/lufigo/remio/issues"><span lang="cs">Nahlásit chybu</span><span lang="en">Report a bug</span></a>
+</div>
+</div>
+</section>
+</main>
+
+<footer>
+<div class="wrap foot">
+<span style="display:flex;align-items:center;gap:.5rem"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#0a6cff"/><path d="M6.5 12.5l4 4l7.5 -9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>remio · AGPL-3.0</span>
+<span class="row-wrap" style="gap:1.5rem">
+<a href="https://github.com/lufigo/remio">GitHub</a>
+<a href="https://github.com/lufigo/remio/releases"><span lang="cs">Vydání</span><span lang="en">Releases</span></a>
+<a href="https://github.com/lufigo/remio/tree/main/docs"><span lang="cs">Dokumentace</span><span lang="en">Documentation</span></a>
+<a href="https://github.com/lufigo/remio/blob/main/LICENSE"><span lang="cs">Licence</span><span lang="en">License</span></a>
+</span>
+</div>
+</footer>
+</body>
+</html>
