@@ -585,7 +585,7 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 
 ## D-074 – Placená aplikace jako podpora projektu, bez předvyplněného serveru
 - **Datum:** 2026-12-11
-- **Stav:** Placení nahrazeno D-078, zbytek (bez předvyplněného serveru, bez služby) platí
+- **Stav:** Placení nahrazeno D-078, službu pro cizí instance zavádí D-084 (push relay), bez předvyplněného serveru platí
 - **Kontext:** Majitel zatím nechce provozovat službu pro cizí lidi. Placení má být forma podpory projektu.
 - **Rozhodnutí:** Apple aplikace je v App Store placená jednorázovou cenou, bez nákupů v aplikaci a se všemi funkcemi. Universal Purchase: jeden nákup platí pro iPhone, iPad a později Mac (stejné bundle ID), Family Sharing je zapnuté. Android je v Google Play také placený, APK v GitHub Release zůstává zdarma, web je zdarma. Adresa serveru v aplikaci není předvyplněná (mění D-068), uživatel zadá svůj server. Provozovaná služba (cloud) v plánu není.
 - **Alternativy:** Aplikace zdarma, Android zdarma.
@@ -668,3 +668,18 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Rozhodnutí:** Nabídka Formát má klávesy jako Apple Notes: Nadpis 1 ⇧⌘T, Nadpis 2 ⇧⌘H, Nadpis 3 ⇧⌘J, Text ⇧⌘B, Kód ⇧⌘M, Odrážky ⇧⌘7, Číslovaný seznam ⇧⌘9, Zaškrtávací seznam ⇧⌘L, Citát ⌘', Upozornění ⇧⌘U (Apple Notes ho nemá).
 - **Alternativy:** ⌥⌘1 až ⌥⌘3 jako v Pages (⌥⌘1 a ⌥⌘2 už přepínají Úkoly a Poznámky); jen Nadpis 3 na jinou klávesu.
 - **Důsledky:** Návrh MacPoznamkyStyly je upravený. Nová zkratka v aplikaci nesmí brát klávesy, které si bere macOS (⇧⌘3, ⇧⌘4, ⇧⌘5 a další).
+
+## D-084 – Push pro self-hosted instance přes relay
+- **Datum:** 2026-12-14
+- **Stav:** Platné (návrh, neimplementováno)
+- **Kontext:** Aplikace bude v App Store a na Google Play. Push token oficiálního buildu patří bundle ID a Firebase projektu majitele, takže cizí self-hosted server na něj bez klíčů majitele push nepošle. Klíče rozdávat nejde.
+- **Rozhodnutí:**
+  - **Relay:** samostatné repo a služba majitele (TypeScript, Fastify, Drizzle, Postgres v Dockeru, `apns.ts` a `fcm.ts` převzaté ze serveru), vlastní doména, nasazení na weby-de za NPM. Drží klíče APNs a FCM oficiálních buildů.
+  - **Účty:** registrace na webu relay e-mailem s přihlašovacím odkazem. Uživatel si vygeneruje token a dá ho do `.env` své instance (jeden token na server).
+  - **Registr zařízení:** zařízení registruje instance, ne aplikace. Aplikace posílá token na svůj server jako dnes (`PUT /me/devices/{id}/push-token`), server ho zaregistruje na relay a uloží si neprůhledné ID. Odhlášení zařízení ho na relay smaže, neplatný token relay smaže a nahlásí.
+  - **Tarify:** zdarma 15 zařízení a 1000 pushů denně, placený 500 zařízení a 20 000 pushů denně. Placený je roční předplatné s částkou podle volby přes Paddle (merchant of record, DPH a faktury řeší Paddle). Před koncem přijde e-mail s možností prodloužit, přejít ze zdarma na placený jde kdykoli, po vypršení se účet vrátí na zdarma.
+  - **Neaktivní účty:** účet zdarma bez pushe 12 měsíců se po předchozím e-mailu smaže. Placený jen po vypršení předplatného a stejné lhůtě.
+  - **Volba cesty na instanci, zvlášť pro APNs a FCM:** vlastní klíče (`APNS_*`, `FCM_SERVICE_ACCOUNT_FILE`) mají přednost, jinak relay (když je token v `.env`), jinak bez pushe. Vlastní klíče fungují jen s vlastním buildem aplikace.
+  - **UnifiedPush:** Android podporuje vedle FCM i UnifiedPush (např. ntfy), server posílá na endpoint přímo, bez relay. Endpoint jen `https` a veřejné adresy (kontrola po DNS resolve kvůli SSRF), výjimky v `.env` (např. `UNIFIEDPUSH_ALLOW_HOSTS`).
+- **Alternativy:** bez pushe pro cizí instance, vlastní build pro každého self-hostera, dar mimo relay (GitHub Sponsors, Ko-fi), Stripe, Lemon Squeezy, relay jako součást serveru remio, relay bez registru zařízení, registrace zařízení přímo z aplikace, otevřený relay bez účtu.
+- **Důsledky:** Majitel provozuje veřejnou službu (mění „bez služby“ z D-074) s osobními údaji (e-maily, push tokeny), takže potřebuje zásady soukromí, podmínky a zásady vrácení peněz (Paddle je chce při schválení). Provozovatele relay a účet u Paddle rozhodnout, vydavatelem aplikací je BMSL KV, s.r.o. (D-078). Výpadek relay zpozdí jen sync, připomínky jsou lokální (D-006). Stav relay patří do `/admin/stats` vedle apns a fcm. Na Androidu opravit pád `Push.kt:31` bez Play služeb.

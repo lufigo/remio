@@ -24,9 +24,10 @@
 ### Další kroky
 1. Pořadí podle D-073: místní účty (e-mail a heslo, OIDC jen tlačítkem), registrace, pozvánky, volitelný OIDC a SMTP (server, web, Android, D-075, plán v `docs/SERVER.md`), pak Apple klient (plán v `docs/APPLE.md`), nakonec App Store. Předtím dokreslit chybějící Apple obrazovky do artefaktu. Později Windows a Linux (D-052).
 2. Na weby-de přejít z buildu ze zdrojáků na `docker compose pull && up -d` z ghcr.io (D-044), pokud se tak ještě nestalo (?).
-3. Dependabot upozornění č. 2 (`minimatch`, nízká závažnost).
-4. Rozhodnout otevřené: výchozí seznam při rychlém zadání, server push pro floating time, rotace podpisového klíče tokenů.
-5. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
+3. Push relay pro self-hosted instance (D-084): služba v repu `lufigo/remio-relay` (lokálně `remio-relay/`, mimo toto repo), na serveru provider relay a UnifiedPush.
+4. Dependabot upozornění č. 2 (`minimatch`, nízká závažnost).
+5. Rozhodnout otevřené: výchozí seznam při rychlém zadání, server push pro floating time, rotace podpisového klíče tokenů.
+6. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
 
 ### Poslední milníky
 - 2026-12-13 – Mac: poznámky (sdílené jádro editoru s iOS, `NSTextView` s TextKit 2, tři sloupce s inspektorem, nabídky Poznámka a Formát, poznámka v samostatném okně, víc dokumentů naráz v `NotesStore`), ověřeno proti serveru v dockeru
@@ -118,7 +119,7 @@
 - D-070 – Naléhavé na Apple: AlarmKit na 26+, jinak 5 opakování po 2 minutách (nahrazuje D-039)
 - D-071 – Apple etapa 1: úkoly, sdílení, iPad klávesnice a drag & drop, přístupnost; poznámky v etapě 2
 - D-073 – Pořadí: místní účty, Apple klient, App Store; chytré zadání a přílohy ve v1
-- D-074 – Universal Purchase, bez předvyplněného serveru a bez služby (placení nahradilo D-078)
+- D-074 – Universal Purchase, bez předvyplněného serveru a bez služby (placení nahradilo D-078, službu push relay zavádí D-084)
 - D-075 – Místní účty v remiu (e-mail a heslo, OIDC jen tlačítkem, registrace přepínačem, pozvánky, místní účty vypnutelné), volitelný obecný OIDC a SMTP
 - D-065 – Apple: poznámky jako Apple Notes, přepínač klikem na remio, bez kreslení
 - D-076 – Apple poznámky: editor v jednom UITextView, sdílený most `yrs-bridge` v kořeni, náhled ve stromu
@@ -126,6 +127,7 @@
 - D-081 – Mac: Mac App Store ručně z Xcode a DMG s Developer ID, notarizací a Sparkle z `release.yml` jen na tag `mac-vX.Y.Z`
 - D-082 – Mac: úkoly i poznámky, vydání spolu s iOS, návrh podle HIG v artefaktu napřed, sdílené jádro editoru, víc oken, chování po zavření a ikona v liště v nastavení, globální zkratka, okno alarmu
 - D-083 – Mac: klávesy stylů poznámek jako Apple Notes (⇧⌘T, ⇧⌘H, ⇧⌘J, ⇧⌘B, ⇧⌘M, ⌘')
+- D-084 – Push pro self-hosted instance přes relay majitele (repo `lufigo/remio-relay`, tarify přes Paddle), vlastní klíče per platforma, UnifiedPush na Androidu
 - D-077 – Licence AGPL-3.0 s výjimkou pro Firebase, Google Play services a Apple
 - D-078 – Aplikace zdarma v obou obchodech, bez vlastních podmínek použití, vydavatel BMSL KV, s.r.o.
 - D-079 – Android: ID aplikace `cz.remio.app` (stejné jako Apple), redirect `cz.remio.app:/oauth`
