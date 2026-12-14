@@ -182,6 +182,15 @@ class MainViewModel @Inject constructor(
         }
     }
     /** The all-day time is also sent to the server so the other devices plan the same moment. */
+    /** Push choice (D-086): saved, then the other method is unregistered and this one registered. */
+    val pushRevision = kotlinx.coroutines.flow.MutableStateFlow(0)
+    fun setPushMode(m: cz.remio.core.push.PushMode) { settings.setPushMode(m); reRegisterPush() }
+    fun setPushDistributor(pkg: String) { settings.setPushDistributor(pkg); reRegisterPush() }
+    private fun reRegisterPush() = viewModelScope.launch {
+        runCatching { cz.remio.android.push.Push.register(ctx) }
+        pushRevision.value++
+    }
+
     fun setNotifyAssigned(on: Boolean) {
         settings.setNotifyAssigned(on)
         (session.auth.value as? Auth.LoggedIn)?.let { a -> viewModelScope.launch { runCatching { a.api.patchPrefs(cz.remio.core.net.Prefs(notifyAssigned = on)) } } }

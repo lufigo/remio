@@ -31,6 +31,21 @@ class SettingsStore @Inject constructor(@ApplicationContext ctx: Context) {
     val notifyAssigned: StateFlow<Boolean> = _notifyAssigned.asStateFlow()
     fun setNotifyAssigned(v: Boolean) { prefs.edit { putBoolean("notifyAssigned", v) }; _notifyAssigned.value = v }
 
+    /** Push method the user wants (D-086): auto, fcm or unifiedpush. */
+    private val _pushMode = MutableStateFlow(cz.remio.core.push.PushMode.of(prefs.getString("pushMode", null)))
+    val pushMode: StateFlow<cz.remio.core.push.PushMode> = _pushMode.asStateFlow()
+    fun setPushMode(v: cz.remio.core.push.PushMode) { prefs.edit { putString("pushMode", v.key) }; _pushMode.value = v }
+
+    /** UnifiedPush distributor package the user picked, when more than one is installed. */
+    private val _pushDistributor = MutableStateFlow(prefs.getString("pushDistributor", null))
+    val pushDistributor: StateFlow<String?> = _pushDistributor.asStateFlow()
+    fun setPushDistributor(v: String?) { prefs.edit { putString("pushDistributor", v) }; _pushDistributor.value = v }
+
+    /** The method last registered, so a switch can unregister the other one. */
+    private val _pushActive = MutableStateFlow(cz.remio.core.push.PushMethod.of(prefs.getString("pushActive", null)))
+    val pushActive: StateFlow<cz.remio.core.push.PushMethod> = _pushActive.asStateFlow()
+    fun setPushActive(v: cz.remio.core.push.PushMethod) { prefs.edit { putString("pushActive", v.key) }; _pushActive.value = v }
+
     /** "system", "light" or "dark" (design: Motiv). */
     private val _theme = MutableStateFlow(prefs.getString("theme", "system") ?: "system")
     val theme: StateFlow<String> = _theme.asStateFlow()

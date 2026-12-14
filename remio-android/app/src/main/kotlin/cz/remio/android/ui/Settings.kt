@@ -38,6 +38,9 @@ import cz.remio.android.MainViewModel
 import cz.remio.android.R
 import cz.remio.android.auth.Auth
 import cz.remio.android.reminders.Permissions
+import cz.remio.android.push.Push
+import cz.remio.core.push.PushMethod
+import cz.remio.core.push.PushMode
 import cz.remio.core.sync.SyncState
 import java.util.Locale
 
@@ -60,6 +63,11 @@ fun SettingsScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
     val notifyAssigned by vm.settings.notifyAssigned.collectAsStateWithLifecycle()
     val theme by vm.settings.theme.collectAsStateWithLifecycle()
     val calendarOn by vm.settings.calendarEnabled.collectAsStateWithLifecycle()
+    val pushMode by vm.settings.pushMode.collectAsStateWithLifecycle()
+    val pushRev by vm.pushRevision.collectAsStateWithLifecycle()
+    var pushDialog by remember { mutableStateOf(false) }
+    var distributorDialog by remember { mutableStateOf(false) }
+    val push = remember(pushMode, pushRev) { PushInfo(Push.method(ctx), Push.fcmAvailable(ctx), Push.distributors(ctx), Push.distributor(ctx)) }
     val sync by vm.syncState.collectAsStateWithLifecycle()
     val pending by vm.pending.collectAsStateWithLifecycle()
     val data by vm.data.collectAsStateWithLifecycle()
@@ -98,6 +106,20 @@ fun SettingsScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
                 is SyncState.Failed -> stringResource(R.string.sync_failed, (sync as SyncState.Failed).code)
                 SyncState.Idle -> if (pending > 0) stringResource(R.string.sync_pending, pending) else stringResource(R.string.synced)
             }, subColor = onSv, onClick = { vm.sync() })
+            GrpDivider()
+            Fr(null, stringResource(R.string.push), when (push.method) {
+                PushMethod.FCM -> stringResource(R.string.push_via_fcm)
+                PushMethod.UNIFIED_PUSH -> stringResource(R.string.push_via_up, appLabel(ctx, push.distributor))
+                PushMethod.NONE -> stringResource(if (pushMode == PushMode.UNIFIED_PUSH) R.string.push_no_distributor else R.string.push_none)
+            }, subColor = onSv, onClick = { pushDialog = true }, leading = { NamedIcon("broadcast") }) {
+                Value(stringResource(pushModeLabel(pushMode)), chevron = false)
+            }
+            if (push.method == PushMethod.UNIFIED_PUSH && push.distributors.size > 1) {
+                GrpDivider()
+                Fr(null, stringResource(R.string.push_distributor), onClick = { distributorDialog = true }, leading = { androidx.compose.foundation.layout.Spacer(Modifier.padding(12.dp)) }) {
+                    Value(appLabel(ctx, push.distributor), chevron = false)
+                }
+            }
         }
 
         SectionLabel(stringResource(R.string.reminders), height = 36.dp, bottom = 4.dp)
@@ -157,6 +179,36 @@ fun SettingsScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
             dismissButton = { TextButton({ timeDialog = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+    if (pushDialog) AlertDialog(
+        { pushDialog = false }, title = { Text(stringResource(R.string.push)) },
+        text = {
+            Column {
+                PushMode.entries.forEach { m ->
+                    val available = when (m) { PushMode.AUTO -> true; PushMode.FCM -> push.fcmAvailable; PushMode.UNIFIED_PUSH -> push.distributors.isNotEmpty() }
+                    TextButton({ vm.setPushMode(m); pushDialog = false }, enabled = available || m == pushMode) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Text(stringResource(pushModeLabel(m)), color = if (m == pushMode) MaterialTheme.colorScheme.primary else if (available) MaterialTheme.colorScheme.onSurface else onSv)
+                            if (!available) Text(stringResource(if (m == PushMode.UNIFIED_PUSH) R.string.push_no_distributor else R.string.push_unavailable), style = MaterialTheme.typography.bodySmall, color = onSv)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {}, dismissButton = { TextButton({ pushDialog = false }) { Text(stringResource(R.string.cancel)) } },
+    )
+    if (distributorDialog) AlertDialog(
+        { distributorDialog = false }, title = { Text(stringResource(R.string.push_distributor)) },
+        text = {
+            Column {
+                push.distributors.forEach { d ->
+                    TextButton({ vm.setPushDistributor(d); distributorDialog = false }) {
+                        Text(appLabel(ctx, d), color = if (d == push.distributor) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
+        },
+        confirmButton = {}, dismissButton = { TextButton({ distributorDialog = false }) { Text(stringResource(R.string.cancel)) } },
+    )
     if (themeDialog) AlertDialog(
         { themeDialog = false }, title = { Text(stringResource(R.string.theme)) },
         text = {
@@ -168,4 +220,18 @@ fun SettingsScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
         },
         confirmButton = {}, dismissButton = { TextButton({ themeDialog = false }) { Text(stringResource(R.string.cancel)) } },
     )
+}
+
+private data class PushInfo(val method: PushMethod, val fcmAvailable: Boolean, val distributors: List<String>, val distributor: String?)
+
+private fun pushModeLabel(m: PushMode) = when (m) {
+    PushMode.AUTO -> R.string.push_auto
+    PushMode.FCM -> R.string.push_fcm
+    PushMode.UNIFIED_PUSH -> R.string.push_unifiedpush
+}
+
+/** A distributor's name as the launcher shows it (ntfy, …), or its package when it cannot be read. */
+private fun appLabel(ctx: android.content.Context, pkg: String?): String {
+    if (pkg == null) return ""
+    return runCatching { ctx.packageManager.run { getApplicationLabel(getApplicationInfo(pkg, 0)).toString() } }.getOrDefault(pkg)
 }

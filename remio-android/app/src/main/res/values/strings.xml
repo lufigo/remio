@@ -443,4 +443,14 @@
     <string name="err_password_wrong">The password is wrong.</string>
     <string name="err_last_admin">You are the last admin of this server. Make someone else an admin on the web first.</string>
     <string name="account_deleted">The account is deleted.</string>
+    <string name="push">Push</string>
+    <string name="push_auto">Automatic</string>
+    <string name="push_fcm">FCM (Google)</string>
+    <string name="push_unifiedpush">UnifiedPush</string>
+    <string name="push_via_fcm">Through Google (FCM)</string>
+    <string name="push_via_up">Through %1$s</string>
+    <string name="push_none">Unavailable, syncs in the background every 15 minutes</string>
+    <string name="push_unavailable">Not available on this device</string>
+    <string name="push_no_distributor">Install a distributor such as ntfy</string>
+    <string name="push_distributor">Distributor</string>
 </resources>

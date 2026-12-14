@@ -66,7 +66,17 @@ import java.util.concurrent.TimeUnit
     @SerialName("device_id") val deviceId: String? = null, val prefs: Prefs? = null,
     val email: String? = null, @SerialName("has_password") val hasPassword: Boolean = false, val oidc: Boolean = true,
 )
-@Serializable data class PushToken(val provider: String = "fcm", val token: String)
+/** A UnifiedPush registration: where to post and the Web Push keys to encrypt for (RFC 8291, D-086). */
+@Serializable data class UnifiedPushToken(val endpoint: String, val p256dh: String, val auth: String)
+
+/** The token is a plain string for FCM and an object for UnifiedPush, as the server expects. */
+@Serializable data class PushToken(val provider: String, val token: kotlinx.serialization.json.JsonElement) {
+    companion object {
+        fun fcm(token: String) = PushToken("fcm", kotlinx.serialization.json.JsonPrimitive(token))
+        fun unifiedPush(t: UnifiedPushToken) = PushToken("unifiedpush", RemioJson.encodeToJsonElement(UnifiedPushToken.serializer(), t))
+    }
+}
+@Serializable data class VapidKey(@SerialName("public_key") val publicKey: String)
 @Serializable data class PushRequest(@SerialName("device_id") val deviceId: String, val changes: List<Change>)
 @Serializable data class ApiError(val code: String = "error")
 @Serializable data class ChangeResult(@SerialName("change_id") val changeId: String, val status: String, val error: ApiError? = null)
@@ -104,6 +114,7 @@ interface RemioApi {
     @HTTP(method = "DELETE", path = "me", hasBody = true) suspend fun deleteAccount(@Body b: Map<String, String>)
     @GET("me") suspend fun me(): Me
     @PUT("me/devices/{id}/push-token") suspend fun pushToken(@Path("id") deviceId: String, @Body b: PushToken)
+    @GET("me/push/vapid") suspend fun vapid(): VapidKey
     @retrofit2.http.PATCH("me") suspend fun patchPrefs(@Body p: Prefs): Me
     @GET("users/search") suspend fun searchUsers(@Query("q") q: String): List<UserRef>
     @GET("lists/{id}/members") suspend fun members(@Path("id") listId: String): List<MemberDto>

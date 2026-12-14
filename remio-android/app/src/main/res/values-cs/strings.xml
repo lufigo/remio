@@ -443,4 +443,14 @@
     <string name="err_password_wrong">Heslo nesouhlasí.</string>
     <string name="err_last_admin">Jsi poslední administrátor tohoto serveru. Nejdřív na webu udělej administrátorem někoho dalšího.</string>
     <string name="account_deleted">Účet je smazaný.</string>
+    <string name="push">Push</string>
+    <string name="push_auto">Automaticky</string>
+    <string name="push_fcm">FCM (Google)</string>
+    <string name="push_unifiedpush">UnifiedPush</string>
+    <string name="push_via_fcm">Přes Google (FCM)</string>
+    <string name="push_via_up">Přes %1$s</string>
+    <string name="push_none">Nedostupné, synchronizace na pozadí každých 15 minut</string>
+    <string name="push_unavailable">Na tomto zařízení není k dispozici</string>
+    <string name="push_no_distributor">Nainstaluj distributora, třeba ntfy</string>
+    <string name="push_distributor">Distributor</string>
 </resources>

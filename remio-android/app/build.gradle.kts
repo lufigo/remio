@@ -16,7 +16,7 @@ android {
         minSdk = 31
         targetSdk = 37
         // bumped with every APK handed out; a release overrides both from its tag
-        val local = "0.1.19"
+        val local = "0.1.20"
         versionName = (findProperty("versionName") as String?) ?: local
         versionCode = (findProperty("versionCode") as String?)?.toInt() ?: local.split(".").fold(0) { code, part -> code * 100 + part.toInt() }
         manifestPlaceholders["appAuthRedirectScheme"] = "cz.remio.app"
@@ -66,6 +66,10 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
+    // D-086: push without Play services (ntfy and other distributors). The connector pulls plain tink, security-crypto pulls
+    // tink-android with the same classes: keep only tink-android, raised to the connector's version.
+    implementation(libs.unifiedpush.connector) { exclude(group = "com.google.crypto.tink", module = "tink") }
+    implementation(libs.tink.android)
     implementation(libs.okhttp)
     implementation(libs.retrofit2)
 
