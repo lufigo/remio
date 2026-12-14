@@ -40,6 +40,29 @@
   let live = $state.raw<Editor>();
   $effect(() => { if (live && anchors) drawAnchors(live, anchors); });
 
+  /**
+   * An image that still has to arrive from the network is revealed top to bottom once it loads (450 ms); one the
+   * browser already has shows at once. Reduced motion skips the reveal.
+   */
+  function reveal(root: HTMLElement) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const watch = (img: HTMLImageElement) => {
+      if (img.complete || img.dataset.reveal) return;
+      img.dataset.reveal = "wait";
+      img.addEventListener("load", () => { img.dataset.reveal = "go"; }, { once: true });
+      img.addEventListener("error", () => { delete img.dataset.reveal; }, { once: true });
+    };
+    root.querySelectorAll("img").forEach(watch);
+    const mo = new MutationObserver((list) => {
+      for (const m of list) for (const n of m.addedNodes) {
+        if (n instanceof HTMLImageElement) watch(n);
+        else if (n instanceof HTMLElement) n.querySelectorAll("img").forEach(watch);
+      }
+    });
+    mo.observe(root, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  }
+
   function mount(element: HTMLElement) {
     const color = COLORS[Math.floor(Math.random() * COLORS.length)]!;
     const provider = doc ? null : new HocuspocusProvider({
@@ -119,7 +142,7 @@
   }
 </script>
 
-<div class="body" {@attach mount}></div>
+<div class="body" {@attach mount} {@attach reveal}></div>
 <input bind:this={picker} type="file" multiple hidden onchange={() => { if (live) void insertFiles(live, name, [...(picker.files ?? [])]); picker.value = ""; }} />
 
 <style>
@@ -195,6 +218,9 @@
   .body :global(.hljs-number), .body :global(.hljs-literal), .body :global(.hljs-title), .body :global(.hljs-name) { color: #ffb340; }
   .body :global(.hljs-deletion) { color: #ff6961; }
   .body :global(img) { max-width: 100%; height: auto; border-radius: 0.5rem; display: block; margin: 0.5rem 0; }
+  .body :global(img[data-reveal="wait"]) { clip-path: inset(0 0 100% 0); }
+  .body :global(img[data-reveal="go"]) { animation: img-reveal 450ms var(--ease-out); }
+  @keyframes img-reveal { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
   .body :global(img.ProseMirror-selectednode), .body :global(.attach.ProseMirror-selectednode) { outline: 2px solid var(--accent); outline-offset: 2px; }
   .body :global(a.attach) { display: flex; align-items: center; gap: 0.5rem; width: fit-content; max-width: 100%; margin: 0.5rem 0; padding: 0.5rem 0.875rem; border-radius: 0.6rem; background: var(--fill); border: 1px solid var(--line); color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
   .body :global(a.attach::before) { content: "⎘"; color: var(--muted); }

@@ -82,14 +82,37 @@ class Notes {
   ensure() { if (!this.loaded) void this.load(); }
   reset() { this.shareTarget = null; this.historyId = null; this.commentsId = null; this.comments = []; this.editor = null; this.collections = []; this.nodes = []; this.shared = []; this.mentions = []; this.mentionsLoaded = false; this.trash = { collections: [], nodes: [] }; this.loaded = false; }
 
-  /** A failed write: say so and fall back to the server's state. */
+  /**
+   * A failed write: say so and fall back to the server's state. Tree changes show before the server answers (Doherty
+   * threshold); `undo` takes a refused or undelivered one back first, so without a connection the old state returns.
+   */
   private fail(e: unknown, reload = true) {
     if (e instanceof AuthError) { store.me = null; return; }
     store.flash(t("errGeneric"));
     if (reload) void this.load();
   }
-  private send(method: string, path: string, body?: object) {
-    return api(`/notes${path}`, { method, body }).catch((e) => this.fail(e));
+  private send(method: string, path: string, body?: object, undo?: () => void) {
+    return api(`/notes${path}`, { method, body }).catch((e) => { undo?.(); this.fail(e); });
+  }
+  /** Undo of a field change: puts the old values back on the entry with that id (a reload may have replaced the object). */
+  private restoreFields<K extends keyof NNode>(id: string, keys: K[]) {
+    const n = this.node(id); if (!n) return undefined;
+    const old = Object.fromEntries(keys.map((k) => [k, n[k]])) as Pick<NNode, K>;
+    return () => { const x = this.node(id); if (x) Object.assign(x, old); };
+  }
+  private restoreColl(id: string) {
+    const c = this.collections.find((x) => x.id === id); if (!c) return undefined;
+    const old = { name: c.name, color: c.color, icon: c.icon };
+    return () => { const x = this.collections.find((y) => y.id === id); if (x) Object.assign(x, old); };
+  }
+  /** Undo of a removal: the entries come back unless they are already there. */
+  private putBack(nodes: NNode[], coll?: Coll) {
+    const ns = nodes.map((n) => ({ ...n })), c = coll && { ...coll };
+    return () => {
+      if (c && !this.collections.some((x) => x.id === c.id)) this.collections.push(c);
+      const have = new Set(this.nodes.map((n) => n.id));
+      this.nodes.push(...ns.filter((n) => !have.has(n.id)));
+    };
   }
 
   isOpen = (id: string) => !!this.open[id];
@@ -213,8 +236,9 @@ class Notes {
 
   /** Marks a note as a template (a note that "new from template" copies), or takes the mark away. */
   setTemplate(n: NNode, on: boolean) {
+    const undo = this.restoreFields(n.id, ["template"]);
     n.template = on;
-    void this.send("PATCH", `/nodes/${n.id}`, { template: on });
+    void this.send("PATCH", `/nodes/${n.id}`, { template: on }, undo);
   }
   /** Markdown of a note, folder or collection (a ZIP when there is more than one file); saved through a temporary link. */
   async exportMd(kind: "collection" | "node", id: string) {
@@ -266,15 +290,17 @@ class Notes {
   // ---- look of a collection (color and Tabler icon, owner only) ----
   styleId = $state<string | null>(null);
   setCollectionStyle(c: Coll, f: { color?: string; icon?: string | null }) {
+    const undo = this.restoreColl(c.id);
     if (f.color !== undefined) c.color = f.color;
     if (f.icon !== undefined) c.icon = f.icon;
-    void this.send("PATCH", `/collections/${c.id}`, f);
+    void this.send("PATCH", `/collections/${c.id}`, f, undo);
   }
 
   setNodeStyle(n: NNode, f: { color?: string; icon?: string | null }) {
+    const undo = this.restoreFields(n.id, ["color", "icon"]);
     if (f.color !== undefined) n.color = f.color;
     if (f.icon !== undefined) n.icon = f.icon;
-    void this.send("PATCH", `/nodes/${n.id}`, f);
+    void this.send("PATCH", `/nodes/${n.id}`, f, undo);
   }
 
   // ---- rename ----
@@ -283,8 +309,9 @@ class Notes {
     name = name.trim();
     this.renaming = null;
     if (!c || !name || name === c.name) return;
+    const undo = this.restoreColl(id);
     c.name = name;
-    void this.send("PATCH", `/collections/${id}`, { name });
+    void this.send("PATCH", `/collections/${id}`, { name }, undo);
   }
   renameNode(id: string, title: string) {
     this.renaming = null;
@@ -311,16 +338,18 @@ class Notes {
   }
   removeCollection(c: Coll) {
     if (store.view.kind === "notes" && this.current?.collection_id === c.id) store.go({ kind: "notes", id: null });
+    const undo = this.putBack(this.nodes.filter((n) => n.collection_id === c.id), c);
     this.collections = this.collections.filter((x) => x.id !== c.id);
     this.nodes = this.nodes.filter((n) => n.collection_id !== c.id);
-    void this.send("DELETE", `/collections/${c.id}`);
+    void this.send("DELETE", `/collections/${c.id}`, undefined, undo);
     store.flash(t("notesDeleted", c.name), { label: t("undo"), run: () => void this.restore("collections", c.id) });
   }
   removeNode(n: NNode) {
     const gone = this.below(n.id);
     if (store.view.kind === "notes" && store.view.id && gone.has(store.view.id)) store.go({ kind: "notes", id: null });
+    const undo = this.putBack(this.nodes.filter((x) => gone.has(x.id)));
     this.nodes = this.nodes.filter((x) => !gone.has(x.id));
-    void this.send("DELETE", `/nodes/${n.id}`);
+    void this.send("DELETE", `/nodes/${n.id}`, undefined, undo);
     store.flash(t("notesDeleted", n.title || t("untitled")), { label: t("undo"), run: () => void this.restore("nodes", n.id) });
   }
   async restore(kind: "collections" | "nodes", id: string) {
@@ -337,10 +366,12 @@ class Notes {
     if (!n || descendsFrom(this.nodes, parentId, id)) return;
     const position = positionAt(this.kids(collectionId, parentId).filter((x) => x.id !== id), index);
     const carried = collectionId !== n.collection_id ? this.below(id) : new Set<string>();
+    const back = [this.restoreFields(id, ["parent_id", "position", "collection_id"]), ...[...carried].map((x) => this.restoreFields(x, ["collection_id"]))];
+    const undo = () => back.forEach((f) => f?.());
     for (const x of this.nodes) if (carried.has(x.id)) x.collection_id = collectionId;
     n.parent_id = parentId; n.position = position;
     if (parentId) this.toggle(parentId, true);
-    void this.send("PATCH", `/nodes/${id}`, { position, parent_id: parentId, ...(carried.size ? { collection_id: collectionId } : {}) });
+    void this.send("PATCH", `/nodes/${id}`, { position, parent_id: parentId, ...(carried.size ? { collection_id: collectionId } : {}) }, undo);
   }
   /** Keyboard alternative to dragging: one step up or down among the siblings. */
   nudge(n: NNode, dir: -1 | 1) {

@@ -30,3 +30,16 @@ export function exit(node: HTMLElement, { y = 0, scale = 1, duration = 140 }: { 
     css: (t: number) => reduce ? `opacity:${t}` : `opacity:${t};transform:translateY(${(1 - t) * y}px) scale(${scale + (1 - scale) * t})`,
   };
 }
+
+/**
+ * An icon that appears or goes away: fades with a little scale instead of jumping in (pairs with `|local`).
+ * 160ms in, ease-out. Reduced motion: fade only.
+ */
+export function pop(_node: HTMLElement, { duration = 160 }: { duration?: number } = {}) {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return {
+    duration: reduce ? 100 : duration,
+    easing: quintOut,
+    css: (t: number) => reduce ? `opacity:${t}` : `opacity:${t};transform:scale(${0.6 + 0.4 * t})`,
+  };
+}

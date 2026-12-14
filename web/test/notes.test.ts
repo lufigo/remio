@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { bySibling, descendsFrom, positionAt, type NNode } from "../src/lib/notes-tree";
 
 const node = (id: string, parent_id: string | null, position: string, kind: NNode["kind"] = "note", collection_id = "C"): NNode =>
@@ -29,6 +29,7 @@ let mod: typeof import("../src/lib/store.svelte");
 let notes: typeof import("../src/lib/notes.svelte").notes;
 const calls: { url: string; method: string; body: any }[] = [];
 let tree = { collections: [] as any[], nodes: [] as any[] };
+let offline = false;
 
 beforeAll(async () => {
   const mem = new Map<string, string>();
@@ -36,6 +37,7 @@ beforeAll(async () => {
   vi.stubGlobal("localStorage", { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => mem.set(k, v), removeItem: (k: string) => mem.delete(k) });
   vi.stubGlobal("navigator", { language: "en" });
   vi.stubGlobal("fetch", async (url: string, init?: { body?: string; method?: string }) => {
+    if (offline) throw new TypeError("Failed to fetch");
     calls.push({ url, method: init?.method ?? "GET", body: init?.body ? JSON.parse(init.body) : undefined });
     const json = url.endsWith("/notes/tree") ? tree : url.endsWith("/notes/trash") ? { collections: [], nodes: [] } : null;
     return { ok: true, status: json ? 200 : 204, json: async () => json };
@@ -199,6 +201,23 @@ describe("notes sharing", () => {
     expect(notes.collections[0]).toMatchObject({ color: "#34c759", icon: "rocket" });
     await Promise.resolve();
     expect(calls.filter((c) => c.method === "PATCH").map((c) => c.body)).toEqual([{ color: "#34c759" }, { icon: "rocket" }]);
+  });
+
+  it("takes a tree change back when it cannot reach the server", async () => {
+    await reload([node("f", null, "a0", "folder"), node("n", null, "a1"), node("x", null, "a2")]);
+    offline = true;
+    onTestFinished(() => { offline = false; });
+    notes.move("n", "C", "f", 0);
+    notes.setNodeStyle(notes.node("f")!, { color: "#ff3b30" });
+    notes.removeNode(notes.node("x")!);
+    // shown at once
+    expect(notes.node("n")!.parent_id).toBe("f");
+    expect(notes.node("f")!.color).toBe("#ff3b30");
+    expect(notes.node("x")).toBeNull();
+    // and taken back when the requests fail
+    await vi.waitFor(() => expect(notes.node("x")).toBeTruthy());
+    expect(notes.node("n")!.parent_id).toBeNull();
+    expect(notes.node("f")!.color ?? null).toBeNull();
   });
 
   it("marks a template at once, and makes a note from it at the end of the folder asked for, then opens it", async () => {

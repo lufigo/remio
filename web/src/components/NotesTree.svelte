@@ -31,28 +31,28 @@
     const exp: MenuItem = { label: t("exportMd"), icon: "download", run: () => void notes.exportMd(e.kind === "collection" ? "collection" : "node", e.id) };
     const imp: MenuItem = { label: t("importMd"), icon: "upload", run: () => notes.importMd(e.collectionId, e.kind === "collection" ? null : e.id) };
     if (!writable(e)) return e.kind === "collection" ? [exp, members, { label: t("leaveCollection"), icon: "leave", danger: true, run: () => void notes.leave({ kind: "collection", id: e.id }) }] : [];
+    // what is done often first, the rest behind More, delete apart at the end (Hick)
+    const look: MenuItem = { label: t("lookIconColor"), icon: "palette", run: () => (notes.styleId = e.id) };
+    const rename: MenuItem = { label: t("rename"), icon: "edit", kbd: "F2", run: () => (e.kind === "note" ? store.go({ kind: "notes", id: e.id }) : (notes.renaming = e.id)) };
+    const move: MenuItem = { label: t("moveTo"), icon: "move", run: () => (notes.moving = e.id) };
+    const dup: MenuItem = { label: t("duplicate"), icon: "copy", run: () => node && void notes.duplicate(node) };
     if (e.kind === "collection") {
       const own = e.role === "owner";
-      return [...add(null), ...templates(), imp, "sep" as const, exp, members, ...(own ? [
-        { label: t("lookIconColor"), icon: "palette", run: () => (notes.styleId = e.id) },
-        { label: t("rename"), icon: "edit", kbd: "F2", run: () => (notes.renaming = e.id) },
-        "sep" as const,
-        { label: t("deleteCollection"), icon: "trash", danger: true, run: () => coll && notes.removeCollection(coll) }] : [{ label: t("leaveCollection"), icon: "leave", danger: true, run: () => void notes.leave({ kind: "collection", id: e.id }) }])];
+      return [...add(null), ...templates(), "sep" as const, members, ...(own ? [{ label: t("rename"), icon: "edit", kbd: "F2", run: () => (notes.renaming = e.id) }] : []),
+        { more: [...(own ? [look] : []), imp, exp] }, "sep" as const,
+        own ? { label: t("deleteCollection"), icon: "trash", danger: true, run: () => coll && notes.removeCollection(coll) }
+          : { label: t("leaveCollection"), icon: "leave", danger: true, run: () => void notes.leave({ kind: "collection", id: e.id }) }];
     }
-    return [...(e.kind === "folder" ? [...add(e.id), ...templates(), imp, "sep" as const] : []), exp,
-      ...(e.kind === "note" ? [{ label: node?.template ? t("unmarkTemplate") : t("markTemplate"), icon: "newtemplate" as const, run: () => node && notes.setTemplate(node, !node.template) }] : []),
-      { label: t("rename"), icon: "edit", kbd: "F2", run: () => (e.kind === "note" ? store.go({ kind: "notes", id: e.id }) : (notes.renaming = e.id)) },
-      { label: t("lookIconColor"), icon: "palette", run: () => (notes.styleId = e.id) },
-      { label: t("duplicate"), icon: "copy", run: () => node && void notes.duplicate(node) },
-      { label: t("moveTo"), icon: "move", run: () => (notes.moving = e.id) },
-      { label: t("share"), icon: "share", run: () => notes.openShare({ kind: e.kind === "folder" ? "folder" : "note", id: e.id }) },
-      "sep" as const,
-      { label: t("deleteNode"), icon: "trash", danger: true, run: () => node && notes.removeNode(node) }];
+    const del: MenuItem = { label: t("deleteNode"), icon: "trash", danger: true, run: () => node && notes.removeNode(node) };
+    if (e.kind === "folder") return [...add(e.id), ...templates(), "sep" as const, rename, move, { more: [{ label: t("share"), icon: "share", run: () => notes.openShare({ kind: "folder", id: e.id }) }, look, dup, imp, exp] }, "sep" as const, del];
+    return [{ label: t("share"), icon: "share", run: () => notes.openShare({ kind: "note", id: e.id }) }, rename, move, dup,
+      { more: [{ label: node?.template ? t("unmarkTemplate") : t("markTemplate"), icon: "newtemplate", run: () => node && notes.setTemplate(node, !node.template) }, look, exp] },
+      "sep" as const, del];
   }
   const ctx = (ev: MouseEvent, e: Entry) => { const items = menu(e); if (items.length) store.openMenu(ev, items); else ev.preventDefault(); };
   const addMenu = (ev: MouseEvent, e: Entry) => {
     const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
-    store.menu = { x: r.left, y: r.bottom + 4, items: menu(e).filter((i) => i === "sep" ? false : i.icon.startsWith("new")) };
+    store.menu = { x: r.left, y: r.bottom + 4, items: menu(e).filter((i) => i === "sep" || "more" in i ? false : i.icon.startsWith("new")) };
   };
 
   function click(e: Entry) {
@@ -204,6 +204,10 @@
   .name.ph{color:var(--muted)}
   .add{opacity:0;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;color:var(--muted);flex:none}
   .add:focus-visible{opacity:1}
+  /* small buttons: the area around them takes the click too (Fitts), nothing moves */
+  .add,.plus{position:relative}
+  .add::before,.plus::before{content:"";position:absolute;inset:-6px}
+  @media (pointer:coarse){.add::before,.plus::before{inset:-10px}}
   @media (pointer:coarse){.add{opacity:1}}
   .rn{flex:1;margin:0.125rem 0;padding:0.25rem 0.5rem}
   .none{color:var(--muted);font-size:0.8125rem;margin:0.5rem 0.375rem}

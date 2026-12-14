@@ -1,17 +1,23 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { exit } from "../lib/motion";
-  import { store } from "../lib/store.svelte";
+  import { t } from "../lib/i18n.svelte";
+  import { store, type MenuItem } from "../lib/store.svelte";
   import Icon from "./Icon.svelte";
 
   let el: HTMLElement | undefined = $state();
   let pos = $state({ x: 0, y: 0, flipX: false, flipY: false });
   const close = () => (store.menu = null);
+  // "More" swaps the menu for its rare entries, with a way back on top
+  let deep = $state<MenuItem[] | null>(null);
+  const shown = $derived<MenuItem[]>(deep ? [{ label: "", icon: "back", run: () => void 0 }, "sep", ...deep] : (store.menu?.items ?? []));
+  const focusFirst = () => void tick().then(() => el?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus({ preventScroll: true }));
 
   // open: keep the menu inside the viewport (flip to the other side of the cursor) and focus the first item
   $effect(() => {
     const m = store.menu;
     if (!m) return;
+    deep = null;
     pos = { x: m.x, y: m.y, flipX: false, flipY: false };
     void tick().then(() => {
       if (!el) return;
@@ -38,8 +44,14 @@
 {#if store.menu}
   <div class="ctx" role="menu" tabindex="-1" bind:this={el} out:exit={{ scale: 0.97, duration: 90 }} style:left="{pos.x}px" style:top="{pos.y}px"
     style:transform-origin="{pos.flipY ? 'bottom' : 'top'} {pos.flipX ? 'right' : 'left'}" oncontextmenu={(e) => e.preventDefault()}>
-    {#each store.menu.items as it, n (n)}
+    {#each shown as it, n (n)}
       {#if it === "sep"}<hr />
+      {:else if "more" in it}
+        <button role="menuitem" aria-haspopup="menu" onclick={() => { deep = it.more; focusFirst(); }}>
+          <Icon name="dots" size={18} />{t("moreActions")}<span class="go"><Icon name="chev" size={14} /></span>
+        </button>
+      {:else if deep && n === 0}
+        <button role="menuitem" onclick={() => { deep = null; focusFirst(); }}><Icon name="back" size={18} />{t("moreActions")}</button>
       {:else}
         <button role="menuitem" class:danger={it.danger} disabled={it.disabled} onclick={() => { const run = it.run; close(); run(); }}>
           <Icon name={it.icon as never} size={18} />{it.label}{#if it.kbd}<kbd>{it.kbd}</kbd>{/if}
@@ -60,6 +72,7 @@
   button.danger,button.danger :global(.i){color:var(--red)}
   @media (hover:hover) and (pointer:fine){button:not(:disabled):hover{background:var(--fill)}}
   button:focus-visible{background:var(--fill);outline:none}
+  .go{margin-left:auto;display:grid}
   kbd{margin-left:auto;font:inherit;font-size:0.75rem;color:var(--muted)}
   hr{border:0;border-top:1px solid var(--line);margin:0.25rem 0.375rem}
   @media (prefers-reduced-motion:reduce){@starting-style{.ctx{transform:none}}}

@@ -14,7 +14,9 @@ export type Me = {
   id: string; display_name: string; role: "admin" | "user"; device_id: string; prefs: Prefs; email: string | null; has_password: boolean; oidc: boolean;
 };
 export type AuthMode = "login" | "register" | "forgot" | "invite" | "reset" | "verify";
-export type MenuItem = { label: string; icon: string; run: () => void; danger?: boolean; disabled?: boolean; kbd?: string } | "sep";
+export type MenuItem = { label: string; icon: string; run: () => void; danger?: boolean; disabled?: boolean; kbd?: string } | "sep"
+  /** Entries used rarely: they wait behind one "More" entry, so the menu has a few choices to read (Hick). */
+  | { more: MenuItem[] };
 export type Theme = "auto" | "light" | "dark";
 export type View = { kind: "smart"; smart: Smart } | { kind: "list"; id: string } | { kind: "tag"; key: string } | { kind: "trash" } | { kind: "notes"; id: string | null } | { kind: "notes-trash" } | { kind: "notes-mentions" } | { kind: "admin"; page: Page } | { kind: "auth"; mode: AuthMode; token: string | null; error: string | null };
 export type TrashItem = { kind: "task" | "list"; id: string; title: string; where: string; deletedAt: number; daysLeft: number; subtasks: number };

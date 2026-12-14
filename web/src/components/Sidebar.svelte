@@ -215,7 +215,7 @@
   .chip span{opacity:.7}
   .sync.tight{margin-top:0} /* notes: the tree's own footer takes the free space, so the two sit together at the bottom */
   .sync{display:flex;align-items:center;gap:0.5rem;margin-top:auto;padding:1.125rem 0.375rem 0;font-size:0.75rem;color:var(--muted)}
-  .led{width:7px;height:7px;border-radius:50%;background:var(--green)}
+  .led{width:7px;height:7px;border-radius:50%;background:var(--green);transition:background-color 200ms var(--ease-out)}
   .sync.err .led{background:var(--red)}
   .sync button{margin-left:auto;white-space:nowrap;color:var(--accent);font-weight:600;font-size:0.75rem;padding:0.1875rem 0.375rem;border-radius:6px}
   .user{position:relative;display:flex;flex-wrap:wrap;row-gap:0.625rem;margin:0.875rem 0 0;padding-top:0.625rem;border-top:1px solid var(--line);font-size:0.8125rem}
