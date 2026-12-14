@@ -131,6 +131,7 @@
 - D-083 – Mac: klávesy stylů poznámek jako Apple Notes (⇧⌘T, ⇧⌘H, ⇧⌘J, ⇧⌘B, ⇧⌘M, ⌘')
 - D-084 – Push pro self-hosted instance přes relay majitele (repo `lufigo/remio-relay`, tarify přes Gumroad), vlastní klíče per platforma, UnifiedPush na Androidu
 - D-085 – Prezentační web v `site/` na GitHub Pages (`lufigo.github.io/remio`), verze a odkazy doplní build
+- D-086 – UnifiedPush na Androidu: automaticky bez Play služeb, Web Push šifrování a VAPID z DB, jen veřejné https endpointy
 - D-077 – Licence AGPL-3.0 s výjimkou pro Firebase, Google Play services a Apple
 - D-078 – Aplikace zdarma v obou obchodech, bez vlastních podmínek použití, vydavatel BMSL KV, s.r.o.
 - D-079 – Android: ID aplikace `cz.remio.app` (stejné jako Apple), redirect `cz.remio.app:/oauth`

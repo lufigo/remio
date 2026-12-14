@@ -226,10 +226,17 @@ paths:
       responses:
         "204": { description: Zařízení odhlášeno }
 
+  /me/push/vapid:
+    get:
+      tags: [me]
+      summary: Veřejný VAPID klíč serveru pro registraci UnifiedPush (D-086)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, required: [public_key], properties: { public_key: { type: string, description: "nekomprimovaný P-256, base64url" } } } } } }
+
   /me/devices/{deviceId}/push-token:
     put:
       tags: [me]
-      summary: Registrace push tokenu (APNs nebo FCM)
+      summary: Registrace push tokenu (APNs, FCM nebo UnifiedPush)
       parameters: [{ $ref: "#/components/parameters/DeviceId" }]
       requestBody:
         required: true
@@ -903,7 +910,19 @@ components:
     PushToken:
       type: object
       required: [provider, token]
-      properties: { provider: { enum: [apns, fcm] }, token: { type: string } }
+      description: "apns a fcm posílají token jako text, unifiedpush objekt s endpointem a klíči Web Push (D-086)."
+      properties:
+        provider: { enum: [apns, fcm, unifiedpush] }
+        token:
+          oneOf:
+            - { type: string }
+            - type: object
+              required: [endpoint, p256dh, auth]
+              additionalProperties: false
+              properties:
+                endpoint: { type: string, format: uri, description: "jen https" }
+                p256dh: { type: string, description: "veřejný klíč P-256 nekomprimovaný, base64url" }
+                auth: { type: string, description: "16 bajtů, base64url" }
     Hlc:
       type: string
       description: "wallMs.counter.deviceId"

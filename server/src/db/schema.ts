@@ -70,7 +70,8 @@ export const devices = pgTable("devices", {
   name: text("name").notNull(),
   platform: text("platform", { enum: ["ios", "android", "macos", "windows", "web"] }).notNull(),
   appVersion: text("app_version"),
-  pushProvider: text("push_provider", { enum: ["apns", "fcm"] }),
+  pushProvider: text("push_provider", { enum: ["apns", "fcm", "unifiedpush"] }),
+  // apns, fcm: the token; unifiedpush: JSON { endpoint, p256dh, auth } (D-086)
   pushToken: text("push_token"),
   refreshTokenHash: text("refresh_token_hash"),
   // the refresh token rotated away last: only presenting exactly that one again counts as replay (theft)

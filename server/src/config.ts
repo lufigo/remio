@@ -45,6 +45,8 @@ const schema = z.object({
   // push relay (D-084): used for a platform without its own keys above; the token comes from the relay account page
   PUSH_RELAY_TOKEN: z.string().regex(/^rr_[\w-]{43}$/, "relay token has the form rr_…").optional(),
   PUSH_RELAY_URL: httpsUrl.default("https://push.remio.bitori.cz"),
+  // UnifiedPush endpoints must be public https addresses (D-086); hosts listed here may be private (ntfy on the LAN)
+  UNIFIEDPUSH_ALLOW_HOSTS: z.string().default("").transform((v) => v.split(",").map((h) => h.trim().toLowerCase()).filter(Boolean)),
 });
 
 const apnsKeys = ["APNS_KEY_ID", "APNS_TEAM_ID", "APNS_KEY_FILE", "APNS_BUNDLE_ID"] as const;

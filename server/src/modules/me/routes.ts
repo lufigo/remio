@@ -10,6 +10,8 @@ import { newPassword } from "../auth/routes.js";
 import { clearAll } from "../auth/throttle.js";
 import type { LiveAccess } from "../notes/ws.js";
 import { deleteAccount } from "./delete.js";
+import { upToken } from "../../lib/push/unifiedpush.js";
+import { vapidPublic } from "../../lib/push/vapid-store.js";
 
 const prefsPatch = z
   .object({
@@ -23,10 +25,13 @@ const prefsPatch = z
 const mePatch = prefsPatch.extend({ display_name: z.string().trim().min(1).max(100) }).partial().strict();
 const passwordBody = z.object({ current_password: z.string().max(PASSWORD_MAX).optional(), new_password: newPassword });
 const defaults = { all_day_time: "09:00", notify_assigned: true, locale: "cs" };
-const pushBody = z.object({ provider: z.enum(["apns", "fcm"]), token: z.string().min(1).max(4096) }).refine(
-  (b) => (b.provider === "apns" ? /^[0-9a-fA-F]{32,200}$/.test(b.token) : /^[\w:.-]{20,4096}$/.test(b.token)),
-  "invalid token format",
-);
+const pushBody = z.union([
+  z.object({ provider: z.enum(["apns", "fcm"]), token: z.string().min(1).max(4096) }).refine(
+    (b) => (b.provider === "apns" ? /^[0-9a-fA-F]{32,200}$/.test(b.token) : /^[\w:.-]{20,4096}$/.test(b.token)),
+    "invalid token format",
+  ),
+  z.object({ provider: z.literal("unifiedpush"), token: upToken }).transform((b) => ({ provider: b.provider, token: JSON.stringify(b.token) })),
+]);
 const deviceParams = z.object({ deviceId: z.string().uuid() });
 
 /** How long after an OIDC sign-in a first password may be set. */
@@ -119,6 +124,9 @@ export function meRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier; 
     o.notifier.closeDevice(rows[0]!.id);
     return reply.code(204).send();
   });
+
+  // public half of the VAPID key, for UnifiedPush registration on the device (D-086)
+  app.get("/me/push/vapid", pre, async () => ({ public_key: await vapidPublic(db) }));
 
   app.put("/me/devices/:deviceId/push-token", pre, async (req, reply) => {
     const b = pushBody.parse(req.body);

@@ -3,11 +3,13 @@ import type { Config } from "../../config.js";
 import { createApns, type ApnsRequest } from "./apns.js";
 import { createFcm } from "./fcm.js";
 import { createRelay } from "./relay.js";
+import { createUnifiedPush, type Post } from "./unifiedpush.js";
+import { vapidPrivate } from "./vapid-store.js";
 import type { Db } from "../../db/index.js";
 
 export type PushKind = { type: "sync" } | { type: "assigned"; title: string; body: string };
 export type PushResult = "ok" | "invalid" | "error";
-export type PushProvider = "apns" | "fcm";
+export type PushProvider = "apns" | "fcm" | "unifiedpush";
 export type PushStatus = "off" | "ok" | "down" | "warn";
 
 export interface Pusher {
@@ -15,14 +17,14 @@ export interface Pusher {
   check(): Promise<void>;
   /** Unregisters tokens of gone devices on the relay; absent without a relay. */
   sweep?(): Promise<number>;
-  status: Record<PushProvider | "relay", PushStatus>; // for the admin overview (stage 6)
+  status: Record<"apns" | "fcm" | "relay", PushStatus>; // for the admin overview (stage 6)
 }
 
 /**
  * Reads key files at startup, so a wrong path fails fast instead of at the first reminder.
  * Per platform (D-084): own keys send directly, otherwise the relay if PUSH_RELAY_TOKEN is set, otherwise no push.
  */
-export function createPusher(c: Config, deps: { db?: Db; apnsRequest?: ApnsRequest; fetch?: typeof fetch } = {}): Pusher {
+export function createPusher(c: Config, deps: { db?: Db; apnsRequest?: ApnsRequest; fetch?: typeof fetch; upPost?: Post } = {}): Pusher {
   const direct = {
     apns: c.APNS_KEY_ID && c.APNS_TEAM_ID && c.APNS_KEY_FILE && c.APNS_BUNDLE_ID
       ? createApns({
@@ -34,6 +36,11 @@ export function createPusher(c: Config, deps: { db?: Db; apnsRequest?: ApnsReque
       ? createFcm(JSON.parse(readFileSync(c.FCM_SERVICE_ACCOUNT_FILE, "utf8")), deps.fetch)
       : undefined,
   };
+  // UnifiedPush goes straight to the endpoint the device chose, never through the relay (D-086)
+  const db = deps.db;
+  const up = db
+    ? createUnifiedPush({ vapidPrivate: () => vapidPrivate(db), subject: c.PUBLIC_URL, allowHosts: c.UNIFIEDPUSH_ALLOW_HOSTS }, deps.upPost)
+    : undefined;
   const needsRelay = !direct.apns || !direct.fcm;
   const relay = needsRelay && c.PUSH_RELAY_TOKEN && deps.db
     ? createRelay({ url: c.PUSH_RELAY_URL, token: c.PUSH_RELAY_TOKEN, sandbox: c.APNS_SANDBOX }, deps.db, deps.fetch)
@@ -43,6 +50,7 @@ export function createPusher(c: Config, deps: { db?: Db; apnsRequest?: ApnsReque
     status,
     async send(provider, token, kind) {
       try {
+        if (provider === "unifiedpush") return up ? await up.send(token, kind) : "error";
         const own = direct[provider];
         if (own) return await own.send(token, kind);
         if (!relay) return "error";

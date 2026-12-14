@@ -1,7 +1,9 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { Db } from "../../db/index.js";
 import { relayDevices } from "../../db/schema.js";
-import type { PushKind, PushProvider, PushResult } from "./index.js";
+import type { PushKind, PushResult } from "./index.js";
+
+type PushProvider = "apns" | "fcm"; // UnifiedPush never goes through the relay (D-086)
 
 export type RelayStatus = "ok" | "warn" | "down";
 type Opts = { url: string; token: string; sandbox: boolean };
