@@ -49,6 +49,18 @@ Workflow `.github/workflows/release.yml` (D-051) má tři tagy. `vX.Y.Z` vydá s
 - Bez pushe (build bez `google-services.json`, odepřený token) drží data čerstvá `SyncWorker` (WorkManager, nejčastěji po 15 minutách a v Doze řidčeji, jen s připojením). Připomínky vzniklé změnou na jiném zařízení tedy mohou přijít s tímto zpožděním.
 - Aplikace ani alarmy nebyly ověřeny na zařízení, jen sestavením, lintem a testy.
 
+## Pohyb a odezva (2026-12-14)
+
+Stejné zásady jako na Apple (`docs/APPLE.md`, Pohyb a odezva), v `ui/Motion.kt`:
+
+- Ťuknutí na kroužek úkolu nebo podúkolu (`CheckCircle`) kroužek vyplní, fajfka naskočí s odrazem, kolem se rozvlní kruh a telefon krátce cvakne (`CONFIRM`); úkol se splní až asi po 0,7 s, jinak by z Dnes zmizel dřív, než je potvrzení vidět. Znovuotevření, položka Splnit v menu a vypnuté animace splní hned. Odejde-li obrazovka během pulzu, úkol se splní stejně.
+- Kroužek je dál 24 dp, ale ťuknutí bere čtverec 48 dp (bez ořezu do kruhu, ten by zmenšil i plochu pro dotek); řádek o to ubral vlastní odsazení, takže nic neposkočilo. Větší plochu má i „Nová kolekce“.
+- Praporek v řádku úkolu se objeví a zmizí prolnutím se zmenšením (`SwapIn`), tečka synchronizace mění barvu plynule.
+- Menu u kolekce, složky a poznámky má časté akce nahoře, vzácné (barva a ikona, šablona, duplikovat složku, import a export kolekce) pod Více a Smazat oddělené a červené.
+- Změny stromu poznámek (přejmenování, barva, přesun v kolekci, pořadí, šablona, smazání poznámky i kolekce) se ukážou hned a server je potvrdí; odmítnutou změnu nahradí strom ze serveru, bez spojení se vrátí původní (`NotesStore.write(showing)`, testy v `NotesStoreTest`).
+- Obrázek, který do poznámky dorazí ze sítě, se odkryje shora dolů (0,45 s), obrázek z paměti se ukáže hned.
+- Ověřeno na emulátoru proti serveru v dockeru (s dočasným hákem pro HTTP, jako výše): pulz při splnění, ťuknutí do rohu plochy 48 dp, menu s Více, okamžité přejmenování. Neověřeno: odkrytí obrázku (testovací účet nemá obrázek), haptika na zařízení, tablet a Fold.
+
 ## Poznámky: Yjs na Androidu (D-064)
 - **Spike 2026-12-09:** `y-crdt/ykt` je opuštěný (2023, jen `Text`), `y-uniffi` je zaměřený na Swift a nemá `XmlFragment`. Proto vlastní tenký crate `yrs-bridge` (původně v `remio-android/`, od D-076 v kořeni repa) nad `yrs` 0.28 s UniFFI 0.33.
 - **API:** `YrsDoc` (`apply_update`, `encode_state_vector`, `encode_diff`, `encode_state`, `observe_updates`), čtení `fragment_json` a `map_json`, úpravy `insert_element`, `insert_text_node`, `text_insert`, `text_remove`, `remove_children`, `set_attribute`, `map_set`. Uzly se adresují cestou indexů od kořene. Hodnoty značek a atributů jsou JSON (`bold` je `{}`, `level` je `2`), ne řetězce, jinak je Yjs na webu přečte rozbitě.

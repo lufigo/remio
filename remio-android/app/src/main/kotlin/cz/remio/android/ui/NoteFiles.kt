@@ -23,6 +23,8 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -67,7 +69,19 @@ fun NoteImage(src: String, alt: String) {
         value = withContext(Dispatchers.IO) { runCatching { decode(api.fileBytes(id)) }.getOrNull() }?.also { cache.put(id, it) }
     }
     val b = bmp
-    if (b != null) Image(b.asImageBitmap(), alt, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp)), contentScale = ContentScale.FillWidth)
+    // an image that arrives from the network is revealed top to bottom; one already in memory shows at once
+    val fromMemory = androidx.compose.runtime.remember(id) { id?.let(cache::get) != null }
+    val reveal = androidx.compose.runtime.remember(id) { androidx.compose.animation.core.Animatable(if (fromMemory) 1f else 0f) }
+    val motion = LocalMotionOn.current
+    androidx.compose.runtime.LaunchedEffect(b != null) {
+        if (b != null && reveal.value < 1f) { if (motion) reveal.animateTo(1f, androidx.compose.animation.core.tween(450, easing = Motion.EaseOut)) else reveal.snapTo(1f) }
+    }
+    if (b != null) Image(
+        b.asImageBitmap(), alt,
+        Modifier.fillMaxWidth().drawWithContent { clipRect(bottom = size.height * reveal.value) { this@drawWithContent.drawContent() } }
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp)),
+        contentScale = ContentScale.FillWidth,
+    )
     else FileChip(ic.file, alt.ifEmpty { src }, null)
 }
 

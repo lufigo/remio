@@ -171,7 +171,8 @@ fun SyncLine(sync: SyncState, pending: Int, onSync: () -> Unit) {
     }
     val ok = sync == SyncState.Idle && pending == 0
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(if (ok) OkColor else FlagColor))
+        val dot by androidx.compose.animation.animateColorAsState(if (ok) OkColor else FlagColor, androidx.compose.animation.core.tween(if (LocalMotionOn.current) Motion.BASE else 0), label = "sync")
+        Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
         Text(text, Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         TextButton(onSync) { Text(stringResource(R.string.sync_now), style = MaterialTheme.typography.labelLarge) }
     }

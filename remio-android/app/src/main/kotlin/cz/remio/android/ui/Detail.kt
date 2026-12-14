@@ -171,12 +171,8 @@ fun DetailScreen(vm: MainViewModel, taskId: String, onBack: () -> Unit, notify: 
                 SectionLabel(stringResource(R.string.subtasks), height = 32.dp, bottom = 4.dp)
                 Grp {
                     subtasks.forEach { s ->
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(52.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            val col = parseColor(list?.color, MaterialTheme.colorScheme.primary)
-                            Box(
-                                Modifier.size(24.dp).clip(CircleShape).then(if (s.completedAt != null) Modifier.background(col) else Modifier.border(2.dp, col, CircleShape)).clickable { vm.toggleDone(s) },
-                                Alignment.Center,
-                            ) { if (s.completedAt != null) Ic(ic.check, tint = androidx.compose.ui.graphics.Color.White, size = 16.dp) }
+                        Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp).height(52.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            CheckCircle(s.completedAt != null, parseColor(list?.color, MaterialTheme.colorScheme.primary)) { vm.toggleDone(s) }
                             Text(s.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
                                 textDecoration = if (s.completedAt != null) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
                                 color = if (s.completedAt != null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)

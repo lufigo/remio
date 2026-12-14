@@ -10,8 +10,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * The tree, trash and every tree edit of the notes module (step 2). Edits go to the server first and the state is then
- * reloaded: the server owns the rules (roles, cycles, trash), a failed write only surfaces its code in [error].
+ * The tree, trash and every tree edit of the notes module (step 2). Edits that only change what is already shown
+ * (rename, colour, move within a collection, template, delete) show at once; the server owns the rules (roles, cycles,
+ * trash), so the tree is reloaded after every write and a refused one is undone, with its code in [error].
  */
 class NotesStore(val api: NotesApi, val cache: NotesCache? = null) {
     private val json = cz.remio.core.net.RemioJson
@@ -61,6 +62,26 @@ class NotesStore(val api: NotesApi, val cache: NotesCache? = null) {
         return ok
     }
 
+    /**
+     * A write the user sees at once (Doherty threshold): the tree changes here first, the server's answer and the reload
+     * after it confirm the change, and a refused one is undone (the reload brings the server's tree, or, without a
+     * connection, the tree from before).
+     */
+    private suspend fun write(showing: (NotesTree) -> NotesTree, block: suspend () -> Unit): Boolean {
+        val before = _tree.value
+        val shown = before?.let { NoteTree(showing(it.data)) }
+        if (shown != null) _tree.value = shown
+        val ok = write(block)
+        if (!ok && shown != null && _tree.value === shown) _tree.value = before
+        return ok
+    }
+    private fun NotesTree.updating(id: String, change: (NNode) -> NNode) = copy(nodes = nodes.map { if (it.id == id) change(it) else it })
+    private fun NotesTree.removing(id: String): NotesTree {
+        val gone = mutableSetOf(id)
+        while (true) { if (!gone.addAll(nodes.filter { it.parentId in gone }.map { it.id })) break }
+        return copy(nodes = nodes.filter { it.id !in gone })
+    }
+
     /** Creates a note or folder at the end of its parent; returns the new id, or null when refused. */
     suspend fun create(collectionId: String, parentId: String?, kind: String, title: String): String? {
         val t = _tree.value ?: return null
@@ -73,12 +94,12 @@ class NotesStore(val api: NotesApi, val cache: NotesCache? = null) {
         val id = Uuid7.generate()
         return if (write { api.createCollection(id, name, t.collectionPositionLast()) }) id else null
     }
-    suspend fun rename(n: NNode, title: String) = write { api.patchNode(n.id, JsonObject(mapOf("title" to JsonPrimitive(title)))) }
-    suspend fun renameCollection(c: NColl, name: String) = write { api.patchCollection(c.id, JsonObject(mapOf("name" to JsonPrimitive(name)))) }
+    suspend fun rename(n: NNode, title: String) = write({ it.updating(n.id) { x -> x.copy(title = title) } }) { api.patchNode(n.id, JsonObject(mapOf("title" to JsonPrimitive(title)))) }
+    suspend fun renameCollection(c: NColl, name: String) = write({ t -> t.copy(collections = t.collections.map { if (it.id == c.id) it.copy(name = name) else it }) }) { api.patchCollection(c.id, JsonObject(mapOf("name" to JsonPrimitive(name)))) }
     private fun style(color: String?, icon: String?) = JsonObject(mapOf("color" to (color?.let(::JsonPrimitive) ?: JsonNull), "icon" to (icon?.let(::JsonPrimitive) ?: JsonNull)))
-    suspend fun styleCollection(c: NColl, color: String?, icon: String?) = write { api.patchCollection(c.id, style(color, icon)) }
-    suspend fun styleNode(n: NNode, color: String?, icon: String?) = write { api.patchNode(n.id, style(color, icon)) }
-    suspend fun setTemplate(n: NNode, on: Boolean) = write { api.patchNode(n.id, JsonObject(mapOf("template" to JsonPrimitive(on)))) }
+    suspend fun styleCollection(c: NColl, color: String?, icon: String?) = write({ t -> t.copy(collections = t.collections.map { if (it.id == c.id) it.copy(color = color, icon = icon) else it }) }) { api.patchCollection(c.id, style(color, icon)) }
+    suspend fun styleNode(n: NNode, color: String?, icon: String?) = write({ it.updating(n.id) { x -> x.copy(color = color, icon = icon) } }) { api.patchNode(n.id, style(color, icon)) }
+    suspend fun setTemplate(n: NNode, on: Boolean) = write({ it.updating(n.id) { x -> x.copy(template = on) } }) { api.patchNode(n.id, JsonObject(mapOf("template" to JsonPrimitive(on)))) }
 
     /** Moves under another parent (null = collection root) at the end; only owners may change collection. */
     suspend fun move(n: NNode, collectionId: String, parentId: String?): Boolean {
@@ -87,12 +108,15 @@ class NotesStore(val api: NotesApi, val cache: NotesCache? = null) {
             "parent_id" to (parentId?.let(::JsonPrimitive) ?: JsonNull), "position" to JsonPrimitive(t.positionLast(collectionId, parentId)),
         )
         if (collectionId != n.collectionId) body["collection_id"] = JsonPrimitive(collectionId)
-        return write { api.patchNode(n.id, JsonObject(body)) }
+        // a move to another collection takes the folder's contents along on the server: it shows after the answer
+        val pos = t.positionLast(collectionId, parentId)
+        return write({ if (collectionId == n.collectionId) it.updating(n.id) { x -> x.copy(parentId = parentId, position = pos) } else it }) { api.patchNode(n.id, JsonObject(body)) }
     }
     /** Reorders among the current siblings (drop at `index`). */
     suspend fun reorder(n: NNode, index: Int): Boolean {
         val t = _tree.value ?: return false
-        return write { api.patchNode(n.id, JsonObject(mapOf("position" to JsonPrimitive(t.positionAt(n.collectionId, n.parentId, index, moving = n.id))))) }
+        val pos = t.positionAt(n.collectionId, n.parentId, index, moving = n.id)
+        return write({ it.updating(n.id) { x -> x.copy(position = pos) } }) { api.patchNode(n.id, JsonObject(mapOf("position" to JsonPrimitive(pos)))) }
     }
 
     suspend fun duplicate(n: NNode, title: String): String? {
@@ -106,8 +130,8 @@ class NotesStore(val api: NotesApi, val cache: NotesCache? = null) {
         return if (write { api.instantiate(template.id, id, parentId, t.positionLast(template.collectionId, parentId)) }) id else null
     }
 
-    suspend fun delete(n: NNode) = write { api.deleteNode(n.id) }
-    suspend fun deleteCollection(c: NColl) = write { api.deleteCollection(c.id) }
+    suspend fun delete(n: NNode) = write({ it.removing(n.id) }) { api.deleteNode(n.id) }
+    suspend fun deleteCollection(c: NColl) = write({ t -> t.copy(collections = t.collections.filter { it.id != c.id }, nodes = t.nodes.filter { it.collectionId != c.id }) }) { api.deleteCollection(c.id) }
     suspend fun restoreNode(id: String) = write { api.restoreNode(id) }
     suspend fun restoreCollection(id: String) = write { api.restoreCollection(id) }
 }

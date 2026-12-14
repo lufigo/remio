@@ -243,19 +243,11 @@ fun TaskRow(
     val ctx = LocalContext.current
     val done = t.completedAt != null
     val onSv = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        val fill by androidx.compose.animation.animateColorAsState(if (done) color else Color.Transparent, tween(Motion.BASE, easing = Motion.EaseOut), label = "fill")
+    // the circle's 48 dp tap area takes the row's padding: it sits where it did, the text too
+    Row(modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 4.dp, end = 16.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         val titleColor by androidx.compose.animation.animateColorAsState(if (done) onSv else MaterialTheme.colorScheme.onSurface, tween(Motion.BASE, easing = Motion.EaseOut), label = "title")
-        Box(
-            Modifier.size(24.dp).clip(CircleShape).background(fill).border(2.dp, color, CircleShape).then(if (readOnly) Modifier else Modifier.clickable(onClick = onToggle)),
-            Alignment.Center,
-        ) {
-            androidx.compose.animation.AnimatedVisibility(
-                done, enter = androidx.compose.animation.scaleIn(tween(160, easing = Motion.EaseOut), initialScale = 0.6f) + androidx.compose.animation.fadeIn(tween(160)),
-                exit = androidx.compose.animation.fadeOut(tween(Motion.FAST)),
-            ) { Ic(ic.check, tint = Color.White, size = 16.dp) }
-        }
-        Column(Modifier.weight(1f)) {
+        CheckCircle(done, color, enabled = !readOnly, onToggle = onToggle)
+        Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
             Text(
                 buildAnnotatedString {
                     if (t.priority > 0) withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)) { append("!".repeat(t.priority)); append(' ') }
@@ -275,7 +267,7 @@ fun TaskRow(
                 if (rule != null) Row(verticalAlignment = Alignment.CenterVertically) { Ic(ic.repeat, tint = onSv, size = 16.dp); Text(repeatShort(ctx, rule), Modifier.padding(start = 4.dp), style = meta, color = onSv) }
                 else if (t.recurring) Ic(ic.repeat, tint = onSv, size = 16.dp)
                 if (t.urgent) Row(verticalAlignment = Alignment.CenterVertically) { Ic(ic.alarm, tint = UrgentColor, size = 16.dp); Text(stringResource(R.string.urgent), Modifier.padding(start = 4.dp), style = meta.copy(fontWeight = FontWeight.Medium), color = UrgentColor) }
-                if (t.flagged) Ic(ic.flag, tint = FlagColor, size = 16.dp)
+                SwapIn(t.flagged) { Ic(ic.flag, tint = FlagColor, size = 16.dp) }
                 if (subtasks.isNotEmpty()) Text("${subtasks.count { it.completedAt != null }}/${subtasks.size}", style = meta, color = onSv)
                 if (attachments > 0) Row(verticalAlignment = Alignment.CenterVertically) { Ic(ic.clip, tint = onSv, size = 16.dp); Text(attachments.toString(), Modifier.padding(start = 4.dp), style = meta, color = onSv) }
                 tags.forEach { g -> Text("#" + g.name, style = meta.copy(fontWeight = FontWeight.Medium), color = tagColors(g.color).second) }

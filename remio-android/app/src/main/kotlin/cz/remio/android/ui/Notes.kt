@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.ui.draw.clip
@@ -263,9 +264,10 @@ private fun TreePage(
     LazyColumn(Modifier.fillMaxSize()) {
         top?.let { item("top") { it() } }
         if (onNewCollection != null) item("mine") {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.notes_my_collections), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                Text(stringResource(R.string.notes_new_collection), Modifier.clickable { newColl = true }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                // the label is small: the 48 dp area around it takes the tap (Fitts)
+                Text(stringResource(R.string.notes_new_collection), Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).clickable { newColl = true }.heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 8.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
         }
         items(items, key = { it.key }) { row ->
@@ -286,13 +288,13 @@ private fun TreePage(
                                     item(R.string.notes_new_folder) { ask(it, "") { n -> createIn(c.id, null, "folder", n) } }
                                 }
                                 item(R.string.notes_share) { share(true, c.id) }
-                                item(R.string.notes_export) { export(c) }
-                                if (c.canEdit) item(R.string.notes_import) { import(c.id) }
-                                if (c.isOwner) {
-                                    item(R.string.notes_style) { dialog = { StyleDialog(c.color, c.icon, { dialog = null }) { col, icn -> dialog = null; scope.launch { store.styleCollection(c, col, icn) } } } }
-                                    item(R.string.notes_rename) { ask(it, c.name) { n -> scope.launch { store.renameCollection(c, n) } } }
-                                    item(R.string.delete) { scope.launch { if (store.deleteCollection(c)) trashed { store.restoreCollection(c.id) } } }
+                                if (c.isOwner) item(R.string.notes_rename) { ask(it, c.name) { n -> scope.launch { store.renameCollection(c, n) } } }
+                                more {
+                                    if (c.isOwner) item(R.string.notes_style) { dialog = { StyleDialog(c.color, c.icon, { dialog = null }) { col, icn -> dialog = null; scope.launch { store.styleCollection(c, col, icn) } } } }
+                                    if (c.canEdit) item(R.string.notes_import) { import(c.id) }
+                                    item(R.string.notes_export) { export(c) }
                                 }
+                                if (c.isOwner) delete { scope.launch { if (store.deleteCollection(c)) trashed { store.restoreCollection(c.id) } } }
                             }
                         },
                     )
@@ -306,13 +308,16 @@ private fun TreePage(
                                 item(R.string.notes_new_folder) { ask(it, "") { x -> createIn(n.collectionId, n.id, "folder", x) } }
                             }
                             if (n.isNote && n.template) item(R.string.notes_from_template) { scope.launch { store.fromTemplate(n, n.parentId)?.let(openNote) } }
-                            item(R.string.notes_style) { dialog = { StyleDialog(n.color, n.icon, { dialog = null }) { col, icn -> dialog = null; scope.launch { store.styleNode(n, col, icn) } } } }
+                            if (n.isNote) item(R.string.notes_share) { share(false, n.id) }
                             item(R.string.notes_rename) { ask(it, n.title) { x -> scope.launch { store.rename(n, x) } } }
                             item(R.string.notes_move) { dialog = { MoveDialog(t, n, { dialog = null }) { cid, parent -> scope.launch { store.move(n, cid, parent) } } } }
-                            item(R.string.notes_duplicate) { scope.launch { store.duplicate(n, copyOf.format(n.title.ifEmpty { "…" })) } }
-                            if (n.isNote) item(if (n.template) R.string.notes_template_off else R.string.notes_template_on) { scope.launch { store.setTemplate(n, !n.template) } }
-                            if (n.isNote) item(R.string.notes_share) { share(false, n.id) }
-                            item(R.string.delete) { scope.launch { if (store.delete(n)) trashed { store.restoreNode(n.id) } } }
+                            if (n.isNote) item(R.string.notes_duplicate) { scope.launch { store.duplicate(n, copyOf.format(n.title.ifEmpty { "…" })) } }
+                            more {
+                                item(R.string.notes_style) { dialog = { StyleDialog(n.color, n.icon, { dialog = null }) { col, icn -> dialog = null; scope.launch { store.styleNode(n, col, icn) } } } }
+                                if (!n.isNote) item(R.string.notes_duplicate) { scope.launch { store.duplicate(n, copyOf.format(n.title.ifEmpty { "…" })) } }
+                                if (n.isNote) item(if (n.template) R.string.notes_template_off else R.string.notes_template_on) { scope.launch { store.setTemplate(n, !n.template) } }
+                            }
+                            delete { scope.launch { if (store.delete(n)) trashed { store.restoreNode(n.id) } } }
                         }
                     }
                 }
@@ -346,19 +351,38 @@ private fun NodeRow(row: Row.Node, t: NoteTree, tabler: cz.remio.core.model.Tabl
 /** A "more" button with a dropdown; entries are added with [MenuScope.item]. */
 class MenuScope internal constructor(private val text: (Int) -> String) {
     internal val entries = mutableListOf<Pair<Int, () -> Unit>>()
+    internal val rare = mutableListOf<Pair<Int, () -> Unit>>()
+    internal var delete: (() -> Unit)? = null
+    private var target = entries
     /** The action gets the entry's own label, handy as the title of the dialog it opens. */
-    fun item(label: Int, action: (String) -> Unit) { entries += label to { action(text(label)) } }
+    fun item(label: Int, action: (String) -> Unit) { target += label to { action(text(label)) } }
+    /** Entries used rarely: they wait behind More, so the menu has a few choices to read (Hick). */
+    fun more(build: MenuScope.() -> Unit) { target = rare; build(); target = entries }
+    /** Delete goes last, apart and in red. */
+    fun delete(action: () -> Unit) { delete = action }
 }
 @Composable
 private fun Menu(build: MenuScope.() -> Unit) {
     var open by remember { mutableStateOf(false) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val scope = MenuScope(ctx::getString).apply(build)
-    if (scope.entries.isEmpty()) return
+    var deep by remember { mutableStateOf(false) }
+    if (scope.entries.isEmpty() && scope.rare.isEmpty() && scope.delete == null) return
     Box {
-        IconButton({ open = true }) { Ic(ic.dots, tint = MaterialTheme.colorScheme.onSurfaceVariant, description = stringResource(R.string.more)) }
+        IconButton({ deep = false; open = true }) { Ic(ic.dots, tint = MaterialTheme.colorScheme.onSurfaceVariant, description = stringResource(R.string.more)) }
         DropdownMenu(open, { open = false }) {
-            scope.entries.forEach { (label, action) -> DropdownMenuItem({ Text(stringResource(label)) }, { open = false; action() }) }
+            if (deep) {
+                DropdownMenuItem({ Text(stringResource(R.string.more)) }, { deep = false }, leadingIcon = { Ic(ic.back) })
+                androidx.compose.material3.HorizontalDivider()
+                scope.rare.forEach { (label, action) -> DropdownMenuItem({ Text(stringResource(label)) }, { open = false; action() }) }
+            } else {
+                scope.entries.forEach { (label, action) -> DropdownMenuItem({ Text(stringResource(label)) }, { open = false; action() }) }
+                if (scope.rare.isNotEmpty()) DropdownMenuItem({ Text(stringResource(R.string.more)) }, { deep = true }, trailingIcon = { Ic(ic.chevron) })
+                scope.delete?.let { del ->
+                    if (scope.entries.isNotEmpty() || scope.rare.isNotEmpty()) androidx.compose.material3.HorizontalDivider()
+                    DropdownMenuItem({ Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }, { open = false; del() })
+                }
+            }
         }
     }
 }
