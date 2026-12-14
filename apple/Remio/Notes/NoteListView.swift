@@ -472,7 +472,7 @@ struct NoteDetailView: View {
             extras?.problem = "Write the task on the line first, then make it a task."
         }
         #if os(macOS)
-        // ⇧⌘1 and the other Format menu items work on the note in this window (MacPoznamkyStyly)
+        // ⇧⌘T and the other Format menu items work on the note in this window (MacPoznamkyStyly)
         .modifier(MacNoteFocus(editor: editable && document?.loaded == true ? editor : nil, menu: menuContext, inspector: inspectorToggle, extras: extras))
         #endif
         .photosPicker(isPresented: requesting(.photo), selection: $photoItems, maxSelectionCount: 10, matching: .images)

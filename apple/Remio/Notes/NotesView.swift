@@ -120,10 +120,14 @@ struct NotesView: View {
         // The selected note's document stays open while it is selected and this module is on screen.
         .onChange(of: selectedNote, initial: true) {
             store.show(selectedNote, viewer: viewer)
+            if let selectedNote { model.opened(.note(selectedNote)) }
             if selectedNote == nil { info = nil } // another note: the open panel follows it (NoteDetailView)
             if freshNote != selectedNote, pendingNote != freshNote { freshNote = nil }
         }
-        .onAppear { store.show(selectedNote, viewer: viewer) }
+        .onAppear { store.show(selectedNote, viewer: viewer); openRequested() }
+        // a note or folder found by Search Everywhere (⌘K)
+        .onChange(of: model.noteToOpen) { openRequested() }
+        .onChange(of: store.tree == nil) { openRequested() }
         .onDisappear { store.show(nil, viewer: viewer) }
         .hidesOverlaySidebar(on: destination, columns: $columns)
         .onChange(of: destination) {
@@ -290,6 +294,22 @@ struct NotesView: View {
                 }
             },
             copyLink: { [model] n in if let u = noteWebLink(model.serverURL, n.id) { copyToClipboard(u.absoluteString) } })
+    }
+
+    /// Shows what Search Everywhere asked for: a folder as the list, a note in its place. Waits for the tree.
+    private func openRequested() {
+        guard let id = model.noteToOpen, let tree = store.tree else { return }
+        model.noteToOpen = nil
+        let place: NotesDestination
+        if let n = tree.node(id), !n.isNote {
+            destination = .scope(.folder(id))
+            return
+        } else if let n = tree.node(id) {
+            place = .scope(n.parentId.map { .folder($0) } ?? .collection(n.collectionId))
+        } else if tree.shared(id) != nil {
+            place = .scope(.shared)
+        } else { return }
+        if destination == place { selectedNote = id } else { pendingNote = id; destination = place }
     }
 }
 

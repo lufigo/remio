@@ -41,6 +41,9 @@ struct MainView: View {
         }
         // a task found from the notes module: its list, then the task
         .onChange(of: model.taskToOpen) { openRequested() }
+        .onChange(of: model.placeToOpen) { openRequested() }
+        .onChange(of: selectedTask) { if let id = selectedTask { model.opened(.task(id)) } }
+        .onChange(of: destination) { if case .list(let id) = destination { model.opened(.list(id)) } }
         // A deleted task (here or by sync) clears the selection, so the collapsed iPhone stack pops back to the list.
         .onChange(of: model.library.tasks.map(\.id)) { _, ids in
             if let id = selectedTask, !ids.contains(id) { selectedTask = nil }
@@ -141,6 +144,12 @@ struct MainView: View {
 
     /// Shows the task the notes search asked for: its list, then the task (a subtask in its parent's detail).
     private func openRequested() {
+        if let place = model.placeToOpen {
+            model.placeToOpen = nil
+            query = ""
+            destination = place
+            return
+        }
         guard let id = model.taskToOpen else { return }
         model.taskToOpen = nil
         guard let hit = model.library.task(id) else { return }

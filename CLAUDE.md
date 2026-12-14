@@ -125,6 +125,7 @@
 - D-080 – Apple poznámky: první řádek podle stylu, nová poznámka začíná Nadpisem 1
 - D-081 – Mac: Mac App Store ručně z Xcode a DMG s Developer ID, notarizací a Sparkle z `release.yml` jen na tag `mac-vX.Y.Z`
 - D-082 – Mac: úkoly i poznámky, vydání spolu s iOS, návrh podle HIG v artefaktu napřed, sdílené jádro editoru, víc oken, chování po zavření a ikona v liště v nastavení, globální zkratka, okno alarmu
+- D-083 – Mac: klávesy stylů poznámek jako Apple Notes (⇧⌘T, ⇧⌘H, ⇧⌘J, ⇧⌘B, ⇧⌘M, ⌘')
 - D-077 – Licence AGPL-3.0 s výjimkou pro Firebase, Google Play services a Apple
 - D-078 – Aplikace zdarma v obou obchodech, bez vlastních podmínek použití, vydavatel BMSL KV, s.r.o.
 - D-079 – Android: ID aplikace `cz.remio.app` (stejné jako Apple), redirect `cz.remio.app:/oauth`

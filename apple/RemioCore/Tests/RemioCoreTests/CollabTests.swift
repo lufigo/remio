@@ -53,4 +53,12 @@ import Testing
         #expect(lib.search("MLÉČ celo").map(\.id) == ["B"])
         #expect(lib.search("  ").isEmpty)
     }
+
+    @Test func searchesListNames() {
+        let recs = [rec("list", "L", ["name": .string("Přípravy svatby"), "position": .string("a")]), rec("list", "M", ["name": .string("Práce"), "position": .string("b")])]
+        let lib = Library(records: recs, today: "2026-11-28")
+        #expect(lib.searchLists("pripravy").map(\.id) == ["L"])
+        #expect(lib.searchLists("PRACE").map(\.id) == ["M"])
+        #expect(lib.searchLists("").isEmpty)
+    }
 }

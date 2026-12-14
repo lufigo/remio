@@ -111,6 +111,31 @@ Postup:
 5. Připomínky: lokální oznámení, naléhavé 5× po 2 minutách a plovoucí okno se zvukem, když aplikace běží.
 6. Vydání: konfigurace pro DMG se Sparkle 2 (build pro App Store ho nemá), job `mac` v `release.yml` jen na tag `mac-vX.Y.Z` (Developer ID, notarizace, DMG, appcast do GitHub Release), Mac App Store ručně z Xcode. Majitel v GitHub UI rozšíří ruleset na tagy a environment `release` o `mac-v*` a doplní secrets (certifikát Developer ID, přístup k notarizaci, klíč Sparkle).
 
+## Hledat všude ⌘K (Mac, 2026-12-14)
+
+Podle artboardů MacHledaniVse a MacHledaniPrazdne: Zobrazení › Hledat všude (⌘K, znovu ⌘K zavře) otevře panel nad oknem aplikace (`Remio/Mac/SearchEverywhere.swift`, `NSPanel` bez rámečku).
+
+- Úkoly, seznamy a poznámky a složky, které zná strom, se hledají na zařízení s každým písmenem (`Library.search`, `Library.searchLists`, `NoteTree.searchNotes`, `NoteTree.searchFolders`, společné `SearchText`, testy). Plný text poznámek ze serveru se přidá po 250 ms; bez spojení to řádek pod výsledky řekne.
+- Skupiny: Nejlepší shoda (první titulek se shodou: poznámka, otevřený úkol, seznam), Úkoly, Poznámky, Seznamy a složky, Vytvořit (úkol chytrým zadáním do seznamu z rychlého zadání, poznámka do první upravitelné kolekce). Obory Vše, Úkoly, Poznámky na ⌘1 až ⌘3 se pamatují, dotaz ne.
+- Vpravo náhled vybraného výsledku. ↩ otevře v okně pod panelem (přepne modul přes `AppModel.taskToOpen`, `placeToOpen`, `noteToOpen`), ⌘↩ v novém okně (úkol otevře svůj seznam). Šipky a ⌘ zkratky jsou skrytá tlačítka, aby vyhrála nad textovým polem i nad ⌘1 a ⌘↩ v liště.
+- Kroužek úkolu splní úkol přímo v panelu a řádek zůstane na místě, dokud se dotaz nezmění.
+- Bez dotazu: naposledy otevřené (úkol, seznam, poznámka; osm nejnovějších v `UserDefaults`, smažou se při odhlášení) a rychlé akce Nový úkol, Nová poznámka, Přejít na Dnes.
+- Zavře ho esc, klik mimo panel, otevření výsledku. Objeví se průhledností a zvětšením z 98 % (0,15 s), s Reduce Motion jen průhledností.
+
+- Na iPadu stejný pohled jako list (form sheet) přes Zobrazení › Hledat všude ⌘K (`AppModel.searchShown`, `SearchHost` říká, co umí místo, kde se ukáže: na iPadu chybí nové okno a rychlé zadání). Bez hardwarové klávesnice se na něj zatím nedá dostat, hledání přes oba moduly má iPad i v poli nad seznamem poznámek.
+- Klávesy panelu na Macu chytá `SearchPanel` místním monitorem dřív než textové pole (šipky) a lišta nabídek (⌘1 až ⌘3, ⌘↩, jinak by přepnuly okno pod panelem). ⌘1 až ⌘3 podle kódu klávesy, ne znaku: na české klávesnici řada čísel píše ě, š, č.
+
+Ověřeno proti serveru v dockeru skutečnou klávesnicí (2026-12-14): psaní hned po ⌘K, šipky, ⌘1 až ⌘3, ↩, ⌘↩ do nového okna, esc; na iPadu v simulátoru hledání a otevření poznámky. Neověřeno: vytvoření úkolu a poznámky z dotazu, plný text ze serveru u poznámky, kterou strom nemá, iPad s hardwarovou klávesnicí.
+
+### Klávesové zkratky Macu (zkouška 2026-12-14)
+
+Prošly skutečnou klávesnicí: ⌘1 až ⌘5, ⌘N (úkol i poznámka), ⇧⌘N, ⌘R, ⌘F, ⌥⌘I (inspektor i Informace), ⌘K, ⌃⌘N, ⌥⌘O (seznam i poznámka), ⌘W, ⌘0, ⌥⌘1 a ⌥⌘2, ⌘↩, ⇧⌘F, ⌥⌘↑ a ⌥⌘↓ (jen ve vlastním seznamu, chytré seznamy mají pořadí dané), ⌘⌫ a ⌘Z, ⌘D, ⇧⌘E, ⌥⌘Y, ⌘B, ⌘I, ⌘U, ⇧⌘X a styly v Formátu (viz níže).
+
+- ⌘0 předtím otevřel nové okno, když bylo hlavní minimalizované (`canBecomeMain` je u okna mimo obrazovku false); teď ho vrátí.
+- Styly mají klávesy jako Apple Notes (D-083, předtím ⇧⌘1 až ⇧⌘3, ale ⇧⌘3 si bere macOS na snímek obrazovky): Nadpis 1 ⇧⌘T, Nadpis 2 ⇧⌘H, Nadpis 3 ⇧⌘J, Text ⇧⌘B, Kód ⇧⌘M, Odrážky ⇧⌘7, Číslovaný seznam ⇧⌘9, Zaškrtávací seznam ⇧⌘L, Citát ⌘', Upozornění ⇧⌘U (Notes ho nemá). Návrh MacPoznamkyStyly je upravený. Klávesnicí ověřené všechny kromě ⌘' (nástroj na české klávesnici místo zkratky napsal apostrof, z nabídky Citát funguje).
+- Nezkoušeno: ⌥⌘L (přepsal by schránku), globální zkratka rychlého zadání (ve výchozím stavu vypnutá).
+- Styl nadpisu na řádku v seznamu nebo upozornění seznam ani upozornění nezruší (vznikne „1.“ s Nadpisem 1); `setStyle` tak dělá i na iOS.
+
 ## Pohyb a odezva (2026-12-14, platí pro iOS i Mac)
 
 Zásady podle krátkého videa „10 design tips for better UI/UX“, ve sdíleném kódu (`Remio/Motion.swift`):

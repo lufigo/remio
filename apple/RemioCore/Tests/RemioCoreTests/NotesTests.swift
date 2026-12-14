@@ -36,6 +36,19 @@ struct NoteTreeTests {
         #expect(gone.node("n1") != nil && gone.node("n4") != nil)
     }
 
+    @Test func searchesNotesFoldersAndSharedLocally() {
+        // title before preview, then the newest; accents and case ignored; shared notes are in, folders apart
+        #expect(t.searchNotes("PLAN").map(\.id) == ["n2"])
+        #expect(t.searchNotes("p-n").map(\.id) == ["n2", "n1", "n4", "n3"])
+        #expect(t.searchNotes("jána").map(\.id) == ["s1"])
+        #expect(t.searchNotes("team p-n4").map(\.id) == ["n4"])
+        #expect(t.searchNotes(" ").isEmpty)
+        #expect(t.searchFolders("rem").map(\.id) == ["f2"])
+        #expect(t.searchFolders("plan").isEmpty)
+        let template = t.updating("n2") { $0.template = true }
+        #expect(template.searchNotes("plan").isEmpty)
+    }
+
     @Test func ordersCollectionsAndSiblingsByPosition() {
         #expect(t.collections.map(\.id) == ["c1", "c2", "c3"])
         #expect(t.kids("c1", nil).map(\.id) == ["n1", "f1"])

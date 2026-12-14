@@ -95,6 +95,7 @@ extension AppDelegate: NSApplicationDelegate {
         launched(clockChanged: .NSSystemClockDidChange)
         NSApplication.shared.registerForRemoteNotifications()
         QuickEntry.shared.model = model
+        SearchEverywhere.shared.model = model
         AlarmClock.shared.model = model
         GlobalHotKey.shared.install(HotKey.saved)
         // "Menu bar only" leaves the Dock when the last window closes, any new window brings it back (D-082).

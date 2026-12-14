@@ -660,3 +660,11 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Rozhodnutí:** Mac se staví souběžně s vydáním iOS a vydá se spolu s ním (Universal Purchase). První verze má úkoly i poznámky. Vzhled se nejdřív dokreslí do artefaktu podle Apple HIG (rozložení iPadu s nativními prvky macOS), teprve potom se staví. Editor poznámek: logika z iOS editoru se vytáhne do sdíleného jádra nad TextKit 2, `UITextView` a `NSTextView` jsou jen tenké obaly. Více oken: seznam i poznámku jde otevřít v samostatném okně. Chování po zavření posledního okna je volba v nastavení: běží dál v Docku (výchozí), jen ikona v liště nahoře, nebo se ukončí. Ikona v liště má rychlé zadání úkolu (chytré zadání), dnešní a prošlé úkoly s odškrtnutím, Otevřít okno a Ukončit a počet úkolů na dnes u ikony. Globální zkratka pro rychlé zadání odkudkoli, nastavitelná, výchozí vypnutá. Spuštění po přihlášení k Macu jako volba v nastavení, výchozí vypnuté, nabídne se při volbě ikony v liště. Naléhavé připomínky jako na iOS bez AlarmKitu (časově citlivé oznámení 5× po 2 minutách, D-070) a navíc, když aplikace běží, plovoucí okno se zvukem nad ostatními, dokud ho uživatel nezavře nebo neodloží.
 - **Alternativy:** Mac až po vydání iOS; první verze jen s úkoly; stavět bez návrhu; samostatný Mac editor; jedno okno; pevné chování po zavření okna.
 - **Důsledky:** Úprava iOS editoru kvůli sdílenému jádru se musí znovu ověřit na iPadu a iPhonu. Globální zkratka a okno alarmu jsou jen pro Mac. Okno alarmu se ukáže jen při běžící aplikaci, jinak zbývá opakované oznámení.
+
+## D-083 – Mac: klávesy stylů poznámek jako Apple Notes
+- **Datum:** 2026-12-14
+- **Stav:** Platné
+- **Kontext:** Návrh dával stylům ⇧⌘1 až ⇧⌘3 a ⇧⌘0, ale ⇧⌘3 si bere macOS na snímek obrazovky, takže Nadpis 3 by klávesou nikdy nešel.
+- **Rozhodnutí:** Nabídka Formát má klávesy jako Apple Notes: Nadpis 1 ⇧⌘T, Nadpis 2 ⇧⌘H, Nadpis 3 ⇧⌘J, Text ⇧⌘B, Kód ⇧⌘M, Odrážky ⇧⌘7, Číslovaný seznam ⇧⌘9, Zaškrtávací seznam ⇧⌘L, Citát ⌘', Upozornění ⇧⌘U (Apple Notes ho nemá).
+- **Alternativy:** ⌥⌘1 až ⌥⌘3 jako v Pages (⌥⌘1 a ⌥⌘2 už přepínají Úkoly a Poznámky); jen Nadpis 3 na jinou klávesu.
+- **Důsledky:** Návrh MacPoznamkyStyly je upravený. Nová zkratka v aplikaci nesmí brát klávesy, které si bere macOS (⇧⌘3, ⇧⌘4, ⇧⌘5 a další).

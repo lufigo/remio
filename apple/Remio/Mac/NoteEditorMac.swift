@@ -423,22 +423,26 @@ extension NoteStyle {
         }
     }
 
-    /// The key of the Format menu: ⇧⌘ and this.
+    /// The key of the Format menu, as in Apple Notes (Title, Heading, Subheading, Body, Monostyled, the lists and
+    /// Block Quote); ⇧⌘3 would never reach the app, macOS takes it for a screenshot. Callout has no Notes key.
     var shortcutKey: KeyEquivalent {
         switch self {
-        case .heading1: "1"
-        case .heading2: "2"
-        case .heading3: "3"
-        case .body: "0"
-        case .code: "k"
+        case .heading1: "t"
+        case .heading2: "h"
+        case .heading3: "j"
+        case .body: "b"
+        case .code: "m"
         case .bullets: "7"
-        case .numbered: "8"
+        case .numbered: "9"
         case .checklist: "l"
         case .quote: "'"
         case .callout: "u"
         }
     }
 
-    var shortcutText: String { "⇧⌘" + String(shortcutKey.character).uppercased() }
+    /// Block Quote is ⌘' in Apple Notes, every other style ⇧⌘.
+    var shortcutModifiers: EventModifiers { self == .quote ? .command : [.command, .shift] }
+
+    var shortcutText: String { (self == .quote ? "⌘" : "⇧⌘") + String(shortcutKey.character).uppercased() }
 }
 #endif

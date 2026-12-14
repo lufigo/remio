@@ -127,6 +127,33 @@ public struct NoteTree: Sendable, Equatable {
                             place: place, sharedBy: nil, template: n.template)
     }
 
+    /// Notes this device knows whose title or preview contains every word of `query`, ignoring case and accents: the
+    /// instant part of Search Everywhere (Mac ⌘K), before the server's full-text answer. Title matches first, then the
+    /// most recently changed; templates are left out, shared notes are in.
+    public func searchNotes(_ query: String) -> [NoteListItem] {
+        let needles = SearchText.words(query)
+        guard !needles.isEmpty else { return [] }
+        let own = data.nodes.filter { $0.isNote && !$0.template }.map { item($0, scopeParent: nil) }
+        let shared = data.shared.map {
+            NoteListItem(id: $0.id, title: $0.title, preview: Self.body($0.preview, $0.title), changedAt: NoteDates.parse($0.changedAt), location: nil, place: nil, sharedBy: $0.sharedBy)
+        }
+        let hits = (own + shared).filter { SearchText.matches(needles, $0.title + "\n" + $0.preview) }
+        let inTitle = { (i: NoteListItem) in SearchText.matches(needles, i.title) }
+        return hits.sorted { a, b in
+            let ta = inTitle(a), tb = inTitle(b)
+            if ta != tb { return ta }
+            return Self.newestFirst(a, b)
+        }
+    }
+
+    /// Folders whose name contains every word of `query`, for Search Everywhere.
+    public func searchFolders(_ query: String) -> [NoteNode] {
+        let needles = SearchText.words(query)
+        guard !needles.isEmpty else { return [] }
+        return data.nodes.filter { !$0.isNote && SearchText.matches(needles, $0.title) }
+            .sorted { ($0.title.lowercased(), $0.id) < ($1.title.lowercased(), $1.id) }
+    }
+
     /// The preview without the title: the server's starts with the first line, which is the title (MacPoznamky shows
     /// only what follows it).
     static func body(_ preview: String?, _ title: String) -> String {

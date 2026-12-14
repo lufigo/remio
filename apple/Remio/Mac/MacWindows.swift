@@ -64,6 +64,10 @@ struct MacCommands: Commands {
             Button("Quick Entry…") { QuickEntry.shared.show() }
         }
         CommandGroup(before: .sidebar) {
+            Button("Search Everywhere") { SearchEverywhere.shared.show(openWindow: openWindow) }
+                .keyboardShortcut("k")
+                .disabled(!model.phase.isSignedIn)
+            Divider()
             if AppModel.notesEnabled {
                 Button("Tasks") { model.module = .tasks }
                     .keyboardShortcut("1", modifiers: [.command, .option])
@@ -103,14 +107,22 @@ struct MacCommands: Commands {
             Divider()
             ForEach(NoteStyle.menuStyles, id: \.self) { s in
                 Button { editor?.setStyle(s) } label: { s.menuTitle }
-                    .keyboardShortcut(s.shortcutKey, modifiers: [.command, .shift])
+                    .keyboardShortcut(s.shortcutKey, modifiers: s.shortcutModifiers)
                     .disabled(editor == nil)
                 if s == .code || s == .checklist { Divider() }
             }
         }
         CommandGroup(before: .windowList) {
             Button("Main Window") {
-                if let w = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }) { w.makeKeyAndOrderFront(nil) } else { openWindow(value: WindowPlace()) }
+                // a minimized window is not visible: bring it back rather than open another
+                // (canBecomeMain is false for a window that is not on screen, so the title bar decides)
+                let windows = NSApp.windows.filter { $0.styleMask.contains(.titled) && !($0 is NSPanel) && $0.contentViewController != nil && $0.identifier?.rawValue.contains("Settings") != true }
+                if let w = windows.first(where: \.isVisible) ?? windows.first(where: \.isMiniaturized) {
+                    if w.isMiniaturized { w.deminiaturize(nil) }
+                    w.makeKeyAndOrderFront(nil)
+                } else {
+                    openWindow(value: WindowPlace())
+                }
             }
             .keyboardShortcut("0")
             Divider()

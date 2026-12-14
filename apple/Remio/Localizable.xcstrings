@@ -6280,6 +6280,326 @@
           }
         }
       }
+    },
+    "Search Everywhere" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hledat všude"
+          }
+        }
+      }
+    },
+    "Search tasks and lists" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hledat úkoly a seznamy"
+          }
+        }
+      }
+    },
+    "Search tasks, notes, lists…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hledat úkoly, poznámky, seznamy…"
+          }
+        }
+      }
+    },
+    "The full text of notes needs a connection." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Celý text poznámek jde hledat jen online."
+          }
+        }
+      }
+    },
+    "Nothing found" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nic nenalezeno"
+          }
+        }
+      }
+    },
+    "Searched in tasks and lists" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hledáno v úkolech a seznamech"
+          }
+        }
+      }
+    },
+    "Searched in tasks, notes and lists" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hledáno v úkolech, poznámkách a seznamech"
+          }
+        }
+      }
+    },
+    "Open" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otevřít"
+          }
+        }
+      }
+    },
+    "In New Window" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "V novém okně"
+          }
+        }
+      }
+    },
+    "Scope" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obor"
+          }
+        }
+      }
+    },
+    "Folder" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Složka"
+          }
+        }
+      }
+    },
+    "Action" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Akce"
+          }
+        }
+      }
+    },
+    "List · %lld open" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seznam · %lld otevřených"
+          }
+        }
+      }
+    },
+    "%lld open tasks" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otevřených úkolů: %lld"
+          }
+        }
+      }
+    },
+    "Changed %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Změněno %@"
+          }
+        }
+      }
+    },
+    "New Task “%@”" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nový úkol „%@“"
+          }
+        }
+      }
+    },
+    "in the list %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "do seznamu %@"
+          }
+        }
+      }
+    },
+    "The text goes through smart entry, as in Quick Entry." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text projde chytrým zadáním jako v rychlém zadání."
+          }
+        }
+      }
+    },
+    "New Note “%@”" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nová poznámka „%@“"
+          }
+        }
+      }
+    },
+    "in the collection %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "v kolekci %@"
+          }
+        }
+      }
+    },
+    "The text becomes the title of the new note." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Napsaný text bude nadpis nové poznámky."
+          }
+        }
+      }
+    },
+    "Go to Today" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přejít na Dnes"
+          }
+        }
+      }
+    },
+    "Recently Opened" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naposledy otevřené"
+          }
+        }
+      }
+    },
+    "Top Hit" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nejlepší shoda"
+          }
+        }
+      }
+    },
+    "Lists and Folders" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seznamy a složky"
+          }
+        }
+      }
+    },
+    "Quick Actions" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rychlé akce"
+          }
+        }
+      }
+    },
+    "Open in Notes" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otevřít v Poznámkách"
+          }
+        }
+      }
+    },
+    "Open in Tasks" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otevřít v Úkolech"
+          }
+        }
+      }
+    },
+    "Open List" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otevřít seznam"
+          }
+        }
+      }
+    },
+    "Open Folder" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otevřít složku"
+          }
+        }
+      }
+    },
+    "Create Task" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vytvořit úkol"
+          }
+        }
+      }
+    },
+    "Create Note" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vytvořit poznámku"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

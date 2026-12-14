@@ -125,17 +125,30 @@ public struct Extras: Sendable, Equatable {
     public func owner(of listId: String) -> String? { members[listId]?.first { $0.isOwner }?.userId }
 }
 
+/// Matching for the searches: every word of the query somewhere in the text, ignoring case and accents.
+public enum SearchText {
+    public static func fold(_ s: String) -> String { s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
+    /// The query's words, folded.
+    public static func words(_ query: String) -> [String] { query.split(whereSeparator: \.isWhitespace).map { fold(String($0)) } }
+    public static func matches(_ words: [String], _ text: String) -> Bool {
+        let hay = fold(text)
+        return words.allSatisfy { hay.contains($0) }
+    }
+}
+
 extension Library {
+    /// Lists whose name contains every word of `query` (Search Everywhere).
+    public func searchLists(_ query: String) -> [TaskList] {
+        let needles = SearchText.words(query)
+        guard !needles.isEmpty else { return [] }
+        return lists.filter { SearchText.matches(needles, $0.name) }
+    }
+
     /// Live tasks (subtasks too) whose title or notes contain every word of `query`, ignoring case and diacritics.
     public func search(_ query: String) -> [TaskItem] {
-        let words = query.split(whereSeparator: \.isWhitespace).map { String($0) }
-        guard !words.isEmpty else { return [] }
-        let fold = { (s: String) in s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
-        let needles = words.map(fold)
-        return allTasks.filter { t in
-            let hay = fold(t.title + "\n" + t.notes)
-            return needles.allSatisfy { hay.contains($0) }
-        }.sorted { ($0.isDone ? 1 : 0, $0.title.lowercased(), $0.id) < ($1.isDone ? 1 : 0, $1.title.lowercased(), $1.id) }
+        let needles = SearchText.words(query)
+        guard !needles.isEmpty else { return [] }
+        return allTasks.filter { SearchText.matches(needles, $0.title + "\n" + $0.notes) }.sorted { ($0.isDone ? 1 : 0, $0.title.lowercased(), $0.id) < ($1.isDone ? 1 : 0, $1.title.lowercased(), $1.id) }
     }
 }
 

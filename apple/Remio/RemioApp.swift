@@ -79,15 +79,27 @@ struct RootView: View {
         case .signedOut:
             LoginView()
         case .signedIn(let me):
-            if AppModel.notesEnabled && model.module == .notes, let notes = model.notes {
-                NotesView(store: notes)
-            } else {
-                #if os(iOS)
-                MainView(me: me)
-                #else
-                MainView(me: me, initial: initial)
-                #endif
+            Group {
+                if AppModel.notesEnabled && model.module == .notes, let notes = model.notes {
+                    NotesView(store: notes)
+                } else {
+                    #if os(iOS)
+                    MainView(me: me)
+                    #else
+                    MainView(me: me, initial: initial)
+                    #endif
+                }
             }
+            #if os(iOS)
+            // Search Everywhere, ⌘K (MacHledaniVse on iPad): a form sheet over either module
+            .focusedSceneValue(\.searchEverywhere, { model.searchShown = true })
+            .sheet(isPresented: Bindable(model).searchShown) {
+                SearchEverywhereView(session: SearchSession(), host: SearchHost(
+                    close: { model.searchShown = false },
+                    returnToWindow: { model.searchShown = false }))
+                    .presentationSizing(.fitted)
+            }
+            #endif
         }
     }
 }
