@@ -1,0 +1,25 @@
+---
+title: remio
+description: Úkoly, připomínky a poznámky na vlastním serveru.
+template: splash
+hero:
+  tagline: Úkoly, připomínky a poznámky na vašem vlastním serveru. Aplikace pro web, Android, iPhone, iPad a Mac.
+  actions:
+    - text: Rychlý start
+      link: start/quick-start/
+      icon: right-arrow
+    - text: Co je remio
+      link: start/about/
+      variant: minimal
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+<CardGrid>
+	<LinkCard title="Instalace serveru" description="Docker Compose, HTTPS a první přihlášení." href="install/requirements/" />
+	<LinkCard title="Nastavení serveru" description="Účty, přihlášení přes OIDC, e-mail a upozornění." href="config/accounts/" />
+	<LinkCard title="Instalace aplikací" description="Web, Android, iPhone, iPad a Mac a připojení k serveru." href="apps/connect/" />
+	<LinkCard title="Úkoly" description="Seznamy, chytré zadání, připomínky a sdílení." href="tasks/lists/" />
+	<LinkCard title="Poznámky" description="Editor, spolupráce v reálném čase, sdílení a export." href="notes/collections/" />
+	<LinkCard title="Provoz serveru" description="Administrace, zálohy, aktualizace a řešení potíží." href="operations/admin/" />
+</CardGrid>

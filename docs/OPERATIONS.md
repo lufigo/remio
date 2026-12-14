@@ -3,7 +3,7 @@
 Návod pro správce instance. Vše běží v Dockeru (`docker-compose.yml`): `server` (API, sync, web, administrace), `postgres` a volitelně `caddy` (TLS). Server je navržený pro jednu instanci (zámky a omezení push jsou v paměti procesu), neškáluje se na víc replik.
 
 ## První spuštění
-1. `cp .env.example .env` a doplň hodnoty. Žádné `change-me` (server s nimi nenastartuje), `PUBLIC_URL` a `OIDC_ISSUER` musí být `https`.
+1. `cp .env.example .env` a doplň hodnoty. Žádné `change-me` (server s nimi nenastartuje), `PUBLIC_URL` a `OIDC_ISSUER` musí být `https`. OIDC je ve vzoru zakomentované, bez něj jsou jen místní účty.
    - `TOKEN_SIGNING_KEY`: `openssl rand -base64 32`
    - `POSTGRES_PASSWORD`: silné heslo (po prvním startu už jde změnit jen obnovou databáze)
 2. V PocketID založ klienta (OIDC, PKCE) a nastav `OIDC_CLIENT_ID` a `OIDC_CLIENT_SECRET`. Povolené redirect URI: `PUBLIC_URL/api/v1/auth/web/callback` pro web a adresa, kterou použije nativní aplikace.

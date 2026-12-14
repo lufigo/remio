@@ -1,0 +1,25 @@
+---
+title: remio
+description: Tasks, reminders and notes on your own server.
+template: splash
+hero:
+  tagline: Tasks, reminders and notes on your own server. Apps for the web, Android, iPhone, iPad and Mac.
+  actions:
+    - text: Quick start
+      link: start/quick-start/
+      icon: right-arrow
+    - text: What is remio
+      link: start/about/
+      variant: minimal
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+<CardGrid>
+	<LinkCard title="Server installation" description="Docker Compose, HTTPS and the first sign-in." href="install/requirements/" />
+	<LinkCard title="Server configuration" description="Accounts, OIDC sign-in, email and notifications." href="config/accounts/" />
+	<LinkCard title="Installing the apps" description="Web, Android, iPhone, iPad and Mac, and connecting to your server." href="apps/connect/" />
+	<LinkCard title="Tasks" description="Lists, smart input, reminders and sharing." href="tasks/lists/" />
+	<LinkCard title="Notes" description="Editor, real-time collaboration, sharing and export." href="notes/collections/" />
+	<LinkCard title="Running the server" description="Admin area, backups, updates and troubleshooting." href="operations/admin/" />
+</CardGrid>

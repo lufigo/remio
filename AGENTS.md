@@ -30,6 +30,7 @@ Vše běží v dockeru, lokální Node ani pnpm není potřeba.
 - Zálohy: `./ops/backup.sh`, obnova `./ops/restore.sh <db> <data> --yes`, TLS `docker compose --profile tls up -d`; vše v `docs/OPERATIONS.md`
 - Vydání: tag `vX.Y.Z` (všechno), `server-vX.Y.Z` (jen server) nebo `android-vX.Y.Z` (jen aplikace) spustí jediný workflow `release.yml` (testy, jedno schválení v environmentu `release`, image amd64 a arm64 do ghcr.io, podepsané Android APK a AAB, jeden GitHub Release, D-051). Tag vytvářej jen po výslovném souhlasu majitele. Na serveru `docker compose pull && docker compose up -d`, viz `docs/OPERATIONS.md`
 - Prezentační web (`site/`, D-085): `python3 site/build.py --test`, náhled `python3 site/build.py /tmp/site && python3 -m http.server -d /tmp/site`. Nasazuje `pages.yml` na GitHub Pages
+- Uživatelská dokumentace (`docs-pages/`, Starlight, česky): `docker run --rm -v "$PWD/docs-pages":/app -w /app node:22-alpine sh -c 'npm ci && npm run build'`, výstup v `docs-pages/dist`, na Pages pod `/remio/docs/` (stejný `pages.yml`). Vyhledávání (Pagefind) funguje jen v buildu, ne v `astro dev`
 - Nová migrace po změně `server/src/db/schema.ts`: stejný kontejner s `pnpm --filter @remio/server db:generate`
 
 ## Konvence
