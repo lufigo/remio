@@ -671,18 +671,15 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 
 ## D-084 – Push pro self-hosted instance přes relay
 - **Datum:** 2026-12-14
-- **Stav:** Platné (návrh, neimplementováno)
+- **Stav:** Platné
 - **Kontext:** Aplikace bude v App Store a na Google Play. Push token oficiálního buildu patří bundle ID a Firebase projektu majitele, takže cizí self-hosted server na něj bez klíčů majitele push nepošle. Klíče rozdávat nejde.
 - **Rozhodnutí:**
-  - **Relay:** samostatné repo a služba majitele (TypeScript, Fastify, Drizzle, Postgres v Dockeru, `apns.ts` a `fcm.ts` převzaté ze serveru), vlastní doména, nasazení na weby-de za NPM. Drží klíče APNs a FCM oficiálních buildů.
-  - **Účty:** registrace na webu relay e-mailem s přihlašovacím odkazem. Uživatel si vygeneruje token a dá ho do `.env` své instance (jeden token na server).
-  - **Registr zařízení:** zařízení registruje instance, ne aplikace. Aplikace posílá token na svůj server jako dnes (`PUT /me/devices/{id}/push-token`), server ho zaregistruje na relay a uloží si neprůhledné ID. Odhlášení zařízení ho na relay smaže, neplatný token relay smaže a nahlásí.
-  - **Tarify:** zdarma 15 zařízení a 1000 pushů denně, placený 500 zařízení a 20 000 pushů denně. Placený je roční předplatné s částkou podle volby přes Gumroad (členství s ročním obdobím, merchant of record, DPH a doklady řeší Gumroad). Uživatel po platbě vloží licenční klíč z Gumroadu na stránce svého účtu v relay, relay ho ověří přes `POST /v2/licenses/verify` a stav předplatného (zrušené, neuhrazené, konec) kontroluje denně, nepodepsaným notifikacím Ping se nevěří. Před koncem přijde e-mail s možností prodloužit, přejít ze zdarma na placený jde kdykoli, po vypršení se účet vrátí na zdarma.
-  - **Neaktivní účty:** účet zdarma bez pushe 12 měsíců se po předchozím e-mailu smaže. Placený jen po vypršení předplatného a stejné lhůtě.
+  - **Relay:** samostatná služba majitele mimo toto repo drží klíče APNs a FCM oficiálních buildů. Server se k ní připojuje tokenem v `.env` (`PUSH_RELAY_TOKEN`, jeden na server).
+  - **Registr zařízení:** zařízení registruje server, ne aplikace. Aplikace posílá token na svůj server jako dnes (`PUT /me/devices/{id}/push-token`), server ho zaregistruje na relay a uloží si neprůhledné ID. Odhlášení zařízení ho na relay smaže, neplatný token relay smaže a nahlásí.
   - **Volba cesty na instanci, zvlášť pro APNs a FCM:** vlastní klíče (`APNS_*`, `FCM_SERVICE_ACCOUNT_FILE`) mají přednost, jinak relay (když je token v `.env`), jinak bez pushe. Vlastní klíče fungují jen s vlastním buildem aplikace.
   - **UnifiedPush:** Android podporuje vedle FCM i UnifiedPush (např. ntfy), server posílá na endpoint přímo, bez relay. Endpoint jen `https` a veřejné adresy (kontrola po DNS resolve kvůli SSRF), výjimky v `.env` (např. `UNIFIEDPUSH_ALLOW_HOSTS`).
-- **Alternativy:** bez pushe pro cizí instance, vlastní build pro každého self-hostera, dar mimo relay (GitHub Sponsors, Ko-fi), Stripe, Paddle (nižší poplatek, ale schvalování a požadavky na web), Lemon Squeezy, notifikace Ping místo licenčního klíče, relay jako součást serveru remio, relay bez registru zařízení, registrace zařízení přímo z aplikace, otevřený relay bez účtu.
-- **Důsledky:** Majitel provozuje veřejnou službu (mění „bez služby“ z D-074) s osobními údaji (e-maily, push tokeny), takže potřebuje zásady soukromí, podmínky a zásady vrácení peněz. Poplatek Gumroadu je asi 10 % + 0,50 $ za platbu. Na serveru je relay zapojený (2026-12-14): tabulka `relay_devices` převádí push token na id na relay, registrace při prvním pushi, úloha `relay-sweep` odregistruje tokeny zařízení, která už nejsou aktivní. Relay běží na `push.remio.bitori.cz` a provozuje ho majitel osobně (ne BMSL KV, s.r.o., vydavatel aplikací podle D-078), pořadí stavby a podrobnosti v repu relay (R-003). Výpadek relay zpozdí jen sync, připomínky jsou lokální (D-006). Stav relay patří do `/admin/stats` vedle apns a fcm. Na Androidu opravit pád `Push.kt:31` bez Play služeb.
+- **Alternativy:** bez pushe pro cizí instance, vlastní build pro každého self-hostera, relay jako součást serveru remio, registrace zařízení přímo z aplikace.
+- **Důsledky:** Notifikace v publikovaných aplikacích fungují u vlastního serveru jen přes relay, na Androidu také přes UnifiedPush. Na serveru je relay zapojený (2026-12-14): tabulka `relay_devices` převádí push token na id na relay, registrace při prvním pushi, úloha `relay-sweep` odregistruje tokeny zařízení, která už nejsou aktivní. Výpadek relay zpozdí jen sync, připomínky jsou lokální (D-006). Stav relay je v `/admin/stats` vedle apns a fcm.
 
 ## D-085 – Prezentační web na GitHub Pages
 - **Datum:** 2026-12-14

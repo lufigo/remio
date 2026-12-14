@@ -26,10 +26,9 @@
 ### Další kroky
 1. Pořadí podle D-073: místní účty (e-mail a heslo, OIDC jen tlačítkem), registrace, pozvánky, volitelný OIDC a SMTP (server, web, Android, D-075, plán v `docs/SERVER.md`), pak Apple klient (plán v `docs/APPLE.md`), nakonec App Store. Předtím dokreslit chybějící Apple obrazovky do artefaktu. Později Windows a Linux (D-052).
 2. Na weby-de přejít z buildu ze zdrojáků na `docker compose pull && up -d` z ghcr.io (D-044), pokud se tak ještě nestalo (?).
-3. Push relay pro self-hosted instance (D-084): služba v repu `lufigo/remio-relay` (lokálně `remio-relay/`, mimo toto repo). Relay krok 1, provider relay na serveru, UnifiedPush a web relay s admin panelem (ruční účty a limity, hromadné e-maily) hotové a otestované; zbývá Gumroad, mazání neaktivních účtů, nasazení na `push.remio.bitori.cz`.
-4. Dependabot upozornění č. 2 (`minimatch`, nízká závažnost).
-5. Rozhodnout otevřené: výchozí seznam při rychlém zadání, server push pro floating time, rotace podpisového klíče tokenů.
-6. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
+3. Dependabot upozornění č. 2 (`minimatch`, nízká závažnost).
+4. Rozhodnout otevřené: výchozí seznam při rychlém zadání, server push pro floating time, rotace podpisového klíče tokenů.
+5. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
 
 ### Poslední milníky
 - 2026-12-14 – Server s push přes relay (D-084) a UnifiedPush (D-086) nasazený na weby-de (migrace 0020), Android UnifiedPush ve verzi 0.1.20
@@ -77,6 +76,7 @@
 - Ikony jen z Tabler Icons (D-046), žádné emoji. Smazání úkolu a seznamu jde do koše s hláškou Vrátit, bez potvrzení.
 - Rizika: spolehlivost připomínek (iOS 64 slotů, tichý push, Android baterie), sync ve třech jazycích (sdílené testovací vektory), auto-založení účtů z PocketID a první přihlášený jako admin.
 - iOS má limit 64 lokálních notifikací, klient plánuje jen okno nejbližších. Apple build pro zařízení potřebuje tým s capability Push Notifications a Time Sensitive Notifications (`apple/Config/Remio.entitlements`). Server na weby-de posílá přes produkční APNs (`APNS_SANDBOX=false`), takže push dojde jen buildům z TestFlightu a App Storu, ne buildu spuštěnému z Xcode.
+- Notifikace v aplikacích z App Store a Google Play fungují u vlastního serveru jen přes push relay (`PUSH_RELAY_TOKEN`), na Androidu také přes UnifiedPush (ntfy).
 - Apple v App Store: smazání účtu v aplikaci je podmínka review (D-069); server `DELETE /me` je nasazený na weby-de, Android (Účet → Smazat účet) i Apple (Účet → Smazat účet) ho volají, web také (Nastavení → Účet). App Review se přihlašuje demo účtem na ostré instanci (D-068). Apple buildy jdou ručně z Xcode, `release.yml` je nevydává.
 - Import z Apple Reminders zatím mimo plán. Ruční vysypání koše před 30 dny záměrně chybí (D-015).
 - Design: artefakt [remio – návrh](https://claude.ai/artifact/G7u6CY93djfNkSDHm5bFKc) (Android, Web, iPad, iPhone), není v repu; export v `design/artifact/` je starý. Chování pro nativní klienty je v `docs/DESIGN.md`.
@@ -131,7 +131,7 @@
 - D-081 – Mac: Mac App Store ručně z Xcode a DMG s Developer ID, notarizací a Sparkle z `release.yml` jen na tag `mac-vX.Y.Z`
 - D-082 – Mac: úkoly i poznámky, vydání spolu s iOS, návrh podle HIG v artefaktu napřed, sdílené jádro editoru, víc oken, chování po zavření a ikona v liště v nastavení, globální zkratka, okno alarmu
 - D-083 – Mac: klávesy stylů poznámek jako Apple Notes (⇧⌘T, ⇧⌘H, ⇧⌘J, ⇧⌘B, ⇧⌘M, ⌘')
-- D-084 – Push pro self-hosted instance přes relay majitele (repo `lufigo/remio-relay`, tarify přes Gumroad), vlastní klíče per platforma, UnifiedPush na Androidu
+- D-084 – Push pro self-hosted instance přes relay, vlastní klíče per platforma, UnifiedPush na Androidu
 - D-085 – Prezentační web v `site/` na GitHub Pages (`lufigo.github.io/remio`), verze a odkazy doplní build
 - D-086 – UnifiedPush na Androidu: automaticky bez Play služeb, Web Push šifrování a VAPID z DB, jen veřejné https endpointy
 - D-077 – Licence AGPL-3.0 s výjimkou pro Firebase, Google Play services a Apple
