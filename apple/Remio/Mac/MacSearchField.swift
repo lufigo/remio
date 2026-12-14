@@ -26,11 +26,11 @@ struct MacSearchField: View {
                     .accessibilityLabel(Text("Clear"))
             }
         }
-        .padding(.horizontal, 10).frame(height: compact ? 30 : 30)
+        .padding(.horizontal, compact ? 12 : 10).frame(height: compact ? MacBar.height : 30)
         // in the toolbar the glass is the capsule
         .background(compact ? Color.clear : Color.tertiaryFill.opacity(0.6), in: .capsule)
         .macGlass(compact)
-        .padding(.horizontal, compact ? 0 : 12).padding(.bottom, compact ? 0 : 8)
+        .padding(.horizontal, compact ? 0 : 16).padding(.top, compact ? 0 : 14).padding(.bottom, compact ? 0 : 8)
     }
 }
 #endif
@@ -86,34 +86,60 @@ struct MacTaskBar: View {
     let add: () -> Void
 
     var body: some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 2) {
-                Button(action: add) { Image(systemName: "plus").frame(width: 28, height: 24).contentShape(.rect) }
+        HStack(spacing: MacBar.gap) {
+            MacBarCapsule {
+                Button(action: add) { Image(systemName: "plus").macBarButton() }
                     .disabled(!canAdd)
                     .help(Text("New Task"))
                     .accessibilityLabel(Text("New Task"))
-                Button { inspector.toggle() } label: {
-                    Image(systemName: "sidebar.trailing")
-                        .frame(width: 28, height: 24)
-                        .background(inspector ? Color.primary.opacity(0.12) : .clear, in: .capsule)
-                        .contentShape(.rect)
-                }
-                .help(Text("Inspector"))
-                .accessibilityLabel(Text("Inspector"))
-                .accessibilityAddTraits(inspector ? .isSelected : [])
+                Button { inspector.toggle() } label: { Image(systemName: "sidebar.trailing").macBarButton(on: inspector) }
+                    .help(Text("Inspector"))
+                    .accessibilityLabel(Text("Inspector"))
+                    .accessibilityAddTraits(inspector ? .isSelected : [])
             }
-            .buttonStyle(.plain)
-            .font(.system(size: 13, weight: .medium))
-            .padding(3)
-            .macGlass()
             MacSearchField(text: $query, prompt: Text("Find"), focused: focused, compact: true)
-                .frame(width: 200)
+                .frame(width: 220)
         }
     }
 }
 #endif
 
 #if os(macOS)
+/// Sizes of the top bars' capsules, as the toolbars of Apple's own apps (Notes, Reminders): 36 points high with
+/// 34 × 30 buttons and 16-point symbols, 12 points between capsules.
+enum MacBar {
+    static let height: CGFloat = 36
+    static let button = CGSize(width: 34, height: 30)
+    static let gap: CGFloat = 12
+    /// From the column's top edge, so a capsule sits in the middle of the 52-point toolbar.
+    static let top: CGFloat = 8
+    static let side: CGFloat = 16
+}
+
+/// A glass capsule of buttons in a column's top bar (MacUkoly, MacPoznamky).
+struct MacBarCapsule<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        HStack(spacing: 0) { content }
+            .buttonStyle(.plain)
+            .font(.system(size: 16, weight: .regular))
+            .foregroundStyle(.primary)
+            .padding(3)
+            .macGlass()
+            // a new window puts its first button in focus: no ring around Aa there, the keyboard still reaches them
+            .focusEffectDisabled()
+    }
+}
+
+extension View {
+    /// A button of a bar capsule (MacBar.button), grey when it is on (the inspector shown).
+    func macBarButton(on: Bool = false) -> some View {
+        frame(width: MacBar.button.width, height: MacBar.button.height).contentShape(.rect)
+            .background(on ? Color.primary.opacity(0.12) : .clear, in: .capsule)
+    }
+}
+
 /// No blurred edge under the toolbar on macOS 26, so what sits there stays sharp.
 struct MacNoTopEdge: ViewModifier {
     func body(content: Content) -> some View {

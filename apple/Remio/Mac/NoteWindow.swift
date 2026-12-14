@@ -38,7 +38,7 @@ struct NoteWindowView: View {
         let title = tree?.node(shown)?.title ?? tree?.shared(shown)?.title ?? ""
         NavigationStack {
             if tree == nil || tree?.node(shown) != nil || tree?.shared(shown) != nil {
-                NoteDetailView(store: store, noteId: shown, actions: actions, fresh: fresh == shown, info: $info)
+                NoteDetailView(store: store, noteId: shown, actions: actions, fresh: fresh == shown, info: $info, ownWindow: true)
                     .id(shown)
             } else {
                 ContentUnavailableView("This note is gone", systemImage: "doc.text", description: Text("It was deleted or is no longer shared with you."))
@@ -52,6 +52,21 @@ struct NoteWindowView: View {
                 }
             }
             .rememberedInspectorWidth("notes.inspector", min: 280, ideal: 320, max: 420)
+        }
+        // The note's buttons are a bar in the note (NoteDetailView.macBar). An empty spacer keeps the toolbar's height;
+        // the title and the place under it are drawn here (MacOkna), as the toolbar's title spans the whole toolbar
+        // and would take the bar's clicks. The window keeps its title for the Window menu.
+        .toolbar { macInspectorToolbar }
+        .toolbar(removing: .title)
+        .overlay(alignment: .topLeading) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: displayTitle(title)).font(.system(size: 13, weight: .bold)).lineLimit(1)
+                if !location.isEmpty { Text(verbatim: location).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1) }
+            }
+            .padding(.leading, 92).padding(.top, 9)
+            .frame(maxWidth: 300, alignment: .leading)
+            .ignoresSafeArea(.container, edges: .top)
+            .allowsHitTesting(false)
         }
         .navigationTitle(Text(verbatim: displayTitle(title)))
         .navigationSubtitle(Text(verbatim: location))

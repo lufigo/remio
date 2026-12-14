@@ -76,7 +76,7 @@ struct MainView: View {
                 .overlay(alignment: .topTrailing) {
                     MacTaskBar(canAdd: destination != nil && destination != .trash && !searching, inspector: $inspector,
                                query: $query, focused: $searchFocused) { addRequest += 1 }
-                        .padding(.trailing, 16).padding(.top, 11)
+                        .padding(.trailing, MacBar.side).padding(.top, MacBar.top)
                         .ignoresSafeArea(.container, edges: .top)
                 }
                 .inspector(isPresented: $inspector) {

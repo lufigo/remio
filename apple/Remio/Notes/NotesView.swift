@@ -101,6 +101,9 @@ struct NotesView: View {
             // Information is the note column's inspector, a full-height column of its own on the right with no
             // toolbar over it (MacPoznamky), as the task inspector in Tasks
             detailColumn
+                // the note's buttons are a bar in its column (NoteDetailView.macBar); an empty spacer keeps the
+                // window's toolbar, without which the title bar would shrink and the columns' titles move up
+                .toolbar { macInspectorToolbar }
                 .inspector(isPresented: Binding(get: { info != nil }, set: { if !$0 { info = nil } })) {
                     Group {
                         if let info {
@@ -109,8 +112,6 @@ struct NotesView: View {
                         }
                     }
                     .rememberedInspectorWidth("notes.inspector", min: 280, ideal: 300, max: 420)
-                    // a toolbar section of its own, so the note's buttons end where the inspector starts
-                    .toolbar { macInspectorToolbar }
                 }
             #else
             detailColumn

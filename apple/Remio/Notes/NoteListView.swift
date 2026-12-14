@@ -56,6 +56,34 @@ struct NoteListView: View {
         #if os(macOS)
         // the Mac: the field heads the list column, not the window toolbar (MacPoznamky)
         .safeAreaInset(edge: .top, spacing: 0) { MacSearchField(text: $query, prompt: Text("Search in \(title)"), focused: $searchFocused) }
+        // The list's title and count are drawn here, not by the toolbar: the toolbar's title spans the whole toolbar
+        // and takes the clicks meant for the note's bar (a click there drags the window), as in Tasks.
+        .toolbar(removing: .title)
+        .overlay(alignment: .topLeading) {
+            let count = scope == .mentions ? store.mentionItems.count : store.tree?.notes(in: scope).count ?? 0
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: title).font(.system(size: 13, weight: .bold)).lineLimit(1)
+                Text("\(count) notes").font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+            .padding(.leading, 20).padding(.trailing, 72).padding(.top, 10)
+            .ignoresSafeArea(.container, edges: .top)
+            .allowsHitTesting(false)
+        }
+        // the pencil at the top right of the list column, beside its title: in the column, not the window toolbar,
+        // which would move it to the window's edge once the note's column has no toolbar items (the note's bar)
+        .overlay(alignment: .topTrailing) {
+            if let place = newNotePlace {
+                MacBarCapsule {
+                    newNoteButton(place)
+                        .labelStyle(.iconOnly)
+                        .menuStyle(.button).menuIndicator(.hidden)
+                        .macBarButton()
+                }
+                .help(Text("New Note"))
+                .padding(.trailing, 20).padding(.top, MacBar.top)
+                .ignoresSafeArea(.container, edges: .top)
+            }
+        }
         #else
         // always shown, as in the design (IphonePoznamky, IpadPoznamky)
         .searchable(text: $query, placement: .alwaysShown, prompt: Text("Search notes and tasks"))
@@ -90,8 +118,8 @@ struct NoteListView: View {
                 } header: {
                     #if os(macOS)
                     // a small bold heading over rows with no lines between them (MacPoznamky)
-                    Text(group.title).font(.body.weight(.bold)).foregroundStyle(.primary).textCase(nil)
-                        .padding(.top, 8).padding(.bottom, 2)
+                    Text(group.title).font(.system(size: 15, weight: .bold)).foregroundStyle(.primary).textCase(nil)
+                        .padding(.top, 10).padding(.bottom, 4)
                     #else
                     Text(group.title).font(.title3.weight(.bold)).foregroundStyle(.primary).textCase(nil)
                     #endif
@@ -143,7 +171,7 @@ struct NoteListView: View {
                         newNoteButton(place)
                     }
                 }
-            } else if let place = newNotePlace {
+            } else if !platformMac, let place = newNotePlace {
                 ToolbarItem(placement: .primaryAction) { newNoteButton(place) }
             }
         }
@@ -294,6 +322,8 @@ struct NoteDetailView: View {
     /// Info on iPad: the split view shows it in a column of its own (a panel of the note's column would sit under
     /// the note's toolbar); iPhone shows it as a sheet from here.
     var info: Binding<NoteInfoPanel?>?
+    /// A note in a window of its own: the window's title takes the left, so all the buttons go right (MacOkna).
+    var ownWindow = false
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.openURL) private var openURL
@@ -359,10 +389,19 @@ struct NoteDetailView: View {
             }
             .padding(.horizontal, 20)
         }
+        #if os(macOS)
+        // The note's buttons live in the note's column, not in the window toolbar: a toolbar item cannot be made to
+        // end where the Information panel starts, so they would lie over it (as the task bar in Tasks, MacTaskBar)
+        .overlay(alignment: .top) {
+            macBar(node: node, editable: editable, loaded: document?.loaded == true, peers: document?.sync.peers ?? [])
+                .padding(.horizontal, MacBar.side).padding(.top, MacBar.top)
+                .ignoresSafeArea(.container, edges: .top)
+        }
+        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        .modifier(MacNoTopEdge())
+        #endif
         .toolbar {
-            #if os(macOS)
-            macToolbar(node: node, editable: editable, loaded: document?.loaded == true, peers: document?.sync.peers ?? [])
-            #else
+            #if os(iOS)
             // iPad shows the text tools in the bar as the design does, before Share and More (IpadPoznamky), also
             // while typing: a wide window has no bar over the keyboard
             if editable, document?.loaded == true, sizeClass != .compact {
@@ -484,58 +523,59 @@ struct NoteDetailView: View {
     }
 
     #if os(macOS)
-    /// The note's toolbar on the Mac (MacPoznamky): text tools, attachment, link, then Share, More and Information.
-    @ToolbarContentBuilder
-    private func macToolbar(node: NoteNode?, editable: Bool, loaded: Bool, peers: [NotePeer]) -> some ToolbarContent {
-        if editable, loaded {
-            // the text tools at the start of the note's toolbar, Share, More and Information at its end (MacPoznamky)
-            ToolbarItemGroup(placement: .primaryAction) {
-                Button { editor.openFormat(keepFocus: true) } label: { Label { Text("Text Styles") } icon: { Text(verbatim: "Aa").font(.body.bold()) } }
-                    .help(Text("Text Styles"))
-                    .popover(isPresented: Binding(get: { editor.showFormat }, set: { if !$0 { editor.showFormat = false; editor.formatClosed() } }),
-                             arrowEdge: .bottom) {
-                        NoteFormatPopover(controller: editor)
-                    }
-                Button { editor.setStyle(.checklist) } label: { Label("Checklist", systemImage: "checklist") }
-                    .help(Text("Checklist"))
-                Button { editor.beginInsert(.file) } label: { Label("Image or Attachment", systemImage: "paperclip") }
-                    .help(Text("Image or Attachment"))
-                Button { editor.beginInsert(.noteLink) } label: { Label("Link to Note", systemImage: "link") }
-                    .help(Text("Link to Note"))
-                Button { editor.beginInsert(.mention) } label: { Label("Mention", systemImage: "at") }
-                    .help(Text("Mention"))
+    /// The note's bar on the Mac (MacPoznamky): text tools, attachment, link and mention on the left, then Share, More
+    /// and Information on the right, at the column's edge (beside the Information panel when it is open).
+    @ViewBuilder
+    private func macBar(node: NoteNode?, editable: Bool, loaded: Bool, peers: [NotePeer]) -> some View {
+        HStack(spacing: MacBar.gap) {
+            if ownWindow { Spacer(minLength: 0) }
+            if editable, loaded {
+                MacBarCapsule {
+                    Button { editor.openFormat(keepFocus: true) } label: { Text(verbatim: "Aa").font(.system(size: 16, weight: .medium)) }
+                        .macBarButton()
+                        .help(Text("Text Styles")).accessibilityLabel(Text("Text Styles"))
+                        .popover(isPresented: Binding(get: { editor.showFormat }, set: { if !$0 { editor.showFormat = false; editor.formatClosed() } }),
+                                 arrowEdge: .bottom) {
+                            NoteFormatPopover(controller: editor)
+                        }
+                }
+                MacBarCapsule {
+                    Button { editor.setStyle(.checklist) } label: { Image(systemName: "checklist") }
+                        .macBarButton().help(Text("Checklist")).accessibilityLabel(Text("Checklist"))
+                    Button { editor.beginInsert(.file) } label: { Image(systemName: "paperclip") }
+                        .macBarButton().help(Text("Image or Attachment")).accessibilityLabel(Text("Image or Attachment"))
+                    Button { editor.beginInsert(.noteLink) } label: { Image(systemName: "link") }
+                        .macBarButton().help(Text("Link to Note")).accessibilityLabel(Text("Link to Note"))
+                    Button { editor.beginInsert(.mention) } label: { Image(systemName: "at") }
+                        .macBarButton().help(Text("Mention")).accessibilityLabel(Text("Mention"))
+                }
             }
-        }
-        if #available(macOS 26.0, *) {
-            ToolbarSpacer(.flexible, placement: .primaryAction)
-        }
-        if !peers.isEmpty {
-            ToolbarItem(placement: .primaryAction) { NotePeersView(peers: peers) }
-        }
-        if let node, node.isNote, store.tree?.canEdit(node.id) == true {
-            ToolbarItem(placement: .primaryAction) {
-                // a popover from the button, as the design has it (MacPoznamkySdileni)
-                Button { sharingHere = true } label: { Label("Share", systemImage: "square.and.arrow.up") }
-                    .help(Text("Share"))
-                    .popover(isPresented: $sharingHere, arrowEdge: .bottom) {
-                        MacSharePanel(store: store, note: node)
-                    }
+            if !ownWindow { Spacer(minLength: 0) }
+            if !peers.isEmpty { NotePeersView(peers: peers) }
+            MacBarCapsule {
+                if let node, node.isNote, store.tree?.canEdit(node.id) == true {
+                    // a popover from the button, as the design has it (MacPoznamkySdileni)
+                    Button { sharingHere = true } label: { Image(systemName: "square.and.arrow.up") }
+                        .macBarButton().help(Text("Share")).accessibilityLabel(Text("Share"))
+                        .popover(isPresented: $sharingHere, arrowEdge: .bottom) {
+                            MacSharePanel(store: store, note: node)
+                        }
+                }
+                if loaded {
+                    Menu {
+                        if editable { Button { editor.beginInsert(.task) } label: { Label("Make Task", systemImage: "checklist.checked") } }
+                        if let node { NodeMenu(node: node, store: store, actions: actions) }
+                    } label: { Image(systemName: "ellipsis") }
+                    .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+                    .macBarButton()
+                    .help(Text("More")).accessibilityLabel(Text("More"))
+                }
+                Button { if info?.wrappedValue == nil { openInfo() } else { info?.wrappedValue = nil } } label: {
+                    Image(systemName: "info.circle")
+                }
+                .macBarButton(on: info?.wrappedValue != nil)
+                .help(Text("Information")).accessibilityLabel(Text("Information"))
             }
-        }
-        if loaded {
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    if editable { Button { editor.beginInsert(.task) } label: { Label("Make Task", systemImage: "checklist.checked") } }
-                    if let node { NodeMenu(node: node, store: store, actions: actions) }
-                } label: { Label("More", systemImage: "ellipsis.circle") }
-                .help(Text("More"))
-            }
-        }
-        ToolbarItem(placement: .primaryAction) {
-            Button { if info?.wrappedValue == nil { openInfo() } else { info?.wrappedValue = nil } } label: {
-                Label("Information", systemImage: "info.circle")
-            }
-            .help(Text("Information"))
         }
     }
     #endif
