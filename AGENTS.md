@@ -15,6 +15,7 @@ remio-android/ – Kotlin/Compose klient (D-047)
 docs/      – projektová dokumentace
 ops/       – zálohy, obnova, Caddy
 design/    – export návrhu
+site/      – prezentační web na GitHub Pages (D-085)
 .github/   – release workflow (image na ghcr.io) a Dependabot
 ```
 
@@ -28,6 +29,7 @@ Vše běží v dockeru, lokální Node ani pnpm není potřeba.
 - Web (`web/`, Svelte 5 + Vite, D-041) se staví v Docker image (`pnpm --filter @remio/web build`) a servíruje ho server z `WEB_DIR`; statická administrace je v `web/public/admin`. Dev: `pnpm --filter @remio/web exec vite` s proxy na server na :3000
 - Zálohy: `./ops/backup.sh`, obnova `./ops/restore.sh <db> <data> --yes`, TLS `docker compose --profile tls up -d`; vše v `docs/OPERATIONS.md`
 - Vydání: tag `vX.Y.Z` (všechno), `server-vX.Y.Z` (jen server) nebo `android-vX.Y.Z` (jen aplikace) spustí jediný workflow `release.yml` (testy, jedno schválení v environmentu `release`, image amd64 a arm64 do ghcr.io, podepsané Android APK a AAB, jeden GitHub Release, D-051). Tag vytvářej jen po výslovném souhlasu majitele. Na serveru `docker compose pull && docker compose up -d`, viz `docs/OPERATIONS.md`
+- Prezentační web (`site/`, D-085): `python3 site/build.py --test`, náhled `python3 site/build.py /tmp/site && python3 -m http.server -d /tmp/site`. Nasazuje `pages.yml` na GitHub Pages
 - Nová migrace po změně `server/src/db/schema.ts`: stejný kontejner s `pnpm --filter @remio/server db:generate`
 
 ## Konvence
