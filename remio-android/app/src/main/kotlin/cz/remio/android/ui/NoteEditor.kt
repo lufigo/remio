@@ -149,7 +149,7 @@ private fun Block(e: XEl, ctx: Ctx) {
         }
         "taskList" -> Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             for (item in e.children) if (item is XEl) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Checkbox(item.bool("checked"), onCheckedChange = if (ctx.editable) { v -> ctx.ops.setChecked(item, v) } else null)
+                PulsingCheckbox(item.bool("checked"), onCheckedChange = if (ctx.editable) { v -> ctx.ops.setChecked(item, v) } else null)
                 Column(Modifier.weight(1f).padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { Blocks(item.children, ctx) }
             }
         }

@@ -162,3 +162,39 @@ fun SwapIn(visible: Boolean, content: @Composable () -> Unit) {
         exit = fadeOut(tween(Motion.FAST)) + androidx.compose.animation.scaleOut(tween(Motion.FAST), targetScale = 0.6f),
     ) { content() }
 }
+
+/**
+ * A checklist box in a note: ticking it pops a ring out of the box and ticks the phone once, so the tick confirms
+ * itself. The line stays where it is, so nothing waits. Material's checkbox already takes taps in 48 dp.
+ */
+@Composable
+fun PulsingCheckbox(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?) {
+    val motion = LocalMotionOn.current
+    val view = androidx.compose.ui.platform.LocalView.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val ring = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    val color = androidx.compose.material3.MaterialTheme.colorScheme.primary
+    androidx.compose.foundation.layout.Box(
+        Modifier.drawBehind {
+            val p = ring.value
+            if (p > 0f && p < 1f) {
+                val side = 18.dp.toPx() * (1f + 0.8f * p)
+                drawRoundRect(
+                    color, topLeft = androidx.compose.ui.geometry.Offset((size.width - side) / 2, (size.height - side) / 2),
+                    size = androidx.compose.ui.geometry.Size(side, side), cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx() * (1f + 0.8f * p)),
+                    alpha = 0.7f * (1f - p), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()),
+                )
+            }
+        },
+    ) {
+        androidx.compose.material3.Checkbox(checked, onCheckedChange = onCheckedChange?.let { set ->
+            { v: Boolean ->
+                if (v && motion) {
+                    view.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
+                    scope.launch { ring.snapTo(0f); ring.animateTo(1f, tween(500, easing = Motion.EaseOut)) }
+                }
+                set(v)
+            }
+        })
+    }
+}

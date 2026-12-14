@@ -141,6 +141,7 @@ Prošly skutečnou klávesnicí: ⌘1 až ⌘5, ⌘N (úkol i poznámka), ⇧⌘
 Zásady podle krátkého videa „10 design tips for better UI/UX“, ve sdíleném kódu (`Remio/Motion.swift`):
 
 - Kliknutí, které se povede, odpoví krátce: kroužek úkolu a podúkolu (`CheckCircle`) vykreslí fajfku s odrazem a pulzem a úkol se splní až po něm (asi 0,7 s), jinak by z Dnes zmizel dřív, než je potvrzení vidět. Klávesnice (⌘↩) splní hned a jen vymění ikonu.
+- Zaškrtávací seznam v textu poznámky: zaškrtnutý kroužek naskočí s odrazem a rozvlní se kolem něj kruh (`NotePulse` v `NoteImages.swift`, kreslí `NoteTextRenderer`, překresluje se jen ten řádek asi 0,5 s), kliknutí bere i kousek kolem kroužku. Odškrtnutí a Reduce Motion bez pulzu. Ověřeno na iPadu v simulátoru, na Macu jen build.
 - Změna stavu ikony se prolne se zmenšením a rozostřením: Kopírovat odkaz krátce ukáže Zkopírováno (`CopyButton`), praporek v řádku úkolu, ukazatel synchronizace (jen průhlednost, nikdy poloha).
 - Co se dělá často, nanimuje se: přepínání seznamů, výběr, zkratky. Reduce Motion vypne všechno.
 - Malé cíle mají větší plochu pro klik, než kolik zabírají: kroužek úkolu 30 × 30, šipka složky, avatar a + v patičce poznámek.

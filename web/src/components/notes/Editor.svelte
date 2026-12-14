@@ -63,6 +63,29 @@
     return () => mo.disconnect();
   }
 
+  /**
+   * Ticking a checklist line or a task made from a line confirms itself: the box pops and a ring pulses out once.
+   * Only a tick the user makes plays it (not lines that load ticked); reduced motion skips it.
+   */
+  function pulse(root: HTMLElement) {
+    const play = (el: Element | null) => {
+      if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      el.classList.remove("pulse"); void (el as HTMLElement).offsetWidth; el.classList.add("pulse");
+      setTimeout(() => el.classList.remove("pulse"), 520);
+    };
+    const change = (e: Event) => {
+      const box = e.target as HTMLInputElement;
+      if (box.type === "checkbox" && box.checked && box.closest('ul[data-type="taskList"]')) play(box.closest("label"));
+    };
+    const click = (e: MouseEvent) => {
+      const box = (e.target as Element).closest?.(".taskref .tbox");
+      if (box && !box.closest(".taskref")!.classList.contains("done")) play(box);
+    };
+    root.addEventListener("change", change, true);
+    root.addEventListener("click", click, true);
+    return () => { root.removeEventListener("change", change, true); root.removeEventListener("click", click, true); };
+  }
+
   function mount(element: HTMLElement) {
     const color = COLORS[Math.floor(Math.random() * COLORS.length)]!;
     const provider = doc ? null : new HocuspocusProvider({
@@ -142,7 +165,7 @@
   }
 </script>
 
-<div class="body" {@attach mount} {@attach reveal}></div>
+<div class="body" {@attach mount} {@attach reveal} {@attach pulse}></div>
 <input bind:this={picker} type="file" multiple hidden onchange={() => { if (live) void insertFiles(live, name, [...(picker.files ?? [])]); picker.value = ""; }} />
 
 <style>
@@ -171,7 +194,17 @@
   .body :global(.ProseMirror p.is-editor-empty:first-child::before) { content: attr(data-placeholder); color: var(--check); float: left; height: 0; pointer-events: none; }
   .body :global(ul[data-type="taskList"]) { list-style: none; padding-left: 0.25rem; }
   .body :global(ul[data-type="taskList"] li) { display: flex; gap: 0.5rem; align-items: flex-start; }
-  .body :global(ul[data-type="taskList"] li > label) { margin-top: 0.1875rem; flex: none; display: grid; }
+  .body :global(ul[data-type="taskList"] li > label) { margin-top: 0.1875rem; flex: none; display: grid; position: relative; }
+  /* the box is small: the area around it takes the click too (Fitts), the line does not move */
+  .body :global(ul[data-type="taskList"] li > label::before) { content: ""; position: absolute; inset: -0.375rem; }
+  @media (pointer: coarse) { .body :global(ul[data-type="taskList"] li > label::before) { inset: -0.625rem; } }
+  .body :global(ul[data-type="taskList"] li > label.pulse input) { animation: box-pop 320ms cubic-bezier(.34,1.56,.64,1); }
+  .body :global(ul[data-type="taskList"] li > label.pulse::after), .body :global(.taskref .tbox.pulse::before) { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 1.5px solid var(--accent); pointer-events: none; animation: box-ring 500ms var(--ease-out) forwards; }
+  .body :global(ul[data-type="taskList"] li > label.pulse::after) { border-radius: 0.375rem; }
+  .body :global(.taskref .tbox.pulse) { animation: box-pop 320ms cubic-bezier(.34,1.56,.64,1); }
+  .body :global(.taskref .tbox::before) { content: ""; position: absolute; inset: -0.5rem; }
+  @keyframes box-pop { from { transform: scale(.7); } to { transform: scale(1); } }
+  @keyframes box-ring { from { transform: scale(1); opacity: .7; } to { transform: scale(1.8); opacity: 0; } }
   .body :global(ul[data-type="taskList"] input[type="checkbox"]) { appearance: none; -webkit-appearance: none; width: 1.25rem; height: 1.25rem; margin: 0; padding: 0; border: 1.5px solid var(--check); border-radius: 0.375rem; background: var(--bg); cursor: pointer; display: grid; place-items: center; }
   .body :global(ul[data-type="taskList"] input[type="checkbox"]:checked) { background: var(--accent); border-color: var(--accent); }
   .body :global(ul[data-type="taskList"] input[type="checkbox"]:checked::after) { content: ""; width: 0.3125rem; height: 0.5625rem; margin-top: -0.125rem; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }

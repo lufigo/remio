@@ -187,7 +187,8 @@ nonisolated final class NoteLayoutFragment: NSTextLayoutFragment, @unchecked Sen
 
     /// TextKit 2 puts an indented paragraph's fragment at its indent; markers and bars are drawn left of it.
     override var renderingSurfaceBounds: CGRect {
-        super.renderingSurfaceBounds.union(CGRect(x: -layoutFragmentFrame.minX, y: 0, width: containerWidth, height: layoutFragmentFrame.height))
+        // a little past the container and the line, so a checklist ring pulsing out of its box is not cut off (NotePulse)
+        super.renderingSurfaceBounds.union(CGRect(x: -layoutFragmentFrame.minX - 12, y: -10, width: containerWidth + 12, height: layoutFragmentFrame.height + 20))
     }
 
     override func draw(at point: CGPoint, in context: CGContext) {
@@ -245,7 +246,16 @@ nonisolated final class NoteLayoutFragment: NSTextLayoutFragment, @unchecked Sen
             let name = checked ? "checkmark.circle.fill" : "circle"
             let color = checked ? PColor.noteAccent : PColor.noteSecondary
             guard let img = PImage.noteSymbol(name, pointSize: info.fontSize * 1.1, color: color) else { return }
-            NoteDraw.image(img, in: CGRect(x: box.maxX - img.size.width, y: box.midY - img.size.height / 2, width: img.size.width, height: img.size.height))
+            var rect = CGRect(x: box.maxX - img.size.width, y: box.midY - img.size.height / 2, width: img.size.width, height: img.size.height)
+            // just ticked: the check pops in with a little overshoot and a ring pulses out (NotePulse)
+            if checked, case .task(_, let item) = marker, let p = NotePulse.shared.progress(item) {
+                let pop = min(p / 0.6, 1), over = 1 + 0.12 * sin(pop * .pi)
+                let s = (0.7 + 0.3 * pop) * over
+                let ring = rect.insetBy(dx: -rect.width * 0.45 * p, dy: -rect.height * 0.45 * p)
+                NoteDraw.stroke(ring, PColor.noteAccent.withAlphaComponent(0.7 * (1 - p)), radius: ring.width / 2, width: 1.5)
+                rect = rect.insetBy(dx: rect.width * (1 - s) / 2, dy: rect.height * (1 - s) / 2)
+            }
+            NoteDraw.image(img, in: rect)
         }
     }
 

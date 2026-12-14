@@ -188,6 +188,24 @@ final class NoteEditorController: NSObject {
         }
     }
 
+    /// Draws a just ticked checklist line again each frame while it pulses, and only that line.
+    private func redrawWhilePulsing(_ item: [Int]) {
+        Task { [weak self] in
+            var done = false
+            while !done {
+                try? await Task.sleep(for: .milliseconds(16))
+                done = NotePulse.shared.progress(item) == nil
+                guard let self, let lm = self.host?.noteLayout,
+                      let para = self.shown.paras.first(where: { if case .task(_, let i)? = $0.marker { return i == item }; return false }),
+                      let start = lm.location(lm.documentRange.location, offsetBy: para.start),
+                      let end = lm.location(start, offsetBy: max(para.length, 1)),
+                      let range = NSTextRange(location: start, end: end) else { return }
+                lm.invalidateLayout(for: range)
+                lm.textViewportLayoutController.layoutViewport()
+            }
+        }
+    }
+
     /// Lays out the image's paragraph again each frame while it is being revealed, and only that paragraph.
     private func redrawWhileRevealing(_ id: String) {
         Task { [weak self] in
@@ -481,6 +499,7 @@ final class NoteEditorController: NSObject {
         if let (item, checked) = taskMarker(at: point) {
             _ = edits { $0.setChecked(item: item, checked) }
             show(currentFlow(), select: nil)
+            if checked, NotePulse.shared.start(item) { redrawWhilePulsing(item) }
             return true
         }
         switch hit(at: point) {
@@ -533,7 +552,7 @@ final class NoteEditorController: NSObject {
         let x = p.x // markers sit at a distance from the container's edge
         let y = p.y - f.layoutFragmentFrame.minY
         let line = f.textLineFragments.first?.typographicBounds.height ?? f.layoutFragmentFrame.height
-        guard x >= info.markerX - 10, x <= info.markerX + NoteTextRenderer.listIndent, y <= line + 6 else { return nil }
+        guard x >= info.markerX - 14, x <= info.markerX + NoteTextRenderer.listIndent, y <= line + 8 else { return nil }
         return (item, !checked)
     }
 }

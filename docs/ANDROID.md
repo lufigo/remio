@@ -54,6 +54,7 @@ Workflow `.github/workflows/release.yml` (D-051) má tři tagy. `vX.Y.Z` vydá s
 Stejné zásady jako na Apple (`docs/APPLE.md`, Pohyb a odezva), v `ui/Motion.kt`:
 
 - Ťuknutí na kroužek úkolu nebo podúkolu (`CheckCircle`) kroužek vyplní, fajfka naskočí s odrazem, kolem se rozvlní kruh a telefon krátce cvakne (`CONFIRM`); úkol se splní až asi po 0,7 s, jinak by z Dnes zmizel dřív, než je potvrzení vidět. Znovuotevření, položka Splnit v menu a vypnuté animace splní hned. Odejde-li obrazovka během pulzu, úkol se splní stejně.
+- Zaškrtávací seznam v textu poznámky (`PulsingCheckbox`): zaškrtnutí rozvlní kolem políčka kruh a telefon cvakne, ťuknutí bere Material plocha 48 dp. Jen build, na emulátoru neověřeno.
 - Kroužek je dál 24 dp, ale ťuknutí bere čtverec 48 dp (bez ořezu do kruhu, ten by zmenšil i plochu pro dotek); řádek o to ubral vlastní odsazení, takže nic neposkočilo. Větší plochu má i „Nová kolekce“.
 - Praporek v řádku úkolu se objeví a zmizí prolnutím se zmenšením (`SwapIn`), tečka synchronizace mění barvu plynule.
 - Menu u kolekce, složky a poznámky má časté akce nahoře, vzácné (barva a ikona, šablona, duplikovat složku, import a export kolekce) pod Více a Smazat oddělené a červené.

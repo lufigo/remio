@@ -100,6 +100,7 @@ Web je referenční implementace, nativní klienty (Android, iPad, iPhone, Mac) 
 
 - **Pohyb a odezva (2026-12-14):** všechny klienty se řídí zásadami z videa „10 design tips“, podrobně v `docs/APPLE.md` a `docs/ANDROID.md` (Pohyb a odezva). Na webu:
   - Kliknutí na kroužek úkolu (`TaskRow`) kroužek vyplní, fajfka naskočí s odrazem a kolem se rozvlní kruh, úkol se splní až asi po 0,7 s. Znovuotevření, klávesnice, menu a omezený pohyb (`prefers-reduced-motion`) splní hned. Když řádek zmizí během pulzu, úkol se splní stejně.
+  - Zaškrtávací seznam v textu poznámky a úkol z řádku (`taskRef`) při zaškrtnutí políčko odrazí a rozvlní kolem něj kruh (`pulse` v `notes/Editor.svelte`), políčko bere kliknutí i kus kolem (větší na dotykové obrazovce). V prohlížeči zatím nevyzkoušeno.
   - Kroužek bere kliknutí ve čtverci 44 px, malá tlačítka + ve stromu poznámek ve větší ploše, rozložení se nemění. Praporek v řádku se prolne (`pop` v `lib/motion.ts`), tečka synchronizace mění barvu plynule.
   - Kontextové menu umí položku Více (`{ more: [...] }` v `MenuItem`), která ukáže vzácné akce se šipkou zpět. Kolekce, složka a poznámka mají časté akce nahoře, vzhled, šablonu, import a export pod Více, smazání oddělené na konci.
   - Změny stromu poznámek se ukážou hned; nepovedenou změnu klient vrátí po položkách (ne snímkem celého stromu, aby se souběžná selhání nepřepsala) a pak načte strom ze serveru. Testy v `web/test/notes.test.ts`.

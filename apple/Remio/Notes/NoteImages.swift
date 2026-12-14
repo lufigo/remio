@@ -63,3 +63,34 @@ nonisolated final class NoteImages: @unchecked Sendable {
         #endif
     }
 }
+
+/// Checklist lines just ticked in the editor: when each tick started. The renderer pops the check and draws a ring
+/// pulsing out of it for `time` (Motion.swift, as `CheckCircle` does for tasks); Reduce Motion skips it.
+nonisolated final class NotePulse: @unchecked Sendable {
+    static let shared = NotePulse()
+    static let time: TimeInterval = 0.5
+    private let lock = NSLock()
+    private var started: [[Int]: Date] = [:]
+
+    /// 0 to 1 while the item pulses, nil when it does not.
+    func progress(_ item: [Int]) -> CGFloat? {
+        lock.withLock {
+            guard let start = started[item] else { return nil }
+            let t = Date().timeIntervalSince(start) / Self.time
+            if t >= 1 { started[item] = nil; return nil }
+            return CGFloat(t)
+        }
+    }
+
+    /// Starts the pulse; false when Reduce Motion is on.
+    func start(_ item: [Int]) -> Bool {
+        #if canImport(UIKit)
+        let reduce = UIAccessibility.isReduceMotionEnabled
+        #else
+        let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        #endif
+        guard !reduce else { return false }
+        lock.withLock { started[item] = Date() }
+        return true
+    }
+}
