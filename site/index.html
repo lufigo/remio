@@ -30,6 +30,7 @@
 <symbol id="i-cloudoff" viewBox="0 0 24 24"><path d="M9.58 5.548c.24 -.11 .492 -.207 .752 -.286c1.88 -.572 3.956 -.193 5.444 1c1.488 1.19 2.162 3.007 1.77 4.769h.99c1.913 0 3.464 1.56 3.464 3.486c0 .957 -.383 1.824 -1.003 2.454m-2.997 1.033h-11.343c-2.572 -.004 -4.657 -2.011 -4.657 -4.487c0 -2.475 2.085 -4.482 4.657 -4.482c.13 -.582 .37 -1.128 .7 -1.62"/><path d="M3 3l18 18"/></symbol>
 <symbol id="i-users" viewBox="0 0 24 24"><path d="M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0 -3 -3.85"/></symbol>
 <symbol id="i-listcheck" viewBox="0 0 24 24"><path d="M3.5 5.5l1.5 1.5l2.5 -2.5"/><path d="M3.5 11.5l1.5 1.5l2.5 -2.5"/><path d="M3.5 17.5l1.5 1.5l2.5 -2.5"/><path d="M11 6l9 0"/><path d="M11 12l9 0"/><path d="M11 18l9 0"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/></symbol>
 <symbol id="i-lock" viewBox="0 0 24 24"><path d="M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6"/><path d="M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0"/><path d="M8 11v-4a4 4 0 1 1 8 0v4"/></symbol>
 <symbol id="i-android" viewBox="0 0 24 24"><path d="M4 10l0 6"/><path d="M20 10l0 6"/><path d="M7 9h10v8a1 1 0 0 1 -1 1h-8a1 1 0 0 1 -1 -1v-8a5 5 0 0 1 10 0"/><path d="M8 3l1 2"/><path d="M16 3l-1 2"/><path d="M9 18l0 3"/><path d="M15 18l0 3"/></symbol>
 <symbol id="i-world" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M3.6 9h16.8"/><path d="M3.6 15h16.8"/><path d="M11.5 3a17 17 0 0 0 0 18"/><path d="M12.5 3a17 17 0 0 1 0 18"/></symbol>
@@ -203,7 +204,7 @@ remio
 <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span><span lang="cs">Docker s Compose</span><span lang="en">Docker with Compose</span></span></li>
 <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span><span lang="cs">Doména s HTTPS: tvoje reverzní proxy, nebo přibalený Caddy</span><span lang="en">A domain with HTTPS: your reverse proxy, or the bundled Caddy</span></span></li>
 <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span><span lang="cs">Přihlášení e-mailem a heslem, nebo přes OIDC (třeba PocketID)</span><span lang="en">Email and password sign-in, or OIDC (PocketID, for example)</span></span></li>
-<li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span><span lang="cs">Volitelně push na Android a iOS přes FCM a APNs</span><span lang="en">Optional push to Android and iOS via FCM and APNs</span></span></li>
+<li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span><span lang="cs">Upozornění v aplikacích přes push relay, nebo vlastní klíče FCM a APNs</span><span lang="en">Push notifications in the apps via the push relay, or your own FCM and APNs keys</span></span></li>
 </ul>
 <a lang="cs" href="docs/install/requirements/" style="font-weight:600;font-size:.9375rem;display:inline-flex;align-items:center;gap:.375rem">Celý návod k instalaci<svg class="i" style="width:1rem;height:1rem" aria-hidden="true"><use href="#i-arrow"/></svg></a><a lang="en" href="docs/en/install/requirements/" style="font-weight:600;font-size:.9375rem;display:inline-flex;align-items:center;gap:.375rem">Full installation guide<svg class="i" style="width:1rem;height:1rem" aria-hidden="true"><use href="#i-arrow"/></svg></a>
 </div>
@@ -219,6 +220,31 @@ remio
 <span class="c"><span lang="cs"># 3. Spusť</span><span lang="en"># 3. Start it</span></span>
 <span class="p">$ </span>docker compose pull
 <span class="p">$ </span>docker compose up -d</pre>
+</div>
+</div>
+<div class="wrap">
+<div class="card relay">
+<div class="stack" style="gap:.875rem">
+<span class="ico"><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg></span>
+<h3><span lang="cs">Upozornění v aplikacích z obchodů</span><span lang="en">Notifications in the store apps</span></h3>
+<p><span lang="cs">Aplikace z App Store a Google Play dostávají push jen přes klíče vydavatele. Tvůj server je proto posílá přes push relay: vezmeš si klíč na push.remio.bitori.cz a vložíš ho do <code>.env</code>. Připomínky zvoní i bez relay a Android bez služeb Google dostává upozornění přes UnifiedPush (třeba ntfy) přímo z tvého serveru.</span><span lang="en">Apps from the App Store and Google Play only receive push through the publisher's keys. Your server sends it through the push relay: get a key at push.remio.bitori.cz and put it in <code>.env</code>. Reminders ring without the relay too, and Android without Google services gets notifications via UnifiedPush (ntfy, for example) straight from your server.</span></p>
+<p class="relay-priv"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg><span><span lang="cs">Relay nevidí úkoly, poznámky ani jména. Dostane jen pokyn „synchronizuj se“ a data si aplikace stáhne z tvého serveru.</span><span lang="en">The relay never sees tasks, notes or names. It only gets a “sync now” signal, and the app fetches the data from your server.</span></span></p>
+<span class="row-wrap" style="gap:1.25rem">
+<a lang="cs" class="relay-a" href="docs/config/push-relay/">Jak relay nastavit<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a><a lang="en" class="relay-a" href="docs/en/config/push-relay/">Set up the relay<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+<a class="relay-a" href="https://push.remio.bitori.cz">push.remio.bitori.cz<svg class="i" aria-hidden="true"><use href="#i-out"/></svg></a>
+</span>
+</div>
+<div class="stack" style="gap:.625rem">
+<table class="tiers">
+<thead><tr><th></th><th><span lang="cs">Zdarma</span><span lang="en">Free</span></th><th><span lang="cs">Podporovatel</span><span lang="en">Supporter</span></th></tr></thead>
+<tbody>
+<tr><th><span lang="cs">Zařízení na server</span><span lang="en">Devices per server</span></th><td>15</td><td>500</td></tr>
+<tr><th><span lang="cs">Upozornění denně na server</span><span lang="en">Notifications per day per server</span></th><td><span lang="cs">1 000</span><span lang="en">1,000</span></td><td><span lang="cs">20 000</span><span lang="en">20,000</span></td></tr>
+<tr><th><span lang="cs">Cena</span><span lang="en">Price</span></th><td><span lang="cs">zdarma</span><span lang="en">free</span></td><td><span lang="cs">roční předplatné, částku si zvolíš</span><span lang="en">yearly, pay what you want</span></td></tr>
+</tbody>
+</table>
+<p class="muted" style="font-size:.8125rem"><span lang="cs">Limity platí pro každý server zvlášť, jeden účet může mít až 10 serverů. Pro domácnost nebo malý tým obvykle stačí tarif zdarma.</span><span lang="en">Limits apply to each server separately, one account can have up to 10 servers. The free plan is usually enough for a household or a small team.</span></p>
+</div>
 </div>
 </div>
 </section>
