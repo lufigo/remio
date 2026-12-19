@@ -226,20 +226,27 @@ jobs:
       - name: GitHub Release (draft, the owner writes the notes and publishes it)
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
           image="ghcr.io/${{ github.repository }}"
+          # The notes list only what came after the previous release of the same kind (server-v, android-v, v), not of every platform.
+          prefix="$(sed -E 's/[0-9]+\.[0-9]+\.[0-9]+$//' <<< "$TAG")"
+          prev="$(gh api "repos/$GH_REPO/git/matching-refs/tags/$prefix" --jq '.[].ref' | sed 's|^refs/tags/||' \
+            | grep -E "^${prefix}[0-9]+\.[0-9]+\.[0-9]+$" | sort -V | awk -v t="$TAG" '$0==t{exit} {p=$0} END{print p}')"
+          notes_from=(); [ -z "$prev" ] || notes_from=(--notes-start-tag "$prev")
+          # Only the release of everything is the "Latest" one; a release of one platform must not take its place.
           case "$TAG" in
             server-v*)
-              gh release create "$TAG" --draft --title "remio server ${TAG#server-v}" --verify-tag --generate-notes \
+              gh release create "$TAG" --draft --latest=false --title "remio server ${TAG#server-v}" --verify-tag --generate-notes "${notes_from[@]}" \
                 --notes "Server only: \`docker pull $image:${TAG#server-v}\`. The apps are unchanged." ;;
             android-v*)
               (cd "$RUNNER_TEMP/files" && sha256sum * > SHA256SUMS)
-              gh release create "$TAG" --draft "$RUNNER_TEMP"/files/* --title "remio Android ${TAG#android-v}" --verify-tag --generate-notes \
+              gh release create "$TAG" --draft --latest=false "$RUNNER_TEMP"/files/* --title "remio Android ${TAG#android-v}" --verify-tag --generate-notes "${notes_from[@]}" \
                 --notes "Android only: the APK installs directly, the AAB is for Google Play. The server is unchanged." ;;
             *)
               (cd "$RUNNER_TEMP/files" && sha256sum * > SHA256SUMS)
-              gh release create "$TAG" --draft "$RUNNER_TEMP"/files/* --title "remio ${TAG#v}" --verify-tag --generate-notes \
+              gh release create "$TAG" --draft --latest "$RUNNER_TEMP"/files/* --title "remio ${TAG#v} (server, Android)" --verify-tag --generate-notes "${notes_from[@]}" \
                 --notes "Server: \`docker pull $image:${TAG#v}\`. Android: the APK installs directly, the AAB is for Google Play." ;;
           esac
 
@@ -422,7 +429,10 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/files"
           sha256sum *.dmg > SHA256SUMS
-          gh release create "$TAG" --verify-tag --latest=false --title "remio for Mac ${TAG#mac-v}" --generate-notes \
+          prev="$(gh api "repos/$GH_REPO/git/matching-refs/tags/mac-v" --jq '.[].ref' | sed 's|^refs/tags/||' \
+            | grep -E '^mac-v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | awk -v t="$TAG" '$0==t{exit} {p=$0} END{print p}')"
+          notes_from=(); [ -z "$prev" ] || notes_from=(--notes-start-tag "$prev")
+          gh release create "$TAG" --verify-tag --latest=false --title "remio Mac ${TAG#mac-v}" --generate-notes "${notes_from[@]}" \
             --notes "Mac app from GitHub: open the DMG and drag remio to Applications. It updates itself." \
             *.dmg SHA256SUMS
           gh release view mac-appcast > /dev/null 2>&1 || gh release create mac-appcast --latest=false --target "$GITHUB_SHA" \
