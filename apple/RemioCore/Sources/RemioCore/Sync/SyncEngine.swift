@@ -144,7 +144,10 @@ public actor SyncEngine {
             let page: PullResponse
             do {
                 page = try await api.pull(cursor: cursor)
-            } catch .server(410, _) where cursor > 0 { // cursor_expired: full resync (D-037)
+            } catch {
+                // cursor_expired: full resync (D-037). A plain `if case` and not a `catch .server(410, _) where`
+                // pattern: that form crashed the compiler of Xcode 26.6 (Swift 6.3.3, an ownership error in SIL).
+                guard case .server(410, _) = error, cursor > 0 else { throw error }
                 try db.resetForResync()
                 cursor = 0
                 continue

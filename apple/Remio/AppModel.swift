@@ -627,9 +627,12 @@ final class AppModel {
                 let url = localFile(a.id)
                 guard let data = try? Data(contentsOf: url) else { continue }
                 uploading.insert(a.id)
-                do { try await api.uploadAttachment(a.id, data: data) } catch .server(let status, _) where status == 422 || status == 413 {
-                    commit([Edits.deleteAttachment(a)]) // the server will never take this file
-                } catch {}
+                do { try await api.uploadAttachment(a.id, data: data) } catch {
+                    // a plain `if case`, the `catch .server(...) where` form crashed the compiler of Xcode 26.6
+                    if case .server(let status, _) = error, status == 422 || status == 413 {
+                        commit([Edits.deleteAttachment(a)]) // the server will never take this file
+                    }
+                }
                 uploading.remove(a.id)
             }
         }
