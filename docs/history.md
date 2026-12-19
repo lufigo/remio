@@ -3,6 +3,8 @@
 Archiv dokončených milníků a uzavřených plánů. Nejnovější nahoře. Plní ho `/project-docs sync` z `CLAUDE.md`.
 
 <!-- - YYYY-MM-DD – <milník> -->
+- 2026-12-09 – Android: vydání 0.1.2 a 0.1.3 z `release.yml`, offline cache poznámek (0.1.14, D-064)
+- 2026-12-09 – Android: poznámky, kroky 2 až 5 (strom, vlastnosti, soubory, přítomnost, historie, komentáře, sdílení, hledání, export a import), ověřeno na emulátoru proti serveru (D-064)
 - 2026-12-09 – Poznámky: správa vlastností v nastavení se sidebarem, rozsah globální nebo kolekce, barevné hodnoty, výchozí hodnoty (D-063)
 - 2026-12-09 – Poznámky, etapa 3: vlastnosti v hlavičce, historie, odkazy a zmínky, komentáře, šablony, úkol z textu, Markdown, vložení webu (D-062)
 - 2026-12-01 – Jeden release workflow s tagy `v*`, `server-v*`, `android-v*` (D-051), klienty pro Windows a Linux v plánu (D-052), README

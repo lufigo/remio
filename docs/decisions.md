@@ -712,3 +712,196 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Rozhodnutí:** Sparkle 2.11.0 (přesná verze) je závislost jen druhého targetu `Remio-DMG` (stejné zdroje, podmínka kompilace `SPARKLE`, Hardened Runtime, vlastní Info.plist a entitlements, `Config/Remio-DMG-*`), target `Remio` pro App Store ho nemá. Aplikace čte appcast z `releases/download/mac-appcast/appcast.xml`, tedy z jednoho pohyblivého vydání `mac-appcast`, které job přepisuje. Vydání `mac-vX.Y.Z` vzniká jako koncept jako ostatní a majitel ho publikuje ručně, appcast je u něj jako soubor `appcast.xml`. Teprve publikování spustí `mac-feed.yml`, který appcast nahraje do `mac-appcast`, takže feed nikdy neukazuje na DMG v konceptu. Vydání z `mac-dmg.sh` se publikuje rovnou a skript nahraje appcast sám. Číslo buildu je `major*10000 + minor*100 + patch` z tagu, Sparkle podle něj srovnává. DMG se skládá z `hdiutil` bez cizích nástrojů, appcast je psaný v jobu, podpis dělá `sign_update` ze Sparkle.
 - **Alternativy:** Sparkle v obou targetech (App Store ho odmítá), appcast na GitHub Pages (job by musel zapisovat do repa), `releases/latest` (ukazuje na vydání bez appcastu), DMG jako koncept (aktualizace by nešly stáhnout).
 - **Důsledky:** Workflow vytvoří tag `mac-appcast`, ruleset na tagy ho nesmí blokovat. Environment `release` musí povolit `mac-v*`. Secrets: `MAC_CERT_P12_BASE64`, `MAC_CERT_PASSWORD`, `MAC_PROFILE_BASE64` (profil Developer ID s názvem `remio Developer ID` a push), `MAC_NOTARY_KEY_BASE64`, `MAC_NOTARY_KEY_ID`, `MAC_NOTARY_ISSUER`, `MAC_SPARKLE_ED_KEY`; proměnná `SPARKLE_PUBLIC_KEY`. Ztráta soukromého klíče Sparkle znamená, že už nejde vydat aktualizaci stávajícím instalacím.
+
+## D-089 – Kalendář jako třetí modul, etapy na všech klientech
+- **Datum:** 2026-12-19
+- **Stav:** Platné
+- **Kontext:** Po úkolech a poznámkách (D-054) chce majitel kalendář: vlastní kalendáře, sdílení, odběr a export přes URL, napojení existujících kalendářů a import.
+- **Rozhodnutí:** Kalendář je třetí modul v přepínači modulů (D-065). Vzniká ve třech etapách a každá etapa se dělá na serveru, webu, Apple (iPad, iPhone, Mac) i Androidu současně. Etapa 1: kalendáře, události s RRULE, připomínky, pohledy, úkoly jako vrstva, sdílení s rolemi, ICS export, import `.ics`, přílohy, barva události, odkaz na videohovor. Etapa 2: odběr ICS přes URL (včetně svátků), napojení CalDAV přes server, zobrazení lokálních kalendářů zařízení, účastníci z remia, poznámky k události, chytré zadání a společné rychlé zadání. Etapa 3: remio jako CalDAV server, pozvánky e-mailem (iMIP), volný čas a rezervační stránka. Widgety v1.1 (D-038). Plán v `docs/CALENDAR.md`.
+- **Alternativy:** pořadí klientů jako u poznámek (server a web, Apple, Android), odběr ICS nebo CalDAV klient už v etapě 1, svátky jako vestavěný kalendář počítaný klientem.
+- **Důsledky:** Etapy jsou delší, ale žádný klient nezaostává. Svátky přijdou až s odběrem ICS v etapě 2.
+
+## D-090 – Kalendář: datový model a sync událostí
+- **Datum:** 2026-12-19
+- **Stav:** Platné
+- **Kontext:** Události se importují a později vydávají přes CalDAV, potřebují skutečná časová pásma a plné opakování. Úkoly mají floating time (D-009) a vlastní JSON opakování (RRULE tam bylo zamítnuto).
+- **Rozhodnutí:** Událost je samostatný objekt, úkoly se nemění (D-035) a v kalendáři jsou jen vrstvou. Začátek a konec jsou místní čas s IANA pásmem (konec může mít jiné pásmo), celodenní událost je datum, floating čas je povolený pro import. Server dopočítá UTC sloupce pro dotazy na rozsah. Opakování je RRULE podle RFC 5545 s EXDATE a RDATE. Rozbalování výskytů má sdílené testovací vektory pro TypeScript, Kotlin a Swift. Změněný výskyt je samostatný řádek se `series_id` a `recurrence_id`, zrušený výskyt je EXDATE mastera, „tato a další“ rozdělí sérii na dvě. Ke každé události se ukládá i původní VEVENT, aby import a budoucí CalDAV server (D-093) neztratily neznámé vlastnosti. Sync stejný jako u úkolů (pull/push, LWW po polích, D-005, D-014). Do zařízení jdou mastery a výjimky, ne výskyty, klient rozbaluje jen viditelný rozsah. Na mobilech se události starší než 2 roky bez opakování do současnosti dotahují online.
+- **Alternativy:** UTC s pásmem zobrazení, floating jako úkoly, RRULE i pro úkoly, výjimky jako JSON v masteru, okno ±1 rok rozbalené serverem.
+- **Důsledky:** RRULE a pásma jsou největší riziko modulu (tři implementace). Klient musí mít databázi pásem (tzdata). Server při projekci pro roli „Obsazeno“ a soukromé události posílá jen čas.
+
+## D-091 – Kalendář: sdílení, soukromé události a účastníci
+- **Datum:** 2026-12-19
+- **Stav:** Platné
+- **Kontext:** Kalendáře se sdílí mezi uživateli remia podobně jako seznamy a kolekce.
+- **Rozhodnutí:** Role Obsazeno (jen bloky času), Čte a Upravuje. Sdílet, mazat kalendář a měnit napojení smí jen vlastník. Napojený externí kalendář (D-093) jde sdílet také a vlastník volí roli; změny členů jdou ven pod účtem vlastníka. Soukromá událost (CLASS:PRIVATE) se ostatním i ve veřejném ICS odkazu ukazuje jen jako Obsazeno, filtruje server. Účastníci z remia (etapa 2): jedna událost, pozvaný ji vidí ve svém zvoleném kalendáři s odpovědí Přijmout, Možná, Odmítnout. Měnit smí jen organizátor, volitelně „účastníci mohou upravovat“. Pozvaný má vlastní připomínky.
+- **Alternativy:** role Spravuje, externí kalendáře jen ke čtení pro členy, kopie události u každého účastníka jako v iCalu.
+- **Důsledky:** Sync je projekce podle uživatele a role. Odvolání údajů vlastníka k externímu kalendáři vypne kalendář i členům.
+
+## D-092 – Kalendář: připomínky událostí
+- **Datum:** 2026-12-19
+- **Stav:** Platné
+- **Kontext:** Připomínky ve sdíleném kalendáři nemají patřit všem a doručování už existuje pro úkoly (D-006, D-070).
+- **Rozhodnutí:** Připomínky jsou osobní. Každý člen má k události vlastní připomínky a pro každý kalendář vlastní výchozí (např. 15 min předem, u celodenních den předem v 9:00). Odebírané kalendáře mají výchozí vypnuté. VALARM z importu dostane ten, kdo importuje. Jednotlivá připomínka může být naléhavá (AlarmKit, Android alarm) stejně jako u úkolů.
+- **Alternativy:** společné připomínky na události jako v iCalu, události jen s běžnými notifikacemi.
+- **Důsledky:** Události a úkoly sdílí na iOS okno 64 lokálních notifikací, plánovač musí vybírat nejbližší napříč moduly.
+
+## D-093 – Kalendář: export, odběr, import a CalDAV
+- **Datum:** 2026-12-19
+- **Stav:** Platné
+- **Kontext:** Kalendář se musí propojit s Apple Kalendářem, Googlem, Outlookem, Nextcloudem a dalšími.
+- **Rozhodnutí:**
+  - **ICS export (etapa 1):** každý kalendář může mít tajnou vyměnitelnou adresu `webcal://` (s detaily, nebo jen obsazeno). Navíc jeden souhrnný osobní odkaz se všemi kalendáři uživatele a volitelně úkoly s datem. Zapíná vlastník, admin může export vypnout pro celou instanci.
+  - **Import `.ics` (etapa 1):** náhled (nové, změněné, stejné), volba cílového kalendáře, stejné UID se aktualizuje, import jde vrátit jako celek do koše.
+  - **Odběr ICS URL (etapa 2):** stahuje server jednou pro všechny odběratele téže adresy. Interval výchozí 1 h (15 min až 1 den), s ETag. Jen veřejné `https` adresy (kontrola jako u D-086), limit velikosti, `webcal://` se převede na `https`. Události jsou jen ke čtení.
+  - **CalDAV klient (etapa 2):** napojení běží na serveru s šifrovanými údaji (heslo pro aplikaci). Konflikty se řeší LWW po polích třícestným sloučením proti poslední stažené verzi. Venku změněná pole dostanou čas z LAST-MODIFIED, a když chybí nebo je v budoucnosti, čas stažení. Zápis ven jde s If-Match a při 412 se slučuje znovu.
+  - **Kalendáře zařízení (etapa 2):** klient volitelně zobrazí lokální kalendáře zařízení (EventKit, Calendar Provider). Tím se pokryje i Google bez OAuth.
+  - **Zrcadlení do systému:** Android zrcadlí kalendáře remia do Calendar Provideru (rozšíření D-050). Apple dostane kalendáře remia v systému až přes CalDAV server.
+  - **CalDAV server (etapa 3):** remio vydá kalendáře přes CalDAV pro Apple Kalendář, Thunderbird a DAVx⁵.
+- **Alternativy:** externí server jako zdroj pravdy při konfliktu, stahování ICS v každém zařízení, povolení interních adres, Google přes OAuth, zrcadlení přes EventKit, nové kopie při importu.
+- **Důsledky:** Server drží cizí přihlašovací údaje (šifrovat klíčem v `secrets`, nikdy do logů a záloh v čitelné podobě). Server si u každé externí události pamatuje poslední staženou verzi a ETag. Google Kalendář jde v etapě 2 jen přes tajnou ICS adresu nebo kalendáře zařízení.
+
+## D-094 – Kalendář: rozhraní
+- **Datum:** 2026-12-19
+- **Stav:** Platné
+- **Kontext:** Před kreslením do artefaktu je třeba ujasnit výchozí chování rozhraní.
+- **Rozhodnutí:**
+  - **Pohledy:** den, týden, měsíc, rok a agenda. Výchozí na telefonu je měsíční pás s agendou nebo dnem pod ním, na iPadu, Macu, webu a Z Fold uvnitř týden s panelem kalendářů a mini měsícem. Pamatuje se poslední volba.
+  - **Úkoly jako vrstva:** výchozí pro všechny seznamy, zapíná se po seznamech. Bez času v pruhu celodenních, s časem jako úzký řádek. Kolečkem se odškrtnou, přetažením se jim mění datum a čas.
+  - **Vytváření:** událost vznikne tažením v mřížce (na dotyku dlouhým stiskem) a otevře se rychlý popover. Přesun a změna délky jdou tažením po 15 minutách (s ⌥ po 5 minutách). U opakované události se aplikace zeptá „Jen tato / Tato a další“, vrátit jde přes Vrátit.
+  - **Zkratky:** jako Apple Kalendář (⌘N, ⌘T, ⌘1–4, ⌘←/→, ⌘F, Delete), na webu s Ctrl a navíc jednopísmenné jako v Google Kalendáři.
+  - **Místo:** text s otevřením v systémových Mapách. Na Apple našeptává MapKit v zařízení, server žádnou geokódovací službu nevolá.
+  - **Rychlé zadání (etapa 2):** společné pro úkoly a události, časový rozsah znamená událost.
+  - **Mac:** ikona v liště ukazuje nejbližší událost s tlačítkem Připojit.
+- **Alternativy:** všude výchozí měsíc, úkoly jen ke čtení, vytváření jen formulářem, jen zkratky Google Kalendáře, našeptávání míst přes Nominatim.
+- **Důsledky:** Návrh v artefaktu kreslí etapu 1 pro web, iPad, iPhone, Mac a Android.
+
+## D-095 – Kalendář: chování událostí
+- **Datum:** 2026-12-19
+- **Stav:** Platné, doplňuje D-090 až D-094
+- **Rozhodnutí:**
+  - **Upozornění na změny:** ve sdíleném kalendáři je člen zapíná pro každý kalendář zvlášť (výchozí vypnuto). Změny v nejbližších 24 h přijdou hned, ostatní se seskupí. Pozvánky upozorní vždy.
+  - **Koš:** jako u úkolů (D-042), bez potvrzení a s Vrátit. U opakované události volba Jen tato (EXDATE), Tato a další, nebo Celá série. Smazání kalendáře pošle do koše i jeho události.
+  - **Převod:** úkol a událost jde převést oběma směry z nabídky. Původní objekt zůstane a oba jsou propojené odkazem.
+  - **Časová pásma:** jsou v rozhraní skrytá, dokud uživatel nezapne „Podporu pásem“. Pak lze nastavit pásmo události, druhé pásmo ve sloupci časů a zobrazení v jiném pásmu.
+  - **Etapa 1:** navíc čísla týdnů, první den týdne (výchozí podle regionu), duplikace a přesun mezi kalendáři (zachová UID), čas na cestu (blok 15, 30 nebo 60 min bez výpočtu trasy, posune připomínku) a šablony událostí.
+  - **Hledání:** jedno pro události, úkoly a poznámky, s filtrem modulu. Offline lokálně, starší události online.
+  - **Notifikace připomínky:** akce Odložit, Připojit (jen s odkazem na videohovor), Navigovat (jen s místem) a „Mám zpoždění“ účastníkům (s účastníky, etapa 2, externím e-mailem v etapě 3).
+  - **Napojené CalDAV kalendáře:** jde je upravovat offline, změny čekají ve frontě se stavem „Čeká na odeslání“ a chyba zápisu se ukáže u kalendáře. Odebírané ICS jsou jen ke čtení s volbou „Zkopírovat do mého kalendáře“.
+  - **App Intents a Spotlight:** až ve v1.1 spolu s widgety. Apple Watch zatím ne.
+- **Alternativy:** upozornění vždy nebo nikdy, potvrzení smazání kalendáře, převod přesunem, pásma vždy viditelná, hledání jen v modulu, externí kalendáře jen online, App Intents v etapě 1.
+
+## D-096 – Kalendář: účty a správa instance
+- **Datum:** 2026-12-19
+- **Stav:** Platné
+- **Rozhodnutí:**
+  - **Smazání účtu (D-069):** jako u seznamů. Sdílený kalendář přejde na člena (přednostně s rolí Upravuje), nesdílené se smažou. Napojení CalDAV a odběry se smažou vždy i s údaji. Události s účastníky zůstanou účastníkům jako vlastní kopie.
+  - **Výchozí kalendář:** kalendář „Osobní“ vznikne až při prvním otevření modulu a je výchozí pro nové události.
+  - **Správa instance:** vypínač veřejného ICS exportu, vypínač externích napojení (odběry ICS a CalDAV klient) a limity (počet odběrů a napojení na uživatele, velikost importu a ICS, výchozí 20 MB, minimální interval obnovy).
+- **Alternativy:** smazat vše i členům, prázdný stav bez kalendáře, vypínač celého modulu.
+
+## D-097 – Kalendář, etapa 3: volný čas, rezervace a pozvánky e-mailem
+- **Datum:** 2026-12-19
+- **Stav:** Platné
+- **Rozhodnutí:**
+  - **Volný čas:** uživatel ho zapíná sám. Zvolí kalendáře, které se počítají do obsazenosti, a zda ji vidí ostatní na instanci (výchozí ne). Při přidávání účastníků se ukáže „Najít čas“.
+  - **Rezervační stránka:** v plném rozsahu.
+    - Typy schůzek: délka, pracovní doba, rezerva mezi schůzkami, předstih, maximum na den.
+    - Hostitelé: kolektivní a rotační typy jen s uživateli remia, kteří souhlasili.
+    - Pro hosta: vlastní otázky, schvalování (slot je mezitím blokovaný), přeplánování a zrušení hostem.
+    - Potvrzení e-mailem s `.ics`. Ochrana rate limitem, bez CAPTCHA třetích stran, bez plateb.
+    - Spravuje se na webu i v aplikacích, veřejná stránka je web na serveru.
+  - **iMIP:** pozvánka e-mailem obsahuje `.ics` a odkazy Přijmout a Odmítnout na stránku remia. Příchozí pošta se nečte a iMIP REPLY se nezpracovává.
+- **Alternativy:** jednoduchá rezervace, platby, externí hostitelé, obsazenost viditelná všem, IMAP pro odpovědi.
+- **Důsledky:** Etapa 3 potřebuje SMTP (D-075). Veřejná rezervační stránka je nová neautentizovaná plocha a před nasazením projde `security-audit`.
+
+## D-098 – Kalendář: sdílené jádro v Rustu a sync
+- **Datum:** 2026-12-19
+- **Stav:** Platné, upřesňuje D-090
+- **Kontext:** RRULE, pásma a iCal by ve třech jazycích znamenaly tři implementace nejrizikovější logiky. V repu už je Rust most `yrs-bridge` přes UniFFI (D-076).
+- **Rozhodnutí:**
+  - **Sdílené jádro:** nový crate `cal-core` v kořeni repa vedle `yrs-bridge` (rrule, chrono-tz, parser a zápis iCalu). Pro Kotlin a Swift jde přes UniFFI, pro web i Node server jako WASM. Testovací vektory se píšou jen jednou, v Rustu.
+  - **Sync:** jede přes existující pull/push (stejný kurzor a `seq`) s novými entitami `calendar`, `calendar_member`, `event` a `event_alarm`. Členství funguje jako u seznamů (přidání znovu označí `seq`, odebrání jde přes removals).
+  - **Role Obsazeno a soukromé události:** server při pullu pošle jen oříznutou projekci a push takových záznamů odmítne. Původní VEVENT do zařízení nejde.
+  - **Moduly v pullu:** klient pošle parametr `modules=tasks,calendar`. Bez něj server posílá jen úkoly, takže starší verze z obchodů nedostanou neznámé entity.
+- **Alternativy:** tři nativní implementace se sdílenými vektory, Rust jen pro mobily, samostatný sync kalendáře, spoléhat na ignorování neznámých entit.
+- **Důsledky:** Docker build serveru a webu potřebuje Rust a `wasm-pack` (nebo předem sestavený WASM), web se zvětší asi o 300 kB (načítat líně až v modulu kalendáře). `apple/Tools/build-yrs.sh` a Gradle sestaví i `cal-core`. Verze Rustu je společná s mostem.
+
+## D-099 – Kalendář: rozhraní podle platformy
+- **Datum:** 2026-12-19
+- **Stav:** Platné, doplňuje D-094
+- **Rozhodnutí:**
+  - **Mac:** jako Apple Kalendář. Panel kalendářů s mini měsícem, v liště přepínač Den/Týden/Měsíc/Rok a hledání, detail události jako popover po dvojkliku, volitelný inspektor (⌘⌥I). Kalendář má samostatné okno, nabídky Zobrazení a Událost.
+  - **Android:** Material 3 s dynamickými barvami (D-027). Na telefonu měsíční pás s agendou, FAB a detail přes celou obrazovku. Z Fold uvnitř týden vlevo a detail vpravo (D-053), venku jako telefon.
+  - **Web:** tiskové CSS pro týden, měsíc a agendu, přetažení `.ics` do okna otevře náhled importu.
+- **Alternativy:** tři sloupce na Macu, jedna velká mřížka na Foldu, Web Push a offline web (PWA) zatím ne.
+
+## D-100 – Kalendář: bezpečnost a testy
+- **Datum:** 2026-12-19
+- **Stav:** Platné
+- **Rozhodnutí:**
+  - **Údaje k CalDAV:** šifrují se AES-GCM klíčem, který si server vygeneruje do `secrets` (ne do databáze), takže samotná záloha databáze je neprozradí. Hesla nikdy nejdou zpět do klienta ani do logů. Ztráta klíče znamená znovu zadat hesla.
+  - **Tajné ICS odkazy:** 256bitový token, v databázi jen jeho hash. Odkaz se zobrazí jednou, pak jde jen vyměnit. Cesta se v logu serveru i NPM zkrátí, odpověď má rate limit, ETag a Cache-Control, u odkazu se ukazuje „naposledy staženo“.
+  - **Testy:** vektory RRULE a přechodů letního času v Rustu (vlastní, z RFC 5545, z ical4j a libical), korpus reálných anonymizovaných `.ics` z Googlu, iCloudu, Outlooku, Nextcloudu a Thunderbirdu pro import a zpětný zápis VEVENT beze ztráty, integrační testy CalDAV proti Radicale a Nextcloudu v Dockeru (v etapě 3 i CalDAVTester proti remiu).
+- **Alternativy:** klíč v databázi jako VAPID, token čitelně v databázi, e2e testy webu.
+- **Důsledky:** Do `docs/OPERATIONS.md` patří záloha a obnova klíče. Úprava NPM kvůli logům je ruční krok při nasazení.
+
+## D-101 – Kalendář: série, vazby mezi moduly, přístupnost a lokalizace
+- **Datum:** 2026-12-19
+- **Stav:** Platné, upřesňuje D-090 a D-095
+- **Rozhodnutí:**
+  - **Výjimka ze série:** ukládá jen pole, která se liší, ostatní dědí z mastera. Změna série se tak projeví i ve výjimce, pokud v ní pole nikdo nezměnil. Posun času série posune výjimky o stejný rozdíl. Export doplní všechna pole.
+  - **„Tato a další“:** rozdělí klient lokálně. Staré sérii nastaví UNTIL, vytvoří novou sérii s novým UID a odkazem `split_from` a přesune výjimky po bodu rozdělení. Jsou to běžné změny v syncu, takže to funguje i offline. Souběžné rozdělení na dvou zařízeních je vzácné a může nechat duplicitní sérii.
+  - **Vazby mezi moduly:** jedna obecná synchronizovaná tabulka `links` (zdroj typ a id, cíl typ a id, druh), časem nahradí i `note_task_links`. Odkaz vidí jen ten, kdo vidí oba konce. Zmínky v textu poznámky zůstávají v Yjs.
+  - **Přístupnost:**
+    - Čtečka prochází události chronologicky a ne buňky mřížky. Přesun a délka jdou vlastními akcemi.
+    - Na webu má mřížka roli `grid` a ovládá se šipkami a Enterem.
+    - Dynamic Type a Reduce Motion fungují jako u úkolů.
+  - **Lokalizace:** formáty data, 12 nebo 24 h, první den týdne a číslování týdnů se řídí regionem zařízení. Rozhraní je česky a anglicky, kalendář jen gregoriánský. Lidský popis opakování generuje `cal-core` v obou jazycích.
+  - **Úkoly a sdílení:** vrstva úkolů je osobní. Každý vidí úkoly ze seznamů, ke kterým má přístup, sdílení kalendáře úkoly nesdílí a do volného času ani rezervací se úkoly nepočítají.
+- **Alternativy:** výjimka jako plná kopie, dotaz při změně série, rozdělení na serveru, specifické sloupce pro vazby, jen agenda pro čtečky, alternativní kalendáře, úkoly s odhadem délky do obsazenosti (zváženo a zamítnuto, D-035 zůstává).
+
+## D-102 – Kalendář: pohyb a animace
+- **Datum:** 2026-12-19
+- **Stav:** Platné, podrobnosti a CSS v `docs/CALENDAR.md` (Pohyb)
+- **Rozhodnutí:**
+  - **Bez nových tokenů:** web `--ease-out` a `@starting-style`, Android `Motion` (`FAST` 120, `BASE` 200, `SLOW` 260 ms) a `LocalMotionOn`, Apple `.snappy` a `Motion.swift`. Odchody jsou okamžité.
+  - **Bez animace:** přepnutí pohledu a týdne klávesou, skok na Dnes klávesou, výběr události, malý měsíc, čára „teď“, změny od ostatních ze syncu, přichytávání na 15 minut při tažení.
+  - **S pohybem:**
+    - přepnutí pohledu kliknutím se prolne (160 ms);
+    - týden tlačítkem vjede o 16 px ze strany posunu (160 ms);
+    - týden gestem jde za prstem 1:1 a dojede přerušitelnou pružinou s rychlostí gesta;
+    - tažená událost se zvedne (`scale(1.02)` a stín, 120 ms), dosedne za 120 ms a odmítnutá změna se vrátí za 200 ms s hláškou;
+    - popover události na webu 150 ms s počátkem u události, iPad a Mac systémový;
+    - skrytí kalendáře prolne jeho události (160 ms);
+    - kroužek úkolu ve vrstvě úkolů pulzuje bez zpoždění 0,7 s, protože splněný úkol v kalendáři zůstává přeškrtnutý;
+    - dialogy, toast a Kopírovat beze změny.
+  - **Omezený pohyb:** Reduce Motion a `prefers-reduced-motion` ruší posuny, zvětšení a pružiny, průhlednost zůstává. Tažená událost se dál drží prstu. Android s vypnutými animacemi nehýbe ničím.
+- **Alternativy:** animace přepnutí pohledu i ze zkratek, plynulé přichytávání při tažení, vlastní popover na iPadu a Macu.
+- **Důsledky:** Pružinu posunu týdne a dosednutí po přesunu je potřeba doladit na skutečném zařízení.
+
+## D-103 – Kalendář: pravidla rozhraní z kontrol návrhu
+- **Datum:** 2026-12-19
+- **Stav:** Platné, obrazovky v artefaktu (stránka Kalendář), podrobnosti v `docs/CALENDAR.md` (Rozhraní a Pohyb)
+- **Kontext:** Návrh etapy 1 prošel kontrolou Apple obrazovek podle HIG a kontrolou detailů webu a Androidu. Majitel schválil všechny opravy.
+- **Rozhodnutí:**
+  - **Všechny platformy:**
+    - Kalendář se nepozná jen barvou: popisek pro čtečku obsahuje název kalendáře, na Apple při Differentiate Without Color i ikona.
+    - V tmavém režimu se barvy událostí míchají s tmavým povrchem, ne s bílou.
+    - Popisky pod řádky jsou šedé, barvu odkazu má jen to, na co jde klepnout.
+    - Nápovědy k ovládání nejsou v rozhraní, patří do dokumentace.
+    - Odkaz ICS se ukáže jen při vytvoření nebo výměně (D-100). Výměna má všude potvrzení se Zrušit a není červená.
+    - Dotaz u opakované události nemá předem vybranou rizikovou volbu: Enter (a výchozí tlačítko) znamená „Jen tato“, Esc zruší. Přesunutá událost čeká na novém místě a původní místo ukazuje obrys.
+    - V úzkém sloupci ukazuje jednořádková událost jen název.
+  - **Apple:**
+    - SF Symbols místo Tabler (D-067): zvonek `bell`, naléhavé `alarm`, místo `mappin.and.ellipse`, videohovor `video`, cesta `car`, opakování `repeat`, sdílené `person.2`, soukromé `lock`, příloha `paperclip`, úkol `checklist`.
+    - Cíle 44 pt (řádky panelu na iPadu, tlačítko „…“ na iPhonu), mřížka v textových stylech, na iPadu sevření prsty mění výšku hodiny.
+    - iPhone: Dnes je samostatné tlačítko, přepínač Agenda / Den / Měsíc; Nová událost a Kalendáře jsou listy (page sheet); smazání série je systémový `confirmationDialog` ze tlačítka Smazat.
+    - iPad: dotaz u série je nabídka u události bez Zrušit; nastavení kalendáře z patičky panelu, nabídka kalendáře přes kontextové menu.
+    - Mac: inspektor ⌘I, Upravit ⌘E, sdílení jako popover z panelu, nastavení jako karta Kalendář, dotaz u série jako list u okna se Zrušit.
+  - **Web:** rychlý popover nové události vyrůstá od nakreslené události; najetí myší jen barvou a jen u jemného ukazatele, spodní okraj mění délku; Kopírovat ukáže stav Zkopírováno; soubor .ics jde pustit na celý kalendář; s otevřeným detailem se lišta zúží na ikony.
+  - **Android:**
+    - Spodní navigace Agenda / Den / Měsíc / Kalendáře (otevře panel), nastavení kalendáře je v panelu. Na detailu a Nové události se navigace skryje.
+    - Detail se otevírá container transformem z řádku, zpět jde predictive back s náhledem.
+    - Odezva na stisk je ripple, bez zmenšení. Kroužek úkolu má cíl 48 dp. Datum a čas v Nové události jsou tonální tlačítka.
+- **Alternativy:** Tabler ikony i na Apple, Kopírovat odkaz kdykoli (odkaz uložený na serveru), předvybraná volba „Tato a další“, Nastavení jako položka navigace na Androidu, nápovědy přímo v rozhraní.
+- **Důsledky:** Klienty kalendáře se staví podle obrazovek po kontrolách. Sdílené pravidlo pro dotaz u série a výměnu odkazu je potřeba držet stejné na všech platformách.

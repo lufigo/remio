@@ -1,0 +1,159 @@
+# Kalendář
+
+Třetí modul remia vedle úkolů a poznámek. Rozhodnutí: D-089 až D-103 v [decisions.md](decisions.md).
+
+## Stav
+- 2026-12-19: funkce a rozsah dohodnuté.
+- 2026-12-19: návrh obrazovek etapy 1 v artefaktu „remio – návrh“ na stránce Kalendář (46 obrazovek: web 10, iPad 10, iPhone 8, Mac 10, Android 8 včetně Z Fold). Apple obrazovky prošly kontrolou podle HIG, web a Android kontrolou detailů, opravy jsou v artefaktu a pravidla v D-103 a v části Rozhraní.
+- Další krok: `cal-core` a server.
+
+## Etapy (každá na všech klientech, D-089)
+
+### Etapa 1 – samostatný kalendář
+- Kalendáře: název, barva, ikona (Tabler), pořadí, skrytí, smazání do koše (D-042).
+- Události: název, místo (text, otevření v Mapách), poznámky, začátek a konec s pásmem, celodenní a vícedenní, RRULE s výjimkami, stav, dostupnost, vlastní barva, URL, odkaz na videohovor s tlačítkem Připojit, přílohy.
+- Připomínky: osobní, výchozí za kalendář, volitelně naléhavé (D-092).
+- Pohledy: den, týden, měsíc, rok, agenda (D-094).
+- Úkoly jako vrstva s odškrtnutím a přetažením.
+- Sdílení: role Obsazeno, Čte, Upravuje, soukromé události (D-091).
+- ICS export: tajná adresa za kalendář a souhrnný osobní odkaz (D-093).
+- Import `.ics` s náhledem a aktualizací podle UID.
+- Hledání napříč moduly, zkratky, tažení v mřížce.
+- Koš s volbou u sérií, převod úkol a událost, upozornění na změny ve sdílených kalendářích.
+- Čísla týdnů, první den týdne, duplikace a přesun mezi kalendáři, čas na cestu, šablony, pásma po zapnutí podpory.
+- Výchozí kalendář „Osobní“, vypínače a limity ve správě instance (D-096).
+
+### Etapa 2 – napojení na svět
+- Odběr ICS přes URL (server, 1 h, jen veřejné https), české a další svátky.
+- CalDAV klient na serveru, LWW po polích třícestným sloučením.
+- Lokální kalendáře zařízení (EventKit, Calendar Provider), zrcadlení do Calendar Provideru na Androidu.
+- Účastníci z remia s odpovědí.
+- Poznámka k události („Zápis ze schůzky“), události z textu poznámky.
+- Chytré zadání a společné rychlé zadání úkolů a událostí, lišta na Macu s nejbližší událostí.
+
+### Etapa 3
+- remio jako CalDAV server.
+- Pozvánky e-mailem (iMIP) přes SMTP z D-075.
+- Volný čas (opt-in) a plná rezervační stránka: kolektivní a rotační typy, vlastní otázky, schvalování, přeplánování (D-097).
+
+### v1.1
+- Widgety Dnes a Nadcházející (D-038), App Intents a Spotlight.
+
+## Technický základ (D-098, D-100)
+- Crate `cal-core` v kořeni repa: RRULE, pásma, iCal; UniFFI pro Kotlin a Swift, WASM pro web a server.
+- Sync: nové entity v pull/push, oříznutá projekce pro roli Obsazeno a soukromé, `modules` v pullu.
+- Údaje CalDAV šifrované klíčem v `secrets`, ICS tokeny jen jako hash.
+- Výjimky dědí nepřepsaná pole, „tato a další“ rozdělí klient (`split_from`), vazby mezi moduly v obecné tabulce `links` (D-101).
+- Testy: vektory v Rustu, korpus `.ics`, CalDAV proti Radicale a Nextcloudu.
+
+## Datový model (náčrt, D-090)
+- `calendars`: vlastník, název, barva, ikona, druh (`local`, `subscription`, `caldav`), nastavení exportu, napojení.
+- `calendar_members`: uživatel, role (`busy`, `read`, `write`), barva a viditelnost pro člena, výchozí připomínky.
+- `events`: kalendář, UID, `series_id`, `recurrence_id`, začátek a konec (místní čas + TZID, nebo datum), UTC sloupce, RRULE, EXDATE, RDATE, pole události, třída (`private`), původní VEVENT, HLC po polích.
+- `event_alarms`: událost, uživatel, posun nebo absolutní čas, naléhavost.
+- `event_attendees` (etapa 2): uživatel, odpověď.
+- Externí napojení (etapa 2): URL, šifrované údaje, ETag nebo sync-token, poslední stažená verze každé události.
+
+## Rozhraní (D-103)
+
+Pravidla z kontrol návrhu, obrazovky jsou v artefaktu na stránce Kalendář.
+
+| Oblast | Pravidlo |
+| --- | --- |
+| Barva kalendáře | Nikdy jediný nosič informace: popisek pro čtečku obsahuje název kalendáře, na Apple při Differentiate Without Color i ikona. V tmavém režimu se barva míchá s tmavým povrchem. |
+| Popisky | Šedé (`muted`, `onSurfaceVariant`). Barvu odkazu má jen to, na co jde klepnout. Nápovědy k ovládání nejsou v rozhraní. |
+| Odkaz ICS | Ukáže se jen při vytvoření nebo výměně, s Kopírovat a stavem Zkopírováno. Výměna má potvrzení se Zrušit, tlačítko Vyměnit není červené. |
+| Opakovaná událost | Výchozí volba „Jen tato“ (Enter), Esc zruší. Přesunutá událost čeká na novém místě, původní místo má obrys. iPhone systémový `confirmationDialog` ze Smazat, iPad nabídka u události bez Zrušit, Mac list u okna se Zrušit, web okno. |
+| Úzké sloupce | Jednořádková událost jen s názvem. Web s otevřeným detailem zúží hledání a Novou událost na ikony s popiskem a zkratkou. |
+| Apple ikony | SF Symbols: `bell`, `alarm`, `mappin.and.ellipse`, `video`, `car`, `repeat`, `person.2`, `lock`, `paperclip`, `checklist`. Tabler jen u ikon kalendářů (D-067). |
+| Apple velikosti | Cíle 44 pt, mřížka v textových stylech (roste s Dynamic Type), na iPadu sevření prsty mění výšku hodiny. |
+| iPhone | Dnes je samostatné tlačítko vedle přepínače Agenda / Den / Měsíc. Nová událost a Kalendáře jsou listy, Kalendáře s Hotovo. |
+| Mac | ⌘E Upravit, ⌘I Informace (inspektor), dvojklik popover, sdílení jako popover z panelu, nastavení jako karta Kalendář. |
+| Web | Rychlý popover nové události vyrůstá od nakreslené události a má k ní šipku. Najetí myší jen barvou a jen u jemného ukazatele, spodní okraj mění délku. Soubor .ics jde pustit na celý kalendář. |
+| Android | Navigace Agenda / Den / Měsíc / Kalendáře (otevře panel). Na detailu a Nové události bez navigace. Detail container transformem z řádku, zpět predictive back. Ripple bez zmenšení, kroužek úkolu s cílem 48 dp, datum a čas jako tonální tlačítka, seznam s místem pro FAB. |
+
+## Pohyb (D-102)
+
+Stejné tokeny jako zbytek aplikace, žádné nové: web `--ease-out` (`cubic-bezier(0.23,1,0.32,1)`) a vstupy přes `@starting-style`, Android `Motion.EaseOut` s `FAST` 120, `BASE` 200, `SLOW` 260 ms a `LocalMotionOn`, Apple `.snappy` a `accessibilityReduceMotion` (`Motion.swift`, zásady v `docs/APPLE.md`, Pohyb). Odchody jsou okamžité jako jinde v remiu.
+
+**Bez animace (častá akce nebo klávesnice):**
+- Přepnutí Den / Týden / Měsíc / Rok zkratkou (⌘1 až ⌘4) a další / předchozí týden šipkou nebo klávesou, skok na Dnes klávesou T.
+- Výběr události, změna měsíce v malém měsíci, přeskočení na den z malého měsíce.
+- Čára „teď“: posune se jednou za minutu bez přechodu, nepulzuje.
+- Přichozí změny od ostatních (sync, SSE): událost se objeví nebo přesune hned. Jsou to data, ne efekt.
+- Přichytávání na 15 minut při tažení: skok na krok, ne plynulý přechod, ať je vidět, kam událost padne.
+
+**Pohyb, který něco vysvětluje:**
+
+| Kde | Účel | Jak |
+| --- | --- | --- |
+| Přepnutí pohledu kliknutím na přepínač | zabránit skoku obsahu | jen průhlednost, 160 ms ease-out (stejně jako `.app>.main`) |
+| Další / předchozí týden tlačítkem | odkud obsah přišel | mřížka vjede o 16 px ze strany posunu a prolne se, 160 ms ease-out; Dnes z daleka jen prolnutí |
+| Posun týdne gestem (iPad, iPhone, Android, trackpad na Macu a webu) | prostorová souvislost | mřížka jde za prstem 1:1, po puštění pružina s rychlostí gesta (iOS `.snappy`, Android `spring(dampingRatio = 1f, stiffness = StiffnessMediumLow)`), přerušitelná; pod polovinu šířky a s malou rychlostí se vrátí |
+| Tažení nové události | odezva | duch jde za kurzorem 1:1; po puštění popover 150 ms, průhlednost a `scale(.97)` s počátkem u ducha |
+| Přesun a změna délky události | odezva, prostor | zvednutí: stín a `scale(1.02)` za 120 ms (iPad a Android s haptikou po podržení); po puštění dosedne na slot za 120 ms ease-out; když server nebo role změnu odmítne, vrátí se na původní místo za 200 ms (ease-in-out `cubic-bezier(0.77,0,0.175,1)`) a ukáže hlášku |
+| Popover události (web) | odkud se vzal | 150 ms, průhlednost a `scale(.97)`, `transform-origin` na straně události; iPad a Mac nechávají systémový popover |
+| Detail vpravo (web), panel na Foldu | stav | existující `.detail` 200 ms, `translateX(16px)`; na Foldu výměna detailu jen prolnutím 120 ms |
+| Zapnutí nebo skrytí kalendáře v seznamu | co ke kalendáři patří | jeho události se prolnou, 160 ms, jen průhlednost |
+| Kroužek úkolu ve vrstvě úkolů | odezva | stávající `CheckCircle` a webový pulz, ale bez zpoždění 0,7 s: splněný úkol v kalendáři zůstává přeškrtnutý, takže potvrzení je vidět i tak |
+| Sdílení, import, opakovaná událost | modální okno | stávající `.dlg` 200 ms `scale(.96)`; na iOS systémový `confirmationDialog`, na Androidu výchozí bottom sheet M3 |
+| Kopírovat odkaz ICS, smazání s Vrátit | odezva | stávající `CopyButton` a `.toast` |
+
+**Omezený pohyb:** Reduce Motion na Apple a `prefers-reduced-motion` na webu ruší posuny, změny velikosti a pružiny; průhlednost zůstává. Při tažení se událost dál drží prstu nebo kurzoru, jen bez zvětšení a s okamžitým dosednutím. Android s vypnutými animacemi (`LocalMotionOn`) nehýbe ničím.
+
+Web, základ pro komponenty kalendáře (doplní `app.css`, nic nenahrazuje):
+
+```css
+.cal-view{transition:opacity 160ms var(--ease-out),transform 160ms var(--ease-out)}
+@starting-style{.cal-view{opacity:0}.cal-view[data-dir=next]{transform:translateX(16px)}.cal-view[data-dir=prev]{transform:translateX(-16px)}}
+.cal-pop{transform-origin:var(--origin,left center);transition:opacity 150ms var(--ease-out),transform 150ms var(--ease-out)}
+@starting-style{.cal-pop{opacity:0;transform:scale(.97)}}
+.ke{transition:opacity 160ms var(--ease-out)}
+.ke.hidden{opacity:0;pointer-events:none}
+.ke.lift{transform:scale(1.02);box-shadow:0 8px 24px rgba(0,0,0,.16);transition:transform 120ms var(--ease-out),box-shadow 120ms var(--ease-out)}
+.ke.settle{transition:transform 120ms var(--ease-out)}
+.ke.revert{transition:transform 200ms cubic-bezier(0.77,0,0.175,1)}
+@media (prefers-reduced-motion:reduce){
+  @starting-style{.cal-view,.cal-view[data-dir]{transform:none}.cal-pop{transform:none}}
+  .ke.lift{transform:none}.ke.settle,.ke.revert{transition:none}
+}
+```
+
+Doplňky z kontroly webu (2026-12-19):
+
+```css
+/* najetí jen barvou a jen u jemného ukazatele; spodní okraj mění délku */
+@media (hover:hover) and (pointer:fine){
+  .ke:hover{background:color-mix(in srgb,var(--ec) 24%,var(--bg))}
+  .ke::after{content:"";position:absolute;inset:auto 0 0;height:6px;cursor:ns-resize}
+}
+/* Kopírovat: ikona a text se prolnou přes krátké rozmazání, po 1,5 s zpět */
+.copy-label{transition:opacity 200ms ease,filter 200ms ease}
+.copy-label.swapping{opacity:.6;filter:blur(2px)}
+@media (prefers-reduced-motion:reduce){.copy-label{transition:opacity 200ms ease}.copy-label.swapping{filter:none}}
+```
+
+- Detail vpravo vjede jen při prvním otevření (`@starting-style` na `.detail`). Při přepínání mezi událostmi se vymění jen obsah, bez animace.
+- Rychlý popover nové události má `--origin` na straně ducha (`right center`, když stojí vlevo od něj) a šipku k němu.
+- Okno opakované události: Enter = „Jen tato“, Esc = Zrušit, žádná riziková volba předem vybraná. Přesunutá událost čeká na novém místě a původní místo ukazuje čárkovaný obrys; Zrušit ji vrátí přes `.ke.revert`.
+- Vyměnit odkaz ICS má na webu stejné potvrzení jako na iPadu. Starý odkaz se ve sdílení už neukazuje, nový jen hned po výměně.
+- Užší sloupce (otevřený detail): jednořádková událost ukáže jen název, hledání a Nová událost v liště se zúží na ikony s popiskem a zkratkou.
+- Popisky pod řádky jsou šedé, barvu odkazu má jen to, na co jde kliknout.
+
+Doplňky z kontroly Androidu (2026-12-19):
+
+- Detail z agendy nebo dne: container transform z řádku do celé obrazovky (`Motion.BASE` 200 ms, `Motion.EaseOut`), zpět do stejného řádku. Bez animací (`LocalMotionOn`) jen výměna obrazovky.
+- Predictive back (Android 14+) na detailu a Nové události: při gestu se obrazovka zmenší na 90 %, zaoblí rohy 28 dp a posune ke straně gesta, pod ní je vidět agenda; po puštění se zavře, při návratu prstu se vrátí. Nová událost se změnami se po gestu zeptá, jestli změny zahodit.
+- Na detailu a Nové události se spodní navigace skryje. Čtvrtá položka navigace je Kalendáře (otevře panel), Nastavení kalendáře je v panelu.
+- Odezva na stisk je ripple, bez zmenšení. Extended FAB se při rolování dolů zúží na ikonu, seznam má dole místo pro FAB.
+- Kroužek úkolu má cíl 48 dp, i když kreslený kruh je menší.
+
+`data-dir` nastaví jen klik na šipku. Zkratka a Dnes ho nenastaví, takže zůstane jen prolnutí, nebo nic, když pohled vykreslí bez přechodu. Přesun při tažení jde přes `transform` na samotné události, ne přes `top`: `top` se nastaví až po dosednutí.
+
+Ověřit naživo: pružinu posunu týdne na skutečném iPadu a telefonu (práh a rychlost), dosednutí 120 ms při pomalém přehrání (2× až 5×) a jestli prolnutí skrytého kalendáře v hustém týdnu neruší.
+
+## Rizika
+- RRULE, výjimky a pásma ve třech jazycích: sdílené testovací vektory jako u syncu.
+- 64 lokálních notifikací na iOS sdílených s úkoly.
+- Cizí údaje na serveru a SSRF u odběru ICS.
+- Třícestné slučování s CalDAV servery, které neposílají LAST-MODIFIED.

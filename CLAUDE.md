@@ -2,18 +2,18 @@
 
 @AGENTS.md
 
-> Účel a rozsah: [docs/PROJECT.md](docs/PROJECT.md) · Architektura: [docs/DESIGN.md](docs/DESIGN.md) · Sync: [docs/SYNC.md](docs/SYNC.md) · Datový model: [docs/DATA-MODEL.md](docs/DATA-MODEL.md) · Server: [docs/SERVER.md](docs/SERVER.md) · Poznámky: [docs/NOTES.md](docs/NOTES.md) · Poznámky na Androidu: [docs/ANDROID-NOTES.md](docs/ANDROID-NOTES.md) · Apple: [docs/APPLE.md](docs/APPLE.md) · App Store: [docs/APP-STORE.md](docs/APP-STORE.md) · Google Play: [docs/GOOGLE-PLAY.md](docs/GOOGLE-PLAY.md) · API: [api/openapi.yaml](api/openapi.yaml) · Rozhodnutí: [docs/decisions.md](docs/decisions.md) · Historie: [docs/history.md](docs/history.md)
+> Účel a rozsah: [docs/PROJECT.md](docs/PROJECT.md) · Architektura: [docs/DESIGN.md](docs/DESIGN.md) · Sync: [docs/SYNC.md](docs/SYNC.md) · Datový model: [docs/DATA-MODEL.md](docs/DATA-MODEL.md) · Server: [docs/SERVER.md](docs/SERVER.md) · Poznámky: [docs/NOTES.md](docs/NOTES.md) · Poznámky na Androidu: [docs/ANDROID-NOTES.md](docs/ANDROID-NOTES.md) · Kalendář: [docs/CALENDAR.md](docs/CALENDAR.md) · Apple: [docs/APPLE.md](docs/APPLE.md) · App Store: [docs/APP-STORE.md](docs/APP-STORE.md) · Google Play: [docs/GOOGLE-PLAY.md](docs/GOOGLE-PLAY.md) · API: [api/openapi.yaml](api/openapi.yaml) · Rozhodnutí: [docs/decisions.md](docs/decisions.md) · Historie: [docs/history.md](docs/history.md)
 
 ## Stav projektu
 
-**Aktualizováno:** 2026-12-13
-**Fáze:** Server a web nasazené, Android klient funguje, Apple klient začal (včetně skládacího telefonu a poznámek), vydané verze 0.1.2 a 0.1.3
-**Cíl fáze:** Místní účty v remiu, pak Apple klient pro iPad a iPhone (D-066 až D-075, plán v `docs/APPLE.md`), souběžně ověřit Android a poznámky na zařízeních.
+**Aktualizováno:** 2026-12-20
+**Fáze:** Server, web, Android a Apple klient (iPhone, iPad, Mac) hotové, místní účty nasazené, vydané verze 0.1.2 a 0.1.3
+**Cíl fáze:** Kalendář (D-089 až D-103): `cal-core` a server, pak klienty; souběžně vydání Apple klienta v App Store a ověření na zařízeních.
 
 ### Rozpracováno
-- [ ] Apple klient pro iPad a iPhone (D-066 až D-076, D-080): funkčně hotový, nic neověřené na zařízení. Etapa 1 (úkoly, kroky 1 až 7) i etapa 2 (poznámky, kroky 1 až 6) napsané a ověřené v simulátoru iPhonu a iPadu proti serveru v dockeru, podklady pro App Store hotové (krok 8, `docs/APP-STORE.md`). Do vydání: zapnout poznámky ve vydávaném buildu (`AppModel.notesEnabled` je zatím jen v Debug, Release a TestFlight je schovají), majitel podepíše a nahraje do TestFlightu, ověření na iPhonu a iPadu, demo účet pro App Review a odeslání k review. Neověřeno: push z ostrého serveru, tichý push a akce Hotovo a Odložit, AlarmKit, OIDC a registrace v aplikaci, tažení prstem a zkratky naživo; u poznámek psaní offline, živá změna při psaní, vložení souboru z Files a vlastní kurzor viděný na webu, iPad na výšku s panelem Informace. Seznam v `docs/APPLE.md` (Do vydání).
+- [ ] Kalendář (D-089 až D-103): funkce a etapy dohodnuté 2026-12-19, plán v `docs/CALENDAR.md`. Návrh obrazovek etapy 1 je v artefaktu na stránce Kalendář (46 obrazovek), prošel kontrolou podle HIG (Apple) a kontrolou detailů (web, Android), pravidla v D-103. Další krok: `cal-core` a server.
+- [ ] Vydání Apple klienta (iPad, iPhone, D-066 až D-076, D-080, D-087): klient hotový, podklady pro App Store hotové (`docs/APP-STORE.md`). Zbývá: zapnout GitHub Pages (marketingová adresa), majitel podepíše a nahraje iOS i Mac build do TestFlightu, ověření na iPhonu a iPadu, demo účet s poznámkami pro App Review a odeslání k review. Neověřeno na zařízení: push z ostrého serveru, tichý push a akce Hotovo a Odložit, AlarmKit, OIDC a registrace v aplikaci, tažení prstem a zkratky naživo; u poznámek psaní offline, živá změna při psaní, vložení souboru z Files a vlastní kurzor viděný na webu, iPad na výšku s panelem Informace. Seznam v `docs/APPLE.md` (Do vydání).
 - [ ] Mac aplikace (D-081, D-082): úkoly, okna, lišta, nastavení, alarm a poznámky napsané a ověřené proti serveru v dockeru (poznámky 2026-12-13, sdílené jádro editoru s iOS). DMG se Sparkle je napsané (D-088), chybí secrets, klíč Sparkle a první zkouška tagem. Zbývá u poznámek ověřit přílohy, komentáře, sdílení, hledání, export a import a iPhone po změně jádra, doplnit patičku s počtem slov, Historii ⌥⌘Y a Kopírovat odkaz; pak vydání přes `mac-vX.Y.Z` se Sparkle (postup v `docs/APPLE.md`, Mac).
-- [ ] Místní účty (D-075): server, web a Android v `main`, nasazené na weby-de (2026-12-11, migrace 0017 a 0018 prošly, starý účet má doplněného vydavatele). Zbývá: majitel ověří přihlášení přes PocketID na webu i v Androidu, SMTP pro odkazy e-mailem. `OIDC_NAME=PocketID` je v `.env` nastavené.
 - [ ] Android UnifiedPush (D-086, verze 0.1.20): napsané, `core` testy a debug build prochází, aplikace na emulátoru startuje, v `main` (86a446a). Zbývá ověřit s ntfy na zařízení (registrace, okamžitý sync, přiřazení, přepnutí FCM ↔ UnifiedPush) a přihlášení po upgradu ze 0.1.19 (Tink zvednutý na 1.24.0 kvůli connectoru). Server s D-086 je nasazený. Detaily v `docs/ANDROID.md`.
 - [ ] Android poznámky (D-064): kroky 2 až 5 a bezpečnostní opravy v `main`, offline cache ve verzi 0.1.14. Offline cache hotová (strom a otevřené poznámky v Roomu, viz `docs/ANDROID.md`), ale neověřená na zařízení ani emulátoru (včetně migrace Room 1 na 2). Zbývá zapínání značek, ukotvené komentáře, vzdálené kurzory; neověřeno nahrání obrázku a souboru, import a export, tmavý režim, skládací rozložení, Backspace na softwarové klávesnici.
 - [ ] Poznámky na webu a serveru (etapy 1 až 3) jsou v `main`: zbývá `security-audit` nových ploch etapy 3 a zkouška ve dvou prohlížečích (stav v `docs/NOTES.md`).
@@ -24,15 +24,22 @@
 - [ ] Organizace `lufigo` (jen UI): 2FA, rozpočet 0 $ pro Actions a Packages, seznam povolených akcí (GitHub a `docker/*`).
 
 ### Další kroky
-1. Pořadí podle D-073: místní účty (e-mail a heslo, OIDC jen tlačítkem), registrace, pozvánky, volitelný OIDC a SMTP (server, web, Android, D-075, plán v `docs/SERVER.md`), pak Apple klient (plán v `docs/APPLE.md`), nakonec App Store. Předtím dokreslit chybějící Apple obrazovky do artefaktu. Později Windows a Linux (D-052).
+1. Kalendář podle `docs/CALENDAR.md`: `cal-core` v Rustu (UniFFI a WASM, D-098), server (entity v syncu, ICS, sdílení), pak web, Android a Apple současně (D-089). Později Windows a Linux (D-052).
 2. Na weby-de přejít z buildu ze zdrojáků na `docker compose pull && up -d` z ghcr.io (D-044), pokud se tak ještě nestalo (?).
 3. Dependabot upozornění č. 2 (`minimatch`, nízká závažnost).
 4. Rozhodnout otevřené: výchozí seznam při rychlém zadání, server push pro floating time, rotace podpisového klíče tokenů.
 5. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-12-20 – Místní účty (D-075) a Apple klient (iPad, iPhone, Mac) hotové, zbývá vydání v App Store
+- 2026-12-19 – Kalendář: kontrola detailů webu a Androidu, opravy v artefaktu (popover od události, dotaz u série, výměna odkazu s potvrzením, přetažení .ics, navigace a predictive back na Androidu, tmavá agenda), pravidla v D-103
+- 2026-12-19 – Kalendář: kontrola Apple obrazovek podle HIG, opravy (SF Symbols, 44 pt, Dynamic Type, tmavý režim, listy a systémový dialog na iPhonu) a dokreslené obrazovky iPadu a Macu (nabídka, nastavení, série, inspektor, sdílení)
+- 2026-12-19 – Kalendář: pohyb a animace (D-102)
+- 2026-12-19 – Kalendář: návrh obrazovek etapy 1 v artefaktu (stránka Kalendář: web, iPad, iPhone, Mac, Android a Z Fold)
+- 2026-12-19 – Kalendář: dohodnutý rozsah, datový model, sdílení, připomínky, napojení (ICS, CalDAV) a rozhraní (D-089 až D-101)
 - 2026-12-19 – Mac z GitHubu: cíl `Remio-DMG` se Sparkle 2.11.0, nabídka a Nastavení › Aktualizace, job `mac` v `release.yml` (Developer ID, notarizace, DMG, appcast), build projde; workflow a podpis neověřené (D-088)
 - 2026-12-19 – Mac archiv: universal slice `yrs-bridge` (x86_64 i arm64), jinak linker u Release archivu selhal
+- 2026-12-19 – App Store Connect: první verze s poznámkami a Macem (D-087), nové texty CZ a EN, štítek soukromí Device ID, PRIVACY.md s push relay, screenshoty iPhone 7, iPad 4 a Mac 3 na jazyk
 - 2026-12-14 – Server s push přes relay (D-084) a UnifiedPush (D-086) nasazený na weby-de (migrace 0020), Android UnifiedPush ve verzi 0.1.20
 - 2026-12-14 – Prezentační web v `site/` s workflow `pages.yml` (D-085), čeká na zapnutí Pages
 - 2026-12-13 – Mac: poznámky (sdílené jádro editoru s iOS, `NSTextView` s TextKit 2, tři sloupce s inspektorem, nabídky Poznámka a Formát, poznámka v samostatném okně, víc dokumentů naráz v `NotesStore`), ověřeno proti serveru v dockeru
@@ -62,8 +69,6 @@
 - 2026-12-11 – Rozhodnuto: místní účty a obecný OIDC, nové pořadí, placená aplikace bez předvyplněného serveru (D-073 až D-075)
 - 2026-12-11 – Apple klient rozhodnut: jeden projekt pro iPad, iPhone a později Mac, iOS 18, GRDB, App Store, smazání účtu, AlarmKit (D-066 až D-071)
 - 2026-12-11 – Návrh iPad a iPhone: poznámky a přepínač aplikací v artefaktu (D-065)
-- 2026-12-09 – Android: vydání 0.1.2 a 0.1.3 z `release.yml`, offline cache poznámek (0.1.14, D-064)
-- 2026-12-09 – Android: poznámky, kroky 2 až 5 (strom, vlastnosti, soubory, přítomnost, historie, komentáře, sdílení, hledání, export a import), ověřeno na emulátoru proti serveru (D-064)
 
 ### Důležité věci
 - Google Play: zásady ochrany soukromí aplikací jsou zveřejněné v `PRIVACY.md` na GitHubu (při přidání smazání účtu do klientů upravit odstavec o smazání). Před odesláním chybí smazání účtu v Android aplikaci i webový odkaz (povinné u aplikací s registrací), anglický návod k instalaci serveru a schválení `USE_FULL_SCREEN_INTENT` (detaily v `docs/GOOGLE-PLAY.md`). Ikona v obchodě se generuje z `design/store/`.
@@ -72,7 +77,7 @@
 - Poznámky: `sweepOrphans` by jejich soubory po dni smazal, WebSocket potřebuje kontrolu `Origin` a v NPM zapnuté Websockets Support (detaily v `docs/NOTES.md`).
 - Repo `lufigo/remio` je veřejné a patří organizaci. Testy a build serveru se lokálně pouští v dockeru, na GitHubu běží jen release workflow. **Tag nikdy nevytvářej bez výslovného souhlasu majitele**, schválení buildu dělá majitel sám.
 - Zabezpečení repa (D-045): Actions jen vybrané akce se SHA pinem, token `read`, rulesety na tagy a `main`, secret scanning, Dependabot. `pnpm-workspace.yaml` obsahuje override `esbuild@<0.25.0`.
-- Na weby-de běží image postavený na serveru ze zdrojáků `main` (94c1018, migrace 0020, nasazeno 2026-12-14 17:54 UTC, záloha `backups/db-20261214T175249Z.dump`) pod jménem `ghcr.io/lufigo/remio:latest`. `docker compose pull` by ho přepsal starším vydáním 0.1.3 bez migrací 0017 a 0018, proto pull až po novém vydání. Zdrojáky se tam nahrávají přes `git archive main | ssh weby-de 'tar -x --no-same-owner -C /opt/remio'` (bez `remio-android` a `apple`), pak záloha, `docker compose build server` a `docker compose up -d --force-recreate server` (samotné `up -d --build` kontejner jednou nepřestavělo, ověř čas startu a tabulku migrací).
+- Na weby-de běží image postavený na serveru ze zdrojáků `main` (a6bcda1, migrace 0020, nasazeno 2026-12-19 19:44 UTC, záloha `backups/db-20261219T194327Z.dump`) pod jménem `ghcr.io/lufigo/remio:latest`. `docker compose pull` by ho přepsal starším vydáním 0.1.3 bez migrací 0017 a 0018, proto pull až po novém vydání. Zdrojáky se tam nahrávají přes `git archive main | ssh weby-de 'tar -x --no-same-owner -C /opt/remio'` (bez `remio-android` a `apple`), pak záloha, `docker compose build server` a `docker compose up -d --force-recreate server` (samotné `up -d --build` kontejner jednou nepřestavělo, ověř čas startu a tabulku migrací).
 - Nasazení: ssh `weby-de`, `/opt/remio`, `https://remio.bitori.cz` za NPM (`TRUST_PROXY=true`), OIDC přes PocketID. Tajemství jen v `/opt/remio/.env` a `/opt/remio/secrets`; složka `secrets` musí patřit uid 1000, jinak server padá.
 - `google-services.json` a podpisový keystore nikdy v repu ani v chatu.
 - Ikony jen z Tabler Icons (D-046), žádné emoji. Smazání úkolu a seznamu jde do koše s hláškou Vrátit, bez potvrzení.
@@ -136,7 +141,23 @@
 - D-084 – Push pro self-hosted instance přes relay, vlastní klíče per platforma, UnifiedPush na Androidu
 - D-085 – Prezentační web v `site/` na GitHub Pages (`lufigo.github.io/remio`), verze a odkazy doplní build
 - D-086 – UnifiedPush na Androidu: automaticky bez Play služeb, Web Push šifrování a VAPID z DB, jen veřejné https endpointy
+- D-087 – První verze v App Store s poznámkami a Macem, App Privacy jen Device ID (push relay), marketing na prezentační web
 - D-088 – Mac z GitHubu: cíl `Remio-DMG` se Sparkle, appcast v pohyblivém vydání `mac-appcast`, vydání `mac-vX.Y.Z` hned veřejné
+- D-089 – Kalendář jako třetí modul, tři etapy na všech klientech současně
+- D-090 – Kalendář: událost oddělená od úkolu, místní čas + IANA pásmo, RRULE, výjimky jako řádky, původní VEVENT
+- D-091 – Kalendář: role Obsazeno/Čte/Upravuje, soukromé události, účastníci z remia
+- D-092 – Kalendář: osobní připomínky, výchozí za kalendář, volitelně naléhavé
+- D-093 – Kalendář: ICS export a import, odběr ICS serverem, CalDAV klient s LWW, později CalDAV server
+- D-094 – Kalendář: pohledy, úkoly jako vrstva, tažení, zkratky jako Apple Kalendář
+- D-095 – Kalendář: upozornění na změny, koš u sérií, převod úkol a událost, skrytá pásma, hledání napříč moduly, offline CalDAV
+- D-096 – Kalendář: smazání účtu jako u seznamů, výchozí „Osobní“, vypínače a limity pro admina
+- D-097 – Kalendář etapa 3: volný čas opt-in, plná rezervační stránka, iMIP s odkazy
+- D-098 – Kalendář: sdílené jádro `cal-core` v Rustu (UniFFI a WASM), nové entity v existujícím syncu, `modules` v pullu
+- D-099 – Kalendář: Mac jako Apple Kalendář, Android Material 3 se dvěma panely na Foldu, web s tiskem
+- D-100 – Kalendář: údaje CalDAV šifrované klíčem v `secrets`, ICS token jen jako hash, testy v Rustu, korpus .ics, Radicale a Nextcloud
+- D-101 – Kalendář: výjimky dědí nepřepsaná pole, „tato a další“ rozdělí klient, obecná tabulka `links`, přístupnost, lokalizace z regionu, úkoly mimo obsazenost
+- D-102 – Kalendář: pohyb ze stávajících tokenů, klávesnice a sync bez animace, týden gestem s pružinou, tažení se zvednutím a dosednutím, omezený pohyb jen průhlednost
+- D-103 – Kalendář: pravidla rozhraní z kontrol návrhu (bez rozlišení jen barvou, výměna odkazu s potvrzením, série s výchozí „Jen tato“, SF Symbols a 44 pt na Apple, navigace a predictive back na Androidu)
 - D-077 – Licence AGPL-3.0 s výjimkou pro Firebase, Google Play services a Apple
 - D-078 – Aplikace zdarma v obou obchodech, bez vlastních podmínek použití, vydavatel BMSL KV, s.r.o.
 - D-079 – Android: ID aplikace `cz.remio.app` (stejné jako Apple), redirect `cz.remio.app:/oauth`
