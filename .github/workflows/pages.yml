@@ -16,7 +16,20 @@ concurrency:
   group: pages
   cancel-in-progress: true
 jobs:
+  # A release event runs on the release tag, and the github-pages environment deploys only from main: run this workflow
+  # again on main. The tag workflows of older releases keep the old behaviour (their deploy is rejected), run it by hand.
+  from-release:
+    if: ${{ github.event_name == 'release' && github.event.release.tag_name != 'mac-appcast' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run pages.yml --ref main
   build:
+    if: ${{ github.event_name != 'release' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

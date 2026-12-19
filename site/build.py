@@ -37,7 +37,8 @@ def values(releases, env):
     rel = sorted((r for r in releases if not r.get("draft") and not r.get("prerelease")),
                  key=lambda r: r["published_at"], reverse=True)
     v, on = {"APK_URL": LATEST}, {}
-    latest = rel[0] if rel else None
+    # "Latest release" is a release of the server or the Android app; the Mac DMG and the Sparkle feed (mac-appcast) are not.
+    latest = next((r for r in rel if re.match(r"^(android-|server-)?v\d", r["tag_name"])), None)
     app = next((r for r in rel if any(a["name"].endswith(".apk") for a in r.get("assets", []))), None)
     image = next((r for r in rel if re.match(r"^(server-)?v\d", r["tag_name"])), None)
     for key, r in (("RELEASE", latest), ("APP", app), ("IMAGE", image)):
@@ -89,12 +90,14 @@ def test():
          "assets": [{"name": "remio-1.0.2.apk", "browser_download_url": "https://example.test/remio-1.0.2.apk"}]},
         {"tag_name": "v1.0.1", "draft": False, "prerelease": False, "published_at": "2026-12-13T17:03:51Z",
          "assets": [{"name": "remio-1.0.1.apk", "browser_download_url": "https://example.test/remio-1.0.1.apk"}]},
+        {"tag_name": "mac-appcast", "draft": False, "prerelease": False, "published_at": "2026-12-21T10:00:00Z", "assets": []},
+        {"tag_name": "mac-v1.0.0", "draft": False, "prerelease": False, "published_at": "2026-12-21T09:00:00Z", "assets": []},
         {"tag_name": "v1.1.0", "draft": True, "prerelease": False, "published_at": "2026-12-30T10:00:00Z", "assets": []},
     ]
     v, on = values(rel, {"PLAY_URL": "https://play.google.com/store/apps/details?id=cz.remio.android"})
     assert v["APP_VERSION"] == "1.0.2" and v["APK_URL"].endswith("1.0.2.apk"), v
     assert v["IMAGE_VERSION"] == "1.0.1" and v["IMAGE_DATE_CS"] == "13. 12. 2026" and v["IMAGE_DATE_EN"] == "Dec 13, 2026", v
-    assert v["RELEASE_VERSION"] == "1.0.2", "drafts are skipped"
+    assert v["RELEASE_VERSION"] == "1.0.2", "drafts, the Mac release and the update feed are skipped"
     assert on == {"release": True, "app": True, "image": True, "play": True, "appstore": False, "mac": False, "goatcounter": False}
     assert "gc.zgo.at" not in v["CSP"]
     tpl = "<!--if play-->A %%PLAY_URL%%<!--else-->B<!--end-->|<!--if mac-->M<!--end-->|<!--if mac-->x<!--else-->y<!--end-->"
