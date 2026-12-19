@@ -1,0 +1,29 @@
+# Update feed of the Mac app (D-081, D-088). When the owner publishes a Mac release, its appcast.xml goes to the rolling
+# release `mac-appcast`, the one address the app reads (SUFeedURL). Publishing is the owner's decision, so a draft never
+# changes what installed apps see. Releases made by mac-dmg.sh by hand upload the appcast themselves.
+name: mac-feed
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+jobs:
+  feed:
+    if: ${{ startsWith(github.event.release.tag_name, 'mac-v') }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # uploads the appcast to the rolling release
+    steps:
+      - name: Appcast of this release to the feed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          [[ "$TAG" =~ ^mac-v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "bad tag: $TAG"; exit 1; }
+          gh release download "$TAG" --pattern appcast.xml --dir "$RUNNER_TEMP"
+          # the feed must point to the DMG of this very release
+          grep -q "releases/download/$TAG/" "$RUNNER_TEMP/appcast.xml" || { echo "appcast.xml does not point to $TAG"; exit 1; }
+          gh release view mac-appcast > /dev/null 2>&1 || gh release create mac-appcast --latest=false --target "${{ github.sha }}" \
+            --title "remio Mac update feed" --notes "The appcast of the Mac app (Sparkle). Updated when a Mac release is published, do not edit."
+          gh release upload mac-appcast "$RUNNER_TEMP/appcast.xml" --clobber

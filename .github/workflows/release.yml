@@ -71,7 +71,7 @@ jobs:
   build:
     needs: gate
     # `!failure()`: without it a skipped test job further up (server-v tag skips test-android) skips this job too
-    if: ${{ !failure() && !cancelled() && !startsWith(github.ref_name, 'android-') }}
+    if: ${{ !failure() && !cancelled() && !startsWith(github.ref_name, 'android-') && !startsWith(github.ref_name, 'mac-') }}
     permissions:
       contents: read
       packages: write
@@ -114,7 +114,7 @@ jobs:
 
   merge:
     needs: build
-    if: ${{ !failure() && !cancelled() && !startsWith(github.ref_name, 'android-') }}
+    if: ${{ !failure() && !cancelled() && !startsWith(github.ref_name, 'android-') && !startsWith(github.ref_name, 'mac-') }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -411,19 +411,19 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # The DMG has to be public for Sparkle to download it, so this release is published at once (the approval was the owner's).
-  # The appcast sits in one rolling release that the app reads (SUFeedURL), not in the newest `v*` release.
+  # A draft like the other releases: the owner writes the notes and publishes it. The appcast travels with it as a file and
+  # reaches the update feed only when the release is published (mac-feed.yml), so the feed never points to a draft's DMG.
   publish-mac:
     needs: mac
     runs-on: ubuntu-24.04
     permissions:
-      contents: write # only this job creates the releases
+      contents: write # only this job creates the release
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: files-mac
           path: ${{ runner.temp }}/files
-      - name: GitHub Release and the rolling appcast
+      - name: GitHub Release (draft, the owner writes the notes and publishes it)
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -434,9 +434,6 @@ jobs:
           prev="$(gh api "repos/$GH_REPO/git/matching-refs/tags/mac-v" --jq '.[].ref' | sed 's|^refs/tags/||' \
             | grep -E '^mac-v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | awk -v t="$TAG" '$0==t{exit} {p=$0} END{print p}')"
           notes_from=(); [ -z "$prev" ] || notes_from=(--notes-start-tag "$prev")
-          gh release create "$TAG" --verify-tag --latest=false --title "remio Mac ${TAG#mac-v}" --generate-notes "${notes_from[@]}" \
+          gh release create "$TAG" --draft --verify-tag --latest=false --title "remio Mac ${TAG#mac-v}" --generate-notes "${notes_from[@]}" \
             --notes "Mac app from GitHub: open the DMG and drag remio to Applications. It updates itself." \
-            *.dmg SHA256SUMS
-          gh release view mac-appcast > /dev/null 2>&1 || gh release create mac-appcast --latest=false --target "$GITHUB_SHA" \
-            --title "remio Mac update feed" --notes "The appcast of the Mac app (Sparkle). Updated by the Mac release, do not edit."
-          gh release upload mac-appcast appcast.xml --clobber
+            *.dmg SHA256SUMS appcast.xml
