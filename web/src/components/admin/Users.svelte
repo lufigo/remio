@@ -48,7 +48,8 @@
           <td>{#if u.has_password}<span class="tag">{ta("m_password")}</span>{/if} {#if u.oidc}<span class="tag">{ta("m_oidc")}</span>{/if}</td><td><span class="tag" class:acc={u.role === "admin"}>{u.role === "admin" ? ta("admin") : ta("userRole")}</span></td><td>{u.lists}</td><td>{u.devices}</td><td>{rel(u.last_seen_at)}</td>
           <td><span class="tag {u.status === 'active' ? 'ok' : 'bad'}">{ta(u.status)}</span></td>
           <td><div class="actions">
-            {#if u.email && u.has_password}<button class="btn" onclick={() => void resetLink(u)}><Icon name="key" size={14} /> {ta("resetLink")}</button>{/if}
+            <!-- local accounts, also one made without a password yet; an OIDC-only account sets its first password itself after a fresh OIDC sign-in -->
+            {#if u.email && (u.has_password || !u.oidc)}<button class="btn" onclick={() => void resetLink(u)}><Icon name="key" size={14} /> {ta("resetLink")}</button>{/if}
             <button class="btn" onclick={() => change(u, { role: u.role === "admin" ? "user" : "admin" }, ta("confirmRole", u.display_name))}>{u.role === "admin" ? ta("demote") : ta("promote")}</button>
             <button class="btn" class:danger={u.status === "active"} onclick={() => change(u, { status: u.status === "active" ? "blocked" : "active" }, ta("confirmBlock", u.display_name))}>{u.status === "active" ? ta("block") : ta("unblock")}</button>
           </div></td>
