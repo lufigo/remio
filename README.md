@@ -17,15 +17,15 @@ Self-hosted multiplatformní aplikace na úkoly a připomínky ve stylu Apple Re
 |---|---|
 | Server (`server/`) | hotový a nasazený, přihlášení přes PocketID funguje, push (FCM a APNs) čeká na ověření |
 | Web (`web/`) | funkčně hotový pro v1 |
-| Android (`remio-android/`) | rozpracovaný, běží na zařízení (sync, připomínky, kalendář, push), zatím bez veřejného vydání |
-| Apple (iPad, iPhone, Mac) | zatím nezačato |
+| Android (`remio-android/`) | vydaná, [remio v Google Play](https://play.google.com/store/apps/details?id=cz.remio.app), APK a AAB také v [GitHub Release](https://github.com/lufigo/remio/releases) (sync, připomínky, kalendář, poznámky, push) |
+| Apple (`apple/`: iPhone, iPad, Mac) | hotový, iPhone, iPad i Mac odeslané do App Storu jako jedna submission (SwiftUI, úkoly i poznámky); Mac navíc jako notarizovaný DMG s automatickými aktualizacemi (Sparkle) v GitHub Release (`mac-vX.Y.Z`) |
 | Windows a Linux | plánováno (D-052), technologie se teprve rozhodne |
 
 Podrobně v [CLAUDE.md](CLAUDE.md).
 
 ## Technologie
 
-TypeScript, Fastify, Drizzle a Postgres na serveru, Svelte 5 a Vite na webu, pnpm monorepo. Klienty: Kotlin/Compose (Android, rozpracovaný), SwiftUI (Apple, připravuje se), Windows a Linux (plánováno).
+TypeScript, Fastify, Drizzle a Postgres na serveru, Svelte 5 a Vite na webu, pnpm monorepo. Klienty: Kotlin/Compose (Android), SwiftUI (Apple: iPhone, iPad, Mac), Windows a Linux (plánováno).
 
 ## Rychlý start
 
@@ -52,6 +52,7 @@ Zálohy, obnova, TLS a zkušební prohlídka webu jsou v [docs/OPERATIONS.md](do
 ```
 server/    API, sync, auth, migrace
 remio-android/  klient pro Android (Kotlin, Compose)
+apple/     klient pro iPhone, iPad a Mac (SwiftUI)
 web/       webový klient a administrace
 api/       OpenAPI spec
 design/    export návrhu
