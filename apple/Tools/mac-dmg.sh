@@ -129,7 +129,7 @@ cat <<DONE
 Done: $OUT/remio-$VERSION.dmg and $OUT/appcast.xml
 
 Upload (creates the tags $TAG and, the first time, mac-appcast; run it only when you want to publish):
-  gh release create $TAG --repo $REPO --latest=false --title "remio for Mac $VERSION" --generate-notes "$OUT/remio-$VERSION.dmg" "$OUT/SHA256SUMS"
+  gh release create $TAG --repo $REPO --latest=false --title "remio Mac $VERSION" --generate-notes "$OUT/remio-$VERSION.dmg" "$OUT/SHA256SUMS"
   gh release view mac-appcast --repo $REPO >/dev/null 2>&1 || gh release create mac-appcast --repo $REPO --latest=false --title "remio Mac update feed" --notes "The appcast of the Mac app (Sparkle). Do not edit."
   gh release upload mac-appcast "$OUT/appcast.xml" --repo $REPO --clobber
 Upload the DMG first and the appcast last: the appcast is what makes installed apps look for the update.
