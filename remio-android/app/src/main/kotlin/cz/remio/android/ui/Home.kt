@@ -285,8 +285,9 @@ fun ModuleSearchBar(notes: Boolean, name: String, rail: Boolean, onTasks: () -> 
             .then(if (rail) Modifier else Modifier.background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onSearch)).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ModuleChip(notes, onTasks, onNotes, more)
-        if (rail) Text(stringResource(if (notes) R.string.notes_collections else R.string.lists), Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.titleLarge)
+        // with the rail the module switcher sits above "new" in the rail, so the chip stays only on the phone
+        if (!rail) ModuleChip(notes, onTasks, onNotes, more)
+        if (rail) Text(stringResource(if (notes) R.string.notes_collections else R.string.lists), Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.titleLarge)
         else Text(stringResource(R.string.search_hint), Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         Box(Modifier.padding(horizontal = 8.dp).clickable(onClick = onSettings)) { Avatar(name.ifBlank { "?" }, 32) }
     }
