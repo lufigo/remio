@@ -70,7 +70,8 @@ jobs:
   # Each architecture builds natively (free arm64 runners for public repos) and pushes by digest, the merge job tags them.
   build:
     needs: gate
-    if: ${{ !startsWith(github.ref_name, 'android-') }}
+    # `!failure()`: without it a skipped test job further up (server-v tag skips test-android) skips this job too
+    if: ${{ !failure() && !cancelled() && !startsWith(github.ref_name, 'android-') }}
     permissions:
       contents: read
       packages: write
@@ -113,6 +114,7 @@ jobs:
 
   merge:
     needs: build
+    if: ${{ !failure() && !cancelled() && !startsWith(github.ref_name, 'android-') }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
