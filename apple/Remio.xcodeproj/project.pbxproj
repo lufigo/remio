@@ -8,11 +8,14 @@
 
 /* Begin PBXBuildFile section */
 		5E0A00000000000000000010 /* RemioCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5E0A00000000000000000011 /* RemioCore */; };
+		5E0A00000000000000000038 /* RemioCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5E0A0000000000000000003C /* RemioCore */; };
+		5E0A00000000000000000039 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 5E0A0000000000000000003B /* Sparkle */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		5E0A00000000000000000001 /* Remio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Remio.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5E0A00000000000000000013 /* RemioCore */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = RemioCore; sourceTree = "<group>"; };
+		5E0A00000000000000000030 /* Remio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Remio.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -32,6 +35,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5E0A00000000000000000033 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5E0A00000000000000000038 /* RemioCore in Frameworks */,
+				5E0A00000000000000000039 /* Sparkle in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -48,6 +60,7 @@
 			isa = PBXGroup;
 			children = (
 				5E0A00000000000000000001 /* Remio.app */,
+				5E0A00000000000000000030 /* Remio.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -78,6 +91,30 @@
 			productReference = 5E0A00000000000000000001 /* Remio.app */;
 			productType = "com.apple.product-type.application";
 		};
+		5E0A00000000000000000031 /* Remio-DMG */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5E0A00000000000000000037 /* Build configuration list for PBXNativeTarget "Remio-DMG" */;
+			buildPhases = (
+				5E0A00000000000000000032 /* Sources */,
+				5E0A00000000000000000033 /* Frameworks */,
+				5E0A00000000000000000034 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5E0A00000000000000000002 /* Remio */,
+			);
+			name = "Remio-DMG";
+			packageProductDependencies = (
+				5E0A0000000000000000003C /* RemioCore */,
+				5E0A0000000000000000003B /* Sparkle */,
+			);
+			productName = "Remio-DMG";
+			productReference = 5E0A00000000000000000030 /* Remio.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -89,6 +126,9 @@
 				LastUpgradeCheck = 2720;
 				TargetAttributes = {
 					5E0A00000000000000000006 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					5E0A00000000000000000031 = {
 						CreatedOnToolsVersion = 27.2;
 					};
 				};
@@ -105,6 +145,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				5E0A00000000000000000012 /* XCLocalSwiftPackageReference "RemioCore" */,
+				5E0A0000000000000000003A /* XCRemoteSwiftPackageReference "Sparkle" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 5E0A00000000000000000005 /* Products */;
@@ -112,6 +153,7 @@
 			projectRoot = "";
 			targets = (
 				5E0A00000000000000000006 /* Remio */,
+				5E0A00000000000000000031 /* Remio-DMG */,
 			);
 		};
 /* End PBXProject section */
@@ -124,10 +166,24 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5E0A00000000000000000034 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		5E0A00000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5E0A00000000000000000032 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -221,7 +277,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = cz.remio.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
@@ -267,7 +323,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = cz.remio.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
@@ -279,6 +335,88 @@
 				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		5E0A00000000000000000035 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIconMac;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "Config/Remio-DMG.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = F6C5G3SW4P;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Remio-DMG-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = remio;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = cz.remio.app;
+				PRODUCT_NAME = Remio;
+				SDKROOT = macosx;
+				SPARKLE_PUBLIC_KEY = "Fimsr1oHgNi85gL+4z6jc9Y3Bns8fRyxOIEa4Tpi2vw=";
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SPARKLE";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		5E0A00000000000000000036 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIconMac;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "Config/Remio-DMG.entitlements";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = F6C5G3SW4P;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Remio-DMG-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = remio;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = cz.remio.app;
+				PRODUCT_NAME = Remio;
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SDKROOT = macosx;
+				SPARKLE_PUBLIC_KEY = "Fimsr1oHgNi85gL+4z6jc9Y3Bns8fRyxOIEa4Tpi2vw=";
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SPARKLE";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
 			};
 			name = Release;
 		};
@@ -303,6 +441,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		5E0A00000000000000000037 /* Build configuration list for PBXNativeTarget "Remio-DMG" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5E0A00000000000000000035 /* Debug */,
+				5E0A00000000000000000036 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -312,8 +459,28 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		5E0A0000000000000000003A /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = exactVersion;
+				version = 2.11.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		5E0A00000000000000000011 /* RemioCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = RemioCore;
+		};
+		5E0A0000000000000000003B /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5E0A0000000000000000003A /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
+		5E0A0000000000000000003C /* RemioCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = RemioCore;
 		};

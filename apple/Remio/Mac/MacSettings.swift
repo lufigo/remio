@@ -27,6 +27,7 @@ private struct GeneralSettings: View {
     @AppStorage(MacPrefs.askedLogin) private var askedLogin = false
     @State private var login = LaunchAtLogin.isOn
     @State private var ask = false
+    @State private var updater = AppUpdater.shared
 
     var body: some View {
         Form {
@@ -64,6 +65,14 @@ private struct GeneralSettings: View {
             }
             Section("Startup") {
                 Toggle("Open remio when you log in", isOn: Binding { login } set: { LaunchAtLogin.set($0); login = LaunchAtLogin.isOn })
+            }
+            if updater.isAvailable {
+                Section {
+                    Toggle("Check for updates automatically", isOn: $updater.checksAutomatically)
+                    LabeledContent("Check for updates") { Button("Check Now") { updater.check() }.disabled(!updater.canCheck) }
+                } header: { Text("Updates") } footer: {
+                    Text("remio downloads updates from GitHub and checks their signature.")
+                }
             }
         }
         .formStyle(.grouped)

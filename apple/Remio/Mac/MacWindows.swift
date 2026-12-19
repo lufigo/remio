@@ -51,6 +51,13 @@ struct MacCommands: Commands {
     @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
+        CommandGroup(after: .appInfo) {
+            let updater = AppUpdater.shared
+            if updater.isAvailable {
+                Button("Check for Updates…") { updater.check() }
+                    .disabled(!updater.canCheck)
+            }
+        }
         CommandGroup(after: .newItem) {
             Divider()
             Button("New Window") { openWindow(value: WindowPlace()) }

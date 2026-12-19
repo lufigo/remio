@@ -2,17 +2,18 @@
 # for the owner's single approval, then builds the server image (ghcr.io, amd64 + arm64) and the signed Android APK and
 # AAB, and attaches the Android files to one GitHub Release. server-vX.Y.Z releases only the server, android-vX.Y.Z only
 # the app, for a change that does not touch the other. Tags are created only after the owner agrees.
-# Apple (Mac, iPad, iPhone) and Windows jobs join here later: each builds its file as an artifact, `publish` attaches it.
+# mac-vX.Y.Z releases only the Mac app from GitHub (D-081): tests, the owner's approval, then the Developer ID build, notarized
+# DMG and the Sparkle appcast. iPhone, iPad and the Mac App Store go by hand from Xcode (D-068); Windows jobs would join later.
 name: release
 on:
   push:
-    tags: ["v*", "server-v*", "android-v*"]
+    tags: ["v*", "server-v*", "android-v*", "mac-v*"]
 permissions:
   contents: read
 
 jobs:
   test:
-    if: ${{ !startsWith(github.ref_name, 'android-') }} # no server tests for an Android-only tag
+    if: ${{ !startsWith(github.ref_name, 'android-') && !startsWith(github.ref_name, 'mac-') }} # no server tests for an Android-only or Mac-only tag
     runs-on: ubuntu-24.04
     services:
       postgres:
@@ -35,7 +36,7 @@ jobs:
 
   # One approval for the whole release: the owner approves this job, the build and merge jobs follow (D-044).
   test-android:
-    if: ${{ !startsWith(github.ref_name, 'server-') }}
+    if: ${{ !startsWith(github.ref_name, 'server-') && !startsWith(github.ref_name, 'mac-') }}
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -55,7 +56,7 @@ jobs:
 
   gate:
     needs: [test, test-android]
-    if: ${{ !failure() && !cancelled() }} # one of the test jobs is skipped for a single-part tag
+    if: ${{ !failure() && !cancelled() && !startsWith(github.ref_name, 'mac-') }} # one of the test jobs is skipped for a single-part tag; the Mac job has its own approval
     runs-on: ubuntu-24.04
     environment: release # requires the owner's approval (Settings > Environments)
     steps:
@@ -149,7 +150,7 @@ jobs:
   # Signed APK and AAB. The AAB is uploaded to Google Play by hand (D-049).
   android:
     needs: [test, test-android] # not after the gate: both wait for the owner at the same time and one click approves them
-    if: ${{ !failure() && !cancelled() && !startsWith(github.ref_name, 'server-') }}
+    if: ${{ !failure() && !cancelled() && !startsWith(github.ref_name, 'server-') && !startsWith(github.ref_name, 'mac-') }}
     runs-on: ubuntu-24.04
     environment: release # holds the signing secrets, so the owner's approval guards them
     defaults:
@@ -210,7 +211,7 @@ jobs:
   # One GitHub Release with the files of every platform. If one platform fails, re-run the failed jobs: this job then follows.
   publish:
     needs: [merge, android]
-    if: ${{ !failure() && !cancelled() }} # `merge` is skipped for an Android-only tag
+    if: ${{ !failure() && !cancelled() && !startsWith(github.ref_name, 'mac-') }} # `merge` is skipped for an Android-only tag, the Mac release has its own job
     runs-on: ubuntu-24.04
     permissions:
       contents: write # only this job creates the release
@@ -241,3 +242,189 @@ jobs:
               gh release create "$TAG" --draft "$RUNNER_TEMP"/files/* --title "remio ${TAG#v}" --verify-tag --generate-notes \
                 --notes "Server: \`docker pull $image:${TAG#v}\`. Android: the APK installs directly, the AAB is for Google Play." ;;
           esac
+
+  # Mac from GitHub (D-081). The Rust bridge and the unit tests run before any secret exists.
+  test-mac:
+    if: ${{ startsWith(github.ref_name, 'mac-') }}
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Newest installed Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          xcodebuild -version
+      - name: Yjs bridge for Apple (D-076)
+        run: sh apple/Tools/build-yrs.sh
+      - run: cd apple/RemioCore && swift test
+
+  # Developer ID build, notarized DMG and the Sparkle appcast. The owner's approval guards the certificate and keys.
+  mac:
+    needs: test-mac
+    runs-on: macos-26
+    environment: release # holds the signing secrets (certificate, notary key, Sparkle key)
+    env:
+      PROFILE_NAME: remio Developer ID # the name of the Developer ID profile, also set in the Remio-DMG target
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Version from the tag
+        id: v
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          [[ "$TAG" =~ ^mac-v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || { echo "bad tag: $TAG"; exit 1; }
+          echo "name=${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}" >> "$GITHUB_OUTPUT"
+          # Sparkle compares this number, so it only ever grows (the same scheme as Android)
+          echo "code=$(( BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3] ))" >> "$GITHUB_OUTPUT"
+      - name: Newest installed Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          xcodebuild -version
+      - name: Yjs bridge and Swift packages before any secret exists
+        # The build scripts of third-party crates run here, with no certificate and no keys in reach.
+        run: |
+          sh apple/Tools/build-yrs.sh
+          xcodebuild -resolvePackageDependencies -project apple/Remio.xcodeproj -scheme Remio-DMG -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm"
+      - name: Import the Developer ID certificate and profile
+        env:
+          CERT_P12_BASE64: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          PROFILE_BASE64: ${{ secrets.MAC_PROFILE_BASE64 }}
+        run: |
+          umask 077
+          KEYCHAIN="$RUNNER_TEMP/build.keychain-db"
+          PW="$(uuidgen)"
+          security create-keychain -p "$PW" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$PW" "$KEYCHAIN"
+          echo "$CERT_P12_BASE64" | base64 -d > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -P "$CERT_PASSWORD" -f pkcs12 -k "$KEYCHAIN" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$PW" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
+          echo "$PROFILE_BASE64" | base64 -d > "$RUNNER_TEMP/remio.provisionprofile"
+          security cms -D -i "$RUNNER_TEMP/remio.provisionprofile" > "$RUNNER_TEMP/profile.plist"
+          name="$(/usr/libexec/PlistBuddy -c 'Print Name' "$RUNNER_TEMP/profile.plist")"
+          [ "$name" = "$PROFILE_NAME" ] || { echo "the profile is named '$name', the project expects '$PROFILE_NAME'"; exit 1; }
+          uuid="$(/usr/libexec/PlistBuddy -c 'Print UUID' "$RUNNER_TEMP/profile.plist")"
+          mkdir -p "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          cp "$RUNNER_TEMP/remio.provisionprofile" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$uuid.provisionprofile"
+          rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/profile.plist"
+      - name: Archive and export with Developer ID
+        env:
+          SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY }}
+          VERSION: ${{ steps.v.outputs.name }}
+          BUILD: ${{ steps.v.outputs.code }}
+        run: |
+          [ -n "$SPARKLE_PUBLIC_KEY" ] || { echo "the variable SPARKLE_PUBLIC_KEY is not set"; exit 1; }
+          xcodebuild archive -project apple/Remio.xcodeproj -scheme Remio-DMG -configuration Release \
+            -destination 'generic/platform=macOS' -archivePath "$RUNNER_TEMP/Remio.xcarchive" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm" \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD" SPARKLE_PUBLIC_KEY="$SPARKLE_PUBLIC_KEY" \
+            OTHER_CODE_SIGN_FLAGS="--timestamp"
+          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>developer-id</string>
+            <key>teamID</key><string>F6C5G3SW4P</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Developer ID Application</string>
+            <key>provisioningProfiles</key><dict><key>cz.remio.app</key><string>$PROFILE_NAME</string></dict>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Remio.xcarchive" -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist"
+          codesign --verify --deep --strict --verbose=2 "$RUNNER_TEMP/export/Remio.app"
+      - name: Notarize the app, build and notarize the DMG
+        env:
+          NOTARY_KEY_BASE64: ${{ secrets.MAC_NOTARY_KEY_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.MAC_NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.MAC_NOTARY_ISSUER }}
+          VERSION: ${{ steps.v.outputs.name }}
+        run: |
+          umask 077
+          echo "$NOTARY_KEY_BASE64" | base64 -d > "$RUNNER_TEMP/notary.p8"
+          notarize() { xcrun notarytool submit "$1" --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" --wait; }
+          cd "$RUNNER_TEMP/export"
+          ditto -c -k --keepParent Remio.app Remio.zip
+          notarize Remio.zip
+          xcrun stapler staple Remio.app
+          rm Remio.zip
+          mkdir -p "$RUNNER_TEMP/dmg" "$RUNNER_TEMP/dist"
+          cp -R Remio.app "$RUNNER_TEMP/dmg/remio.app"
+          ln -s /Applications "$RUNNER_TEMP/dmg/Applications"
+          DMG="$RUNNER_TEMP/dist/remio-$VERSION.dmg"
+          hdiutil create -volname remio -srcfolder "$RUNNER_TEMP/dmg" -fs HFS+ -format UDZO "$DMG"
+          codesign --sign "Developer ID Application" --timestamp "$DMG"
+          notarize "$DMG"
+          xcrun stapler staple "$DMG"
+          spctl --assess --type execute --verbose=2 Remio.app
+          spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"
+          rm -f "$RUNNER_TEMP/notary.p8"
+      - name: Sparkle signature and appcast
+        env:
+          SPARKLE_ED_KEY: ${{ secrets.MAC_SPARKLE_ED_KEY }}
+          VERSION: ${{ steps.v.outputs.name }}
+          BUILD: ${{ steps.v.outputs.code }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          umask 077
+          DMG="$RUNNER_TEMP/dist/remio-$VERSION.dmg"
+          # prints sparkle:edSignature="..." length="..."
+          sig="$(printf '%s' "$SPARKLE_ED_KEY" | "$RUNNER_TEMP/spm/artifacts/sparkle/Sparkle/bin/sign_update" --ed-key-file - "$DMG")"
+          [[ "$sig" =~ ^sparkle:edSignature=\"[A-Za-z0-9+/=]+\"\ length=\"[0-9]+\"$ ]] || { echo "unexpected sign_update output"; exit 1; }
+          cat > "$RUNNER_TEMP/dist/appcast.xml" <<XML
+          <?xml version="1.0" encoding="utf-8"?>
+          <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+            <channel>
+              <title>remio</title>
+              <item>
+                <title>remio $VERSION</title>
+                <pubDate>$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S +0000')</pubDate>
+                <sparkle:version>$BUILD</sparkle:version>
+                <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
+                <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+                <sparkle:fullReleaseNotesLink>https://github.com/${{ github.repository }}/releases/tag/$TAG</sparkle:fullReleaseNotesLink>
+                <enclosure url="https://github.com/${{ github.repository }}/releases/download/$TAG/remio-$VERSION.dmg" type="application/octet-stream" $sig/>
+              </item>
+            </channel>
+          </rss>
+          XML
+          xmllint --noout "$RUNNER_TEMP/dist/appcast.xml"
+      - name: Remove the keychain
+        if: ${{ always() }}
+        run: |
+          security delete-keychain "$RUNNER_TEMP/build.keychain-db" || true
+          rm -f "$RUNNER_TEMP/notary.p8" "$RUNNER_TEMP/remio.provisionprofile"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: files-mac
+          path: ${{ runner.temp }}/dist/*
+          if-no-files-found: error
+          retention-days: 1
+
+  # The DMG has to be public for Sparkle to download it, so this release is published at once (the approval was the owner's).
+  # The appcast sits in one rolling release that the app reads (SUFeedURL), not in the newest `v*` release.
+  publish-mac:
+    needs: mac
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # only this job creates the releases
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: files-mac
+          path: ${{ runner.temp }}/files
+      - name: GitHub Release and the rolling appcast
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd "$RUNNER_TEMP/files"
+          sha256sum *.dmg > SHA256SUMS
+          gh release create "$TAG" --verify-tag --latest=false --title "remio for Mac ${TAG#mac-v}" --generate-notes \
+            --notes "Mac app from GitHub: open the DMG and drag remio to Applications. It updates itself." \
+            *.dmg SHA256SUMS
+          gh release view mac-appcast > /dev/null 2>&1 || gh release create mac-appcast --latest=false --target "$GITHUB_SHA" \
+            --title "remio Mac update feed" --notes "The appcast of the Mac app (Sparkle). Updated by the Mac release, do not edit."
+          gh release upload mac-appcast appcast.xml --clobber

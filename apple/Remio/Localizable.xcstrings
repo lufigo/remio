@@ -855,6 +855,46 @@
         }
       }
     },
+    "Check for updates" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zkontrolovat aktualizace"
+          }
+        }
+      }
+    },
+    "Check for updates automatically" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontrolovat aktualizace automaticky"
+          }
+        }
+      }
+    },
+    "Check for Updates…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zkontrolovat aktualizace…"
+          }
+        }
+      }
+    },
+    "Check Now" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zkontrolovat nyní"
+          }
+        }
+      }
+    },
     "Check the details. The password needs at least 10 characters." : {
       "localizations" : {
         "cs" : {
@@ -3448,6 +3488,16 @@
         }
       }
     },
+    "remio downloads updates from GitHub and checks their signature." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "remio stahuje aktualizace z GitHubu a ověřuje jejich podpis."
+          }
+        }
+      }
+    },
     "remio leaves the Dock and stays in the menu bar with quick entry." : {
       "localizations" : {
         "cs" : {
@@ -4184,6 +4234,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zrušit označení"
+          }
+        }
+      }
+    },
+    "Updates" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktualizace"
           }
         }
       }

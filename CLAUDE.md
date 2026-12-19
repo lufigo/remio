@@ -12,7 +12,7 @@
 
 ### Rozpracováno
 - [ ] Apple klient pro iPad a iPhone (D-066 až D-076, D-080): funkčně hotový, nic neověřené na zařízení. Etapa 1 (úkoly, kroky 1 až 7) i etapa 2 (poznámky, kroky 1 až 6) napsané a ověřené v simulátoru iPhonu a iPadu proti serveru v dockeru, podklady pro App Store hotové (krok 8, `docs/APP-STORE.md`). Do vydání: zapnout poznámky ve vydávaném buildu (`AppModel.notesEnabled` je zatím jen v Debug, Release a TestFlight je schovají), majitel podepíše a nahraje do TestFlightu, ověření na iPhonu a iPadu, demo účet pro App Review a odeslání k review. Neověřeno: push z ostrého serveru, tichý push a akce Hotovo a Odložit, AlarmKit, OIDC a registrace v aplikaci, tažení prstem a zkratky naživo; u poznámek psaní offline, živá změna při psaní, vložení souboru z Files a vlastní kurzor viděný na webu, iPad na výšku s panelem Informace. Seznam v `docs/APPLE.md` (Do vydání).
-- [ ] Mac aplikace (D-081, D-082): úkoly, okna, lišta, nastavení, alarm a poznámky napsané a ověřené proti serveru v dockeru (poznámky 2026-12-13, sdílené jádro editoru s iOS). Zbývá u poznámek ověřit přílohy, komentáře, sdílení, hledání, export a import a iPhone po změně jádra, doplnit patičku s počtem slov, Historii ⌥⌘Y a Kopírovat odkaz; pak vydání přes `mac-vX.Y.Z` se Sparkle (postup v `docs/APPLE.md`, Mac).
+- [ ] Mac aplikace (D-081, D-082): úkoly, okna, lišta, nastavení, alarm a poznámky napsané a ověřené proti serveru v dockeru (poznámky 2026-12-13, sdílené jádro editoru s iOS). DMG se Sparkle je napsané (D-088), chybí secrets, klíč Sparkle a první zkouška tagem. Zbývá u poznámek ověřit přílohy, komentáře, sdílení, hledání, export a import a iPhone po změně jádra, doplnit patičku s počtem slov, Historii ⌥⌘Y a Kopírovat odkaz; pak vydání přes `mac-vX.Y.Z` se Sparkle (postup v `docs/APPLE.md`, Mac).
 - [ ] Místní účty (D-075): server, web a Android v `main`, nasazené na weby-de (2026-12-11, migrace 0017 a 0018 prošly, starý účet má doplněného vydavatele). Zbývá: majitel ověří přihlášení přes PocketID na webu i v Androidu, SMTP pro odkazy e-mailem. `OIDC_NAME=PocketID` je v `.env` nastavené.
 - [ ] Android UnifiedPush (D-086, verze 0.1.20): napsané, `core` testy a debug build prochází, aplikace na emulátoru startuje, v `main` (86a446a). Zbývá ověřit s ntfy na zařízení (registrace, okamžitý sync, přiřazení, přepnutí FCM ↔ UnifiedPush) a přihlášení po upgradu ze 0.1.19 (Tink zvednutý na 1.24.0 kvůli connectoru). Server s D-086 je nasazený. Detaily v `docs/ANDROID.md`.
 - [ ] Android poznámky (D-064): kroky 2 až 5 a bezpečnostní opravy v `main`, offline cache ve verzi 0.1.14. Offline cache hotová (strom a otevřené poznámky v Roomu, viz `docs/ANDROID.md`), ale neověřená na zařízení ani emulátoru (včetně migrace Room 1 na 2). Zbývá zapínání značek, ukotvené komentáře, vzdálené kurzory; neověřeno nahrání obrázku a souboru, import a export, tmavý režim, skládací rozložení, Backspace na softwarové klávesnici.
@@ -31,6 +31,8 @@
 5. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-12-19 – Mac z GitHubu: cíl `Remio-DMG` se Sparkle 2.11.0, nabídka a Nastavení › Aktualizace, job `mac` v `release.yml` (Developer ID, notarizace, DMG, appcast), build projde; workflow a podpis neověřené (D-088)
+- 2026-12-19 – Mac archiv: universal slice `yrs-bridge` (x86_64 i arm64), jinak linker u Release archivu selhal
 - 2026-12-14 – Server s push přes relay (D-084) a UnifiedPush (D-086) nasazený na weby-de (migrace 0020), Android UnifiedPush ve verzi 0.1.20
 - 2026-12-14 – Prezentační web v `site/` s workflow `pages.yml` (D-085), čeká na zapnutí Pages
 - 2026-12-13 – Mac: poznámky (sdílené jádro editoru s iOS, `NSTextView` s TextKit 2, tři sloupce s inspektorem, nabídky Poznámka a Formát, poznámka v samostatném okně, víc dokumentů naráz v `NotesStore`), ověřeno proti serveru v dockeru
@@ -134,6 +136,7 @@
 - D-084 – Push pro self-hosted instance přes relay, vlastní klíče per platforma, UnifiedPush na Androidu
 - D-085 – Prezentační web v `site/` na GitHub Pages (`lufigo.github.io/remio`), verze a odkazy doplní build
 - D-086 – UnifiedPush na Androidu: automaticky bez Play služeb, Web Push šifrování a VAPID z DB, jen veřejné https endpointy
+- D-088 – Mac z GitHubu: cíl `Remio-DMG` se Sparkle, appcast v pohyblivém vydání `mac-appcast`, vydání `mac-vX.Y.Z` hned veřejné
 - D-077 – Licence AGPL-3.0 s výjimkou pro Firebase, Google Play services a Apple
 - D-078 – Aplikace zdarma v obou obchodech, bez vlastních podmínek použití, vydavatel BMSL KV, s.r.o.
 - D-079 – Android: ID aplikace `cz.remio.app` (stejné jako Apple), redirect `cz.remio.app:/oauth`
