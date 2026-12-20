@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { serverHlc } from "../lib/hlc.js";
 import { readdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import type { Db } from "../db/index.js";
@@ -29,7 +30,7 @@ export async function runCleanup(db: Db, dataDir: string, now = new Date()): Pro
   let noteKeys: string[] = [];
   const { keys, rows } = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(2)`); // same lock as every seq-assigning write
-    const tombstones = ["lists", "list_members", "tags", "tasks", "task_tags", "attachments", "calendars", "calendar_members", "events", "event_alarms"]
+    const tombstones = ["lists", "list_members", "tags", "tasks", "task_tags", "attachments", "calendars", "calendar_members", "events", "event_alarms", "links"]
       .map((t) => `select seq from ${t} where deleted_at < `).map((q) => sql`${sql.raw(q)}${cut}`);
     const [m] = (await tx.execute(sql`select max(seq)::text as m from (
       ${sql.join(tombstones, sql` union all `)} union all select seq from list_removals where created_at < ${cut}
@@ -63,6 +64,16 @@ export async function runCleanup(db: Db, dataDir: string, now = new Date()): Pro
     await del(sql`delete from calendar_members where deleted_at < ${cut} or calendar_id in (${dueCals})`);
     await del(sql`delete from calendars where id in (${dueCals})`);
     await del(sql`delete from calendar_removals where created_at < ${cut}`);
+    // links (D-101): one whose end is gone goes to the trash with a new seq, so clients drop it; then purged like the rest
+    await del(sql`delete from links where deleted_at < ${cut}`);
+    await tx.execute(sql`update links set deleted_at = now(), deleted_hlc = ${serverHlc()}, seq = nextval('change_seq'), updated_at = now()
+      where deleted_at is null and (
+        (source_type = 'task' and not exists (select 1 from tasks where id = links.source_id))
+        or (source_type = 'event' and not exists (select 1 from events where id = links.source_id))
+        or (source_type = 'note' and not exists (select 1 from note_nodes where id = links.source_id))
+        or (target_type = 'task' and not exists (select 1 from tasks where id = links.target_id))
+        or (target_type = 'event' and not exists (select 1 from events where id = links.target_id))
+        or (target_type = 'note' and not exists (select 1 from note_nodes where id = links.target_id)))`);
     await del(sql`delete from sync_changes where created_at < ${cut}`);
     // sign-in throttling: a day-old counter or lock means nothing any more (D-075)
     await del(sql`delete from login_failures where coalesce(locked_until, since) < now() - interval '1 day'`);

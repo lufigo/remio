@@ -31,7 +31,7 @@ const pullQuery = z.object({
   // D-098: without it a client gets only tasks, so older app versions never see calendar entities
   modules: z.string().max(100).optional()
     .transform((v) => [...new Set((v ?? "tasks").split(",").map((m) => m.trim()))])
-    .pipe(z.array(z.enum(["tasks", "calendar"])).min(1)),
+    .pipe(z.array(z.enum(["tasks", "calendar", "links"])).min(1)),
 });
 
 export function syncRoutes(app: FastifyInstance, o: { db: Db; config: Config; notifier: Notifier; authenticate: any }) {
@@ -48,7 +48,9 @@ export function syncRoutes(app: FastifyInstance, o: { db: Db; config: Config; no
     const ctx = { maxAttachmentBytes: o.config.MAX_ATTACHMENT_BYTES, effects };
     for (const ch of b.changes) {
       // the container travels as calendar_id for calendar entities and as list_id for the rest
-      const container = ENTITIES[ch.entity]!.container === "calendar" ? ch.calendar_id : ch.list_id;
+      // a link has no container: its id stands in, its ends decide the access (D-101)
+      const kind = ENTITIES[ch.entity]!.container;
+      const container = kind === "calendar" ? ch.calendar_id : kind === "none" ? ch.id : ch.list_id;
       if (!container) {
         results.push({ change_id: ch.change_id, status: "rejected", error: { code: "validation", message: "missing container id" } });
         continue;

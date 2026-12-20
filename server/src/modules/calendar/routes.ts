@@ -8,6 +8,7 @@ import { ApiError } from "../../lib/errors.js";
 import { serverHlc } from "../../lib/hlc.js";
 import { calendarRole } from "../sync/engine.js";
 import type { Notifier } from "../sync/notifier.js";
+import { bumpLinksOf } from "../links/access.js";
 
 const SEQ_TABLES = ["calendar_members", "events"];
 const ROLES = ["write", "read", "busy"] as const;
@@ -18,6 +19,7 @@ async function bumpCalendarSeq(tx: any, calendarId: string) {
   for (const t of SEQ_TABLES) {
     await tx.execute(sql`update ${sql.identifier(t)} set seq = nextval('change_seq') where calendar_id = ${calendarId} and deleted_at is null`);
   }
+  await bumpLinksOf(tx, sql`select id from events where calendar_id = ${calendarId}`);
 }
 
 /** Sharing a calendar (D-091): only the owner adds, removes and changes roles; anyone may leave. */

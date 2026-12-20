@@ -25,6 +25,7 @@ import { calendarRoutes } from "./modules/calendar/routes.js";
 import { feedRoutes } from "./modules/calendar/feeds.js";
 import { importRoutes } from "./modules/calendar/import.js";
 import { sendCalendarNotices } from "./modules/calendar/notices.js";
+import { searchRoutes } from "./modules/search/routes.js";
 import { meRoutes } from "./modules/me/routes.js";
 import { noteFileRoutes } from "./modules/notes/files.js";
 import { noteMarkdownRoutes } from "./modules/notes/markdown-io.js";
@@ -117,6 +118,7 @@ export async function buildApp({ pool, config, oidc, mailer = noMail, pusher, qu
     calendarRoutes(v1, { db, notifier, authenticate: auth });
     feedRoutes(v1, { db, config, authenticate: auth });
     importRoutes(v1, { db, notifier, authenticate: auth });
+    searchRoutes(v1, { db, authenticate: auth });
     adminRoutes(v1, { db, config, oidc, mailer, pusher, notifier, cleanup, authenticate: auth });
     exportRoutes(v1, { db, config, authenticate: auth });
     attachmentRoutes(v1, { db, config, notifier, authenticate: auth });

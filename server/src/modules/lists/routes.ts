@@ -8,6 +8,7 @@ import { ApiError } from "../../lib/errors.js";
 import { serverHlc } from "../../lib/hlc.js";
 import { memberRole } from "../sync/engine.js";
 import type { Notifier } from "../sync/notifier.js";
+import { bumpLinksOf } from "../links/access.js";
 
 const SEQ_TABLES = ["tags", "tasks", "task_tags", "completions", "attachments", "list_members"];
 
@@ -17,6 +18,7 @@ async function bumpListSeq(tx: any, listId: string) {
   for (const t of SEQ_TABLES) {
     await tx.execute(sql`update ${sql.identifier(t)} set seq = nextval('change_seq') where list_id = ${listId} and deleted_at is null`);
   }
+  await bumpLinksOf(tx, sql`select id from tasks where list_id = ${listId}`);
 }
 
 export function listRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier; authenticate: any }) {

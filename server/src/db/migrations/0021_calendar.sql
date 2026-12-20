@@ -118,6 +118,23 @@ CREATE TABLE "ics_feeds" (
 	CONSTRAINT "ics_feeds_token_hash_unique" UNIQUE("token_hash")
 );
 --> statement-breakpoint
+CREATE TABLE "links" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"seq" bigint DEFAULT nextval('change_seq') NOT NULL,
+	"hlc" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"deleted_at" timestamp with time zone,
+	"deleted_hlc" text,
+	"restored_hlc" text,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"source_type" text NOT NULL,
+	"source_id" uuid NOT NULL,
+	"target_type" text NOT NULL,
+	"target_id" uuid NOT NULL,
+	"kind" text NOT NULL,
+	"created_by" uuid NOT NULL
+);
+--> statement-breakpoint
 ALTER TABLE "calendar_members" ADD CONSTRAINT "calendar_members_calendar_id_calendars_id_fk" FOREIGN KEY ("calendar_id") REFERENCES "public"."calendars"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "calendar_members" ADD CONSTRAINT "calendar_members_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "calendar_notices" ADD CONSTRAINT "calendar_notices_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
@@ -131,6 +148,7 @@ ALTER TABLE "events" ADD CONSTRAINT "events_calendar_id_calendars_id_fk" FOREIGN
 ALTER TABLE "events" ADD CONSTRAINT "events_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "ics_feeds" ADD CONSTRAINT "ics_feeds_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "ics_feeds" ADD CONSTRAINT "ics_feeds_calendar_id_calendars_id_fk" FOREIGN KEY ("calendar_id") REFERENCES "public"."calendars"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "links" ADD CONSTRAINT "links_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "calendar_members_seq_idx" ON "calendar_members" USING btree ("seq");--> statement-breakpoint
 CREATE INDEX "calendar_members_user_idx" ON "calendar_members" USING btree ("user_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "calendar_members_uniq" ON "calendar_members" USING btree ("calendar_id","user_id") WHERE deleted_at is null;--> statement-breakpoint
@@ -144,4 +162,8 @@ CREATE INDEX "events_series_idx" ON "events" USING btree ("series_id");--> state
 CREATE INDEX "events_import_idx" ON "events" USING btree ("calendar_id","import_id") WHERE import_id is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX "events_uid_uniq" ON "events" USING btree ("calendar_id","uid",coalesce("recurrence_id", '')) WHERE deleted_at is null;--> statement-breakpoint
 CREATE UNIQUE INDEX "ics_feeds_calendar_uniq" ON "ics_feeds" USING btree ("calendar_id") WHERE calendar_id is not null;--> statement-breakpoint
-CREATE UNIQUE INDEX "ics_feeds_personal_uniq" ON "ics_feeds" USING btree ("user_id") WHERE calendar_id is null;
+CREATE UNIQUE INDEX "ics_feeds_personal_uniq" ON "ics_feeds" USING btree ("user_id") WHERE calendar_id is null;--> statement-breakpoint
+CREATE INDEX "links_seq_idx" ON "links" USING btree ("seq");--> statement-breakpoint
+CREATE INDEX "links_source_idx" ON "links" USING btree ("source_id");--> statement-breakpoint
+CREATE INDEX "links_target_idx" ON "links" USING btree ("target_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "links_uniq" ON "links" USING btree ("source_id","target_id","kind") WHERE deleted_at is null;

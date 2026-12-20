@@ -46,6 +46,52 @@ export function snippet(text: string, words: string[]) {
   return `${from > 0 ? "…" : ""}${flat.slice(from, from + 120)}${from + 120 < flat.length ? "…" : ""}`;
 }
 
+/** Notes shared with the user one by one (not through a collection) that are not in the trash. Only the note itself is revealed. */
+export async function sharedNotesOf(db: Db, userId: string) {
+  const rows = await db.select({ n: noteNodes, role: noteShares.role, by: users.displayName }).from(noteShares)
+    .innerJoin(noteNodes, eq(noteNodes.id, noteShares.noteId)).innerJoin(users, eq(users.id, noteShares.createdBy))
+    .where(eq(noteShares.userId, userId));
+  const out: typeof rows = [];
+  for (const r of rows) {
+    const a = await noteAccess(db, userId, r.n.id);
+    if (a && !a.trashed && !a.memberRole) out.push(r); // a member sees it in the tree already
+  }
+  return out;
+}
+
+/** Search words of a query: letters and digits, at most 8, each matched as a prefix. */
+export const searchWords = (q: string) => q.match(/[\p{L}\p{N}]+/gu)?.slice(0, 8) ?? [];
+
+/**
+ * Full text over titles and the plain text of notes. `simple` config + unaccent, words match by prefix (Postgres has no Czech stemmer).
+ * shortcut: sequential scan over the user's notes, add a GIN index on a stored tsvector when a tree grows past some thousands of notes
+ */
+export async function searchNotes(db: Db, userId: string, q: string, limit = 30) {
+  const words = searchWords(q);
+  if (!words.length) return [];
+  const tsq = words.map((w) => `${w}:*`).join(" & ");
+  const sharedIds = (await sharedNotesOf(db, userId)).map((r) => r.n.id);
+  const { rows } = await db.execute(sql`
+    with recursive live as (
+      select n.id from note_nodes n
+      join note_members m on m.collection_id = n.collection_id and m.user_id = ${userId}
+      join note_collections c on c.id = n.collection_id and c.deleted_at is null
+      where n.parent_id is null and n.deleted_at is null
+      union all
+      select n.id from note_nodes n join live l on n.parent_id = l.id where n.deleted_at is null
+    ), q as (select to_tsquery('simple', unaccent(${tsq})) as q)
+    select n.id, n.title, n.collection_id, d.text,
+      to_tsvector('simple', unaccent(n.title)) @@ q.q as in_title
+    from note_nodes n
+    left join live on live.id = n.id
+    left join note_docs d on d.note_id = n.id, q
+    where n.kind = 'note' and (live.id is not null or n.id::text in (select jsonb_array_elements_text(${JSON.stringify(sharedIds)}::jsonb)))
+      and to_tsvector('simple', unaccent(n.title || ' ' || coalesce(d.text, ''))) @@ q.q
+    order by in_title desc, n.updated_at desc limit ${limit}`);
+  return (rows as { id: string; title: string; collection_id: string; text: string | null }[])
+    .map((r) => ({ id: r.id, title: r.title, collection_id: r.collection_id, snippet: snippet(r.text ?? "", words) }));
+}
+
 export function noteRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier; authenticate: any; live: LiveAccess }) {
   const { db } = o;
   const pre = { preHandler: o.authenticate };
@@ -88,18 +134,7 @@ export function noteRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier
   const collectionOut = ({ c, role }: Awaited<ReturnType<typeof myTree>>["collections"][number]) =>
     ({ id: c.id, name: c.name, color: c.color, icon: c.icon, position: c.position, role });
 
-  /** Notes shared with the user one by one (not through a collection) that are not in the trash. Only the note itself is revealed. */
-  async function sharedWith(userId: string) {
-    const rows = await db.select({ n: noteNodes, role: noteShares.role, by: users.displayName }).from(noteShares)
-      .innerJoin(noteNodes, eq(noteNodes.id, noteShares.noteId)).innerJoin(users, eq(users.id, noteShares.createdBy))
-      .where(eq(noteShares.userId, userId));
-    const out: typeof rows = [];
-    for (const r of rows) {
-      const a = await noteAccess(db, userId, r.n.id);
-      if (a && !a.trashed && !a.memberRole) out.push(r); // a member sees it in the tree already
-    }
-    return out;
-  }
+  const sharedWith = (userId: string) => sharedNotesOf(db, userId);
 
   /** The start of each note's text on one line and when its content last changed, for note lists with a preview (D-076). */
   async function previews(noteIds: string[]) {
@@ -131,33 +166,9 @@ export function noteRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier
     };
   });
 
-  // Full text over titles and the plain text of notes. `simple` config + unaccent, words match by prefix (Postgres has no Czech stemmer).
-  // shortcut: sequential scan over the user's notes, add a GIN index on a stored tsvector when a tree grows past some thousands of notes
   app.get("/notes/search", pre, async (req) => {
     const { q } = z.object({ q: z.string().trim().min(1).max(200) }).parse(req.query);
-    const words = q.match(/[\p{L}\p{N}]+/gu)?.slice(0, 8) ?? [];
-    if (!words.length) return [];
-    const tsq = words.map((w) => `${w}:*`).join(" & ");
-    const sharedIds = (await sharedWith(req.auth.userId)).map((r) => r.n.id);
-    const { rows } = await db.execute(sql`
-      with recursive live as (
-        select n.id from note_nodes n
-        join note_members m on m.collection_id = n.collection_id and m.user_id = ${req.auth.userId}
-        join note_collections c on c.id = n.collection_id and c.deleted_at is null
-        where n.parent_id is null and n.deleted_at is null
-        union all
-        select n.id from note_nodes n join live l on n.parent_id = l.id where n.deleted_at is null
-      ), q as (select to_tsquery('simple', unaccent(${tsq})) as q)
-      select n.id, n.title, n.collection_id, d.text,
-        to_tsvector('simple', unaccent(n.title)) @@ q.q as in_title
-      from note_nodes n
-      left join live on live.id = n.id
-      left join note_docs d on d.note_id = n.id, q
-      where n.kind = 'note' and (live.id is not null or n.id::text in (select jsonb_array_elements_text(${JSON.stringify(sharedIds)}::jsonb)))
-        and to_tsvector('simple', unaccent(n.title || ' ' || coalesce(d.text, ''))) @@ q.q
-      order by in_title desc, n.updated_at desc limit 30`);
-    return (rows as { id: string; title: string; collection_id: string; text: string | null }[])
-      .map((r) => ({ id: r.id, title: r.title, collection_id: r.collection_id, snippet: snippet(r.text ?? "", words) }));
+    return searchNotes(db, req.auth.userId, q);
   });
 
   // what can be restored: only what was deleted itself and is not buried under another deleted thing

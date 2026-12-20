@@ -444,6 +444,25 @@ export const events = pgTable("events", {
 ]);
 
 // Personal reminders (D-092): every member has their own, nobody else syncs them.
+// Links between records of different modules (D-101): a task turned into an event and back (D-095), later the notes
+// of a meeting. Synced on their own, outside lists and calendars: a user gets a link only while they see both ends.
+export const LINK_TYPES = ["task", "event", "note"] as const;
+export const LINK_KINDS = ["converted", "related", "meeting_notes"] as const;
+export const links = pgTable("links", {
+  ...sync(),
+  sourceType: text("source_type", { enum: LINK_TYPES }).notNull(),
+  sourceId: uuid("source_id").notNull(),
+  targetType: text("target_type", { enum: LINK_TYPES }).notNull(),
+  targetId: uuid("target_id").notNull(),
+  kind: text("kind", { enum: LINK_KINDS }).notNull(),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+}, (c) => [
+  index("links_seq_idx").on(c.seq),
+  index("links_source_idx").on(c.sourceId),
+  index("links_target_idx").on(c.targetId),
+  uniqueIndex("links_uniq").on(c.sourceId, c.targetId, c.kind).where(sql`deleted_at is null`),
+]);
+
 // Pending change notices (D-095): one row per member and changed event, sent and deleted by the calendar-notices
 // job. due_at is soon for an event in the next 24 hours, later otherwise, so those changes reach the member grouped.
 export const calendarNotices = pgTable("calendar_notices", {

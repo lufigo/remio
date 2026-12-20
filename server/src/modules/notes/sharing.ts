@@ -6,6 +6,7 @@ import { noteMembers, noteShares, users } from "../../db/schema.js";
 import { ApiError } from "../../lib/errors.js";
 import type { Notifier } from "../sync/notifier.js";
 import type { LiveAccess } from "./ws.js";
+import { bumpLinksOf } from "../links/access.js";
 import { collectionAccess, need, needMember, noteAccess, revokeLinksOf, type Exec } from "./access.js";
 
 const uuid = z.string().uuid();
@@ -55,6 +56,7 @@ export function noteSharingRoutes(app: FastifyInstance, o: { db: Db; notifier: N
       await tx.insert(noteMembers).values({ collectionId: id, userId, role: b.role })
         .onConflictDoUpdate({ target: [noteMembers.collectionId, noteMembers.userId], set: { role: b.role } });
       if (b.role === "viewer") await revokeLinksOf(tx, id, userId);
+      await bumpLinksOf(tx, sql`select id from note_nodes where collection_id = ${id}`); // links to tasks and events (D-101)
       return { collection: id, extra: [userId] };
     });
     return reply.code(204).send();
@@ -102,6 +104,7 @@ export function noteSharingRoutes(app: FastifyInstance, o: { db: Db; notifier: N
       if (m) throw new ApiError(409, "already_member");
       await tx.insert(noteShares).values({ noteId: id, userId, role: b.role, createdBy: req.auth.userId })
         .onConflictDoUpdate({ target: [noteShares.noteId, noteShares.userId], set: { role: b.role } });
+      await bumpLinksOf(tx, sql`select ${id}::uuid`);
       return { collection: a.collectionId, extra: [userId] };
     });
     return reply.code(204).send();

@@ -484,7 +484,7 @@ paths:
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 500 } }
         - name: modules
           in: query
-          description: Moduly oddělené čárkou (tasks, calendar). Bez parametru jen úkoly, takže starší klienty entity kalendáře nedostanou (D-098). S calendar server při prvním pullu založí kalendář Osobní.
+          description: Moduly oddělené čárkou (tasks, calendar, links). Bez parametru jen úkoly, takže starší klienty entity kalendáře nedostanou (D-098). S calendar server při prvním pullu založí kalendář Osobní. links pošle vazby mezi moduly, jen ty, u kterých uživatel vidí oba konce (D-101).
           schema: { type: string, example: "tasks,calendar", default: tasks }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/PullResponse" } } } }
@@ -540,6 +540,60 @@ paths:
       summary: Co jde samostatně obnovit (smazané kolekce vlastníka a nejvyšší smazané uzly), 30 dní
       responses:
         "200": { description: OK }
+  /search:
+    get:
+      tags: [search]
+      summary: Hledání v úkolech, událostech a poznámkách (D-095)
+      description: >-
+        Slova bez diakritiky a jako začátek slova, stejně jako hledání poznámek. Události jen ty, které uživatel vidí
+        s obsahem (ne role Obsazeno ani cizí soukromé). Nejdřív shoda v názvu, u událostí pak nadcházející od nejbližší
+        a potom minulé. Klient hledá offline ve svých datech a sem se ptá na zbytek. Limit 60 dotazů za minutu.
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 200 } }
+        - { name: modules, in: query, description: "tasks, calendar, notes oddělené čárkou, výchozí všechny", schema: { type: string } }
+        - { name: limit, in: query, description: Na modul, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        "200":
+          description: Jen klíče požadovaných modulů
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tasks:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        list_id: { type: string, format: uuid }
+                        title: { type: string }
+                        remind_date: { type: [string, "null"], format: date }
+                        completed: { type: boolean }
+                        snippet: { type: string, description: Úryvek poznámek, prázdný při shodě v názvu }
+                  events:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        calendar_id: { type: string, format: uuid }
+                        series_id: { type: [string, "null"], format: uuid }
+                        title: { type: string }
+                        location: { type: [string, "null"] }
+                        start: { type: string }
+                        start_tz: { type: [string, "null"] }
+                        recurring: { type: boolean }
+                        snippet: { type: string }
+                  notes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        title: { type: string }
+                        collection_id: { type: string, format: uuid }
+                        snippet: { type: string }
   /notes/search:
     get:
       tags: [notes]
@@ -1117,7 +1171,7 @@ components:
         hlc: { $ref: "#/components/schemas/Hlc" }
     Entity:
       type: string
-      enum: [list, list_member, tag, task, task_tag, completion, attachment, calendar, calendar_member, event, event_alarm]
+      enum: [list, list_member, tag, task, task_tag, completion, attachment, calendar, calendar_member, event, event_alarm, link]
       description: >-
         Entity kalendáře (D-098) mají místo list_id calendar_id. calendar: name, color, icon, position, kind (jen server).
         calendar_member: osobní pole position, color, hidden, notify_changes (push o změnách ostatních, výchozí false), default_alarms ({timed, all_day} v minutách), mění jen sám člen.
@@ -1125,6 +1179,9 @@ components:
         start, start_tz, end, end_tz (místní čas nebo datum a pásmo IANA, D-090), rrule, rdates, exdates, status, transparency,
         color, private, travel_min, raw_ical (jen zápis, nikdy se neposílá). event_alarm: event_id, offset_min nebo at, urgent;
         jen vlastní připomínky uživatele (D-092).
+        link (D-101, modul links): source_type a target_type (task, event, note), source_id, target_id, kind (converted,
+        related, meeting_notes), created_by (jen server); bez list_id i calendar_id, vytvořit, smazat a obnovit ji smí
+        každý, kdo vidí oba konce (událost ne jen jako Obsazeno), dvě poznámky spojit nejde.
     CalendarRole:
       type: string
       enum: [owner, write, read, busy]

@@ -1,9 +1,10 @@
 import { and, desc, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import type { Db } from "../../db/index.js";
-import { attachments, calendarMembers, calendarRemovals, calendars, events, listMembers, listRemovals, lists, syncChanges, syncState, tags, tasks } from "../../db/schema.js";
+import { attachments, calendarMembers, calendarRemovals, calendars, events, links, listMembers, listRemovals, lists, syncChanges, syncState, tags, tasks } from "../../db/schema.js";
 import { CalCoreError, calCore } from "../../lib/cal-core.js";
 import { queueNotices } from "../calendar/notices.js";
+import { endContainers, endExists, endVisible, noteExists, seesNote, seesBoth, type LinkEnds } from "../links/access.js";
 import { ApiError } from "../../lib/errors.js";
 import { MAX_FUTURE_MS, cmpHlc, parseHlc, serverHlc } from "../../lib/hlc.js";
 import { ENTITIES, type Module, type Spec, toRecord } from "./entities.js";
@@ -20,7 +21,7 @@ export type Result = {
 type Auth = { userId: string; deviceId: string };
 export type Effects = { lists: Set<string>; calendars?: Set<string>; assigned: { userId: string; listId: string }[] };
 export type Ctx = { maxAttachmentBytes: number; now?: number; effects?: Effects };
-type Fx = { changed?: boolean; assigned?: { userId: string; listId: string } };
+type Fx = { changed?: boolean; assigned?: { userId: string; listId: string }; ends?: { lists: string[]; calendars: string[] } };
 
 class Reject extends Error {
   constructor(public code: string, message = code) { super(message); }
@@ -65,8 +66,11 @@ export async function pushChange(db: Db, auth: Auth, ch: Change, ctx: Ctx): Prom
       return result;
     });
     if (fx.changed && ctx.effects) {
-      if (ENTITIES[ch.entity]?.container === "calendar") (ctx.effects.calendars ??= new Set()).add(ch.list_id);
-      else ctx.effects.lists.add(ch.list_id);
+      const container = ENTITIES[ch.entity]?.container;
+      if (container === "calendar") (ctx.effects.calendars ??= new Set()).add(ch.list_id);
+      else if (container === "list") ctx.effects.lists.add(ch.list_id);
+      for (const l of fx.ends?.lists ?? []) ctx.effects.lists.add(l);
+      for (const c of fx.ends?.calendars ?? []) (ctx.effects.calendars ??= new Set()).add(c);
       if (fx.assigned) ctx.effects.assigned.push(fx.assigned);
     }
     return out;
@@ -84,7 +88,8 @@ export async function pushChange(db: Db, auth: Auth, ch: Change, ctx: Ctx): Prom
 async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx: Fx): Promise<Result> {
   const spec = ENTITIES[ch.entity];
   if (!spec || (spec.readOnly && !spec.selfRow)) throw new Reject("unsupported_entity");
-  const isContainer = spec.listCol === "id";
+  const isLink = spec.container === "none";
+  const isContainer = spec.listCol === "id" && !isLink;
   if (isContainer && ch.id !== ch.list_id) throw new Reject("validation", `${ch.entity} id must equal its container id`);
 
   if (ch.deleted && ch.restored) throw new Reject("validation", "a change cannot delete and restore");
@@ -107,7 +112,7 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
 
   const [existing] = await tx.select().from(spec.table).where(eq(spec.table.id, ch.id)).for("update");
   if (existing && existing[spec.listCol] !== ch.list_id) throw new Reject("forbidden");
-  const role = await roleIn(tx, spec, ch.list_id, auth.userId);
+  const role = isLink ? await linkRole(tx, ch, existing, parsed, auth.userId) : await roleIn(tx, spec, ch.list_id, auth.userId);
   if (!role && !(isContainer && !existing)) throw new Reject("forbidden");
   if (spec.selfRow) {
     // only the member themself, only their own row, only personal fields (membership changes use the members API)
@@ -116,7 +121,7 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
   if (spec.personal && existing && existing[spec.ownerCol!] !== auth.userId) throw new Reject("forbidden");
   if (spec.container === "calendar") checkCalendarRole(ch, existing, role, auth);
   if (ch.entity === "attachment" && parsed.size_bytes > ctx.maxAttachmentBytes) throw new Reject("too_large");
-  if (!isContainer) {
+  if (!isContainer && !isLink) {
     const parent = spec.container === "calendar" ? calendars : lists;
     const [l] = await tx.select({ d: parent.deletedAt }).from(parent).where(eq(parent.id, ch.list_id));
     if (!l || l.d) throw new Reject(spec.container === "calendar" ? "calendar_deleted" : "list_deleted");
@@ -169,6 +174,7 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
       extra.storageKey = `${k.slice(0, 2)}/${k}`; // server-generated, never from the client
       hlc.status = serverHlc(now);
     }
+    if (isLink) hlc.created_by = serverHlc(now);
     await tx.insert(spec.table).values({
       id: ch.id, ...set, ...extra, hlc,
       ...(spec.listCol !== "id" ? { [spec.listCol]: ch.list_id } : {}),
@@ -193,10 +199,31 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
       .set({ ...set, hlc, seq: sql`nextval('change_seq')`, updatedAt: new Date(now) })
       .where(eq(spec.table.id, ch.id));
   }
+  if (isLink && fx.changed) fx.ends = await endContainers(tx, existing ?? linkEnds(parsed));
   if (ch.entity === "event" && fx.changed) {
     await queueNotices(tx, { calendarId: ch.list_id, actorId: auth.userId, now, events: [{ id: ch.id, before: existing, after: { ...existing, ...set } }] });
   }
   return lost.length ? { change_id: ch.change_id, status: "partial", lost_fields: lost } : { change_id: ch.change_id, status: "applied" };
+}
+
+const linkEnds = (p: Record<string, any>): LinkEnds =>
+  ({ sourceType: p.source_type, sourceId: p.source_id, targetType: p.target_type, targetId: p.target_id });
+
+/**
+ * A link (D-101) belongs to nobody's list or calendar: whoever sees both ends may create, delete and restore it.
+ * Returns a role-like marker, undefined when the user may not touch it.
+ */
+async function linkRole(tx: any, ch: Change, existing: any, parsed: Record<string, any>, userId: string) {
+  let ends: LinkEnds;
+  if (existing) ends = existing;
+  else {
+    const missing = ["source_type", "source_id", "target_type", "target_id", "kind"].filter((n) => !(n in parsed));
+    if (missing.length) throw new Reject("validation", `missing fields: ${missing.join(", ")}`);
+    ends = linkEnds(parsed);
+    if (ends.sourceId === ends.targetId) throw new Reject("validation", "a link joins two different records");
+    if (ends.sourceType === "note" && ends.targetType === "note") throw new Reject("validation", "mentions between notes stay in the note text");
+  }
+  return (await seesBoth(tx, userId, ends)) ? "member" : undefined;
 }
 
 /** A record leaving the trash must not dangle: its parents have to be alive, and the list too (checked for every change). */
@@ -325,7 +352,7 @@ export async function pull(db: Db, userId: string, cursor: number, limit: number
 
   const items: { seq: bigint; record?: any; removed?: any; calRemoved?: any }[] = [];
   for (const [entity, spec] of Object.entries(ENTITIES)) {
-    if (!modules.includes(spec.module)) continue;
+    if (!modules.includes(spec.module) || spec.container === "none") continue;
     const t = spec.table;
     const rows = await db.select().from(t)
       .where(and(
@@ -335,6 +362,22 @@ export async function pull(db: Db, userId: string, cursor: number, limit: number
       ))
       .orderBy(t.seq).limit(limit + 1);
     for (const r of rows as any[]) items.push({ seq: r.seq, record: toRecord(entity, r, { busy: entity === "event" && busy(r) }) });
+  }
+  if (modules.includes("links")) {
+    // both ends must be visible (D-101); a link the user cannot see only moves the cursor on
+    // a link in the trash whose end was purged still has to reach those who see its other end
+    const end = (type: any, id: any) => sql`(${endVisible(type, id, userId)} or (${links.deletedAt} is not null and not ${endExists(type, id)}))`;
+    const rows = await db.select().from(links).where(and(
+      gt(links.seq, c), end(links.sourceType, links.sourceId), end(links.targetType, links.targetId),
+      or(endExists(links.sourceType, links.sourceId), endExists(links.targetType, links.targetId)),
+    )).orderBy(links.seq).limit(limit + 1);
+    for (const r of rows) {
+      let ok = true;
+      for (const [type, id] of [[r.sourceType, r.sourceId], [r.targetType, r.targetId]] as const) {
+        if (type === "note" && !(await seesNote(db, userId, id)) && !(r.deletedAt && !(await noteExists(db, id)))) ok = false;
+      }
+      items.push({ seq: r.seq, record: ok ? toRecord("link", r) : undefined });
+    }
   }
   if (modules.includes("tasks")) {
     const removals = await db.select().from(listRemovals)

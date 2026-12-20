@@ -1,17 +1,18 @@
 import { z } from "zod";
-import { attachments, calendarMembers, calendars, completions, eventAlarms, events, listMembers, lists, tags, taskTags, tasks } from "../../db/schema.js";
+import { attachments, calendarMembers, calendars, completions, eventAlarms, events, LINK_KINDS, LINK_TYPES, links, listMembers, lists, tags, taskTags, tasks } from "../../db/schema.js";
 
 export type Field = {
   col: string; schema: z.ZodType; required?: boolean; immutable?: boolean; serverOnly?: boolean; out?: (v: any) => any;
   writeOnly?: boolean; // accepted on push, never pulled (the original VEVENT of an import, D-098)
 };
 /** Modules a client asks for in pull (D-098): older clients send nothing and get only tasks. */
-export type Module = "tasks" | "calendar";
+export type Module = "tasks" | "calendar" | "links";
 export type Spec = {
   table: any;
   module: Module;
-  // the record that holds the access: a list or a calendar; the container itself has listCol "id"
-  container: "list" | "calendar";
+  // the record that holds the access: a list or a calendar; the container itself has listCol "id".
+  // "none": a link (D-101), whose access is the two records it joins (links.ts)
+  container: "list" | "calendar" | "none";
   listCol: "id" | "listId" | "calendarId";
   fields: Record<string, Field>;
   ownerCol?: "ownerId" | "createdBy" | "uploadedBy" | "userId"; // set from the authenticated user on creation, never from the client
@@ -166,11 +167,22 @@ export const ENTITIES: Record<string, Spec> = {
       urgent: f("urgent", z.boolean()),
     },
   },
+  link: {
+    table: links, module: "links", container: "none", listCol: "id", ownerCol: "createdBy",
+    fields: {
+      source_type: f("sourceType", z.enum(LINK_TYPES), { required: true, immutable: true }),
+      source_id: f("sourceId", uuid, { required: true, immutable: true }),
+      target_type: f("targetType", z.enum(LINK_TYPES), { required: true, immutable: true }),
+      target_id: f("targetId", uuid, { required: true, immutable: true }),
+      kind: f("kind", z.enum(LINK_KINDS), { required: true, immutable: true }),
+      created_by: f("createdBy", uuid, { serverOnly: true }),
+    },
+  },
 };
 
 export const ENTITY_NAMES = [
   "list", "list_member", "tag", "task", "task_tag", "completion", "attachment",
-  "calendar", "calendar_member", "event", "event_alarm",
+  "calendar", "calendar_member", "event", "event_alarm", "link",
 ] as const;
 
 // What a member with the role Busy sees of an event, and everyone but its creator and the calendar owner of a
