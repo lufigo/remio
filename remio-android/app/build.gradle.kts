@@ -33,7 +33,10 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release") // null without the key: the build is then unsigned
-            isMinifyEnabled = false // R8 stays off until the app is checked on a device (serialization and Room use reflection)
+            // R8 shrinks and obfuscates (Google Play scores DEX optimization); keep rules for JNA and UniFFI live in core
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
     buildFeatures { compose = true; buildConfig = true }

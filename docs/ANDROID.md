@@ -40,7 +40,8 @@ Workflow `.github/workflows/release.yml` (D-051) má tři tagy. `vX.Y.Z` vydá s
 - Build potřebuje Rust z `rustup` (Homebrew `rustup`, binárky v `/opt/homebrew/opt/rustup/bin`, tu složku je třeba přidat do PATH, sám Gradle hledá jen v `~/.cargo/bin`), `cargo install cargo-ndk --version 4.1.2 --locked` a NDK přes `sdkmanager --sdk_root=$HOME/Library/Android/sdk "ndk;27.2.12479018"` (Homebrew cask `android-commandlinetools`).
 
 ## Známá omezení
-- Minifikace R8 je vypnutá, dokud se aplikace neověří na zařízení (serializace a Room používají reflexi).
+- Release build jde přes R8 (zmenšení a obfuskace, Google Play hodnotí optimalizaci DEX). JNA a vazby UniFFI mostu drží `core/consumer-rules.pro`, ostatní knihovny mají vlastní pravidla. Mapovací soubor jde v AAB, Play z něj čte stack trace. Ověřeno na emulátoru: start a kontrola serveru (Retrofit, serializace); přihlášení, sync a poznámky (JNA) s R8 zatím neověřené.
+- Obě aktivity volají `enableEdgeToEdge()` (Android 15+ kreslí pod lišty vždy), obsah drží odstup přes insets.
 - Ikona aplikace je zástupná (bílá fajfka na modré), do Play je potřeba adaptivní ikona.
 - FCM: projekt Firebase `remio-f5567`, klient registruje token na serveru (`PUT /me/devices/{id}/push-token`), tichý push spustí sync. Soubor `remio-android/app/google-services.json` není v repu (`.gitignore`), bez něj se sestaví aplikace bez pushe. Pro release přidej secret `ANDROID_GOOGLE_SERVICES_JSON` (celý obsah souboru). Na serveru je klíč servisního účtu v `/opt/remio/secrets/fcm.json`.
 - Ikony seznamů jsou celá sada Tabler (D-046) z `app/src/main/assets/tabler.tsv` (5 525 ikon, ~1,5 MB, v APK asi 360 kB). Soubor se generuje `node tools/gen-tabler.mjs <rozbalený @tabler/icons>` (balíček je MIT, licence je vedle v `TABLER-LICENSE.txt`). Název ikony je stejný jako na webu a ostatní klienti ho čtou ze stejného pole `icon`. Hledání v pickeru funguje podle anglických názvů a štítků.
