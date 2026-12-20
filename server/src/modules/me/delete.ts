@@ -111,7 +111,7 @@ export async function deleteAccount(db: Db, userId: string, dataDir: string): Pr
       const ids = sql.join(deadCalIds.map((g) => sql`${g}::uuid`), sql`, `);
       // events with attendees stay with each attendee as their own copy (D-096)
       for (const c of await copyForAttendees(tx, deadCalIds)) calTouched.add(c);
-      for (const t of ["calendar_notices", "ics_feeds", "event_alarms", "event_attendees", "events", "calendar_members"]) {
+      for (const t of ["calendar_notices", "ics_feeds", "event_alarms", "event_attendees", "event_guests", "events", "calendar_members"]) {
         await tx.execute(sql`delete from ${sql.identifier(t)} where calendar_id in (${ids})`);
       }
       // removals for attendees (from the copy above) stay: their clients still have to forget the calendar

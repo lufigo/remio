@@ -20,10 +20,12 @@ object Entities {
     const val EVENT_ALARM = "event_alarm"
     /** My invitation to an event (D-091): kept in the organizer's calendar. */
     const val EVENT_ATTENDEE = "event_attendee"
+    /** A guest outside remio, invited by e-mail (D-107); the server mails them, they answer on a remio page. */
+    const val EVENT_GUEST = "event_guest"
     const val LINK = "link"
 
     /** Entities whose container is a calendar: they travel with `calendar_id`, locally kept as `listId` like the rest (D-098). */
-    val CALENDAR_ENTITIES = setOf(CALENDAR, CALENDAR_MEMBER, EVENT, EVENT_ALARM, EVENT_ATTENDEE)
+    val CALENDAR_ENTITIES = setOf(CALENDAR, CALENDAR_MEMBER, EVENT, EVENT_ALARM, EVENT_ATTENDEE, EVENT_GUEST)
 }
 
 @Serializable

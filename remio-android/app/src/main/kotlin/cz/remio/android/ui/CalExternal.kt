@@ -376,8 +376,12 @@ fun AttendeesSection(o: Occ, d: CalData, cvm: CalendarViewModel, att: Attendees?
     val scheme = MaterialTheme.colorScheme
     val member = o.master.calendarId in d.calMap
     val canInvite = member && d.canEdit(o.master.calendarId) && d.calMap[o.master.calendarId]?.kind in setOf("local", "default")
-    if (o.ev.busy || (att?.attendees.isNullOrEmpty() && !canInvite)) return
+    val guests = d.guests[o.master.id].orEmpty()
+    if (o.ev.busy || (att?.attendees.isNullOrEmpty() && guests.isEmpty() && !canInvite)) return
     var adding by remember { mutableStateOf(false) }
+    // invitations by e-mail (D-107): asked once, the switch is the admin's and SMTP the server's
+    var mail by remember { mutableStateOf<cz.remio.core.net.Invitations?>(null) }
+    LaunchedEffect(canInvite) { if (canInvite) mail = cvm.invitations() }
     SectionLabel(stringResource(R.string.cal_attendees), height = 32.dp, bottom = 4.dp)
     Grp {
         att?.organizer?.let { org ->
@@ -400,8 +404,26 @@ fun AttendeesSection(o: Occ, d: CalData, cvm: CalendarViewModel, att: Attendees?
                 if (canInvite) IconButton({ cvm.uninvite(o, a.userId); onChanged() }) { Ic(ic.x, description = stringResource(R.string.remove) + ": " + a.displayName) }
             }
         }
+        guests.forEach { g ->
+            GrpDivider()
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(32.dp).clip(CircleShape).background(scheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                    Ic(R.drawable.ic_mail, tint = scheme.onSurfaceVariant)
+                }
+                Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                    Text(g.name ?: g.email, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val resp = g.response.wire
+                    Text(
+                        (if (g.name != null) g.email + " · " else stringResource(R.string.cal_guest_email) + " · ") + stringResource(responseLabel(resp)),
+                        style = MaterialTheme.typography.bodySmall, color = if (resp == "declined") scheme.error else scheme.onSurfaceVariant,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (canInvite) IconButton({ cvm.removeGuest(g) }) { Ic(ic.x, description = stringResource(R.string.remove) + ": " + (g.name ?: g.email)) }
+            }
+        }
         if (canInvite) {
-            if (att != null) GrpDivider()
+            if (att != null || guests.isNotEmpty()) GrpDivider()
             Fr(ic.plus, stringResource(R.string.cal_invite_people), onClick = { adding = true }, leading = { Ic(ic.plus, tint = scheme.primary) })
             if (!att?.attendees.isNullOrEmpty()) {
                 GrpDivider()
@@ -409,7 +431,10 @@ fun AttendeesSection(o: Occ, d: CalData, cvm: CalendarViewModel, att: Attendees?
             }
         }
     }
-    if (adding) InvitePersonDialog(cvm, att?.attendees.orEmpty().map { it.userId }.toSet() + d.userId, { adding = false }) { u ->
+    if (adding) InvitePersonDialog(
+        cvm, att?.attendees.orEmpty().map { it.userId }.toSet() + d.userId, mail, guests.map { it.email }.toSet(), { adding = false },
+        onEmail = { e -> adding = false; cvm.inviteByEmail(o, e) },
+    ) { u ->
         adding = false
         cvm.inviteToEvent(o, u.id)
         onChanged()
@@ -417,7 +442,10 @@ fun AttendeesSection(o: Occ, d: CalData, cvm: CalendarViewModel, att: Attendees?
 }
 
 @Composable
-private fun InvitePersonDialog(cvm: CalendarViewModel, have: Set<String>, onDismiss: () -> Unit, onPick: (UserRef) -> Unit) {
+private fun InvitePersonDialog(
+    cvm: CalendarViewModel, have: Set<String>, mail: cz.remio.core.net.Invitations?, invited: Set<String>,
+    onDismiss: () -> Unit, onEmail: (String) -> Unit, onPick: (UserRef) -> Unit,
+) {
     var q by remember { mutableStateOf("") }
     var found by remember { mutableStateOf<List<UserRef>>(emptyList()) }
     LaunchedEffect(q) { if (q.length >= 2) { delay(300); found = cvm.searchUsers(q).filter { it.id !in have } } else found = emptyList() }
@@ -427,6 +455,16 @@ private fun InvitePersonDialog(cvm: CalendarViewModel, have: Set<String>, onDism
             Column {
                 OutlinedTextField(q, { q = it.take(100) }, singleLine = true, label = { Text(stringResource(R.string.search_people)) }, modifier = Modifier.fillMaxWidth())
                 found.forEach { u -> TextButton({ onPick(u) }) { Text(u.displayName.ifBlank { "?" }) } }
+                // anyone else by address (D-107): the server mails them, they answer on a remio page
+                val email = q.trim().lowercase()
+                if (cz.remio.core.calendar.looksLikeEmail(email) && email !in invited) {
+                    if (mail?.enabled == true) {
+                        TextButton({ onEmail(email) }) { Text(stringResource(R.string.cal_invite_email, email), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        Text(stringResource(R.string.cal_guest_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else if (mail != null) {
+                        Text(stringResource(R.string.cal_guests_off), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
         },
         confirmButton = {}, dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },

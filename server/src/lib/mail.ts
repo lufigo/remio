@@ -1,7 +1,17 @@
 import nodemailer from "nodemailer";
 import type { Config } from "../config.js";
 
-export type Mailer = { enabled: boolean; send(to: string, subject: string, text: string): Promise<void> };
+/** An iMIP message (D-107): plain text with a text/calendar part and the same .ics attached. */
+export type InviteMail = {
+  to: string; subject: string; text: string; fromName: string; replyTo?: string;
+  ics: { method: "REQUEST" | "CANCEL"; content: string };
+};
+
+export type Mailer = {
+  enabled: boolean;
+  send(to: string, subject: string, text: string): Promise<void>;
+  invite?(m: InviteMail): Promise<void>;
+};
 
 export const noMail: Mailer = {
   enabled: false,
@@ -19,5 +29,17 @@ export function createMailer(c: Config): Mailer {
   return {
     enabled: true,
     async send(to, subject, text) { await t.sendMail({ from: c.SMTP_FROM, to: { name: "", address: to }, subject, text }); },
+    async invite(m) {
+      // the organizer's name in front of the server's own address: the mail comes from this server, replies go to them
+      await t.sendMail({
+        from: { name: m.fromName, address: fromAddress(c.SMTP_FROM!) }, to: { name: "", address: m.to },
+        replyTo: m.replyTo ? { name: m.fromName, address: m.replyTo } : undefined,
+        subject: m.subject, text: m.text,
+        icalEvent: { method: m.ics.method.toLowerCase(), filename: "invite.ics", content: m.ics.content },
+      });
+    },
   };
 }
+
+/** The address of `SMTP_FROM`, which may be written as `Name <address>`. */
+export const fromAddress = (from: string) => /<([^>]+)>/.exec(from)?.[1]?.trim() ?? from.trim();

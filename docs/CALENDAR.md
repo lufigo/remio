@@ -84,7 +84,15 @@ Třetí modul remia vedle úkolů a poznámek. Rozhodnutí: D-089 až D-103 v [d
      - Klienty: Android brání snímku obrazovky u nového hesla, Mac kopíruje heslo jako skryté (správci schránky ho neuloží) a profil stahuje do dočasné složky, kterou za minutu smaže. Web upozorní, ať se stažený profil smaže.
    - Ponecháno záměrně nebo na později: OPTIONS a `/.well-known/caldav` odpovídají i při vypnutém CalDAV, vypnutí hesla neruší (po zapnutí znovu fungují). Člen Obsazeno pozná čas změny cizí události podle ETagu (jako u pullu). Výskyt se `private=false` u soukromé série ukazuje v CalDAV pole série (REST jen vlastní). Zápis nemůže obnovit cizí smazanou událost. Počítadlo chyb se úspěchem nenuluje. iOS nezakrývá heslo v přepínači aplikací.
    - [ ] Ověřit se skutečnými aplikacemi za NPM; na weby-de při nasazení změnit `TRUST_PROXY=true` na `TRUST_PROXY=1` (D-105).
-2. [ ] Pozvánky e-mailem (iMIP).
+2. [x] Pozvánky e-mailem (iMIP, D-107), migrace 0028:
+   - Host je synchronizovaná entita `event_guest` (událost, e-mail, jméno, odpověď), jen v místních kalendářích, nejvýš 50 na událost. Přidává a odebírá Vlastník a Upravuje, vidí ho ten, kdo vidí obsah události, a pozvaní z remia.
+   - Zápis nic neposílá, jen vloží řádek do `imip_outbox` (jeden na hosta, novější změna přepíše neodeslanou). Úloha `calendar-imip` každých 30 s pošle, co je minutu v klidu, takže rychlé úpravy za sebou dají jeden e-mail. Chyba SMTP se zkouší znovu s rostoucí pauzou, po 8 pokusech se zahodí.
+   - REQUEST po přidání hosta a po změně začátku, konce, pásma, opakování, výjimek, místa nebo stavu (SEQUENCE z `events.imip_sequence`), CANCEL po smazání události nebo kalendáře a po odebrání hosta (ne tomu, kdo odmítl). Název a poznámky e-mail neposílají. Na skončenou událost se nic neposílá.
+   - E-mail v jazyce organizátora: text s odkazy Přijmout, Možná, Odmítnout a část `text/calendar` s METHOD, ORGANIZER a jen ATTENDEE adresáta; `raw_ical` se nikdy neposílá. Odesílatel `SMTP_FROM` se jménem organizátora, Reply-To jeho e-mail.
+   - Stránka `/i/<id>.<HMAC>` (klíč odvozený z `TOKEN_SIGNING_KEY`, nic se neukládá): odkaz z e-mailu jen označí volbu, zapíše až tlačítko (náhled odkazu v poště nic nezmění). Platí, dokud host existuje a událost neskončila, jinak 410. Bez skriptů, s CSP `default-src 'none'`, `noindex`, limit 60 za minutu, token se nezapisuje do logu.
+   - Limit 100 e-mailů na organizátora za 24 hodin (`imip_sent` a čekající ve frontě), nový host nad limit dostane `mail_limit`. Vypínač `calendar_imip` v administraci, bez SMTP se host odmítne (`imip_disabled`). `GET /calendar/invitations` řekne klientům, jestli pozvánky jdou.
+   - Klienty: web, Android a Apple v sekci Účastníci, adresa se píše do stejného pole jako hledání lidí z remia.
+   - Zbývá: ověřit doručení a zobrazení v Apple Mailu, Gmailu a Outlooku se skutečným SMTP, `security-audit` stránky `/i/` a odesílání, hosty v exportu `.ics` a v CalDAV serveru (zatím jen v remiu).
 3. [ ] Volný čas a rezervační stránka.
 
 ### Etapa 3

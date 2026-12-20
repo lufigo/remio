@@ -647,7 +647,14 @@
     <string name="cal_invite_read_only">Organizátor nedovolil účastníkům událost měnit. Připomínky si nastavíš sám.</string>
     <string name="cal_attendees">Účastníci</string>
     <string name="cal_organizer">organizátor</string>
-    <string name="cal_invite_people">Pozvat lidi z remia</string>
+    <string name="cal_invite_people">Pozvat lidi z remia nebo e-mailem</string>
+    <string name="cal_invite_email">Pozvat e-mailem: %1$s</string>
+    <string name="cal_guest_hint">Dostane e-mail s pozvánkou a odpoví na stránce remia. Změnu času nebo místa dostane e-mailem.</string>
+    <string name="cal_guests_off">Pozvánky e-mailem jsou na tomto serveru vypnuté.</string>
+    <string name="cal_guest_email">pozvánka e-mailem</string>
+    <string name="cal_mail_limit">Za den jde poslat nejvýš 100 pozvánek e-mailem, zkus to zítra.</string>
+    <string name="cal_too_many_guests">Událost může mít nejvýš 50 hostů pozvaných e-mailem.</string>
+    <string name="cal_already_invited">Tahle adresa už je pozvaná.</string>
     <string name="cal_attendees_edit">Účastníci mohou událost upravovat</string>
     <string name="cal_invitations">Pozvánky</string>
     <string name="cal_err_invalid_url">Adresa není platná. Musí začínat https:// nebo webcal://.</string>

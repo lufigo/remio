@@ -380,6 +380,17 @@ final class AppModel {
         try? await api.registerPush(deviceId: deviceId, token: pushToken)
     }
 
+    /// Like [commit], but waits for the sync and returns the server's reason when it refused the change.
+    func commitAndWait(_ edits: [Edit]) async -> String? {
+        guard let engine, !edits.isEmpty else { return nil }
+        do {
+            try await engine.commit(edits)
+            await engine.sync()
+        } catch { return "storage" }
+        if case .failed(let code) = await engine.state { return code }
+        return nil
+    }
+
     /// Stores the edits locally (visible at once through the records stream) and syncs.
     func commit(_ edits: [Edit]) {
         guard let engine, !edits.isEmpty else { return }

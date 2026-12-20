@@ -47,6 +47,19 @@ enum class Response(val wire: String) { NEEDS_ACTION("needs_action"), ACCEPTED("
 
 /** My invitation to someone's event (D-091): the row lives in the organizer's calendar. */
 data class Invite(val id: String, val eventId: String, val calendarId: String, val response: Response, val displayCalendarId: String?)
+/** A guest invited by e-mail (D-107): only the guest's page sets [response]. */
+data class Guest(val id: String, val calendarId: String, val eventId: String, val email: String, val name: String?, val response: Response)
+
+/** Live guests by event id, sorted by what the list shows (the name, else the address). */
+fun guestsOf(recs: List<Rec>): Map<String, List<Guest>> = recs.asSequence()
+    .filter { it.entity == Entities.EVENT_GUEST && !it.isDeleted && it.str("event_id") != null && it.str("email") != null }
+    .map { r -> Guest(r.id, r.listId, r.str("event_id")!!, r.str("email")!!, r.str("name")?.ifBlank { null }, Response.of(r.str("response"))) }
+    .groupBy { it.eventId }
+    .mapValues { (_, v) -> v.sortedBy { (it.name ?: it.email).lowercase() } }
+
+/** Whether [s] looks like an address worth inviting; the server checks it properly. */
+fun looksLikeEmail(s: String) = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matches(s.trim())
+
 /** Where an invited event shows: the attendee's chosen calendar (colour, hiding) and the invitation itself. */
 data class InvitedAt(val cal: CalendarT, val invite: Invite)
 

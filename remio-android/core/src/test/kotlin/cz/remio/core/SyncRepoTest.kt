@@ -112,6 +112,7 @@ class FakeApi : RemioApi {
     override suspend fun caldavState(id: String) = cz.remio.core.net.CalDavState()
     override suspend fun caldavSync(id: String) {}
     override suspend fun attendees(id: String, eventId: String) = cz.remio.core.net.Attendees()
+    override suspend fun invitations() = cz.remio.core.net.Invitations()
     override suspend fun archive(before: String?, limit: Int) = cz.remio.core.net.ArchivePage()
     override suspend fun upload(id: String, body: okhttp3.RequestBody) {}
     override suspend fun download(id: String): okhttp3.ResponseBody = throw UnsupportedOperationException()

@@ -647,7 +647,14 @@
     <string name="cal_invite_read_only">The organizer does not let attendees change the event. Your alarms are your own.</string>
     <string name="cal_attendees">Attendees</string>
     <string name="cal_organizer">organizer</string>
-    <string name="cal_invite_people">Invite people from remio</string>
+    <string name="cal_invite_people">Invite people from remio or by email</string>
+    <string name="cal_invite_email">Invite by email: %1$s</string>
+    <string name="cal_guest_hint">They get an email invitation and answer on a remio page. A new time or place reaches them by email.</string>
+    <string name="cal_guests_off">Invitations by email are turned off on this server.</string>
+    <string name="cal_guest_email">invited by email</string>
+    <string name="cal_mail_limit">You can send at most 100 invitations by email a day, try again tomorrow.</string>
+    <string name="cal_too_many_guests">An event can have at most 50 guests invited by email.</string>
+    <string name="cal_already_invited">This address is already invited.</string>
     <string name="cal_attendees_edit">Attendees can edit the event</string>
     <string name="cal_invitations">Invitations</string>
     <string name="cal_err_invalid_url">The address is not valid. It has to start with https:// or webcal://.</string>

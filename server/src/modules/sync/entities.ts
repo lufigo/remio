@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { attachments, calendarMembers, calendars, completions, eventAlarms, eventAttendees, events, LINK_KINDS, LINK_TYPES, links, listMembers, lists, tags, taskTags, tasks } from "../../db/schema.js";
+import { attachments, calendarMembers, calendars, completions, eventAlarms, eventAttendees, eventGuests, events, LINK_KINDS, LINK_TYPES, links, listMembers, lists, tags, taskTags, tasks } from "../../db/schema.js";
 
 export type Field = {
   col: string; schema: z.ZodType; required?: boolean; immutable?: boolean; serverOnly?: boolean; out?: (v: any) => any;
@@ -184,6 +184,17 @@ export const ENTITIES: Record<string, Spec> = {
       invited_by: f("invitedBy", uuid, { serverOnly: true }),
     },
   },
+  event_guest: {
+    // a guest by e-mail (D-107): the organizer adds and removes them, the answer comes from the guest's page
+    table: eventGuests, module: "calendar", container: "calendar", listCol: "calendarId", ownerCol: "invitedBy",
+    fields: {
+      event_id: f("eventId", uuid, { required: true, immutable: true }),
+      email: f("email", z.string().trim().toLowerCase().max(254).email(), { required: true, immutable: true }),
+      name: f("name", str(200).nullable()),
+      response: f("response", z.enum(["needs_action", "accepted", "tentative", "declined"]), { serverOnly: true }),
+      invited_by: f("invitedBy", uuid, { serverOnly: true }),
+    },
+  },
   link: {
     table: links, module: "links", container: "none", listCol: "id", ownerCol: "createdBy",
     fields: {
@@ -199,7 +210,7 @@ export const ENTITIES: Record<string, Spec> = {
 
 export const ENTITY_NAMES = [
   "list", "list_member", "tag", "task", "task_tag", "completion", "attachment",
-  "calendar", "calendar_member", "event", "event_alarm", "event_attendee", "link",
+  "calendar", "calendar_member", "event", "event_alarm", "event_attendee", "event_guest", "link",
 ] as const;
 
 // What a member with the role Busy sees of an event, and everyone but its creator and the calendar owner of a

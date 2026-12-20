@@ -9872,6 +9872,105 @@
           }
         }
       }
+    },
+    "Invite People from remio or by Email" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozvat lidi z remia nebo e-mailem"
+          }
+        }
+      }
+    },
+    "Invited by email" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozvánka e-mailem"
+          }
+        }
+      }
+    },
+    "They get an email invitation and answer on a remio page. A new time or place reaches them by email." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dostane e-mail s pozvánkou a odpoví na stránce remia. Změnu času nebo místa dostane e-mailem."
+          }
+        }
+      }
+    },
+    "Invite by Email" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozvat e-mailem"
+          }
+        }
+      }
+    },
+    "Invitations by email are turned off on this server." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozvánky e-mailem jsou na tomto serveru vypnuté."
+          }
+        }
+      }
+    },
+    "You can send at most 100 invitations by email a day, try again tomorrow." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Za den jde poslat nejvýš 100 pozvánek e-mailem, zkus to zítra."
+          }
+        }
+      }
+    },
+    "An event can have at most 50 guests invited by email." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Událost může mít nejvýš 50 hostů pozvaných e-mailem."
+          }
+        }
+      }
+    },
+    "This address is already invited." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tahle adresa už je pozvaná."
+          }
+        }
+      }
+    },
+    "The change could not be saved." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Změna se nepodařila uložit."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

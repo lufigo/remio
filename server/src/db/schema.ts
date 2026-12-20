@@ -491,6 +491,8 @@ export const events = pgTable("events", {
   travelMin: integer("travel_min"),
   // attendees from remia (D-091): may they change the event as well, not only answer
   attendeesEdit: boolean("attendees_edit").notNull().default(false),
+  // SEQUENCE of what guests got by e-mail (D-107), raised with every update they are sent; server only
+  imipSequence: integer("imip_sequence").notNull().default(0),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   // the original VEVENT of an import, for a lossless export; never sent to devices (D-098)
   rawIcal: text("raw_ical"),
@@ -570,6 +572,37 @@ export const eventAttendees = pgTable("event_attendees", {
   index("event_attendees_user_idx").on(c.userId),
   uniqueIndex("event_attendees_event_user_uniq").on(c.eventId, c.userId).where(sql`deleted_at is null`),
 ]);
+
+// Guests by e-mail (D-107): anyone outside remio, invited with iMIP. Only the guest answers, on the public page.
+export const eventGuests = pgTable("event_guests", {
+  ...sync(),
+  calendarId: uuid("calendar_id").notNull().references(() => calendars.id),
+  eventId: uuid("event_id").notNull().references(() => events.id), // a master or a single event, never an override
+  email: text("email").notNull(), // lower case
+  name: text("name"),
+  response: text("response", { enum: ["needs_action", "accepted", "tentative", "declined"] }).notNull().default("needs_action"),
+  invitedBy: uuid("invited_by").notNull().references(() => users.id),
+}, (c) => [
+  index("event_guests_seq_idx").on(c.seq),
+  index("event_guests_event_idx").on(c.eventId),
+  uniqueIndex("event_guests_event_email_uniq").on(c.eventId, c.email).where(sql`deleted_at is null`),
+]);
+
+// iMIP messages waiting to go out (D-107). One row per guest: a newer change replaces what has not been sent yet.
+export const imipOutbox = pgTable("imip_outbox", {
+  guestId: uuid("guest_id").primaryKey().references(() => eventGuests.id, { onDelete: "cascade" }),
+  method: text("method", { enum: ["REQUEST", "CANCEL"] }).notNull(),
+  organizerId: uuid("organizer_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  dueAt: ts("due_at").notNull(), // quiet time after the last change, so a burst of edits makes one e-mail
+  attempts: integer("attempts").notNull().default(0),
+}, (c) => [index("imip_outbox_due_idx").on(c.dueAt)]);
+
+// What went out, for the daily limit per organizer (D-107); rows older than a day are deleted.
+export const imipSent = pgTable("imip_sent", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  organizerId: uuid("organizer_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  sentAt: ts("sent_at").notNull().defaultNow(),
+}, (c) => [index("imip_sent_org_idx").on(c.organizerId, c.sentAt)]);
 
 export const eventAlarms = pgTable("event_alarms", {
   ...sync(),

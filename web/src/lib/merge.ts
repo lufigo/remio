@@ -1,7 +1,7 @@
 import { cmp } from "./hlc";
 
 export type Entity = "list" | "list_member" | "tag" | "task" | "task_tag" | "completion" | "attachment"
-  | "calendar" | "calendar_member" | "event" | "event_alarm" | "event_attendee" | "link";
+  | "calendar" | "calendar_member" | "event" | "event_alarm" | "event_attendee" | "event_guest" | "link";
 export type Rec = {
   entity: Entity; id: string; list_id: string; seq: number;
   fields: Record<string, { v: unknown; hlc: string }>; deleted: string | null; restored?: string | null;

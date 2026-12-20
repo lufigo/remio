@@ -158,6 +158,11 @@ import java.util.concurrent.TimeUnit
 )
 @Serializable data class AttendeeDto(@SerialName("user_id") val userId: String, @SerialName("display_name") val displayName: String = "", val response: String = "needs_action")
 @Serializable data class Attendees(val organizer: UserRefOrg? = null, @SerialName("can_edit") val canEdit: Boolean = false, val attendees: List<AttendeeDto> = emptyList())
+/** Invitations by e-mail (D-107): whether the server can send them, the limits and today's count. */
+@Serializable data class Invitations(
+    val enabled: Boolean = false, @SerialName("guests_max") val guestsMax: Int = 50,
+    @SerialName("daily_max") val dailyMax: Int = 100, @SerialName("used_today") val usedToday: Int = 0,
+)
 @Serializable data class UserRefOrg(@SerialName("user_id") val userId: String, @SerialName("display_name") val displayName: String = "")
 
 interface RemioApi {
@@ -218,6 +223,7 @@ interface RemioApi {
     @DELETE("calendars/caldav/accounts/{id}") suspend fun caldavDisconnect(@Path("id") id: String)
     @GET("calendars/{id}/caldav") suspend fun caldavState(@Path("id") id: String): CalDavState
     @POST("calendars/{id}/caldav/sync") suspend fun caldavSync(@Path("id") id: String)
+    @GET("calendar/invitations") suspend fun invitations(): Invitations
     @GET("calendars/{id}/events/{eventId}/attendees") suspend fun attendees(@Path("id") id: String, @Path("eventId") eventId: String): Attendees
 }
 

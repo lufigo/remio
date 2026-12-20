@@ -105,4 +105,23 @@ struct CalendarInvitesTests {
         let unknown = try JSONDecoder().decode(Rec.self, from: Data(#"{"entity":"poll","id":"p1","seq":4,"fields":{"x":{"v":1,"hlc":"1.0000.a"}}}"#.utf8))
         #expect(unknown.entity == "poll" && unknown.listId == "p1")
     }
+
+    @Test func guestsByEmailAreReadLiveAndSorted() {
+        func g(_ id: String, _ email: String, _ name: String?, _ resp: String?, deleted: String? = nil) -> Rec {
+            var fields: [String: JSONValue] = ["event_id": .string("S"), "email": .string(email)]
+            if let name { fields["name"] = .string(name) }
+            if let resp { fields["response"] = .string(resp) }
+            return Rec(entity: "event_guest", id: id, listId: "A", seq: 1, fields: f(fields), deleted: deleted)
+        }
+        let recs = [
+            Rec(entity: "calendar", id: "A", listId: "A", seq: 1, fields: f(["name": .string("Osobní"), "position": .string("a")])),
+            Rec(entity: "calendar_member", id: "m1", listId: "A", seq: 1, fields: f(["user_id": .string("u"), "role": .string("owner")])),
+            g("G1", "zoe@example.org", nil, "accepted"), g("G2", "a@example.org", "Eva", nil), g("G3", "x@example.org", "X", nil, deleted: h),
+        ]
+        let d = CalData(records: recs, userId: "u")
+        #expect(d.guests(of: "S").map(\.id) == ["G2", "G1"]) // Eva before zoe@
+        #expect(d.guests(of: "S")[1].response == .accepted && d.guests(of: "S")[0].response == .needsAction)
+        #expect(d.guestRow(event: "S", email: "x@example.org")?.id == "G3") // in the trash, to invite again
+        #expect(looksLikeEmail(" eva@example.org ") && !looksLikeEmail("eva") && !looksLikeEmail("eva@x"))
+    }
 }

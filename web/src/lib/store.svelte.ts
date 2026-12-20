@@ -31,12 +31,15 @@ type Pull = {
   records: (Rec & { calendar_id?: string })[]; list_removed: { list_id: string; seq: number }[]; calendar_removed?: { calendar_id: string; seq: number }[];
   next_cursor: number; has_more: boolean; server_hlc: string;
 };
-const ENTITIES: Entity[] = ["list", "list_member", "tag", "task", "task_tag", "completion", "attachment", "calendar", "calendar_member", "event", "event_alarm", "event_attendee", "link"];
+const ENTITIES: Entity[] = ["list", "list_member", "tag", "task", "task_tag", "completion", "attachment", "calendar", "calendar_member", "event", "event_alarm", "event_attendee", "event_guest", "link"];
 /** Entities whose container is a calendar: sent as calendar_id, kept locally as list_id like the rest (D-098). */
-const CAL_ENTITIES = new Set<Entity>(["calendar", "calendar_member", "event", "event_alarm", "event_attendee"]);
+const CAL_ENTITIES = new Set<Entity>(["calendar", "calendar_member", "event", "event_alarm", "event_attendee", "event_guest"]);
 export type CalRole = "write" | "read" | "busy";
 export type CalMember = { user_id: string; display_name: string; role: CalRole | "owner" };
 export type Attendees = { organizer: { user_id: string; display_name: string } | null; can_edit: boolean; attendees: { user_id: string; display_name: string; response: Response }[] };
+/** A guest outside remio, invited by e-mail (D-107); the answer comes from their page. */
+export type Guest = { id: string; email: string; name: string | null; response: Response };
+export type Invitations = { enabled: boolean; guests_max: number; daily_max: number; used_today: number };
 export type Subscription = { url: string | null; refresh_min: number; refresh_min_min: number; fetched_at: string | null; next_fetch_at: string | null; error: string | null };
 export type CalDavRemote = { url: string; name: string; color: string | null; read_only: boolean; connected: boolean };
 export type CalDavAccount = { id: string; url: string; host: string; username: string; error: string | null; calendars: { calendar_id: string; name: string; url: string; error: string | null; synced_at: string | null }[] };
@@ -403,6 +406,8 @@ class Store {
   }
 
   private errText(code?: string) {
+    const imip = { imip_disabled: "errImipDisabled", mail_limit: "errMailLimit", too_many_guests: "errTooManyGuests", already_invited: "errAlreadyInvited" } as const;
+    if (code && code in imip) return t(imip[code as keyof typeof imip]);
     return code === "hlc_too_far_ahead" ? t("errClock") : code === "forbidden" ? t("errForbidden") : t("errGeneric");
   }
 
@@ -658,6 +663,33 @@ class Store {
   uninvite(o: Occ, userId: string) {
     const r = Object.values(this.recs.event_attendee).find((x) => !isDeleted(x) && x.fields.event_id?.v === o.master.id && x.fields.user_id?.v === userId);
     if (r) void this.commit("event_attendee", r.id, r.list_id, {}, true);
+  }
+  // ---- guests by e-mail (D-107) ----
+  invitations = $state<Invitations | null>(null);
+  async loadInvitations() { try { this.invitations = await api<Invitations>("/calendar/invitations"); } catch { this.invitations = null; } }
+  guestsOf(masterId: string): Guest[] {
+    return Object.values(this.recs.event_guest)
+      .filter((r) => !isDeleted(r) && r.fields.event_id?.v === masterId)
+      .map((r) => {
+        const resp = String(r.fields.response?.v ?? "needs_action");
+        return {
+          id: r.id, email: String(r.fields.email?.v ?? ""), name: typeof r.fields.name?.v === "string" && r.fields.name.v ? r.fields.name.v : null,
+          response: (["accepted", "tentative", "declined"].includes(resp) ? resp : "needs_action") as Response,
+        };
+      })
+      .sort((a, b) => (a.name ?? a.email).localeCompare(b.name ?? b.email));
+  }
+  /** Invites an address to the event's series; the server mails the invitation after a quiet minute. */
+  inviteByEmail(o: Occ, email: string) {
+    const e = email.trim().toLowerCase();
+    const old = Object.values(this.recs.event_guest).find((r) => r.fields.event_id?.v === o.master.id && r.fields.email?.v === e);
+    if (old && isDeleted(old)) void this.send([this.restoreChange(old)]);
+    else if (!old) void this.commit("event_guest", uuid7(), o.master.calendarId, { event_id: o.master.id, email: e });
+    if (this.invitations) this.invitations.used_today++;
+  }
+  removeGuest(g: Guest) {
+    const r = this.recs.event_guest[g.id];
+    if (r) void this.commit("event_guest", r.id, r.list_id, {}, true);
   }
   attendeesOf(o: Occ) { return api<Attendees>(`/calendars/${o.master.calendarId}/events/${o.master.id}/attendees`); }
   /** A copy of one occurrence in a calendar of mine (from a subscription, holidays or a calendar I only read). */

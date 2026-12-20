@@ -1,7 +1,7 @@
 import { and, desc, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import type { Db } from "../../db/index.js";
-import { attachments, calendarMembers, calendarRemovals, calendars, eventAlarms, eventAttendees, events, links, listMembers, listRemovals, lists, syncChanges, syncState, tags, tasks } from "../../db/schema.js";
+import { attachments, calendarMembers, calendarRemovals, calendars, eventAlarms, eventAttendees, eventGuests, events, links, listMembers, listRemovals, lists, syncChanges, syncState, tags, tasks } from "../../db/schema.js";
 import { CalCoreError, calCore } from "../../lib/cal-core.js";
 import { queueNotices } from "../calendar/notices.js";
 import { effectiveCreator, hiddenFrom } from "../calendar/privacy.js";
@@ -11,6 +11,7 @@ import { ApiError } from "../../lib/errors.js";
 import { MAX_FUTURE_MS, cmpHlc, parseHlc, serverHlc } from "../../lib/hlc.js";
 import { attendeeOf, bumpInvitedEvent, inviteTarget } from "../calendar/attendees.js";
 import { markCalDavChange } from "../calendar/caldav/sync.js";
+import { DAILY_MAX, GUESTS_MAX, imipAvailable, imipChange, mailsOf, queueCalendarChange, queueEventChange, queueInvite, queueRemoved } from "../calendar/imip.js";
 import { ENTITIES, type Module, type Spec, toRecord } from "./entities.js";
 
 /** `list_id` is the id of the container: the list, or the calendar of a calendar entity (sent as calendar_id). */
@@ -183,7 +184,7 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
     const master = seriesId ? (await tx.select().from(events).where(eq(events.id, seriesId)))[0] : undefined;
     checkCalendarRole(ch, existing, parsed, master, role, auth, invite);
   }
-  if (ch.entity === "event_attendee" && role !== "attendee") {
+  if ((ch.entity === "event_attendee" && role !== "attendee") || ch.entity === "event_guest") {
     // inviting to someone else's private event would show it: only those who see its content may invite
     const [e] = await tx.select().from(events).where(eq(events.id, existing?.eventId ?? parsed.event_id));
     if (e && hiddenFrom(e, null, auth.userId, role)) throw new Reject("forbidden");
@@ -199,7 +200,7 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
     // the events of a subscription come only from its file (D-093); a CalDAV calendar is edited here and written out,
     // but nobody is invited to its events; personal alarms are fine everywhere
     if (ch.entity === "event" && parentKind !== "local" && parentKind !== "caldav") throw new Reject("read_only_calendar");
-    if (ch.entity === "event_attendee" && parentKind !== "local") throw new Reject("read_only_calendar");
+    if ((ch.entity === "event_attendee" || ch.entity === "event_guest") && parentKind !== "local") throw new Reject("read_only_calendar");
     // a member's alarms and, in a CalDAV calendar, invitations are not kept in the original VEVENT (see cleanRaw)
     if (ch.entity === "event" && typeof parsed.raw_ical === "string") {
       const owner = (l as { owner?: string }).owner === auth.userId;
@@ -255,7 +256,7 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
       hlc.status = serverHlc(now);
     }
     if (isLink) hlc.created_by = serverHlc(now);
-    if (ch.entity === "event_attendee") { hlc.invited_by = serverHlc(now); hlc.response = serverHlc(now); }
+    if (ch.entity === "event_attendee" || ch.entity === "event_guest") { hlc.invited_by = serverHlc(now); hlc.response = serverHlc(now); }
     await tx.insert(spec.table).values({
       id: ch.id, ...set, ...extra, hlc,
       ...(spec.listCol !== "id" ? { [spec.listCol]: ch.list_id } : {}),
@@ -303,7 +304,21 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
     }
     fx.users = [row.userId];
   }
+  if (ch.entity === "event_guest" && fx.changed) {
+    // e-mail invitations (D-107): queued here, sent by the calendar-imip job after a quiet minute
+    const back = !existing || ("deletedAt" in set && set.deletedAt === null);
+    if (back) {
+      if (!(await imipAvailable(tx))) throw new Reject("imip_disabled", "invitations by e-mail are off on this server");
+      if ((await mailsOf(tx, auth.userId)) >= DAILY_MAX) throw new Reject("mail_limit", `at most ${DAILY_MAX} invitation e-mails a day`);
+      await queueInvite(tx, ch.id);
+    } else if ("deletedAt" in set && set.deletedAt) await queueRemoved(tx, ch.id);
+  }
+  if (ch.entity === "event" && fx.changed && parentKind === "local") {
+    const method = imipChange(existing, set, !!(existing?.seriesId ?? parsed.series_id));
+    if (method) await queueEventChange(tx, existing?.seriesId ?? parsed.series_id ?? ch.id, method);
+  }
   if (ch.entity === "calendar" && existing && "deletedAt" in set) {
+    await queueCalendarChange(tx, ch.id, set.deletedAt ? "CANCEL" : "REQUEST");
     // attendees who see an event only through their invitation learn from it that the calendar went (or came back)
     await tx.execute(sql`update events set seq = nextval('change_seq') where calendar_id = ${ch.id} and (id in (select event_id from event_attendees
       where calendar_id = ${ch.id} and deleted_at is null) or series_id in (select event_id from event_attendees where calendar_id = ${ch.id} and deleted_at is null))`);
@@ -381,6 +396,10 @@ function checkCalendarRole(ch: Change, existing: any, parsed: Record<string, any
     if ("private" in parsed && existing && role !== "owner" && effectiveCreator(existing, master) !== auth.userId) throw new Reject("forbidden");
   }
   if (ch.entity === "event_alarm" && role === "busy") throw new Reject("forbidden");
+  if (ch.entity === "event_guest") {
+    // the organizer's side adds, renames and removes guests; the answer comes only from the guest's page (D-107)
+    if (role !== "owner" && role !== "write") throw new Reject("forbidden");
+  }
 }
 
 /** The UTC range columns of an event from its merged times (cal-core); a bad time, zone or rule rejects the change. */
@@ -456,6 +475,16 @@ async function checkRefs(tx: any, ch: Change, p: Record<string, any>, auth: Auth
       if (n.n >= MAX_ATTENDEES) throw new Reject("too_many_attendees");
     }
   }
+  if (ch.entity === "event_guest" && p.event_id) {
+    const [e] = await tx.select({ seriesId: events.seriesId }).from(events)
+      .where(and(eq(events.id, p.event_id), eq(events.calendarId, ch.list_id), isNull(events.deletedAt)));
+    if (!e || e.seriesId) throw bad("event_id must be a single event or a series master in this calendar");
+    const [n] = (await tx.execute(sql`select count(*)::int as n from event_guests where event_id = ${p.event_id} and deleted_at is null`)).rows;
+    if (n.n >= GUESTS_MAX) throw new Reject("too_many_guests");
+    if (p.email && (await tx.execute(sql`select 1 from event_guests where event_id = ${p.event_id} and email = ${p.email} and deleted_at is null`)).rows.length) {
+      throw new Reject("already_invited");
+    }
+  }
   if (ch.entity === "event_alarm" && p.event_id) {
     const [e] = await tx.select({ id: events.id }).from(events)
       .where(and(eq(events.id, p.event_id), eq(events.calendarId, ch.list_id), isNull(events.deletedAt)));
@@ -516,6 +545,7 @@ export async function pull(db: Db, userId: string, cursor: number, limit: number
     const scope = entity === "event" ? or(inMine, sql`${events.id} in (${invitedTo})`, sql`${events.seriesId} in (${invitedTo})`)
       : entity === "event_alarm" ? undefined
       : entity === "event_attendee" ? or(inMine, sql`${eventAttendees.eventId} in (${invitedTo})`, eq(eventAttendees.userId, userId))
+      : entity === "event_guest" ? or(inMine, sql`${eventGuests.eventId} in (${invitedTo})`)
       : inMine;
     const rows = await db.select().from(t)
       .where(and(
@@ -529,7 +559,7 @@ export async function pull(db: Db, userId: string, cursor: number, limit: number
     const masters = new Map((seriesIds.length
       ? await db.select({ id: events.id, private: events.private, createdBy: events.createdBy }).from(events).where(inArray(events.id, seriesIds))
       : []).map((m) => [m.id, m]));
-    if (entity === "event_attendee") {
+    if (entity === "event_attendee" || entity === "event_guest") {
       // who else is invited is for those who see the event's content: members (not busy, not someone's private event) and attendees
       const evs = new Map((rows.length ? await db.select().from(events).where(inArray(events.id, (rows as any[]).map((r) => r.eventId))) : [])
         .map((e) => [e.id, e]));

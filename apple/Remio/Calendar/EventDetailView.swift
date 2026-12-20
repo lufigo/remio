@@ -89,7 +89,7 @@ struct EventDetailView: View {
                 Section("Notes") { Text(o.ev.notes).textSelection(.enabled) }
             }
             if !o.ev.busy { EventTasksSection(occ: o) }
-            if !o.ev.busy, attendees?.attendees.isEmpty == false || canInvite(o) {
+            if !o.ev.busy, attendees?.attendees.isEmpty == false || !model.cal.guests(of: o.master.id).isEmpty || canInvite(o) {
                 AttendeesSection(occ: o, attendees: attendees, canInvite: canInvite(o), query: $query, found: found)
             }
             if !o.ev.busy, !model.cal.isMember(o) || !model.cal.canEditOcc(o), o.invite == nil, !model.cal.writable.isEmpty {
@@ -254,9 +254,30 @@ private struct AttendeesSection: View {
     let canInvite: Bool
     @Binding var query: String
     let found: [Person]?
+    /// Invitations by e-mail (D-107): asked once the section can invite.
+    @State private var mail: Invitations?
+    @State private var mailError: String?
+
+    private var guests: [Guest] { model.cal.guests(of: occ.master.id) }
+    /// The typed text as an address not invited yet, else nil.
+    private var asEmail: String? {
+        let e = query.trimmingCharacters(in: .whitespaces).lowercased()
+        return looksLikeEmail(e) && !guests.contains { $0.email == e } ? e : nil
+    }
 
     var body: some View {
-        Section("Attendees") {
+        Section {
+            rows
+        } header: {
+            Text("Attendees")
+        } footer: {
+            if let mailError { Text(LocalizedStringKey(mailError)).foregroundStyle(.red) }
+        }
+        .task(id: canInvite) { if canInvite, mail == nil { mail = await model.invitations() } }
+    }
+
+    @ViewBuilder private var rows: some View {
+        Group {
             if let o = attendees?.organizer {
                 HStack(spacing: 10) {
                     Avatar(name: o.displayName, color: .accentColor)
@@ -285,12 +306,34 @@ private struct AttendeesSection: View {
             if canInvite {
                 HStack {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-                    TextField("Invite People from remio", text: $query)
+                    TextField("Invite People from remio or by Email", text: $query)
                         .autocorrectionDisabled()
                         .capitalization(.never)
                 }
                 .frame(minHeight: 44)
-                ForEach(found ?? []) { p in
+                ForEach(guests) { g in
+                HStack(spacing: 10) {
+                    Image(systemName: "envelope.fill").font(.footnote).foregroundStyle(.secondary)
+                        .frame(width: 28, height: 28).background(Circle().fill(.quaternary)).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(verbatim: g.name ?? g.email).lineLimit(1)
+                        Group { if let _ = g.name { Text(verbatim: g.email) } else { Text("Invited by email") } }
+                            .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Spacer(minLength: 8)
+                    response(g.response).font(.footnote)
+                    if canInvite {
+                        Button { model.removeGuest(g) } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(minWidth: 44, minHeight: 44)
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(Text("Remove \(g.name ?? g.email)"))
+                    }
+                }
+                .frame(minHeight: 44)
+                .accessibilityElement(children: .combine)
+            }
+            ForEach(found ?? []) { p in
                     HStack {
                         Avatar(name: p.displayName, color: .green)
                         Text(p.displayName)
@@ -299,11 +342,43 @@ private struct AttendeesSection: View {
                     }
                     .frame(minHeight: 44)
                 }
-                if found?.isEmpty == true { Text("No one found").foregroundStyle(.secondary) }
+                if found?.isEmpty == true, asEmail == nil { Text("No one found").foregroundStyle(.secondary) }
+                if let e = asEmail {
+                    if mail?.enabled == true {
+                        HStack {
+                            Image(systemName: "envelope").foregroundStyle(.secondary).accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(verbatim: e).lineLimit(1)
+                                Text("They get an email invitation and answer on a remio page. A new time or place reaches them by email.")
+                                    .font(.footnote).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button("Invite by Email") {
+                                query = ""
+                                Task { mailError = await model.inviteByEmail(e, to: occ).map(guestErrorKey) }
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                        .frame(minHeight: 44)
+                    } else if mail != nil {
+                        Text("Invitations by email are turned off on this server.").foregroundStyle(.secondary)
+                    }
+                }
                 if attendees?.attendees.isEmpty == false {
                     Toggle("Attendees Can Edit the Event", isOn: Binding(get: { occ.master.attendeesEdit }, set: { model.setAttendeesEdit(occ, $0) }))
                 }
             }
+        }
+    }
+
+    /// The text of a refusal of a guest; other codes show the generic one.
+    private func guestErrorKey(_ code: String) -> String {
+        switch code {
+        case "imip_disabled": "Invitations by email are turned off on this server."
+        case "mail_limit": "You can send at most 100 invitations by email a day, try again tomorrow."
+        case "too_many_guests": "An event can have at most 50 guests invited by email."
+        case "already_invited": "This address is already invited."
+        default: "The change could not be saved."
         }
     }
 

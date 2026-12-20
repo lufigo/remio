@@ -12,6 +12,7 @@ import type { Oidc } from "./lib/oidc.js";
 import { noMail, type Mailer } from "./lib/mail.js";
 import { Cleanup } from "./jobs/cleanup.js";
 import { startJobs } from "./jobs/scheduler.js";
+import { configureImip, imipApiRoutes, imipRoutes, sendImipDue } from "./modules/calendar/imip.js";
 import type { Pusher } from "./lib/push/index.js";
 import { eventRoutes } from "./modules/sync/events.js";
 import { Notifier } from "./modules/sync/notifier.js";
@@ -52,7 +53,8 @@ import { appPasswordRoutes } from "./modules/dav/auth.js";
 import { davRoutes } from "./modules/dav/routes.js";
 
 /** The path without query string, and without the token of a public link. */
-export const logUrl = (u: string) => u.split("?")[0]!.replace(/(\/p\/|\/public\/notes\/|\/ics\/|\/app-passwords\/profile\/)[\w-]+/, "$1:token");
+export const logUrl = (u: string) => u.split("?")[0]!.replace(/(\/p\/|\/public\/notes\/|\/ics\/|\/app-passwords\/profile\/)[\w-]+/, "$1:token")
+  .replace(/^\/i\/[\w.-]+/, "/i/:token"); // a guest's link to answer an invitation (D-107)
 
 export type Deps = {
   pool: Pick<Pool, "query"> & Partial<Pool>; config: Config; oidc: Oidc | null; mailer?: Mailer; pusher?: Pusher; quiet?: boolean; jobs?: boolean;
@@ -109,6 +111,7 @@ export async function buildApp({ pool, config, oidc, mailer = noMail, pusher, qu
   const notifier = new Notifier(db, pusher, { minPushGapMs: config.PUSH_MIN_GAP_MS, log: app.log });
   app.addHook("onClose", async () => notifier.close());
   const cleanup = new Cleanup(db, config.DATA_DIR);
+  configureImip(mailer, config.TOKEN_SIGNING_KEY, config.PUBLIC_URL, config.SMTP_FROM);
   const calKey = loadKey({ keyFile: config.CALENDAR_KEY_FILE, dataDir: config.DATA_DIR });
   const subs = { fetcher: feedFetcher ?? httpsFeedFetcher(), box: secretBox(calKey), key: calKey };
   const dav = { transport: davTransport ?? httpsDavTransport(), box: subs.box };
@@ -119,6 +122,7 @@ export async function buildApp({ pool, config, oidc, mailer = noMail, pusher, qu
       { name: "calendar-notices", everyMs: 30_000, run: async () => { await sendCalendarNotices(db, notifier); } },
       { name: "calendar-subscriptions", everyMs: 60_000, run: async () => { await refreshDue(db, subs, notifier); } },
       { name: "calendar-caldav", everyMs: 30_000, run: async () => { await syncDue(db, dav, notifier); } },
+      { name: "calendar-imip", everyMs: 30_000, run: async () => { await sendImipDue(db, app.log); } },
       { name: "calendar-holidays", everyMs: 24 * 3600_000, run: async () => { await refreshHolidays(db, notifier); } },
       ...(pusher?.sweep ? [{ name: "relay-sweep", everyMs: 6 * 3600_000, run: async () => { await pusher.sweep!(); } }] : []),
     ], app.log);
@@ -137,6 +141,7 @@ export async function buildApp({ pool, config, oidc, mailer = noMail, pusher, qu
     listRoutes(v1, { db, notifier, authenticate: auth });
     calendarRoutes(v1, { db, notifier, authenticate: auth });
     attendeeRoutes(v1, { db, authenticate: auth });
+    imipApiRoutes(v1, { db, authenticate: auth });
     feedRoutes(v1, { db, config, authenticate: auth });
     importRoutes(v1, { db, notifier, authenticate: auth });
     holidayRoutes(v1, { db, notifier, authenticate: auth });
@@ -157,6 +162,8 @@ export async function buildApp({ pool, config, oidc, mailer = noMail, pusher, qu
     noteMarkdownRoutes(v1, { db, config, notifier, authenticate: auth }); // after attachmentRoutes: shares its octet-stream parser
     noteLinkRoutes(v1, { db, config, authenticate: auth }); // after attachmentRoutes: shares its octet-stream parser
   }, { prefix: "/api/v1" });
+  // the guest's answer to an invitation by e-mail (D-107), a public page outside the API
+  imipRoutes(app, { db, notifier });
   // the CalDAV server (D-105): its own paths, Basic auth with app passwords, WebDAV methods
   await davRoutes(app, { db, config, notifier });
 

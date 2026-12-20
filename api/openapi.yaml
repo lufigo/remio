@@ -475,6 +475,22 @@ paths:
         "400": { description: "Neplatná adresa (invalid_url) nebo interval", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "409": { description: "Admin odběry vypnul (external_disabled) nebo limit (subscription_limit)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "422": { description: "Stažení selhalo: feed_not_public, feed_http, feed_timeout, feed_too_large, feed_not_ics, feed_network", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /calendar/invitations:
+    get:
+      tags: [calendars]
+      summary: Pozvánky e-mailem (D-107) – jestli jdou poslat, limity a dnešní počet
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  enabled: { type: boolean, description: "SMTP je nastavené a admin pozvánky nevypnul" }
+                  guests_max: { type: integer, description: Nejvíc hostů na událost }
+                  daily_max: { type: integer, description: Nejvíc e-mailů s pozvánkami za 24 hodin }
+                  used_today: { type: integer, description: Odeslané za posledních 24 hodin a čekající ve frontě }
   /calendars/{calendarId}/events/{eventId}/attendees:
     get:
       tags: [calendars]
@@ -706,6 +722,7 @@ paths:
               properties:
                 ics_export: { type: boolean }
                 caldav_server: { type: boolean, description: "remio jako CalDAV server s hesly pro aplikace (D-105)" }
+                imip: { type: boolean, description: "Pozvánky e-mailem (D-107), fungují jen s nastaveným SMTP" }
                 import_max_mb: { type: integer, minimum: 1, maximum: 25 }
                 external: { type: boolean, description: Odběry kalendářů z adresy (později i CalDAV) }
                 subscriptions_max: { type: integer, minimum: 0, maximum: 200, description: Nejvíc odběrů na uživatele }
@@ -1421,7 +1438,7 @@ components:
         hlc: { $ref: "#/components/schemas/Hlc" }
     Entity:
       type: string
-      enum: [list, list_member, tag, task, task_tag, completion, attachment, calendar, calendar_member, event, event_alarm, event_attendee, link]
+      enum: [list, list_member, tag, task, task_tag, completion, attachment, calendar, calendar_member, event, event_alarm, event_attendee, event_guest, link]
       description: >-
         Entity kalendáře (D-098) mají místo list_id calendar_id. calendar: name, color, icon, position, kind, refresh_min, synced_at, sync_error, holiday_region (posledních pět jen server, kind je local, subscription, caldav nebo holidays; události kalendáře druhu subscription nebo holidays server odmítne s read_only_calendar, v kalendáři caldav je přijme a zapíše na server CalDAV, pozvaní jen v local).
         calendar_member: osobní pole position, color, hidden, notify_changes (push o změnách ostatních, výchozí false), default_alarms ({timed, all_day} v minutách), mění jen sám člen.
@@ -1434,6 +1451,13 @@ components:
         Vlastník a Upravuje, odpověď a display_calendar_id mění jen pozvaný. Pozvaný dostane v pullu pozvanou událost,
         její výjimky a pozvané i bez členství v kalendáři; smazaný vlastní řádek znamená zahodit událost.
         Chyby: attendee_read_only (událost bez attendees_can_edit), too_many_attendees (100).
+        event_guest (D-107): host mimo remio pozvaný e-mailem; event_id (master nebo samostatná událost), email (malými
+        písmeny, nejde změnit), name, response a invited_by (jen server, odpověď nastaví host na stránce /i/<token>).
+        Přidává, přejmenovává a odebírá Vlastník a Upravuje, jen v kalendáři local. Server pošle pozvánku iMIP
+        (REQUEST s .ics), po změně začátku, konce, opakování, výjimek, místa nebo stavu aktualizaci a po smazání události
+        nebo odebrání hosta zrušení (CANCEL). Hosty vidí ti, kdo vidí obsah události, a pozvaní.
+        Chyby: imip_disabled (bez SMTP nebo vypnuto adminem), mail_limit (100 e-mailů denně), too_many_guests (50),
+        already_invited.
         link (D-101, modul links): source_type a target_type (task, event, note), source_id, target_id, kind (converted,
         related, meeting_notes), created_by (jen server); bez list_id i calendar_id, vytvořit, smazat a obnovit ji smí
         každý, kdo vidí oba konce (událost ne jen jako Obsazeno), dvě poznámky spojit nejde.
@@ -1521,6 +1545,8 @@ components:
       properties:
         ics_export: { type: boolean }
         caldav_server: { type: boolean }
+        imip: { type: boolean }
+        smtp: { type: boolean, description: SMTP je nastavené }
         import_max_mb: { type: integer }
         import_hard_max_mb: { type: integer }
         external: { type: boolean }

@@ -72,6 +72,19 @@ class CalendarModelTest {
         mapOf("event_id" to "S", "user_id" to user, "response" to response, "display_calendar_id" to display).mapValues { Field(json(it.value), h) }, deleted,
     )
 
+    private fun guest(id: String, email: String, name: String?, response: String?, deleted: String? = null) = Rec(
+        "event_guest", id, "ORG", 1,
+        mapOf("event_id" to "S", "email" to email, "name" to name, "response" to response).mapValues { Field(json(it.value), h) }, deleted,
+    )
+
+    @Test fun readsLiveGuestsByEvent() {
+        val g = guestsOf(listOf(guest("G1", "zoe@example.org", null, "accepted"), guest("G2", "a@example.org", "Eva", null), guest("G3", "x@example.org", "X", null, deleted = "x")))
+        assertEquals(listOf("G2", "G1"), g["S"]!!.map { it.id }) // Eva before zoe@
+        assertEquals(Guest("G1", "ORG", "S", "zoe@example.org", null, Response.ACCEPTED), g["S"]!![1])
+        assertEquals(Response.NEEDS_ACTION, g["S"]!![0].response)
+        assertTrue(looksLikeEmail(" eva@example.org ")); assertFalse(looksLikeEmail("eva")); assertFalse(looksLikeEmail("eva@x"))
+    }
+
     @Test fun readsOnlyMyLiveInvitations() {
         val inv = invitesOf(listOf(attendee("A1", "me", "accepted", "MINE"), attendee("A2", "other", null), attendee("A3", "me", null).copy(fields = attendee("A3", "me", null).fields + ("event_id" to Field(json("T"), h)), deleted = "x")), "me")
         assertEquals(setOf("S"), inv.keys)

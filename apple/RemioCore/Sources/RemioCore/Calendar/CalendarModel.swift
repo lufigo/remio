@@ -59,6 +59,34 @@ public enum CalResponse: String, Sendable, Hashable, CaseIterable {
     public static func of(_ s: String?) -> CalResponse { s.flatMap(CalResponse.init(rawValue:)) ?? .needsAction }
 }
 
+/// A guest invited by e-mail (D-107): only the guest's page sets the response.
+public struct Guest: Sendable, Hashable, Identifiable {
+    public var id: String
+    public var calendarId: String
+    public var eventId: String
+    public var email: String
+    public var name: String?
+    public var response: CalResponse
+    public init(id: String, calendarId: String, eventId: String, email: String, name: String?, response: CalResponse) {
+        self.id = id; self.calendarId = calendarId; self.eventId = eventId; self.email = email; self.name = name; self.response = response
+    }
+}
+
+/// Live guests of an event, sorted by what the list shows (the name, else the address).
+public func guestsOf(_ recs: [Rec], event eventId: String) -> [Guest] {
+    recs.compactMap { r -> Guest? in
+        guard r.entity == Entities.eventGuest, !r.isDeleted, r.str("event_id") == eventId, let email = r.str("email") else { return nil }
+        let name = r.str("name").flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }
+        return Guest(id: r.id, calendarId: r.listId, eventId: eventId, email: email, name: name, response: .of(r.str("response")))
+    }
+    .sorted { ($0.name ?? $0.email).localizedLowercase < ($1.name ?? $1.email).localizedLowercase }
+}
+
+/// Whether the text looks like an address worth inviting; the server checks it properly.
+public func looksLikeEmail(_ s: String) -> Bool {
+    s.trimmingCharacters(in: .whitespaces).wholeMatch(of: /[^\s@]+@[^\s@]+\.[^\s@]+/) != nil
+}
+
 /// My invitation to someone's event (D-091): the row lives in the organizer's calendar.
 public struct Invite: Sendable, Hashable, Identifiable {
     public var id: String
@@ -469,6 +497,8 @@ public struct CalData: Sendable, Equatable {
     public var links: [Rec]
     /// Attendee rows (D-091), trashed ones too: inviting again restores the old row.
     public var attendees: [Rec]
+    /// Guests by e-mail of the events here (D-107).
+    public var guestRecs: [Rec]
     public var calMap: [String: CalendarT]
     /// My invitations by event id.
     public var invites: [String: Invite]
@@ -479,8 +509,9 @@ public struct CalData: Sendable, Equatable {
 
     public static let empty = CalData(userId: "", calendars: [], events: [], alarms: [])
 
-    public init(userId: String, calendars: [CalendarT], events: [Rec], alarms: [EventAlarm], links: [Rec] = [], attendees: [Rec] = []) {
+    public init(userId: String, calendars: [CalendarT], events: [Rec], alarms: [EventAlarm], links: [Rec] = [], attendees: [Rec] = [], guests: [Rec] = []) {
         self.userId = userId; self.calendars = calendars; self.events = events; self.alarms = alarms; self.links = links; self.attendees = attendees
+        self.guestRecs = guests
         calMap = Dictionary(calendars.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         invites = myInvites(attendees, userId: userId)
         invitedAll = [:]; invited = [:]
@@ -532,6 +563,12 @@ public struct CalData: Sendable, Equatable {
     }
 
     /// A signature of an event's attendee rows: it changes when someone is invited, removed or answers.
+    public func guests(of eventId: String) -> [Guest] { guestsOf(guestRecs, event: eventId) }
+    /// The guest row of an address, live or in the trash, to invite again.
+    public func guestRow(event eventId: String, email: String) -> Rec? {
+        guestRecs.first { $0.str("event_id") == eventId && $0.str("email") == email }
+    }
+
     public func attendeesSignature(event eventId: String) -> String {
         attendees.filter { $0.str("event_id") == eventId }
             .map { "\($0.id)\($0.isDeleted)\($0.str("response") ?? "")" }.sorted().joined(separator: ",")
@@ -563,7 +600,8 @@ public struct CalData: Sendable, Equatable {
                   events: recs.filter { $0.entity == Entities.event && keep($0) },
                   alarms: recs.filter { $0.entity == Entities.eventAlarm && !$0.isDeleted && (live.contains($0.listId) || $0.str("event_id").map(invitedIds.contains) == true) }.map(toAlarm),
                   links: recs.filter { $0.entity == Entities.link && !$0.isDeleted },
-                  attendees: attendees)
+                  attendees: attendees,
+                  guests: recs.filter { $0.entity == Entities.eventGuest && (live.contains($0.listId) || $0.str("event_id").map(invitedIds.contains) == true) })
     }
 }
 

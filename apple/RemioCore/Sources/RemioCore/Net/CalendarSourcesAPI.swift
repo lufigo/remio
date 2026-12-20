@@ -61,6 +61,15 @@ public struct CalDavState: Codable, Hashable, Sendable {
 }
 
 /// The organizer and the invited of an event, with names and answers.
+/// Invitations by e-mail (D-107): whether the server can send them, the limits and today's count.
+public struct Invitations: Codable, Hashable, Sendable {
+    public var enabled: Bool
+    public var guestsMax: Int
+    public var dailyMax: Int
+    public var usedToday: Int
+    enum CodingKeys: String, CodingKey { case enabled, guestsMax = "guests_max", dailyMax = "daily_max", usedToday = "used_today" }
+}
+
 public struct EventAttendees: Codable, Hashable, Sendable {
     public struct Person: Codable, Hashable, Sendable, Identifiable {
         public var userId: String
@@ -163,6 +172,10 @@ extension APIClient {
     }
 
     // MARK: attendees
+
+    public func invitations() async throws(APIError) -> Invitations {
+        try await send("GET", "calendar/invitations")
+    }
 
     public func eventAttendees(_ calendarId: String, eventId: String) async throws(APIError) -> EventAttendees {
         try checked(calendarId, eventId)

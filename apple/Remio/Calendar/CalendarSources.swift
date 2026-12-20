@@ -31,6 +31,29 @@ extension AppModel {
         commit([Edit(entity: Entities.eventAttendee, id: r.id, listId: r.listId, delete: true)])
     }
 
+    // MARK: guests by e-mail (D-107)
+
+    func invitations() async -> Invitations? {
+        guard let api else { return nil }
+        return try? await api.invitations()
+    }
+
+    /// Invites an address to the event's series; the server mails the invitation after a quiet minute. Returns the
+    /// server's reason when it refused (invitations off, the daily limit, too many guests).
+    func inviteByEmail(_ email: String, to o: Occ) async -> String? {
+        let e = email.trimmingCharacters(in: .whitespaces).lowercased()
+        if let old = cal.guestRow(event: o.master.id, email: e) {
+            guard old.isDeleted else { return "already_invited" }
+            return await commitAndWait([Edit(entity: Entities.eventGuest, id: old.id, listId: old.listId, restore: true)])
+        }
+        return await commitAndWait([Edit(entity: Entities.eventGuest, id: Uuid7.generate(), listId: o.master.calendarId,
+                                         fields: ["event_id": .string(o.master.id), "email": .string(e)])])
+    }
+
+    func removeGuest(_ g: Guest) {
+        commit([Edit(entity: Entities.eventGuest, id: g.id, listId: g.calendarId, delete: true)])
+    }
+
     func setAttendeesEdit(_ o: Occ, _ on: Bool) {
         commit([Edit(entity: Entities.event, id: o.master.id, listId: o.master.calendarId, fields: ["attendees_can_edit": .bool(on)])])
     }

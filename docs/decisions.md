@@ -942,3 +942,16 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Alternativy:** profil bez hesla (uživatel heslo stejně kopíruje), profil sestavený aplikací ze zobrazeného hesla (na iPhonu se profil ze sdílení instaluje oklikou přes Soubory).
 - **Důsledky:** Odkaz je tajemství v URL, proto krátká platnost, jedno použití, `no-store` a `no-referrer`. Podepsání profilu by chtělo certifikát a je mimo rozsah. Android profil nemá, DAVx⁵ se nastavuje ručně.
 
+
+## D-107 – Kalendář: pozvánky e-mailem (iMIP)
+- **Datum:** 2026-12-20
+- **Stav:** Platné, upřesňuje D-097
+- **Kontext:** Etapa 3 slibuje pozvánky e-mailem. Dosud šlo zvát jen uživatele remia (D-091), pozvánka chodí push notifikací. Server bude posílat poštu na libovolné adresy, takže potřebuje ochranu proti zneužití.
+- **Rozhodnutí:**
+  - **Koho:** organizátor (Vlastník nebo Upravuje, kdo vidí obsah události) pozve kohokoli e-mailovou adresou. Uživatelé remia se dál zvou v aplikaci (D-091). Host je nová synchronizovaná entita `event_guest` (událost, e-mail, jméno, odpověď), jen v místních kalendářích jako účastníci.
+  - **Kdy přijde e-mail:** pozvánka (iMIP REQUEST s `.ics`) po přidání hosta, aktualizace (REQUEST s vyšším SEQUENCE) po změně začátku, konce, pásma, opakování, výjimek, místa nebo stavu, zrušení (CANCEL) po smazání události nebo odebrání hosta. Změna názvu nebo poznámek e-mail neposílá. Rychlé úpravy za sebou se sloučí do jednoho e-mailu (fronta odesílá po 60 s klidu).
+  - **Odpověď:** e-mail má odkazy Přijmout, Možná a Odmítnout na veřejnou stránku remia (`/i/<token>`). Stránka ukáže událost a odpověď zapíše až tlačítkem (náhled odkazu v poště nic nezapíše), odpověď jde změnit. Token je HMAC id hosta klíčem serveru, nic se neukládá; platí, dokud host existuje a událost neskončila. Příchozí pošta ani iMIP REPLY se nezpracovávají (D-097).
+  - **Ochrana:** jen s nastaveným SMTP a zapnutým vypínačem administrace (výchozí zapnuto). Nejvýš 50 hostů na událost a 100 e-mailů s pozvánkami na organizátora za 24 hodin; nový host nad limit se odmítne, aktualizace počkají ve frontě.
+  - **Obsah e-mailu:** v jazyce organizátora, odesílatel `SMTP_FROM` se jménem organizátora, Reply-To na jeho e-mail (pokud ho má). V `.ics` je ORGANIZER a jen ATTENDEE adresáta, ostatní pozvaní ani původní VEVENT z importu (`raw_ical`) se nikomu neposílají.
+- **Alternativy:** e-mail i uživatelům remia, aktualizace při každé změně, odpověď rovnou odkazem, pozvánky jen s ověřeným e-mailem, IMAP pro odpovědi.
+- **Důsledky:** Nová veřejná stránka bez přihlášení a odesílání pošty na cizí adresy; před nasazením `security-audit`. Klienty potřebují v Účastnících pole pro e-mail a seznam hostů s odpovědí.

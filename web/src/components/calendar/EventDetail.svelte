@@ -30,6 +30,11 @@
   /** Who may invite: Owner and Edits in a calendar of their own kind `local`, for events whose content they see (D-091). */
   const canInvite = $derived(!!o && member && !ro && ownCal?.kind === "local");
   let q = $state("");
+  // guests by e-mail (D-107): kept in sync like attendees, the server mails them
+  const guests = $derived(o && !o.ev.busy ? store.guestsOf(o.master.id) : []);
+  $effect(() => { if (canInvite && !store.invitations) void store.loadInvitations(); });
+  const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const asEmail = $derived(EMAIL.test(q.trim()) && !guests.some((g) => g.email === q.trim().toLowerCase()) ? q.trim() : null);
   let found = $state<{ id: string; display_name: string }[] | null>(null);
   $effect(() => {
     const v = q.trim();
@@ -239,7 +244,7 @@
       </section>
     {/if}
 
-    {#if !ev.busy && (att?.attendees.length || canInvite)}
+    {#if !ev.busy && (att?.attendees.length || guests.length || canInvite)}
       <section>
         <h3>{t("calAttendees")}</h3>
         {#if att?.organizer}
@@ -253,13 +258,26 @@
             {#if canInvite}<button class="x" aria-label={`${t("remove")}: ${a.display_name}`} onclick={() => store.uninvite(o, a.user_id)}><Icon name="close" size={16} /></button>{/if}
           </div>
         {/each}
+        {#each guests as g (g.id)}
+          <div class="mem"><span class="av" style:--c="#6b7280" aria-hidden="true"><Icon name="mail" size={14} /></span>
+            <span class="nm">{g.name ?? g.email}<small>{g.name ? g.email : t("calGuestEmail")}</small></span>
+            <span class="rl resp {g.response}">{#if g.response === "accepted"}<Icon name="check" size={13} />{:else if g.response === "declined"}<Icon name="close" size={13} />{/if}{t(RESP_LABEL[g.response])}</span>
+            {#if canInvite}<button class="x" aria-label={`${t("remove")}: ${g.name ?? g.email}`} onclick={() => store.removeGuest(g)}><Icon name="close" size={16} /></button>{/if}
+          </div>
+        {/each}
         {#if canInvite}
           <label class="srch"><Icon name="search" size={16} />
             <input type="search" bind:value={q} placeholder={t("calInvitePeople")} aria-label={t("calInvitePeople")} maxlength="100" /></label>
           {#each found ?? [] as u (u.id)}
             <div class="mem"><span class="av" style:--c="#3f7d45" aria-hidden="true">{u.display_name.trim().charAt(0).toUpperCase()}</span><span class="nm">{u.display_name}</span>
               <button class="btn sm primary" onclick={() => { store.inviteToEvent(o, u.id); q = ""; }}>{t("invite")}</button></div>
-          {:else}{#if found}<p class="hint">{t("noUsers")}</p>{/if}{/each}
+          {:else}{#if found && !asEmail}<p class="hint">{t("noUsers")}</p>{/if}{/each}
+          {#if asEmail}
+            {#if store.invitations?.enabled}
+              <div class="mem"><span class="av" style:--c="#6b7280" aria-hidden="true"><Icon name="mail" size={14} /></span><span class="nm">{asEmail}<small>{t("calGuestHint")}</small></span>
+                <button class="btn sm primary" onclick={() => { store.inviteByEmail(o, asEmail!); q = ""; }}>{t("calInviteEmail")}</button></div>
+            {:else if store.invitations}<p class="hint">{t("calGuestsOff")}</p>{/if}
+          {/if}
           {#if att?.attendees.length}
             <label class="chk"><input type="checkbox" checked={o.master.attendeesEdit} onchange={(e) => store.applyCal([{ entity: "event", id: o.master.id, calendarId: o.master.calendarId, fields: { attendees_can_edit: e.currentTarget.checked } }])} />{t("calAttendeesEdit")}</label>
           {/if}
@@ -339,6 +357,7 @@
   .mem{display:flex;align-items:center;gap:0.625rem;min-height:2.25rem;font-size:0.875rem}
   .av{width:1.75rem;height:1.75rem;border-radius:50%;background:var(--c,var(--accent));color:#fff;display:grid;place-items:center;font-size:0.75rem;font-weight:700;flex:none}
   .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .nm small{display:block;font-size:.75rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
   .rl{font-size:0.75rem;color:var(--muted);display:inline-flex;align-items:center;gap:0.1875rem}
   .resp.accepted{color:var(--ok,#1b8a3d)}
   .srch{display:flex;align-items:center;gap:0.375rem;background:var(--bg);border-radius:8px;padding:0 0.5rem;color:var(--muted)}

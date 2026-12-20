@@ -75,6 +75,8 @@ data class CalData(
     val tasksOff: Set<String> = emptySet(),
     /** My invitations to other people's events, by event id (D-091). */
     val invites: Map<String, Invite> = emptyMap(),
+    /** Guests invited by e-mail, by event id (D-107). */
+    val guests: Map<String, List<cz.remio.core.calendar.Guest>> = emptyMap(),
 ) {
     val calMap: Map<String, CalendarT> = calendars.associateBy { it.id }
     /** Where a new event goes: the first visible calendar the user may write to (never a subscription or holidays). */
@@ -127,6 +129,7 @@ fun buildCalData(recs: List<Rec>, userId: String): CalData {
         lists, recs.filter { it.entity == Entities.TASK && !it.isDeleted && it.listId in liveLists }.map { it.toTask() },
         recs.filter { it.entity == Entities.LINK && !it.isDeleted },
         invites = invites,
+        guests = cz.remio.core.calendar.guestsOf(recs.filter { it.listId in live || invitedEvent(it) || ((it.fields["event_id"]?.v as? JsonPrimitive)?.contentOrNull in invites) }),
     )
 }
 
@@ -386,6 +389,33 @@ class CalendarViewModel @Inject constructor(
             if (r != null) send(listOf(Edit(Entities.EVENT_ATTENDEE, r.id, r.listId, delete = true)))
         }
     }
+    // ---- guests by e-mail (D-107) ----
+    suspend fun invitations(): cz.remio.core.net.Invitations? = loggedIn?.let { a -> runCatching { a.api.invitations() }.getOrNull() }
+    /** Invites an address to the event's series; the server mails the invitation after a quiet minute. */
+    fun inviteByEmail(o: Occ, email: String) {
+        val a = loggedIn ?: return
+        val e = email.trim().lowercase()
+        viewModelScope.launch {
+            val old = a.repo.records.first().find { it.entity == Entities.EVENT_GUEST && it.str("event_id") == o.master.id && it.str("email") == e }
+            val edit = when {
+                old == null -> Edit(Entities.EVENT_GUEST, Uuid7.generate(), o.master.calendarId, patchOf("event_id" to o.master.id, "email" to e))
+                old.isDeleted -> Edit(Entities.EVENT_GUEST, old.id, old.listId, restore = true)
+                else -> return@launch
+            }
+            a.repo.commit(listOf(edit)); a.repo.sync()
+            // the server refuses with a reason worth telling: invitations off, the daily limit, too many guests
+            val code = (a.repo.state.value as? cz.remio.core.sync.SyncState.Failed)?.code
+            val msg = when (code) {
+                "imip_disabled" -> R.string.cal_guests_off
+                "mail_limit" -> R.string.cal_mail_limit
+                "too_many_guests" -> R.string.cal_too_many_guests
+                "already_invited" -> R.string.cal_already_invited
+                else -> null
+            }
+            if (msg != null) android.widget.Toast.makeText(app, msg, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+    fun removeGuest(g: cz.remio.core.calendar.Guest) = send(listOf(Edit(Entities.EVENT_GUEST, g.id, g.calendarId, delete = true)))
     suspend fun attendees(o: Occ): cz.remio.core.net.Attendees? = loggedIn?.let { a -> runCatching { a.api.attendees(o.master.calendarId, o.master.id) }.getOrNull() }
     fun setAttendeesEdit(o: Occ, on: Boolean) = send(listOf(Edit(Entities.EVENT, o.master.id, o.master.calendarId, patchOf("attendees_can_edit" to on))))
     /** A copy of one occurrence in a calendar of mine (from a subscription, holidays or a calendar I only read); returns its id. */
