@@ -1,4 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { logUrl } from "../src/app.js";
+import { ownFields } from "../src/modules/calendar/fields.js";
+import { cleanRaw } from "../src/modules/calendar/raw.js";
+import { clientKey } from "../src/modules/dav/auth.js";
 import { fromRrule, toRrule } from "../src/modules/dav/recurrence.js";
 import { f, setup, uid, url, type Session } from "./helpers.js";
 
@@ -20,6 +24,26 @@ describe("RRULE of tasks", () => {
 });
 
 /** remio as a CalDAV server (D-105): app passwords, discovery, events and tasks through the sync rules. */
+describe("CalDAV server pieces", () => {
+  it("cleans the original VEVENT of alarms and, for someone else's CalDAV calendar, of invitations", () => {
+    const raw = "BEGIN:VEVENT\r\nUID:a\r\nATTENDEE;CN=X:mailto:x@example.test\r\nORGANIZER:mailto:o@example.test\r\nBEGIN:VALARM\r\nTRIGGER:-PT5M\r\nEND:VALARM\r\nX-A:1\r\nEND:VEVENT";
+    expect(cleanRaw(raw, { alarms: false, attendees: false })).toBe("BEGIN:VEVENT\r\nUID:a\r\nX-A:1\r\nEND:VEVENT");
+    expect(cleanRaw(raw, { alarms: true, attendees: true })).toBe(raw);
+  });
+  it("counts an IPv6 client by its /64 and an IPv4 one by its address", () => {
+    expect(clientKey("2001:db8:1:2:aaaa::1")).toBe("2001:db8:1:2::/64");
+    expect(clientKey("2001:db8:1:2:bbbb:cccc:dddd:eeee")).toBe("2001:db8:1:2::/64");
+    expect(clientKey("2001:db8::1")).toBe("2001:db8:0:0::/64");
+    expect(clientKey("::ffff:10.0.0.1")).toBe("10.0.0.1");
+    expect(clientKey("10.0.0.1")).toBe("10.0.0.1");
+  });
+  it("lets a moved occurrence follow its series' privacy unless it is private itself", () => {
+    expect(ownFields({ recurrence_id: "20270101T100000Z", private: false })).not.toContain("private");
+    expect(ownFields({ recurrence_id: "20270101T100000Z", private: true })).toContain("private");
+    expect(ownFields({ recurrence_id: null, private: false })).toContain("private");
+  });
+});
+
 describe.skipIf(!url)("CalDAV server", () => {
   beforeAll(async () => { h = await setup(); });
   beforeEach(async () => {
@@ -142,6 +166,42 @@ describe.skipIf(!url)("CalDAV server", () => {
     expect((await h.call("POST", "/me/app-passwords/profile", { name: "x" }, a.access_token)).status).toBe(403);
     expect((await h.app.inject({ method: "GET", url: new URL(off.body.url).pathname })).statusCode).toBe(410);
     await h.call("PATCH", "/admin/calendar", { caldav_server: true }, root.access_token);
+  });
+
+  it("drops open profile links with a sign-out, a revoked device or a block, and keeps them out of logs", async () => {
+    const root = await h.login("root");
+    const a = await h.login("alice");
+    const link = async (s: Session) => new URL((await h.call("POST", "/me/app-passwords/profile", { name: "x\u0001y" }, s.access_token)).body.url).pathname;
+    const fetch = (path: string) => h.app.inject({ method: "GET", url: path });
+    expect(logUrl("/api/v1/app-passwords/profile/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ")).toBe("/api/v1/app-passwords/profile/:token");
+
+    // a control character in the name does not break the profile (XML 1.0 forbids it)
+    const ok = await fetch(await link(a));
+    expect(ok.statusCode).toBe(200);
+    expect(ok.body).not.toMatch(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/);
+
+    const second = await h.login("alice");
+    let open = await link(a);
+    expect((await h.call("DELETE", `/me/devices/${second.device_id}`, undefined, a.access_token)).status).toBe(204);
+    expect((await fetch(open)).statusCode).toBe(410);
+
+    open = await link(a);
+    expect((await h.call("POST", "/auth/logout", undefined, second.access_token)).status).toBeGreaterThanOrEqual(400); // already revoked
+    expect((await h.call("POST", "/auth/logout", undefined, a.access_token)).status).toBe(204);
+    expect((await fetch(open)).statusCode).toBe(410);
+
+    const b = await h.login("alice");
+    open = await link(b);
+    expect((await h.call("DELETE", `/admin/devices/${a.device_id}`, undefined, root.access_token)).status).toBe(404); // signed out already
+    const c = await h.login("alice");
+    expect((await h.call("DELETE", `/admin/devices/${c.device_id}`, undefined, root.access_token)).status).toBe(204);
+    expect((await fetch(open)).statusCode).toBe(410);
+
+    open = await link(b);
+    const id = await meId(b);
+    expect((await h.call("PATCH", `/admin/users/${id}`, { status: "blocked" }, root.access_token)).status).toBe(200);
+    await h.call("PATCH", `/admin/users/${id}`, { status: "active" }, root.access_token);
+    expect((await fetch(open)).statusCode).toBe(410);
   });
 
   it("limits open profile links and keeps to the password limit", async () => {
@@ -343,7 +403,55 @@ describe.skipIf(!url)("CalDAV server", () => {
     // a private event of alice: rita (read) sees busy only
     const ev = (await h.pool.query("select id from events where uid = 'x@test'")).rows[0].id;
     await push(a, [mk("event", ev, c, { private: f(true, hl(200_000)) })]);
-    expect((await dav(dr, "GET", `${rcoll}x.ics`)).body).not.toContain("Tajná");
+    const hidden = (await dav(dr, "GET", `${rcoll}x.ics`)).body;
+    expect(hidden).not.toContain("Tajná");
+    // her own alert stays in the busy view, so an app writing the object back does not drop it
+    expect(hidden).toContain("TRIGGER:-PT30M");
+  });
+
+  it("holds up against hostile requests: repeated hrefs and props, huge series, odd names and characters", async () => {
+    const a = await h.login("alice"), w = await h.login("walt");
+    const c = await calendar(a, "A\u0001B");
+    const da = await appPassword(a);
+    const coll = `${da.home}${c}/`;
+    expect((await dav(da, "PUT", `${coll}x.ics`, vevent("x@test"))).statusCode).toBe(201);
+
+    // a repeated href is answered once
+    const href = `${coll}x.ics`;
+    const mg = await dav(da, "REPORT", coll, `<c:calendar-multiget xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><d:getetag/><c:calendar-data/></d:prop>${`<d:href>${href}</d:href>`.repeat(50)}</c:calendar-multiget>`);
+    expect(mg.statusCode).toBe(207);
+    expect(mg.body.split("<d:response>").length - 1).toBe(1);
+    // a property asked for many times is evaluated once; thousands of different ones are refused
+    const twice = await dav(da, "PROPFIND", coll, PROPFIND("<cs:getctag/>".repeat(1000)), { depth: "0" });
+    expect(twice.body.split("<cs:getctag>").length - 1).toBe(1);
+    expect((await dav(da, "PROPFIND", coll, PROPFIND(Array.from({ length: 101 }, (_, i) => `<x${i} xmlns="urn:x"/>`).join("")), { depth: "0" })).statusCode).toBe(400);
+    // a control character in a name does not break the answer for every app
+    const names = await dav(da, "PROPFIND", da.home, PROPFIND("<d:displayname/>"), { depth: "1" });
+    expect(names.body).toContain("AB");
+    expect(names.body).not.toMatch(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/);
+
+    // a series with more moved occurrences than a sync push takes at once
+    const many = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//t//EN",
+      "BEGIN:VEVENT", "UID:big@test", "DTSTAMP:20270101T000000Z", "DTSTART:20270101T100000Z", "RRULE:FREQ=DAILY", "SUMMARY:x", "END:VEVENT",
+      ...Array.from({ length: 500 }, (_, i) => {
+        const d = new Date(Date.UTC(2027, 0, 2 + i, 10)).toISOString().replace(/[-:]|\.\d{3}/g, "");
+        return `BEGIN:VEVENT\r\nUID:big@test\r\nDTSTAMP:20270101T000000Z\r\nRECURRENCE-ID:${d}\r\nDTSTART:${d}\r\nSUMMARY:y\r\nEND:VEVENT`;
+      }), "END:VCALENDAR", ""].join("\r\n");
+    const big = await dav(da, "PUT", `${coll}big.ics`, many);
+    expect(big.statusCode).toBe(403);
+    expect(big.body).toContain("max-resource-size");
+    // object names are short and printable, UIDs have no control characters
+    expect((await dav(da, "PUT", `${coll}${"n".repeat(256)}.ics`, vevent("long@test"))).statusCode).toBe(400);
+    expect((await dav(da, "PUT", `${coll}c%01.ics`, vevent("c@test"))).statusCode).toBe(400);
+    expect((await dav(da, "PUT", `${coll}u.ics`, vevent("u\u0001@test"))).statusCode).toBe(400);
+
+    // a member's alarm does not stay in the original event other members and exports see
+    await share(a, c, w, "write");
+    const dw = await appPassword(w);
+    expect((await dav(dw, "PUT", `${dw.home}${c}/m.ics`, vevent("m@test", "ATTENDEE:mailto:x@example.test\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT5M\r\nEND:VALARM"))).statusCode).toBe(201);
+    const raw = (await h.pool.query("select raw_ical from events where uid = 'm@test'")).rows[0].raw_ical as string;
+    expect(raw).not.toContain("VALARM");
+    expect(raw).toContain("ATTENDEE"); // a local calendar keeps what the app sent; it is not written anywhere
   });
 
   it("refuses VTODO in a calendar and VEVENT in a list", async () => {

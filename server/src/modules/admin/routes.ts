@@ -5,7 +5,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { Config } from "../../config.js";
 import type { Db } from "../../db/index.js";
-import { authTokens, devices, users } from "../../db/schema.js";
+import { authTokens, davProfileLinks, devices, users } from "../../db/schema.js";
 import { ApiError } from "../../lib/errors.js";
 import type { Cleanup } from "../../jobs/cleanup.js";
 import type { Mailer } from "../../lib/mail.js";
@@ -105,6 +105,7 @@ export function adminRoutes(app: FastifyInstance, o: {
     });
     req.log.info({ admin: req.auth.userId, target: userId, change: b }, "admin changed user");
     if (b.status === "blocked") { // tokens already stop working (checked per request); also drop open streams
+      await db.delete(davProfileLinks).where(eq(davProfileLinks.userId, userId)); // and links to calendar profiles (D-106)
       const devs = await db.select({ id: devices.id }).from(devices).where(eq(devices.userId, userId));
       for (const d of devs) o.notifier.closeDevice(d.id);
     }
@@ -124,8 +125,9 @@ export function adminRoutes(app: FastifyInstance, o: {
     const { deviceId } = z.object({ deviceId: z.string().uuid() }).parse(req.params);
     const rows = await db.update(devices)
       .set({ revokedAt: new Date(), refreshTokenHash: null, pushToken: null })
-      .where(and(eq(devices.id, deviceId), isNull(devices.revokedAt))).returning({ id: devices.id });
+      .where(and(eq(devices.id, deviceId), isNull(devices.revokedAt))).returning({ id: devices.id, userId: devices.userId });
     if (!rows.length) throw new ApiError(404, "not_found");
+    await db.delete(davProfileLinks).where(eq(davProfileLinks.userId, rows[0]!.userId)); // D-106
     o.notifier.closeDevice(deviceId);
     req.log.info({ admin: req.auth.userId, device: deviceId }, "admin revoked device");
     return reply.code(204).send();

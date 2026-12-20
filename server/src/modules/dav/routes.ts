@@ -26,6 +26,8 @@ import { CALDAV, CS, DAV, davError, esc, href, ICAL, multistatus, response, stat
  *   /dav/calendars/<user>/<id>/<name>  one object
  */
 const MAX_BODY = 2 * 1024 * 1024;
+const MAX_PROPS = 100; // Apple asks for about 30 at once
+const MAX_HREFS = 1000; // a multiget per request; apps send them in batches
 const METHODS = ["GET", "HEAD", "PUT", "DELETE", "OPTIONS", "POST", "PROPFIND", "PROPPATCH", "REPORT", "MKCALENDAR", "MKCOL"] as const;
 const DAV_HEADER = "1, 3, calendar-access";
 const ALLOW = "OPTIONS, GET, HEAD, PUT, DELETE, PROPFIND, PROPPATCH, REPORT";
@@ -122,6 +124,8 @@ export async function davRoutes(app: FastifyInstance, o: { db: Db; config: Confi
     const c = await collection(db, a.userId, segs[3]!.toLowerCase());
     if (!c) return null;
     if (segs.length === 4) return { kind: "coll", c };
+    // a name is kept in dav_names and echoed in every listing: short and printable
+    if (segs[4]!.length > 255 || /[\u0000-\u001F\u007F]/.test(segs[4]!)) throw new DavError(400);
     return { kind: "obj", c, name: segs[4]! };
   }
 
@@ -181,7 +185,10 @@ export async function davRoutes(app: FastifyInstance, o: { db: Db; config: Confi
   function wanted(root: El | undefined): string[] | null {
     const p = child(root, k(DAV, "prop"));
     if (!p) return null;
-    return p.children.map((x) => x.name);
+    // each property once, and not thousands: every one is evaluated for every resource in the answer
+    const keys = [...new Set(p.children.map((x) => x.name))];
+    if (keys.length > MAX_PROPS) throw new DavError(400);
+    return keys;
   }
 
   const parseBody = (req: FastifyRequest) => {
@@ -259,15 +266,18 @@ export async function davRoutes(app: FastifyInstance, o: { db: Db; config: Confi
       const base = hrefOf(a, res);
       const byName = new Map(objs.map((x) => [x.name, x]));
       const hit: Obj[] = [], gone: string[] = [];
-      for (const h of children(root, k(DAV, "href"))) {
-        const path = h.text.trim();
+      // each object once: repeated hrefs would repeat its whole body in the answer
+      const hrefs = [...new Set(children(root, k(DAV, "href")).map((h) => h.text.trim()))];
+      if (hrefs.length > MAX_HREFS) throw new DavError(400);
+      const seen = new Set<string>();
+      for (const path of hrefs) {
         let name: string | null = null;
         try {
           const p = new URL(path, "http://x").pathname;
           if (p.startsWith(base)) name = decodeURIComponent(p.slice(base.length));
         } catch { /* a broken href is simply not found */ }
         const obj = name !== null ? byName.get(name) : undefined;
-        if (obj) hit.push(obj); else gone.push(path);
+        if (obj) { if (!seen.has(obj.name)) { seen.add(obj.name); hit.push(obj); } } else gone.push(path);
       }
       const out = await objectResponses(a, c, hit, keys);
       for (const g of gone) out.push(statusResponse(g, "404 Not Found"));

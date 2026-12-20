@@ -73,7 +73,17 @@ Třetí modul remia vedle úkolů a poznámek. Rozhodnutí: D-089 až D-103 v [d
    - [x] Android a Apple: správa hesel pro aplikace v Nastavení (Android Účet › Aplikace kalendáře, Apple Účet › Aplikace kalendáře, na Macu karta v Nastavení).
    - [x] Profil pro Apple zařízení (D-106): jednorázový odkaz na `.mobileconfig` (`POST /me/app-passwords/profile`, stažení `GET /api/v1/app-passwords/profile/<token>`, migrace 0027 `dav_profile_links`), tlačítko Nainstalovat profil na iPhonu, iPadu a Macu a Profil pro Apple na webu.
    - [x] Dotazy Apple Kalendáře a Připomínek, Thunderbirdu a DAVx⁵ přehrané skriptem proti testovacímu serveru (objevení účtu, sync-collection, multiget, časový rozsah, zápis události se sérií a přesunutým výskytem, celodenní událost, úkol a jeho splnění, mazání, 412 a neplatný sync token): vše prošlo.
-   - [ ] Ověřit se skutečnými aplikacemi za NPM; `security-audit` nové plochy před nasazením (D-105).
+   - [x] `security-audit` plochy `/dav/`, hesel pro aplikace a odkazu na profil (2026-12-20). Opraveno:
+     - XML parser je lineární (atributy bez regexu, mapa jmenných prostorů se kopíruje jen při deklaraci), nejvýš 64 atributů a 500 000 elementů. Týká se i odpovědí cizích CalDAV serverů.
+     - Multiget a PROPFIND berou každý href a vlastnost jednou, nejvýš 1000 hrefů a 100 vlastností. PUT nejvýš 500 událostí (série s přesunutými výskyty), jinak `max-resource-size`.
+     - Skládání odpovědí bez kvadratických průchodů. Řídicí znaky z názvů a textů se do XML a VTODO nedostanou, UID s nimi a jména objektů nad 255 znaků vrací 400.
+     - Původní VEVENT od člena se ukládá bez jeho připomínek, v cizím kalendáři CalDAV i bez ATTENDEE a ORGANIZER (server vlastníka by jinak rozeslal pozvánky jeho jménem), `server/src/modules/calendar/raw.ts`.
+     - Přesunutý výskyt z importu a z CalDAV kalendáře přebírá pozdější „soukromé“ ze série. Vlastní připomínky zůstávají i v zobrazení cizí soukromé události, aby je aplikace zápisem nesmazala.
+     - Mapa neúspěšných přihlášení má pevný strop a IPv6 počítá po /64. `TRUST_PROXY` bere počet proxy nebo jejich adresy (`1` za NPM), `true` by klientovi dovolil vymyslet si adresu.
+     - Token odkazu na profil se nezapisuje do logu. Odhlášení, zrušení zařízení a zablokování účtu ruší nevyužité odkazy. Profil bez řídicích znaků.
+     - Klienty: Android brání snímku obrazovky u nového hesla, Mac kopíruje heslo jako skryté (správci schránky ho neuloží) a profil stahuje do dočasné složky, kterou za minutu smaže. Web upozorní, ať se stažený profil smaže.
+   - Ponecháno záměrně nebo na později: OPTIONS a `/.well-known/caldav` odpovídají i při vypnutém CalDAV, vypnutí hesla neruší (po zapnutí znovu fungují). Člen Obsazeno pozná čas změny cizí události podle ETagu (jako u pullu). Výskyt se `private=false` u soukromé série ukazuje v CalDAV pole série (REST jen vlastní). Zápis nemůže obnovit cizí smazanou událost. Počítadlo chyb se úspěchem nenuluje. iOS nezakrývá heslo v přepínači aplikací.
+   - [ ] Ověřit se skutečnými aplikacemi za NPM; na weby-de při nasazení změnit `TRUST_PROXY=true` na `TRUST_PROXY=1` (D-105).
 2. [ ] Pozvánky e-mailem (iMIP).
 3. [ ] Volný čas a rezervační stránka.
 

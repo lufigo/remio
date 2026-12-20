@@ -68,7 +68,7 @@ struct AppPasswordsView: View {
                     Text("New Password")
                 } footer: {
                     #if os(macOS)
-                    Text("The profile sets up Calendar and Reminders on this Mac, password included. Open the downloaded profile, then install it in System Settings › General › Device Management.")
+                    Text("The profile sets up Calendar and Reminders on this Mac, password included. Then install it in System Settings › General › Device Management.")
                     #else
                     Text("The profile sets up Calendar and Reminders on this device, password included. Allow the download in Safari, then install it in Settings › Profile Downloaded.")
                     #endif
@@ -141,6 +141,29 @@ struct AppPasswordsView: View {
         }
     }
 
+    #if os(macOS)
+    /// The profile holds the password, so it is not left in Downloads: it goes to a private temporary folder,
+    /// System Settings takes it over when it opens, and the file is deleted after a minute.
+    private func openProfile(_ url: URL) async throws {
+        var req = URLRequest(url: url)
+        req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        let data: Data, res: URLResponse
+        do { (data, res) = try await URLSession(configuration: .ephemeral).data(for: req) }
+        catch { throw APIError.network(error.localizedDescription) }
+        let status = (res as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 200 else { throw APIError.server(status: status, code: status == 409 ? "limit_reached" : "profile") }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        let file = dir.appendingPathComponent("remio-calendar.mobileconfig")
+        try data.write(to: file, options: [.atomic, .completeFileProtection])
+        NSWorkspace.shared.open(file)
+        Task.detached {
+            try? await Task.sleep(for: .seconds(60))
+            try? FileManager.default.removeItem(at: dir)
+        }
+    }
+    #endif
+
     /// A one-time link to the profile (D-106), opened in Safari: only Safari installs profiles on iPhone and iPad.
     private func installProfile() {
         let n = name.trimmingCharacters(in: .whitespaces)
@@ -161,7 +184,7 @@ struct AppPasswordsView: View {
                 // x-safari-https opens Safari even when another browser is the default; plain http (a local server) has no such scheme
                 openURL(safari.url ?? url) { accepted in if !accepted { openURL(url) } }
                 #else
-                openURL(url)
+                try await openProfile(url)
                 #endif
                 name = ""
                 error = nil
@@ -235,6 +258,12 @@ private func copy(_ text: String, secret: Bool) {
     }
     #elseif os(macOS)
     NSPasteboard.general.clearContents()
+    if secret {
+        // clipboard managers and Universal Clipboard skip concealed and transient items (nspasteboard.org)
+        let marks = [NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"), NSPasteboard.PasteboardType("org.nspasteboard.TransientType")]
+        NSPasteboard.general.declareTypes([.string] + marks, owner: nil)
+        for m in marks { NSPasteboard.general.setString("", forType: m) }
+    }
     NSPasteboard.general.setString(text, forType: .string)
     #endif
 }

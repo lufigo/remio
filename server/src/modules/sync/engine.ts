@@ -5,6 +5,7 @@ import { attachments, calendarMembers, calendarRemovals, calendars, eventAlarms,
 import { CalCoreError, calCore } from "../../lib/cal-core.js";
 import { queueNotices } from "../calendar/notices.js";
 import { effectiveCreator, hiddenFrom } from "../calendar/privacy.js";
+import { cleanRaw } from "../calendar/raw.js";
 import { bumpLinksOf, endContainers, endExists, endVisible, noteExists, seesNote, seesBoth, type LinkEnds } from "../links/access.js";
 import { ApiError } from "../../lib/errors.js";
 import { MAX_FUTURE_MS, cmpHlc, parseHlc, serverHlc } from "../../lib/hlc.js";
@@ -191,7 +192,7 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
   let parentKind: string | undefined;
   if (!isContainer && !isLink) {
     const parent = spec.container === "calendar" ? calendars : lists;
-    const [l] = await tx.select({ d: parent.deletedAt, ...(spec.container === "calendar" ? { kind: calendars.kind } : {}) })
+    const [l] = await tx.select({ d: parent.deletedAt, ...(spec.container === "calendar" ? { kind: calendars.kind, owner: calendars.ownerId } : {}) })
       .from(parent).where(eq(parent.id, ch.list_id));
     if (!l || l.d) throw new Reject(spec.container === "calendar" ? "calendar_deleted" : "list_deleted");
     parentKind = (l as { kind?: string }).kind;
@@ -199,6 +200,11 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
     // but nobody is invited to its events; personal alarms are fine everywhere
     if (ch.entity === "event" && parentKind !== "local" && parentKind !== "caldav") throw new Reject("read_only_calendar");
     if (ch.entity === "event_attendee" && parentKind !== "local") throw new Reject("read_only_calendar");
+    // a member's alarms and, in a CalDAV calendar, invitations are not kept in the original VEVENT (see cleanRaw)
+    if (ch.entity === "event" && typeof parsed.raw_ical === "string") {
+      const owner = (l as { owner?: string }).owner === auth.userId;
+      parsed.raw_ical = cleanRaw(parsed.raw_ical, { alarms: owner, attendees: owner || parentKind !== "caldav" });
+    }
   }
   if (!existing) {
     if ((ch.deleted || ch.restored) && !names.length) throw new Reject("not_found"); // e.g. already purged

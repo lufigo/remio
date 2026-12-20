@@ -86,7 +86,9 @@ export const props = (c: Comp, name: string) => c.props.filter((p) => p.name ===
 export const unescapeText = (v: string) =>
   v.replace(/\\([\\;,nN])/g, (_, ch: string) => (ch === "n" || ch === "N" ? "\n" : ch));
 export const escapeText = (v: string) =>
-  v.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  v.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n")
+    // a lone CR ends a line for some parsers and would start a property of its own
+    .replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "");
 
 /** Splits a TEXT list (CATEGORIES) on commas that are not escaped. */
 export function textList(v: string): string[] {

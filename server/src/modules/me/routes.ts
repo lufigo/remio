@@ -124,6 +124,7 @@ export function meRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier; 
       .set({ revokedAt: new Date(), refreshTokenHash: null, pushToken: null })
       .where(own(req)).returning({ id: devices.id });
     if (!rows.length) throw new ApiError(404, "not_found");
+    await db.delete(davProfileLinks).where(eq(davProfileLinks.userId, req.auth.userId)); // D-106
     o.notifier.closeDevice(rows[0]!.id);
     return reply.code(204).send();
   });

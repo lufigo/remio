@@ -40,15 +40,30 @@ export type DavAuth = { userId: string; deviceId: string; email: string | null; 
 const failures = new Map<string, { n: number; since: number }>();
 const FAIL_WINDOW_MS = 15 * 60_000, FAIL_MAX = 30;
 
+const FAIL_KEYS = 10_000;
+
+/** An IPv6 client usually holds a whole /64, so the address counts by its first four groups. */
+export function clientKey(ip: string): string {
+  if (!ip.includes(":") || /^::ffff:\d/i.test(ip)) return ip.replace(/^::ffff:/i, "");
+  const [head = "", tail = ""] = ip.toLowerCase().split("%")[0]!.split("::");
+  const h = head ? head.split(":") : [], t = ip.includes("::") && tail ? tail.split(":") : [];
+  const groups = ip.includes("::") ? [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill("0"), ...t] : h;
+  return groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":") + "::/64";
+}
+
 export function throttled(ip: string, now = Date.now()) {
-  const f = failures.get(ip);
+  const f = failures.get(clientKey(ip));
   return !!f && now - f.since < FAIL_WINDOW_MS && f.n >= FAIL_MAX;
 }
 function failed(ip: string, now = Date.now()) {
-  const f = failures.get(ip);
-  if (!f || now - f.since >= FAIL_WINDOW_MS) failures.set(ip, { n: 1, since: now });
-  else f.n++;
-  if (failures.size > 10_000) for (const [k, v] of failures) if (now - v.since >= FAIL_WINDOW_MS) failures.delete(k);
+  const key = clientKey(ip);
+  const f = failures.get(key);
+  if (!f || now - f.since >= FAIL_WINDOW_MS) {
+    // newest last, so the oldest go first when the map is full; it never grows past its limit
+    failures.delete(key);
+    failures.set(key, { n: 1, since: now });
+    for (const k of failures.keys()) { if (failures.size <= FAIL_KEYS) break; failures.delete(k); }
+  } else f.n++;
 }
 export const resetFailures = () => failures.clear();
 

@@ -43,6 +43,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import cz.remio.android.CalendarViewModel
 import cz.remio.android.CalendarViewModel.Result
 import cz.remio.android.R
@@ -149,6 +150,8 @@ fun AppPasswordsScreen(cvm: CalendarViewModel, onClose: () -> Unit) {
         fresh?.let { (n, pw) ->
             AlertDialog(
                 onDismissRequest = {}, // only Done closes it: the password cannot be shown again
+                // no screenshots or recents thumbnail while the password is on screen
+                properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false, securePolicy = SecureFlagPolicy.SecureOn),
                 title = { Text(stringResource(R.string.app_passwords_fresh, n)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

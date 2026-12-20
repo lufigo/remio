@@ -23,11 +23,11 @@ Otevři `PUBLIC_URL` v prohlížeči a projdi:
 ## TLS (Caddy, D-022)
 Klienti smí mluvit jen přes HTTPS. Caddy je v profilu `tls`:
 1. DNS záznam domény ukazuje na hostitele, porty 80 a 443 jsou dostupné.
-2. V `.env`: `SITE_ADDRESS=remio.example.com` a `TRUST_PROXY=true` (server pak bere IP klienta z proxy a rate limity fungují na skutečné adrese).
+2. V `.env`: `SITE_ADDRESS=remio.example.com` a `TRUST_PROXY=1` (server pak bere IP klienta z jedné proxy a rate limity fungují na skutečné adrese). Hodnota je počet proxy před serverem nebo jejich adresy. `true` věří všem hlavičkám `X-Forwarded-For`, takže by si klient mohl adresu vymyslet a obejít nebo zneužít omezení (například zablokovat CalDAV cizí adrese).
 3. `docker compose --profile tls up -d`. Certifikát vydá a obnovuje Caddy sám, přidává HSTS.
 4. Port `3000` zůstává vázaný jen na `127.0.0.1`, zvenku jde všechno přes Caddy. Proxy nechává SSE proudit a omezuje tělo požadavku na 30 MB.
 
-Bez `TRUST_PROXY=true` za proxy by všichni klienti sdíleli jednu adresu a omezení počtu požadavků by je zablokovalo společně.
+Bez `TRUST_PROXY` za proxy by všichni klienti sdíleli jednu adresu a omezení počtu požadavků by je zablokovalo společně.
 
 ## Push (volitelné, D-021)
 Klíče patří do `./secrets` (git je ignoruje, do kontejneru se připojí jen pro čtení jako `/secrets`):
@@ -83,7 +83,7 @@ ZIP obsahuje `data.json` (formát `remio-export`, verze 1) a přílohy v `attach
 |---|---|
 | Server nenastartuje, v logu `Invalid configuration` | chybná nebo zástupná hodnota v `.env`, zpráva říká kterou |
 | Přihlášení skončí chybou 401 | v PocketID chybí redirect URI, nebo se liší `PUBLIC_URL` |
-| Za proxy `429` u všech klientů | chybí `TRUST_PROXY=true` |
+| Za proxy `429` u všech klientů | chybí `TRUST_PROXY=1` |
 | Push nechodí | stav klíčů v administraci, v logu `push delivery failed`, u iOS sandbox vs. produkce |
 | `507 storage_full` při nahrávání | plný disk, sync dál funguje, uvolni místo |
 | Administrace neukazuje PocketID | server se nedostane na `OIDC_ISSUER` (DNS, síť) |

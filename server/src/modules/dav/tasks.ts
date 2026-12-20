@@ -77,17 +77,20 @@ export async function taskBody(db: Db, c: TaskColl, id: string, a: DavAuth): Pro
 
 /** Bodies of many tasks at once (a multiget, a query, a sync report), by task id. */
 export async function taskBodies(db: Db, c: TaskColl, ids: string[] | null, a: DavAuth): Promise<Map<string, string>> {
-  const rows = (await db.select().from(tasks).where(and(eq(tasks.listId, c.id), isNull(tasks.deletedAt))))
-    .filter((t) => !ids || ids.includes(t.id));
+  const rows0 = await db.select().from(tasks).where(and(eq(tasks.listId, c.id), isNull(tasks.deletedAt)));
+  const want = ids ? new Set(ids) : null;
+  const picked = rows0.filter((t) => !want || want.has(t.id));
   const tagRows = await db.select({ taskId: taskTags.taskId, name: tags.name }).from(taskTags).innerJoin(tags, eq(tags.id, taskTags.tagId))
     .where(and(eq(taskTags.listId, c.id), isNull(taskTags.deletedAt), isNull(tags.deletedAt))).orderBy(asc(tags.name));
   const names = await namesOf(db, c.id);
   const uidOf = new Map(names.filter((n) => n.recordId).map((n) => [n.recordId!, n.uid]));
+  const tagsOf = new Map<string, string[]>();
+  for (const x of tagRows) { const l = tagsOf.get(x.taskId); if (l) l.push(x.name); else tagsOf.set(x.taskId, [x.name]); }
   const out = new Map<string, string>();
-  for (const t of rows) {
+  for (const t of picked) {
     out.set(t.id, renderTask(t, {
       uid: uidOf.get(t.id) ?? t.id, parentUid: t.parentId ? (uidOf.get(t.parentId) ?? t.parentId) : null,
-      tags: tagRows.filter((x) => x.taskId === t.id).map((x) => x.name), allDayTime: a.allDayTime,
+      tags: tagsOf.get(t.id) ?? [], allDayTime: a.allDayTime,
     }));
   }
   return out;
@@ -130,7 +133,7 @@ type Parsed = { uid: string; fields: Record<string, unknown>; completed: Date | 
 
 export function readTodo(todo: Comp, existing: Task | undefined, a: DavAuth, now: Date): Parsed {
   const uid = prop(todo, "UID")?.value.trim();
-  if (!uid || uid.length > 1000) throw new DavError(400, davError(`{${CALDAV}}valid-calendar-object-resource`));
+  if (!uid || uid.length > 1000 || /[\u0000-\u001F\u007F]/.test(uid)) throw new DavError(400, davError(`{${CALDAV}}valid-calendar-object-resource`));
   const fields: Record<string, unknown> = {};
   const title = unescapeText(prop(todo, "SUMMARY")?.value ?? "").trim().slice(0, 1000);
   fields.title = title || existing?.title || UNTITLED[a.locale];

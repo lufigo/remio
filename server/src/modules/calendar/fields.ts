@@ -26,3 +26,10 @@ const norm = (v: unknown) => JSON.stringify(v ?? null);
 export function changedFields(row: Record<string, any>, cols: Record<string, unknown>): IcsField[] {
   return ICS_FIELD_NAMES.filter((n) => norm(row[ICS_FIELDS[n]]) !== norm(cols[ICS_FIELDS[n]]));
 }
+
+/**
+ * The fields a downloaded event sets for itself. An occurrence that is not marked private follows its series, so the
+ * owner who later makes the series private hides its moved occurrences as well (D-101).
+ */
+export const ownFields = (ev: { recurrence_id?: string | null; private?: boolean | null }): IcsField[] =>
+  ev.recurrence_id && !ev.private ? ICS_FIELD_NAMES.filter((n) => n !== "private") : [...ICS_FIELD_NAMES];

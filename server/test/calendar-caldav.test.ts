@@ -25,6 +25,18 @@ describe("CalDAV client: pieces", () => {
     expect(b.text).toBe("t & <raw>");
     expect(() => parseXml(`<!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]><x>&e;</x>`)).toThrow();
   });
+  it("parses hostile XML in linear time and keeps to its limits", () => {
+    const t = Date.now();
+    expect(() => parseXml(`<a ${"b".repeat(2_000_000)}>`)).toThrow(); // no "=": once quadratic
+    const decls = Array.from({ length: 60 }, (_, i) => `xmlns:p${i}="x"`).join(" ");
+    expect(parseXml(`<r ${decls}>${"<a/>".repeat(200_000)}</r>`).children[0]!.children).toHaveLength(200_000);
+    expect(Date.now() - t).toBeLessThan(3000);
+    expect(() => parseXml(`<r ${Array.from({ length: 65 }, (_, i) => `a${i}="1"`).join(" ")}/>`)).toThrow(/attributes/);
+    expect(() => parseXml(`<r>${"<a/>".repeat(500_001)}</r>`)).toThrow(/elements/);
+    // a child keeps the parent's namespaces and can override one
+    const d = parseXml(`<d:a xmlns:d="DAV:"><d:b/><d:c xmlns:d="X"/><e xmlns="Y"/></d:a>`).children[0]!;
+    expect(d.children.map((c) => c.name)).toEqual(["{DAV:}b", "{X}c", "{Y}e"]);
+  });
 });
 
 describe.skipIf(!url)("CalDAV client (D-093)", () => {

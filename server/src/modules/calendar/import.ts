@@ -10,7 +10,7 @@ import { serverHlc } from "../../lib/hlc.js";
 import { bumpLinksOf } from "../links/access.js";
 import { calendarRole } from "../sync/engine.js";
 import type { Notifier } from "../sync/notifier.js";
-import { changedFields, columnsOf, ICS_FIELD_NAMES, ICS_FIELDS, type IcsField } from "./fields.js";
+import { changedFields, columnsOf, ICS_FIELD_NAMES, ICS_FIELDS, ownFields, type IcsField } from "./fields.js";
 import { queueNotices } from "./notices.js";
 import { effectiveCreator, hiddenFrom } from "./privacy.js";
 import { calendarSettings, IMPORT_HARD_MAX_MB } from "./settings.js";
@@ -154,7 +154,7 @@ export function importRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifi
         return {
           id, calendarId, uid: i.ev.uid, seriesId, recurrenceId: i.ev.recurrence_id ?? null, createdBy: userId,
           ...columnsOf(i.ev), ...bounds(i.ev), rawIcal: i.ev.raw ?? null, importId,
-          hlc: hlcOf(["uid", "series_id", "recurrence_id", "raw_ical", ...ICS_FIELD_NAMES]),
+          hlc: hlcOf(["uid", "series_id", "recurrence_id", "raw_ical", ...ownFields(i.ev)]),
         };
       });
       for (let k = 0; k < newRows.length; k += CHUNK) await tx.insert(events).values(newRows.slice(k, k + CHUNK) as any);

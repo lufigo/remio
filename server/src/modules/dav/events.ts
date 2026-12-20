@@ -85,7 +85,7 @@ export async function eventBodies(db: Db, c: EventColl, uids: string[], a: DavAu
     const alarms = rows.length ? await db.select().from(eventAlarms)
       .where(and(inArray(eventAlarms.eventId, rows.map((r) => r.id)), eq(eventAlarms.userId, a.userId), isNull(eventAlarms.deletedAt))) : [];
     const byUid = new Map<string, Row[]>();
-    for (const r of rows) byUid.set(r.uid, [...(byUid.get(r.uid) ?? []), r]);
+    for (const r of rows) { const l = byUid.get(r.uid); if (l) l.push(r); else byUid.set(r.uid, [r]); }
     for (const [uid, rs] of byUid) {
       const body = await renderEvents(db, c, rs, a, alarms);
       if (body) out.set(uid, body);
@@ -100,17 +100,25 @@ async function renderEvents(db: Db, c: EventColl, rows: Row[], a: DavAuth, alarm
   const ids = rows.map((r) => r.id);
   const alarms = alarmRows ?? await db.select().from(eventAlarms)
     .where(and(inArray(eventAlarms.eventId, ids), eq(eventAlarms.userId, a.userId), isNull(eventAlarms.deletedAt)));
-  const alarmsOf = (id: string) => alarms.filter((x) => x.eventId === id).map((x) => (x.at ? { at: x.at.toISOString() } : { offset_min: x.offsetMin ?? 0 }));
+  const byEvent = new Map<string, { at?: string; offset_min?: number }[]>();
+  for (const x of alarms) {
+    const v = x.at ? { at: x.at.toISOString() } : { offset_min: x.offsetMin ?? 0 };
+    const l = byEvent.get(x.eventId); if (l) l.push(v); else byEvent.set(x.eventId, [v]);
+  }
+  const alarmsOf = (id: string) => byEvent.get(id) ?? [];
   const out: Partial<IcsEvent>[] = [];
   for (const r of [master, ...rows.filter((r) => r.seriesId === master.id)]) {
     const m = r === master ? undefined : master;
     const busy = c.role === "busy" || hiddenFrom(r, m, a.userId, c.role);
-    const e = toIcs(r, m, { busy, busyTitle: BUSY_TITLE[a.locale], alarms: busy ? [] : alarmsOf(r.id) });
+    // the user's own alerts stay on someone else's private event too, so an app that writes the object back keeps them;
+    // the busy role has none
+    const e = toIcs(r, m, { busy, busyTitle: BUSY_TITLE[a.locale], alarms: alarmsOf(r.id) });
+    if (c.role !== "busy") e.alarms = alarmsOf(r.id); else delete e.alarms;
     // what remio does not model (attendees, X- properties of the app) goes back as it came, never in the busy view
     if (!busy && r.rawIcal) e.raw = withoutAlarms(r.rawIcal);
     out.push(e);
   }
-  const last = Math.max(...rows.map((r) => r.updatedAt.getTime()));
+  const last = rows.reduce((t, r) => Math.max(t, r.updatedAt.getTime()), 0);
   return calCore.icsWrite({ now: new Date(last).toISOString().replace(/\.\d{3}Z$/, "Z"), events: out, object: true });
 }
 
@@ -128,14 +136,18 @@ function parseBody(body: string) {
     if (/^BEGIN:VTODO/im.test(body)) throw new DavError(403, davError(`{${CALDAV}}supported-calendar-component`));
     throw new DavError(400, davError(`{${CALDAV}}valid-calendar-object-resource`));
   }
+  // a series with its moved occurrences is one push under the server's write lock, so it is as big as a sync push may be
+  if (parsed.events.length > MAX_OCCURRENCES) throw new DavError(403, davError(`{${CALDAV}}max-resource-size`));
   const uid = parsed.events[0]!.uid;
-  if (parsed.events.some((e) => e.uid !== uid)) throw new DavError(400, davError(`{${CALDAV}}valid-calendar-object-resource`));
+  if (!uid || uid.length > 1000 || /[\u0000-\u001F\u007F]/.test(uid) || parsed.events.some((e) => e.uid !== uid)) throw new DavError(400, davError(`{${CALDAV}}valid-calendar-object-resource`));
   // master first, an occurrence once
   const seen = new Set<string>();
   const evs = [...parsed.events].sort((x, y) => Number(!!x.recurrence_id) - Number(!!y.recurrence_id))
     .filter((e) => { const k = e.recurrence_id ?? ""; if (seen.has(k)) return false; seen.add(k); return true; });
   return { uid, evs };
 }
+
+const MAX_OCCURRENCES = 500; // as /sync/push takes at once
 
 export const forbidden = () => new DavError(403, davError("{DAV:}need-privileges"));
 

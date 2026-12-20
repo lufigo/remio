@@ -11,7 +11,10 @@ const httpsUrl = z.string().url().refine((v) => {
 const schema = z.object({
   PORT: z.coerce.number().default(3000),
   // true only behind a trusted reverse proxy (Caddy), so req.ip and rate limits use the real client address
-  TRUST_PROXY: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
+  // "true" trusts every hop, so a client can choose its own address in X-Forwarded-For; behind one proxy use "1",
+  // or the proxy's addresses separated by commas
+  TRUST_PROXY: z.string().regex(/^(true|false|\d+|[0-9a-fA-F.:/,\s]+)$/).default("false")
+    .transform((v): boolean | number | string => v === "true" ? true : v === "false" ? false : /^\d+$/.test(v) ? Number(v) : v),
   EXPORT_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5), // exports are heavy, per minute and address
   SYNC_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
   SUBSCRIBE_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10), // calendar subscriptions: each one downloads a file

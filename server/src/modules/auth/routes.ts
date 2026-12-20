@@ -364,6 +364,8 @@ export function authRoutes(app: FastifyInstance, o: { db: Db; config: Config; oi
     await db.update(devices)
       .set({ revokedAt: new Date(), refreshTokenHash: null, pushToken: null })
       .where(eq(devices.id, req.auth.deviceId));
+    // an unused link to a calendar profile ends with the sign-out (D-106)
+    await db.delete(davProfileLinks).where(eq(davProfileLinks.userId, req.auth.userId));
     o.notifier.closeDevice(req.auth.deviceId);
     return reply.code(204).header("set-cookie", session(0, "", "")).send();
   });

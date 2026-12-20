@@ -8,7 +8,9 @@ export type ProfileInput = {
   publicUrl: string; userId: string; username: string; password: string; deviceId: string; name: string; locale: "cs" | "en";
 };
 
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+// characters XML 1.0 does not allow would make the profile unreadable, so they are dropped
+const esc = (s: string) => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "")
+  .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const str = (k: string, v: string) => `<key>${k}</key><string>${esc(v)}</string>`;
 const int = (k: string, v: number) => `<key>${k}</key><integer>${v}</integer>`;
 const bool = (k: string, v: boolean) => `<key>${k}</key><${v}/>`;

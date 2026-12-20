@@ -30,6 +30,13 @@ describe("config", () => {
     expect(() => loadConfig({ ...local, OIDC_ISSUER })).toThrow(/set together/);
     expect(() => loadConfig({ ...local, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET })).toThrow(/set together/);
   });
+  it("trusts a number of proxies or their addresses, not only all or none", () => {
+    expect(loadConfig(ok).TRUST_PROXY).toBe(false);
+    expect(loadConfig({ ...ok, TRUST_PROXY: "true" }).TRUST_PROXY).toBe(true);
+    expect(loadConfig({ ...ok, TRUST_PROXY: "1" }).TRUST_PROXY).toBe(1);
+    expect(loadConfig({ ...ok, TRUST_PROXY: "10.0.0.2,fd00::/8" }).TRUST_PROXY).toBe("10.0.0.2,fd00::/8");
+    expect(() => loadConfig({ ...ok, TRUST_PROXY: "yes" })).toThrow();
+  });
   it("SMTP needs a sender, and user with password", () => {
     expect(() => loadConfig({ ...ok, SMTP_HOST: "smtp.example" })).toThrow(/SMTP_FROM/);
     expect(() => loadConfig({ ...ok, SMTP_HOST: "smtp.example", SMTP_FROM: "remio@example", SMTP_USER: "u" })).toThrow(/SMTP_USER/);

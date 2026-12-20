@@ -52,7 +52,7 @@ import { appPasswordRoutes } from "./modules/dav/auth.js";
 import { davRoutes } from "./modules/dav/routes.js";
 
 /** The path without query string, and without the token of a public link. */
-export const logUrl = (u: string) => u.split("?")[0]!.replace(/(\/p\/|\/public\/notes\/|\/ics\/)[\w-]+/, "$1:token");
+export const logUrl = (u: string) => u.split("?")[0]!.replace(/(\/p\/|\/public\/notes\/|\/ics\/|\/app-passwords\/profile\/)[\w-]+/, "$1:token");
 
 export type Deps = {
   pool: Pick<Pool, "query"> & Partial<Pool>; config: Config; oidc: Oidc | null; mailer?: Mailer; pusher?: Pusher; quiet?: boolean; jobs?: boolean;
@@ -69,7 +69,8 @@ export async function buildApp({ pool, config, oidc, mailer = noMail, pusher, qu
       serializers: { req: (r) => ({ method: r.method, url: logUrl(r.url), remoteAddress: r.ip }) },
     },
     bodyLimit: 1024 * 1024, // JSON 1 MB, see SERVER.md
-    trustProxy: config.TRUST_PROXY,
+    // a hop count or addresses work as well; the cast keeps Fastify on its HTTP/1 overload
+    trustProxy: config.TRUST_PROXY as boolean,
   });
 
   app.setErrorHandler((err: any, req, reply) => {

@@ -7,7 +7,7 @@ import { cmpHlc, serverHlc } from "../../../lib/hlc.js";
 import type { SecretBox } from "../../../lib/secretbox.js";
 import type { Notifier } from "../../sync/notifier.js";
 import { toIcs } from "../feeds.js";
-import { columnsOf, ICS_FIELD_NAMES, ICS_FIELDS, type IcsField } from "../fields.js";
+import { columnsOf, ICS_FIELD_NAMES, ICS_FIELDS, ownFields, type IcsField } from "../fields.js";
 import { calendarSettings } from "../settings.js";
 import { ctagOf, deleteObject, getObject, getObjects, listObjects, putObject, type Creds, type Dav, type RemoteObject } from "./client.js";
 import { CalDavError, type DavTransport } from "./transport.js";
@@ -102,7 +102,7 @@ export async function mergeObject(tx: any, c: Ctx, obj: RemoteObject): Promise<{
       const cols = columnsOf(ev);
       let b;
       try { b = boundsOf((k) => cols[k]); } catch (e) { if (e instanceof CalCoreError) continue; throw e; }
-      const hlc = Object.fromEntries(["uid", "series_id", "recurrence_id", "raw_ical", ...ICS_FIELD_NAMES].map((n) => [n, rh]));
+      const hlc = Object.fromEntries(["uid", "series_id", "recurrence_id", "raw_ical", ...ownFields(ev)].map((n) => [n, rh]));
       if (dead) {
         await tx.update(events).set({ ...cols, ...b, rawIcal: ev.raw ?? null, deletedAt: null, restoredHlc: rh, hlc: { ...(dead.hlc as object), ...hlc },
           updatedAt: nowDate, seq: sql`nextval('change_seq')` }).where(eq(events.id, dead.id));

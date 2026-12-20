@@ -5,7 +5,9 @@ export const CS = "http://calendarserver.org/ns/";
 export const ICAL = "http://apple.com/ns/ical/";
 const PREFIX: Record<string, string> = { [DAV]: "d", [CALDAV]: "c", [CS]: "cs", [ICAL]: "ical" };
 
-export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+// characters XML 1.0 forbids even as references: one in a name or a title would make the whole answer unreadable
+// for every member's app, so they are dropped
+export const esc = (s: string) => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** `{namespace}local` → [namespace, local]. */
 export function split(key: string): [string, string] {
