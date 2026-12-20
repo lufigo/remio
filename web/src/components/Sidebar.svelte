@@ -8,6 +8,7 @@
   import Icon from "./Icon.svelte";
   import ListIcon from "./ListIcon.svelte";
   import NotesTree from "./NotesTree.svelte";
+  import CalendarSide from "./calendar/CalendarSide.svelte";
 
   const TILE_ICON = { today: "cal", scheduled: "calsched", all: "tray", urgent: "alarm", done: "check" } as const;
   let adding = $state(false);
@@ -43,8 +44,10 @@
   const MODULES = [
     { id: "tasks", name: () => t("modTasks"), sub: () => t("modTasksSub"), icon: "check", color: "#0071e3" },
     { id: "notes", name: () => t("modNotes"), sub: () => t("modNotesSub"), icon: "notes", color: "#0f8b8d" },
+    { id: "calendar", name: () => t("modCalendar"), sub: () => t("modCalendarSub"), icon: "cal", color: "#e5243b" },
   ] as const;
-  const here = $derived(store.inNotes ? "notes" : "tasks");
+  const here = $derived(store.module);
+  const cur = $derived(MODULES.find((m) => m.id === here)!);
   function openSwitch() {
     switching = !switching;
     if (switching) void tick().then(() => swEl?.querySelector<HTMLElement>(".swi.cur")?.focus());
@@ -68,7 +71,7 @@
 <nav class="side" aria-label={t("sidebar")}>
   <div class="swrap">
     <button class="brand" class:open={switching} aria-haspopup="menu" aria-expanded={switching} aria-label={t("switchModule")} onclick={openSwitch}>
-      <span class="logo"><Icon name={store.inNotes ? "notes" : "check"} size={14} /></span>remio<span class="mod">· {store.inNotes ? t("modNotes") : t("modTasks")}</span><span class="bchev" class:open={switching}><Icon name="chevdown" size={14} /></span>
+      <span class="logo"><Icon name={cur.icon} size={14} /></span>remio<span class="mod">· {cur.name()}</span><span class="bchev" class:open={switching}><Icon name="chevdown" size={14} /></span>
     </button>
     {#if switching}
       <div class="swmenu" role="menu" tabindex="-1" bind:this={swEl} out:exit={{ scale: 0.97, duration: 90 }} onkeydown={swKey}>
@@ -82,7 +85,7 @@
       </div>
     {/if}
   </div>
-  {#if store.inNotes}<NotesTree />{:else}
+  {#if store.inCalendar}<CalendarSide />{:else if store.inNotes}<NotesTree />{:else}
   <div class="tiles">
     {#each SMART as k (k)}
       <button class="tile" class:span={k === "done"} class:cur={store.view.kind === "smart" && store.view.smart === k} style:--c={TILE[k]}

@@ -124,7 +124,8 @@ describe.skipIf(!url)("web login (cookies) and static files", () => {
     const page = await inject("GET", "/admin/");
     expect(page.statusCode).toBe(200);
     expect(page.headers["content-type"]).toContain("text/html");
-    expect(page.headers["content-security-policy"]).toContain("script-src 'self'");
+    expect(page.headers["content-security-policy"]).toContain("script-src 'self' 'wasm-unsafe-eval';"); // WebAssembly only, never eval
+    expect(page.headers["content-security-policy"]).not.toContain("'unsafe-eval'");
     expect(page.headers["content-security-policy"]).toContain("frame-ancestors 'none'");
     expect(page.headers["x-frame-options"]).toBe("DENY");
     expect(page.body).not.toMatch(/<script(?![^>]*src=)/); // no inline script

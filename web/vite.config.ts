@@ -2,6 +2,7 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 
@@ -40,7 +41,9 @@ function tabler(): Plugin {
 
 export default defineConfig({
   plugins: [svelte(), tabler()],
+  // cal-core (D-098) from cal-core/tools/build-wasm.sh, loaded lazily by the calendar module
+  resolve: { alias: { "@cal-core/web": fileURLToPath(new URL("../cal-core/pkg/web/cal_core.js", import.meta.url)) } },
   build: { outDir: "dist", target: "es2022", chunkSizeWarningLimit: 2000 }, // the lazy all-icons chunk is large on purpose
-  server: { proxy: { "/api": "http://localhost:3000" } }, // `vite dev` against a running server
+  server: { proxy: { "/api": "http://localhost:3000" }, fs: { allow: [".", "../cal-core/pkg/web"] } }, // `vite dev` against a running server
   test: { environment: "node", include: ["test/**/*.test.ts"] },
 });

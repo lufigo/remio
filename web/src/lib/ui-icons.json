@@ -62,5 +62,12 @@
   "invite": "user-plus",
   "eye": "eye",
   "eyeoff": "eye-off",
-  "alert": "alert-triangle"
+  "alert": "alert-triangle",
+  "chevleft": "chevron-left",
+  "mappin": "map-pin",
+  "video": "video",
+  "car": "car",
+  "world": "world",
+  "printer": "printer",
+  "calplus": "calendar-plus"
 }

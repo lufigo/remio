@@ -280,3 +280,45 @@ describe("reordering", () => {
     expect(pushed).toHaveLength(0);
   });
 });
+
+describe("calendar in the store (D-098)", () => {
+  it("parses calendar routes with a mode and a date", () => {
+    expect(mod.parseHash("#/calendar/month/2026-12-01")).toEqual({ kind: "calendar", mode: "month", date: "2026-12-01" });
+    expect(mod.parseHash("#/calendar").kind).toBe("calendar");
+    expect(mod.parseHash("#/calendar/week/2026-13-45")).toMatchObject({ kind: "calendar", mode: "week" });
+  });
+  it("pulls calendar records under their calendar_id and drops a removed calendar with its events", async () => {
+    const s = mod.store;
+    calls.length = 0;
+    (s as any).apply({
+      records: [
+        { entity: "calendar", id: "C1", calendar_id: "C1", seq: 10, deleted: null, fields: { name: { v: "Osobní", hlc: h }, position: { v: "a", hlc: h }, color: { v: "#0071e3", hlc: h } } },
+        { entity: "calendar_member", id: "CM1", calendar_id: "C1", seq: 11, deleted: null, fields: { user_id: { v: "u1", hlc: h }, role: { v: "owner", hlc: h }, default_alarms: { v: { timed: [-10], all_day: [] }, hlc: h } } },
+        { entity: "calendar", id: "C2", calendar_id: "C2", seq: 12, deleted: null, fields: { name: { v: "Jana", hlc: h }, position: { v: "b", hlc: h } } },
+        { entity: "calendar_member", id: "CM2", calendar_id: "C2", seq: 13, deleted: null, fields: { user_id: { v: "u1", hlc: h }, role: { v: "busy", hlc: h } } },
+        { entity: "event", id: "E2", calendar_id: "C2", seq: 14, deleted: null, busy: true, fields: { start: { v: "2026-12-17T14:00", hlc: h } } },
+        { entity: "link", id: "K1", list_id: "K1", seq: 15, deleted: null, fields: { kind: { v: "related", hlc: h } } },
+      ],
+      list_removed: [], next_cursor: 15, has_more: false, server_hlc: "2000.0000.srv",
+    });
+    expect(s.recs.event.E2!.list_id).toBe("C2");
+    expect(s.recs.event.E2!.busy).toBe(true);
+    expect(s.recs.link.K1!.list_id).toBe("K1");
+    expect(s.calendars.map((c) => [c.name, c.role])).toEqual([["Osobní", "owner"], ["Jana", "busy"]]);
+    expect(s.defaultCalendar?.id).toBe("C1");
+    expect(s.canEdit("C2")).toBe(false);
+    (s as any).apply({ records: [], list_removed: [], calendar_removed: [{ calendar_id: "C2", seq: 16 }], next_cursor: 16, has_more: false, server_hlc: "2000.0000.srv" });
+    expect(s.recs.event.E2).toBeUndefined();
+    expect(s.recs.calendar.C2).toBeUndefined();
+    expect(s.recs.calendar.C1).toBeDefined();
+  });
+  it("pushes a new event with calendar_id and the member's default alarms in one batch", () => {
+    const s = mod.store;
+    pushed.length = 0;
+    const id = s.createEvent("C1", { uid: "x@remio", title: "Zubař", start: "2026-12-16T17:00", start_tz: "Europe/Prague", end: "2026-12-16T18:00", end_tz: "Europe/Prague" });
+    const batch = pushed.at(-1)!;
+    expect(batch.map((c: any) => [c.entity, c.calendar_id, c.list_id])).toEqual([["event", "C1", undefined], ["event_alarm", "C1", undefined]]);
+    expect(batch[1].fields.event_id.v).toBe(id);
+    expect(batch[1].fields.offset_min.v).toBe(-10);
+  });
+});

@@ -22,6 +22,8 @@
   import NotesTrash from "./components/NotesTrash.svelte";
   import NotesMentions from "./components/NotesMentions.svelte";
   import Trash from "./components/Trash.svelte";
+  import CalendarView from "./components/calendar/CalendarView.svelte";
+  import EventDetail from "./components/calendar/EventDetail.svelte";
   import { notes } from "./lib/notes.svelte";
   import { store } from "./lib/store.svelte";
 
@@ -61,10 +63,11 @@
 {:else}
   <button class="menu" aria-label={t("menu")} aria-expanded={store.navOpen} onclick={() => (store.navOpen = !store.navOpen)}><Icon name="menu" /></button>
   {#if store.navOpen}<div class="navback" out:exit role="presentation" onclick={() => (store.navOpen = false)}></div>{/if}
-  <div class="app" class:withDetail={store.selected || (store.shareListId && store.view.kind === "list") || ((notes.shareTarget || notes.historyId || notes.commentsId) && store.view.kind === "notes")} class:navopen={store.navOpen}>
+  <div class="app" class:withDetail={(store.calSel && store.inCalendar) || store.selected || (store.shareListId && store.view.kind === "list") || ((notes.shareTarget || notes.historyId || notes.commentsId) && store.view.kind === "notes")} class:navopen={store.navOpen}>
     <Sidebar />
-    {#if store.view.kind === "notes"}<NoteView />{:else if store.view.kind === "notes-trash"}<NotesTrash />{:else if store.view.kind === "notes-mentions"}<NotesMentions />{:else if store.view.kind === "trash"}<Trash />{:else}<TaskList />{/if}
-    {#if store.selected}
+    {#if store.view.kind === "calendar"}<CalendarView />{:else if store.view.kind === "notes"}<NoteView />{:else if store.view.kind === "notes-trash"}<NotesTrash />{:else if store.view.kind === "notes-mentions"}<NotesMentions />{:else if store.view.kind === "trash"}<Trash />{:else}<TaskList />{/if}
+    {#if store.calSel && store.inCalendar}<EventDetail />
+    {:else if store.selected}
       {#key store.selected.id}<TaskDetail task={store.selected} />{/key}
     {:else if store.shareListId && store.view.kind === "list"}<ShareDialog />
     {:else if notes.historyId && store.view.kind === "notes"}<NoteHistory />

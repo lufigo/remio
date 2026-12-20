@@ -11,6 +11,7 @@ cargo build --locked --release --lib --target wasm32-unknown-unknown --features 
 WASM=target/wasm32-unknown-unknown/release/cal_core.wasm
 rm -rf pkg
 wasm-bindgen --target nodejs --out-dir pkg/node "$WASM"
+echo '{"type":"commonjs"}' > pkg/node/package.json # CommonJS also under a package.json with "type": "module"
 wasm-bindgen --target web --out-dir pkg/web "$WASM"
 if command -v wasm-opt >/dev/null; then
   for f in pkg/node/cal_core_bg.wasm pkg/web/cal_core_bg.wasm; do

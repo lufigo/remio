@@ -72,8 +72,9 @@ export async function buildApp({ pool, config, oidc, mailer = noMail, pusher, qu
   await app.register(rateLimit, { global: false });
   await app.register(websocket, { options: { maxPayload: 1024 * 1024 } });
 
-  // CSP for pages (not the API): our own scripts and styles only, no inline code, no framing
-  const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src https:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+  // CSP for pages (not the API): our own scripts and styles only, no inline code, no framing.
+  // 'wasm-unsafe-eval' lets the calendar compile cal-core (D-098) from our own .wasm; it allows no eval of JavaScript.
+  const CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src https:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
   app.addHook("onSend", (req, reply, _payload, done) => {
     reply.header("x-content-type-options", "nosniff").header("referrer-policy", "no-referrer");
     if (!req.url.startsWith("/api") && req.url !== "/health") reply.header("content-security-policy", CSP).header("x-frame-options", "DENY");

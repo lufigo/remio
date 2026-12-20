@@ -6,6 +6,9 @@ import { Clock, parse as parseHlc } from "./hlc";
 import { i18n, t } from "./i18n.svelte";
 import { advance } from "./recurrence";
 import { isDeleted, mergeRec, type Entity, type Rec } from "./merge";
+import { DEFAULT_ALARMS, shiftWall, toCalendar, wallDiff, type CalendarT, type Occ } from "./calendar";
+import { loadCalCore } from "./calcore";
+import { deleteOccurrence, editOccurrence, type CalChange, type Patch, type Scope } from "./series";
 import { byPosition, inSmart, MAX_UPLOAD, SMART, toAttachment, toList, toTag, toTask, type AttachmentT, type ListT, type Member, type Smart, type TagT, type Task } from "./model";
 import { uuid7 } from "./uuid";
 
@@ -18,12 +21,19 @@ export type MenuItem = { label: string; icon: string; run: () => void; danger?: 
   /** Entries used rarely: they wait behind one "More" entry, so the menu has a few choices to read (Hick). */
   | { more: MenuItem[] };
 export type Theme = "auto" | "light" | "dark";
-export type View = { kind: "smart"; smart: Smart } | { kind: "list"; id: string } | { kind: "tag"; key: string } | { kind: "trash" } | { kind: "notes"; id: string | null } | { kind: "notes-trash" } | { kind: "notes-mentions" } | { kind: "admin"; page: Page } | { kind: "auth"; mode: AuthMode; token: string | null; error: string | null };
+export type CalMode = "day" | "week" | "month" | "year" | "agenda";
+export const CAL_MODES: CalMode[] = ["day", "week", "month", "year", "agenda"];
+export type View = { kind: "calendar"; mode: CalMode; date: string } | { kind: "smart"; smart: Smart } | { kind: "list"; id: string } | { kind: "tag"; key: string } | { kind: "trash" } | { kind: "notes"; id: string | null } | { kind: "notes-trash" } | { kind: "notes-mentions" } | { kind: "admin"; page: Page } | { kind: "auth"; mode: AuthMode; token: string | null; error: string | null };
 export type TrashItem = { kind: "task" | "list"; id: string; title: string; where: string; deletedAt: number; daysLeft: number; subtasks: number };
 const TRASH_DAYS = 30; // D-015
-type Change = { change_id: string; entity: Entity; id: string; list_id: string; fields: Rec["fields"]; deleted: string | null; restored?: string | null };
-type Pull = { records: Rec[]; list_removed: { list_id: string; seq: number }[]; next_cursor: number; has_more: boolean; server_hlc: string };
-const ENTITIES: Entity[] = ["list", "list_member", "tag", "task", "task_tag", "completion", "attachment"];
+type Change = { change_id: string; entity: Entity; id: string; list_id?: string; calendar_id?: string; fields: Rec["fields"]; deleted: string | null; restored?: string | null };
+type Pull = {
+  records: (Rec & { calendar_id?: string })[]; list_removed: { list_id: string; seq: number }[]; calendar_removed?: { calendar_id: string; seq: number }[];
+  next_cursor: number; has_more: boolean; server_hlc: string;
+};
+const ENTITIES: Entity[] = ["list", "list_member", "tag", "task", "task_tag", "completion", "attachment", "calendar", "calendar_member", "event", "event_alarm", "link"];
+/** Entities whose container is a calendar: sent as calendar_id, kept locally as list_id like the rest (D-098). */
+const CAL_ENTITIES = new Set<Entity>(["calendar", "calendar_member", "event", "event_alarm"]);
 const emptyRecs = () => Object.fromEntries(ENTITIES.map((e) => [e, {}])) as Record<Entity, Record<string, Rec>>;
 
 export function parseHash(h: string): View {
@@ -33,6 +43,8 @@ export function parseHash(h: string): View {
   const au = /^#\/(login|register|forgot)(?:\?error=(\w{1,40}))?$/.exec(h);
   if (au) return { kind: "auth", mode: au[1] as AuthMode, token: null, error: au[2] ?? null };
   if (h === "#/trash") return { kind: "trash" };
+  const cal = /^#\/calendar(?:\/(day|week|month|year|agenda))?(?:\/(\d{4}-\d{2}-\d{2}))?$/.exec(h);
+  if (cal) return { kind: "calendar", mode: (cal[1] ?? "week") as CalMode, date: cal[2] && !Number.isNaN(Date.parse(cal[2])) ? cal[2] : dateStr() };
   if (h === "#/notes/trash") return { kind: "notes-trash" };
   if (h === "#/notes/mentions") return { kind: "notes-mentions" };
   const nt = /^#\/notes(?:\/([\w-]+))?$/.exec(h);
@@ -253,16 +265,19 @@ class Store {
     this.shareListId = null;
   }
 
+  get inCalendar() { return this.view.kind === "calendar"; }
   get inNotes() { return this.view.kind === "notes" || this.view.kind === "notes-trash" || this.view.kind === "notes-mentions"; }
   /** Set by the notes store: the server says the notes tree changed (SSE `notes`). */
   onNotes: (() => void) | null = null;
-  private lastHash = { tasks: "#/smart/today", notes: "#/notes" };
+  private lastHash = { tasks: "#/smart/today", notes: "#/notes", calendar: "#/calendar" };
   /** Switches between the modules of the suite, back to where the user was in the other one. */
-  switchModule(to: "tasks" | "notes") { location.hash = this.lastHash[to]; }
+  switchModule(to: "tasks" | "notes" | "calendar") { location.hash = this.lastHash[to]; }
+  get module(): "tasks" | "notes" | "calendar" { return this.inCalendar ? "calendar" : this.inNotes ? "notes" : "tasks"; }
 
   private onHash = () => {
     this.view = parseHash(location.hash);
-    if (this.view.kind !== "admin" && this.view.kind !== "auth" && location.hash) this.lastHash[this.inNotes ? "notes" : "tasks"] = location.hash;
+    if (this.view.kind !== "admin" && this.view.kind !== "auth" && location.hash) this.lastHash[this.module] = location.hash;
+    if (!this.inCalendar) { this.calSel = null; this.calDraft = null; }
     this.selectedId = null;
     this.query = "";
   };
@@ -271,7 +286,7 @@ class Store {
   go(v: View) {
     this.query = "";
     this.navOpen = false;
-    location.hash = v.kind === "notes" ? (v.id ? `#/notes/${v.id}` : "#/notes") : v.kind === "notes-trash" ? "#/notes/trash" : v.kind === "notes-mentions" ? "#/notes/mentions" : v.kind === "smart" ? `#/smart/${v.smart}` : v.kind === "trash" ? "#/trash" : v.kind === "admin" ? `#/admin/${v.page}` : v.kind === "tag" ? `#/tag/${encodeURIComponent(v.key)}` : v.kind === "auth" ? `#/${v.mode}` : `#/list/${v.id}`;
+    location.hash = v.kind === "calendar" ? `#/calendar/${v.mode}/${v.date}` : v.kind === "notes" ? (v.id ? `#/notes/${v.id}` : "#/notes") : v.kind === "notes-trash" ? "#/notes/trash" : v.kind === "notes-mentions" ? "#/notes/mentions" : v.kind === "smart" ? `#/smart/${v.smart}` : v.kind === "trash" ? "#/trash" : v.kind === "admin" ? `#/admin/${v.page}` : v.kind === "tag" ? `#/tag/${encodeURIComponent(v.key)}` : v.kind === "auth" ? `#/${v.mode}` : `#/list/${v.id}`;
   }
 
   toastAction = $state<{ label: string; run: () => void } | null>(null);
@@ -295,7 +310,7 @@ class Store {
     this.syncState = "syncing";
     try {
       for (;;) {
-        const r = await api<Pull>(`/sync/pull?cursor=${this.cursor}&limit=500`);
+        const r = await api<Pull>(`/sync/pull?cursor=${this.cursor}&limit=500&modules=tasks,calendar,links`);
         this.apply(r);
         this.cursor = r.next_cursor;
         if (!r.has_more) break;
@@ -329,11 +344,17 @@ class Store {
     // records and removals interleave by seq: a re-added list must not be wiped by an older removal
     const items = [
       ...r.records.map((rec) => ({ seq: rec.seq, rec })),
-      ...r.list_removed.map((x) => ({ seq: x.seq, removed: x.list_id })),
+      ...r.list_removed.map((x) => ({ seq: x.seq, removed: x.list_id, cal: false })),
+      ...(r.calendar_removed ?? []).map((x) => ({ seq: x.seq, removed: x.calendar_id, cal: true })),
     ].sort((a, b) => a.seq - b.seq);
     for (const it of items) {
-      if ("rec" in it) this.put(it.rec);
-      else for (const e of ENTITIES) for (const [id, x] of Object.entries(this.recs[e])) if (x.list_id === it.removed) delete this.recs[e][id];
+      if ("rec" in it) {
+        const { calendar_id, ...rec } = it.rec;
+        this.put({ ...rec, list_id: rec.list_id ?? calendar_id ?? rec.id });
+      } else for (const e of ENTITIES) {
+        if (CAL_ENTITIES.has(e) !== it.cal) continue;
+        for (const [id, x] of Object.entries(this.recs[e])) if (x.list_id === it.removed) delete this.recs[e][id];
+      }
     }
   }
 
@@ -372,10 +393,12 @@ class Store {
     const hlc = this.clock.tick();
     const f: Rec["fields"] = {};
     for (const [k, v] of Object.entries(fields)) f[k] = { v, hlc };
-    const ch: Change = { change_id: uuid7(), entity, id, list_id: listId, fields: f, deleted: deleted ? hlc : null };
+    const ch: Change = { change_id: uuid7(), entity, id, ...this.container(entity, listId), fields: f, deleted: deleted ? hlc : null };
     this.put({ entity, id, list_id: listId, seq: 0, fields: f, deleted: ch.deleted });
     return ch;
   }
+
+  private container(entity: Entity, id: string) { return CAL_ENTITIES.has(entity) ? { calendar_id: id } : { list_id: id }; }
 
   private async send(changes: Change[]) {
     try {
@@ -519,6 +542,134 @@ class Store {
     } catch (e) { this.fail(e); }
   }
 
+  // ---- calendar (D-089 to D-103) ----
+  /** cal-core is loaded on the first visit to the calendar module (D-098). */
+  calReady = $state(false);
+  calError = $state(false);
+  /** The occurrence open in the detail pane: the master's id, and for a series the recurrence id. */
+  calSel = $state<{ id: string; rid: string | null } | null>(null);
+  /** A new event being drawn or typed: shown in the grid and in the quick popover. */
+  calDraft = $state<{ start: string; end: string; allDay: boolean; calendarId: string; title: string; x?: number; xl?: number; y?: number } | null>(null);
+  /** A pending change of a series that waits for the scope question (D-103: "Just this one" by default). */
+  calAsk = $state<{ occ: Occ; kind: "edit" | "delete"; patch: Patch } | null>(null);
+
+  async openCalendar() {
+    if (this.calReady) return;
+    try { await loadCalCore(); this.calReady = true; this.calError = false; } catch { this.calError = true; }
+  }
+
+  /** My membership rows, one per calendar. */
+  private myCalMembers = $derived.by(() => {
+    const m = new Map<string, Rec>();
+    for (const r of Object.values(this.recs.calendar_member)) if (!isDeleted(r) && r.fields.user_id?.v === this.me?.id) m.set(r.list_id, r);
+    return m;
+  });
+  private calMemberCount = $derived.by(() => {
+    const c = new Map<string, number>();
+    for (const r of Object.values(this.recs.calendar_member)) if (!isDeleted(r)) c.set(r.list_id, (c.get(r.list_id) ?? 0) + 1);
+    return c;
+  });
+  calendars = $derived.by(() => {
+    const out = Object.values(this.recs.calendar).filter((r) => !isDeleted(r)).map((r) => toCalendar(r, this.myCalMembers.get(r.id), this.calMemberCount.get(r.id) ?? 1));
+    const pos = (c: CalendarT) => String(this.myCalMembers.get(c.id)?.fields.position?.v ?? c.position);
+    return out.sort((a, b) => Number(a.role !== "owner") - Number(b.role !== "owner") || (pos(a) < pos(b) ? -1 : pos(a) > pos(b) ? 1 : a.id < b.id ? -1 : 1));
+  });
+  calMap = $derived(new Map(this.calendars.map((c) => [c.id, c])));
+  /** Where a new event goes: the first visible calendar the user may write to. */
+  defaultCalendar = $derived(this.calendars.find((c) => !c.hidden && (c.role === "owner" || c.role === "write")) ?? this.calendars.find((c) => c.role === "owner" || c.role === "write") ?? null);
+  canEdit(calendarId: string) { const r = this.calMap.get(calendarId)?.role; return r === "owner" || r === "write"; }
+  alarmsOf(eventId: string) {
+    return Object.values(this.recs.event_alarm).filter((r) => !isDeleted(r) && r.fields.event_id?.v === eventId)
+      .map((r) => ({ id: r.id, calendarId: r.list_id, offset: typeof r.fields.offset_min?.v === "number" ? (r.fields.offset_min.v as number) : null, at: (r.fields.at?.v as string | null) ?? null, urgent: r.fields.urgent?.v === true }))
+      .sort((a, b) => (a.offset ?? 0) - (b.offset ?? 0));
+  }
+
+  createCalendar(name: string, color: string) {
+    const last = this.calendars.filter((c) => c.role === "owner").at(-1)?.position ?? null;
+    let position: string;
+    try { position = generateKeyBetween(last, null); } catch { position = `${last ?? "a"}V`; }
+    const id = uuid7();
+    void this.commit("calendar", id, id, { name, color, position });
+    return id;
+  }
+  updateCalendar(c: CalendarT, f: { name?: string; color?: string; icon?: string | null }) { void this.commit("calendar", c.id, c.id, f); }
+  /** Personal settings of a calendar live on the member's own row (D-091, D-092). */
+  setCalendarPersonal(c: CalendarT, f: { hidden?: boolean; color?: string | null; notify_changes?: boolean; default_alarms?: typeof DEFAULT_ALARMS }) {
+    if (c.memberId) void this.commit("calendar_member", c.memberId, c.id, f);
+  }
+  deleteCalendar(c: CalendarT) {
+    void this.commit("calendar", c.id, c.id, {}, true);
+    this.flash(t("calDeleted", c.name), { label: t("undo"), run: () => { const r = this.recs.calendar[c.id]; if (r) void this.send([this.restoreChange(r)]); } });
+  }
+
+  /** A new event with the member's default alarms for its calendar (D-092); returns its id. */
+  createEvent(calendarId: string, fields: Record<string, unknown>) {
+    const id = uuid7();
+    const allDay = String(fields.start).length === 10;
+    const cal = this.calMap.get(calendarId);
+    const offsets = cal ? (allDay ? cal.defaultAlarms.all_day : cal.defaultAlarms.timed) : [];
+    void this.send([
+      this.change("event", id, calendarId, fields),
+      ...offsets.map((o) => this.change("event_alarm", uuid7(), calendarId, { event_id: id, offset_min: o, urgent: false })),
+    ]);
+    return id;
+  }
+  /** Changes of the calendar module in one batch, in order (an override after its master). */
+  applyCal(changes: CalChange[]) {
+    if (changes.length) void this.send(changes.map((c) => this.change(c.entity, c.id, c.calendarId, c.fields, !!c.deleted)));
+  }
+  /** Edit an occurrence; a series asks first which occurrences the change is for. */
+  editOcc(o: Occ, patch: Patch, scope?: Scope) {
+    if (o.recurring && !scope) { this.calAsk = { occ: o, kind: "edit", patch }; return; }
+    const changes = editOccurrence(this.recs.event, o, scope ?? "this", patch);
+    this.applyCal(changes);
+    // keep the edited occurrence open: a split moves it to the new series, a moved series moves its recurrence id
+    if (this.calSel?.id !== o.master.id || !o.recurring) return;
+    const split = changes.find((c) => c.fields.split_from === o.master.id);
+    const d = typeof patch.start === "string" ? wallDiff(o.start, patch.start) : 0;
+    if (split) this.calSel = { id: split.id, rid: String(split.fields.start) };
+    else if (scope === "all" && d && o.recurrenceId) this.calSel = { id: o.master.id, rid: shiftWall(o.recurrenceId, d) };
+  }
+  /** Delete to the trash with Undo (D-042); for a series the scope is asked first. */
+  deleteOcc(o: Occ, scope?: Scope) {
+    if (o.recurring && !scope) { this.calAsk = { occ: o, kind: "delete", patch: {} }; return; }
+    const changes = deleteOccurrence(this.recs.event, o, scope ?? "this");
+    const before = changes.map((c) => ({ c, old: this.recs.event[c.id] ? structuredClone($state.snapshot(this.recs.event[c.id]!)) : null }));
+    this.calSel = null;
+    this.applyCal(changes);
+    this.flash(t("eventDeleted"), { label: t("undo"), run: () => {
+      const undo: Change[] = [];
+      for (const { c, old } of before) {
+        if (!old) continue;
+        if (c.deleted) { const r = this.recs.event[c.id]; if (r) undo.push(this.restoreChange(r)); }
+        else undo.push(this.change("event", c.id, c.calendarId, Object.fromEntries(Object.keys(c.fields).map((k) => [k, old.fields[k]?.v ?? null]))));
+      }
+      void this.send(undo);
+    } });
+  }
+  setAlarm(eventId: string, calendarId: string, alarmId: string | null, f: { offset_min?: number | null; urgent?: boolean }, remove = false) {
+    void this.commit("event_alarm", alarmId ?? uuid7(), calendarId, alarmId ? f : { event_id: eventId, urgent: false, ...f }, remove);
+  }
+  /** Moves an event to another calendar: a copy there and the old one to the trash, since the container cannot change. */
+  moveEvent(o: Occ, calendarId: string) {
+    const r = this.recs.event[o.master.id];
+    if (!r || calendarId === r.list_id) return;
+    const ids = [r.id, ...Object.values(this.recs.event).filter((x) => !isDeleted(x) && x.fields.series_id?.v === r.id).map((x) => x.id)];
+    const map = new Map(ids.map((id) => [id, uuid7()]));
+    const changes: Change[] = [];
+    for (const id of ids) {
+      const src = this.recs.event[id]!;
+      const f = Object.fromEntries(Object.entries(src.fields).map(([k, x]) => [k, k === "series_id" ? map.get(String(x.v)) : x.v]));
+      changes.push(this.change("event", map.get(id)!, calendarId, f));
+    }
+    for (const a of Object.values(this.recs.event_alarm)) if (!isDeleted(a) && map.has(String(a.fields.event_id?.v))) {
+      changes.push(this.change("event_alarm", uuid7(), calendarId, { event_id: map.get(String(a.fields.event_id!.v)), offset_min: a.fields.offset_min?.v ?? null, at: a.fields.at?.v ?? null, urgent: a.fields.urgent?.v === true }));
+    }
+    for (const id of [...ids].reverse()) changes.push(this.change("event", id, r.list_id, {}, true));
+    void this.send(changes);
+    if (this.calSel?.id === r.id) this.calSel = { id: map.get(r.id)!, rid: this.calSel.rid };
+  }
+
   // ---- attachments: metadata through sync, the file through PUT (SYNC.md) ----
   async upload(x: Task, file: File) {
     if (file.size === 0) { this.flash(t("errFileEmpty")); return; }
@@ -596,7 +747,7 @@ class Store {
   private restoreChange(r: Rec): Change {
     const restored = this.clock.tick();
     this.put({ entity: r.entity, id: r.id, list_id: r.list_id, seq: 0, fields: {}, deleted: null, restored });
-    return { change_id: uuid7(), entity: r.entity, id: r.id, list_id: r.list_id, fields: {}, deleted: null, restored };
+    return { change_id: uuid7(), entity: r.entity, id: r.id, ...this.container(r.entity, r.list_id), fields: {}, deleted: null, restored };
   }
   restoreTask(id: string) {
     const r = this.recs.task[id];
