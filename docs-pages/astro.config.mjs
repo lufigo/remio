@@ -23,6 +23,7 @@ export default defineConfig({
 				{ label: 'Instalace aplikací', translations: { en: 'Installing the apps' }, items: [{ autogenerate: { directory: 'apps' } }] },
 				{ label: 'Úkoly', translations: { en: 'Tasks' }, items: [{ autogenerate: { directory: 'tasks' } }] },
 				{ label: 'Poznámky', translations: { en: 'Notes' }, items: [{ autogenerate: { directory: 'notes' } }] },
+				{ label: 'Kalendář', translations: { en: 'Calendar' }, items: [{ autogenerate: { directory: 'calendar' } }] },
 				{ label: 'Další', translations: { en: 'More' }, items: [{ autogenerate: { directory: 'more' } }] },
 			],
 		}),

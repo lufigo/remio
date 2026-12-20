@@ -44,6 +44,19 @@ All signed-in devices of all users, with app version, push method and last sync.
 
 Links to notes and folders that anyone can open without signing in. You can revoke single links or turn public links off for the whole server.
 
+## Calendar
+
+Switches and limits of the Calendar module for the whole server:
+
+- **ICS links**: whether calendar owners may create links for other apps, and the **Largest import** of a .ics file (20 MB by default).
+- **Calendars from outside**: subscriptions to addresses and CalDAV accounts, how many one user may have (20 by default) and how often they may refresh at most (every 15 minutes by default).
+- **CalDAV server**: connecting Apple Calendar, Thunderbird and other apps with app passwords.
+- **Invitations by email**: emails to guests outside remio, they need [SMTP](../../config/smtp/).
+- **Find a time**: whether people may see each other's busy times.
+- **Booking pages**: public pages for booking meetings, they need SMTP.
+
+Turning a feature off deletes nothing. Links and pages just stop working until you turn it back on.
+
 ## Backups and export
 
 - **Full export**: all users' data as a ZIP file.

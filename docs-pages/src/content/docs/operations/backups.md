@@ -17,7 +17,7 @@ Skript `./ops/backup.sh` uloží dva soubory:
 Databáze se ukládá jako první, potom soubory. Záloha souborů tak vždy obsahuje všechno, na co databáze odkazuje.
 
 :::caution
-Záloha **neobsahuje** soubor `.env` ani složku `secrets` (klíče pro push). Uložte si je zvlášť, například do správce hesel.
+Záloha **neobsahuje** soubor `.env` ani složku `secrets` (klíče pro push a klíč kalendáře `calendar.key`). Uložte si je zvlášť, například do správce hesel. Bez klíče kalendáře server po obnově nepřečte adresy odběrů ani hesla k účtům CalDAV.
 :::
 
 ## Ruční záloha

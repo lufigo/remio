@@ -42,6 +42,17 @@ Use `⌘` on a Mac and `Ctrl` on Windows and Linux.
 | `Ctrl` / `⌘` + `B`, `I`, `U` | Bold, italic, underline |
 | `Ctrl` / `⌘` + `Z` | Undo |
 
+**Calendar**
+
+| Shortcut | What it does |
+|---|---|
+| `D`, `W`, `M`, `Y`, `A` | Day, Week, Month, Year, Agenda |
+| `T` | Today |
+| `←` / `→` | Previous and next day, week or month |
+| `N` | New event |
+| `Esc` | Closes the event detail |
+| `Enter` | Picks **Just this one** when asked about a repeating event |
+
 ## iPad with a keyboard
 
 Hold down `⌘` and the iPad shows an overview of all shortcuts.
@@ -59,6 +70,15 @@ Hold down `⌘` and the iPad shows an overview of all shortcuts.
 | `⇧⌘F` | Flag or unflag the task |
 | `⌘⌫` | Delete the selected task |
 
+**Calendar**
+
+| Shortcut | What it does |
+|---|---|
+| `⌘T` | Today |
+| `⌘←` / `⌘→` | Previous and next day, week or month |
+| `⇧⌘I` | Import a .ics file |
+| `⌘E` | Edit the open event |
+
 ## Mac
 
 The Mac has all the iPad shortcuts, plus these:
@@ -70,7 +90,7 @@ The Mac has all the iPad shortcuts, plus these:
 | `⌃⌘N` | New window |
 | `⌥⌘O` | Open the selected list or note in a new window |
 | `⌘0` | Main window |
-| `⌥⌘1` / `⌥⌘2` | Switch to Tasks / Notes |
+| `⌥⌘1` / `⌥⌘2` / `⌥⌘3` | Switch to Tasks / Notes / Calendar |
 | `⌥⌘I` | Show or hide the inspector (Information for notes) |
 | `⌘Z` | Undo the last change, such as a deletion |
 

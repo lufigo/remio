@@ -15,7 +15,15 @@ remio umí posílat e-maily přes váš SMTP server. Je to volitelné. Bez SMTP 
 | Nové heslo | uživatel klikne na **Zapomenuté heslo?** | 24 hodin |
 | Ověření e-mailu | po registraci, pokud je zapnuté **Ověřovat e-mail** | 24 hodin |
 
-E-maily jsou prostý text v češtině i angličtině zároveň. Jiné e-maily (například upozornění na úkoly) remio neposílá.
+V kalendáři posílá SMTP ještě:
+
+| E-mail | Kdy přijde |
+| --- | --- |
+| Pozvánka na událost | někdo pozve hosta e-mailem, změní čas nebo místo, nebo událost zruší (viz [Sdílení a pozvánky](../../calendar/sharing/)) |
+| Potvrzení rezervace | host si zarezervuje schůzku přes rezervační stránku, a když ji přesune nebo zruší (viz [Volný čas a rezervace](../../calendar/bookings/)) |
+| Žádost o schůzku | hostitel dostane žádost ke schválení a host odpověď |
+
+Bez SMTP pozvánky e-mailem a rezervační stránky nefungují. E-maily o přístupu jsou prostý text v češtině i angličtině zároveň a e-maily z kalendáře mají navíc přílohu `.ics`. Jiné e-maily (například upozornění na úkoly) remio neposílá.
 
 ## Nastavení
 

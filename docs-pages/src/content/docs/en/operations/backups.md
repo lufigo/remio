@@ -17,7 +17,7 @@ remio ships two scripts in the `ops/` folder. Run them on the server, in the dir
 The database is saved first, then the files. That way the file backup always contains everything the database refers to.
 
 :::caution
-The backup does **not** include your `.env` file or the `secrets` folder (push keys). Keep them somewhere else, for example in a password manager.
+The backup does **not** include your `.env` file or the `secrets` folder (push keys and the calendar key `calendar.key`). Keep them somewhere else, for example in a password manager. Without the calendar key, a restored server cannot read subscription addresses or CalDAV passwords.
 :::
 
 ## Manual backup

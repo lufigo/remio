@@ -42,6 +42,17 @@ Na Macu použijte `⌘`, ve Windows a Linuxu `Ctrl`.
 | `Ctrl` / `⌘` + `B`, `I`, `U` | Tučné, kurzíva, podtržené |
 | `Ctrl` / `⌘` + `Z` | Zpět |
 
+**Kalendář**
+
+| Zkratka | Co udělá |
+|---|---|
+| `D`, `W`, `M`, `Y`, `A` | Den, Týden, Měsíc, Rok, Agenda |
+| `T` | Dnes |
+| `←` / `→` | Předchozí a další den, týden nebo měsíc |
+| `N` | Nová událost |
+| `Esc` | Zavře detail události |
+| `Enter` | V dotazu u opakované události zvolí **Jen tato** |
+
 ## iPad s klávesnicí
 
 Podržením klávesy `⌘` iPad ukáže přehled všech zkratek.
@@ -59,6 +70,15 @@ Podržením klávesy `⌘` iPad ukáže přehled všech zkratek.
 | `⇧⌘F` | Označit úkol (vlajka) nebo označení zrušit |
 | `⌘⌫` | Smazat vybraný úkol |
 
+**Kalendář**
+
+| Zkratka | Co udělá |
+|---|---|
+| `⌘T` | Dnes |
+| `⌘←` / `⌘→` | Předchozí a další den, týden nebo měsíc |
+| `⇧⌘I` | Importovat soubor .ics |
+| `⌘E` | Upravit otevřenou událost |
+
 ## Mac
 
 Na Macu platí všechny zkratky iPadu a k nim navíc:
@@ -70,7 +90,7 @@ Na Macu platí všechny zkratky iPadu a k nim navíc:
 | `⌃⌘N` | Nové okno |
 | `⌥⌘O` | Otevřít vybraný seznam nebo poznámku v novém okně |
 | `⌘0` | Hlavní okno |
-| `⌥⌘1` / `⌥⌘2` | Přepnout na Úkoly / Poznámky |
+| `⌥⌘1` / `⌥⌘2` / `⌥⌘3` | Přepnout na Úkoly / Poznámky / Kalendář |
 | `⌥⌘I` | Zobrazit nebo skrýt inspektor (u poznámek Informace) |
 | `⌘Z` | Vrátit poslední změnu, třeba smazání |
 

@@ -27,7 +27,7 @@ Když je některá hodnota špatně, server nenastartuje a v logu (`docker compo
 | Proměnná | Povinná | Výchozí | Význam |
 | --- | --- | --- | --- |
 | `SITE_ADDRESS` | s Caddy | `localhost` | doména pro vestavěný Caddy (profil `tls`), například `remio.example.com` |
-| `TRUST_PROXY` | za proxy | `false` | `true`, pokud před serverem běží reverzní proxy (Caddy, Nginx Proxy Manager…) |
+| `TRUST_PROXY` | za proxy | `false` | kolik reverzních proxy stojí před serverem (Caddy, Nginx Proxy Manager…), obvykle `1`, nebo jejich adresy oddělené čárkou; `true` věří všem a klient by si mohl vymyslet vlastní adresu |
 | `REMIO_BIND` | ne | `127.0.0.1:3000` | adresa a port, na kterých server naslouchá; pro proxy na jiném stroji třeba `192.168.1.10:8092` |
 
 Podrobnosti v [HTTPS](../../install/https/).
@@ -82,6 +82,18 @@ Soubory s klíči patří do složky `secrets` vedle `docker-compose.yml`. Serve
 | `AUTH_RATE_LIMIT_MAX` | ne | `20` | počet pokusů o přihlášení za minutu z jedné adresy |
 | `SYNC_RATE_LIMIT_MAX` | ne | `120` | počet synchronizací za minutu z jedné adresy |
 | `EXPORT_RATE_LIMIT_MAX` | ne | `5` | počet exportů a importů za minutu z jedné adresy |
+| `SUBSCRIBE_RATE_LIMIT_MAX` | ne | `10` | počet nových odběrů kalendáře, připojení CalDAV a ručních obnovení za minutu z jedné adresy |
+| `BOOKING_RATE_LIMIT_MAX` | ne | `10` | počet rezervací přes rezervační stránky za 10 minut z jedné adresy |
+
+## Kalendář
+
+| Proměnná | Povinná | Výchozí | Význam |
+| --- | --- | --- | --- |
+| `CALENDAR_KEY_FILE` | ne | `/secrets/calendar.key` | klíč, kterým server šifruje adresy odběrů a hesla k účtům CalDAV; vytvořte ho jednou příkazem `openssl rand -base64 32 > secrets/calendar.key`. Když soubor chybí, server si klíč vytvoří v datové složce. |
+
+:::caution
+Klíč kalendáře zálohujte spolu s `.env`. Bez něj server adresy odběrů a hesla CalDAV nepřečte a uživatelé je budou muset zadat znovu.
+:::
 
 ## Nastavuje Docker Compose
 

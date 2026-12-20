@@ -44,6 +44,19 @@ Seznam přihlášených zařízení všech uživatelů s verzí aplikace, způso
 
 Přehled odkazů na poznámky a složky, které může otevřít kdokoli bez přihlášení. Jednotlivé odkazy můžete zrušit, nebo veřejné odkazy vypnout pro celý server.
 
+## Kalendář
+
+Vypínače a limity modulu Kalendář pro celý server:
+
+- **Odkazy ICS**: zda vlastníci kalendářů smějí vytvářet odkazy pro jiné aplikace, a **Největší import** souboru .ics (výchozí 20 MB).
+- **Kalendáře zvenku**: odběry z adresy a účty CalDAV, nejvýš kolik jich má jeden uživatel (výchozí 20) a jak často se smějí nejčastěji obnovovat (výchozí 15 minut).
+- **CalDAV server**: připojení Apple Kalendáře, Thunderbirdu a dalších aplikací s hesly pro aplikace.
+- **Pozvánky e-mailem**: e-maily hostům mimo remio, potřebují [SMTP](../../config/smtp/).
+- **Najít čas**: zda lidé mohou vidět obsazenost ostatních.
+- **Rezervační stránky**: veřejné stránky pro rezervaci schůzek, potřebují SMTP.
+
+Vypnutí funkce nic nesmaže. Odkazy a stránky jen přestanou fungovat, dokud funkci znovu nezapnete.
+
 ## Zálohy a export
 
 - **Úplný export**: data všech uživatelů jako ZIP.

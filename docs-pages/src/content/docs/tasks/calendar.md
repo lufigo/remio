@@ -7,6 +7,8 @@ sidebar:
 
 :::note
 Tato funkce je zatím jen v aplikaci pro Android. Na iPhonu, iPadu, Macu ani na webu není.
+
+Úkoly s datem ukazuje i vlastní modul remia [Kalendář](../../calendar/basics/), na všech zařízeních.
 :::
 
 Aplikace pro Android může zobrazit vaše úkoly v kalendáři telefonu, třeba v Google Kalendáři. Úkoly tak vidíte vedle schůzek a můžete je tam i upravovat.

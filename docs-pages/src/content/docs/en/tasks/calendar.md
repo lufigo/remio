@@ -7,6 +7,8 @@ sidebar:
 
 :::note
 This feature is currently only in the Android app. It is not available on iPhone, iPad, Mac or the web.
+
+Tasks with a date also show up in remio's own [Calendar](../../calendar/basics/) module, on every device.
 :::
 
 The Android app can show your tasks in the phone's calendar, such as Google Calendar. You see tasks next to your appointments and can even edit them there.

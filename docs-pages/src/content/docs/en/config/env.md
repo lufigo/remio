@@ -27,7 +27,7 @@ If a value is wrong, the server does not start and its log (`docker compose logs
 | Variable | Required | Default | Meaning |
 | --- | --- | --- | --- |
 | `SITE_ADDRESS` | with Caddy | `localhost` | domain for the built-in Caddy (`tls` profile), such as `remio.example.com` |
-| `TRUST_PROXY` | behind a proxy | `false` | `true` when a reverse proxy (Caddy, Nginx Proxy Manager…) runs in front of the server |
+| `TRUST_PROXY` | behind a proxy | `false` | how many reverse proxies stand in front of the server (Caddy, Nginx Proxy Manager…), usually `1`, or their addresses separated by commas; `true` trusts every hop, so a client could make up its own address |
 | `REMIO_BIND` | no | `127.0.0.1:3000` | address and port the server listens on; for a proxy on another machine, for example `192.168.1.10:8092` |
 
 Details in [HTTPS](../../install/https/).
@@ -82,6 +82,18 @@ Key files go into the `secrets` folder next to `docker-compose.yml`. The server 
 | `AUTH_RATE_LIMIT_MAX` | no | `20` | sign-in attempts per minute from one address |
 | `SYNC_RATE_LIMIT_MAX` | no | `120` | syncs per minute from one address |
 | `EXPORT_RATE_LIMIT_MAX` | no | `5` | exports and imports per minute from one address |
+| `SUBSCRIBE_RATE_LIMIT_MAX` | no | `10` | new calendar subscriptions, CalDAV connections and manual refreshes per minute from one address |
+| `BOOKING_RATE_LIMIT_MAX` | no | `10` | bookings on booking pages per 10 minutes from one address |
+
+## Calendar
+
+| Variable | Required | Default | Meaning |
+| --- | --- | --- | --- |
+| `CALENDAR_KEY_FILE` | no | `/secrets/calendar.key` | the key the server encrypts subscription addresses and CalDAV passwords with; create it once with `openssl rand -base64 32 > secrets/calendar.key`. Without the file the server makes a key in its data folder. |
+
+:::caution
+Back up the calendar key together with `.env`. Without it the server cannot read subscription addresses and CalDAV passwords, and users have to enter them again.
+:::
 
 ## Set by Docker Compose
 
