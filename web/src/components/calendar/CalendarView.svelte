@@ -11,6 +11,7 @@
   import CalYear from "./CalYear.svelte";
   import EventQuick from "./EventQuick.svelte";
   import ImportIcs from "./ImportIcs.svelte";
+  import CalAdd from "./CalAdd.svelte";
   import { hasFiles, icsFile } from "./dnd";
   import SeriesAsk from "./SeriesAsk.svelte";
 
@@ -30,7 +31,7 @@
     if (v.mode === "year") return { days: [], from: `${d.slice(0, 4)}-01-01`, to: `${+d.slice(0, 4) + 1}-01-01` };
     return { days: [], from: d, to: addDays(d, 60) };
   });
-  const occ = $derived(store.calReady ? occurrences(store.recs.event, store.calMap, localMs(range.from), localMs(range.to)) : []);
+  const occ = $derived(store.calReady ? occurrences(store.recs.event, store.calMap, localMs(range.from), localMs(range.to), undefined, store.invited) : []);
   const tasks = $derived(v.mode === "year" ? [] : store.taskLayer(range.from, range.to));
 
   // a .ics file dropped anywhere on the calendar opens the import preview (D-093, D-103)
@@ -73,7 +74,7 @@
   const KEYS: Record<string, CalMode> = { d: "day", w: "week", m: "month", y: "year", a: "agenda" };
   function keys(e: KeyboardEvent) {
     const el = e.target as HTMLElement | null;
-    if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(el?.tagName ?? "") || el?.isContentEditable || store.globalSearch || store.calAsk || store.calImport) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(el?.tagName ?? "") || el?.isContentEditable || store.globalSearch || store.calAsk || store.calImport || store.calAdd) return;
     const k = e.key.toLowerCase();
     if (KEYS[k]) { e.preventDefault(); go(KEYS[k]!, v.date, "none"); }
     else if (k === "t") { e.preventDefault(); go(v.mode, store.today, "none"); }
@@ -126,6 +127,7 @@
 {#if store.calDraft}<EventQuick />{/if}
 {#if store.calAsk}<SeriesAsk />{/if}
 {#if store.calImport}<ImportIcs />{/if}
+{#if store.calAdd}<CalAdd />{/if}
 
 <style>
   .kmain{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;padding:1.125rem 1.5rem 0;overflow:hidden}

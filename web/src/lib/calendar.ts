@@ -9,14 +9,21 @@ export type Alarms = { timed: number[]; all_day: number[] };
 export type CalendarT = {
   id: string; name: string; color: string; icon: string | null; position: string; kind: string;
   role: Role; hidden: boolean; notifyChanges: boolean; defaultAlarms: Alarms; memberId: string | null; shared: boolean;
+  /** Events come from outside only: a subscribed address or the holiday generator (D-093, D-104). */
+  readOnly: boolean; syncedAt: string | null; syncError: string | null; refreshMin: number | null;
 };
+/** My invitation to someone's event (D-091): the row lives in the organizer's calendar. */
+export type Invite = { id: string; eventId: string; calendarId: string; response: Response; displayCalendarId: string | null };
+export type Response = "needs_action" | "accepted" | "tentative" | "declined";
+/** Where an invited event shows: the attendee's chosen calendar (colour, hiding) and the invitation itself. */
+export type InvitedAt = { cal: CalendarT; invite: Invite };
 export type EventT = {
   id: string; calendarId: string; uid: string; seriesId: string | null; recurrenceId: string | null; splitFrom: string | null;
   title: string; location: string | null; notes: string; url: string | null; conferenceUrl: string | null;
   start: string; startTz: string | null; end: string; endTz: string | null;
   rrule: string | null; rdates: string[]; exdates: string[];
   status: "confirmed" | "tentative" | "cancelled"; transparency: "busy" | "free"; color: string | null; private: boolean;
-  travelMin: number | null; busy: boolean;
+  travelMin: number | null; busy: boolean; attendeesEdit: boolean;
   /** Who made the event; an override counts as its series' (D-101). */
   createdBy: string | null;
 };
@@ -25,6 +32,8 @@ export type Occ = {
   key: string; ev: EventT; master: EventT; recurrenceId: string | null; recurring: boolean;
   start: string; startTz: string | null; end: string; endTz: string | null;
   allDay: boolean; startMs: number; endMs: number; cal: CalendarT;
+  /** Set when I am invited to this event. */
+  invite: Invite | null;
 };
 
 export const DEFAULT_ALARMS: Alarms = { timed: [-15], all_day: [-900] };
@@ -44,6 +53,8 @@ export function toCalendar(r: Rec, mine: Rec | undefined, members: number): Cale
     role: ((mine && str(mine, "role")) ?? "read") as Role, hidden: !!mine && v(mine, "hidden") === true,
     notifyChanges: !!mine && v(mine, "notify_changes") === true,
     defaultAlarms: da && typeof da === "object" ? (da as Alarms) : DEFAULT_ALARMS, memberId: mine?.id ?? null, shared: members > 1,
+    readOnly: ["subscription", "holidays"].includes(str(r, "kind") ?? "local"),
+    syncedAt: str(r, "synced_at"), syncError: str(r, "sync_error"), refreshMin: typeof v(r, "refresh_min") === "number" ? (v(r, "refresh_min") as number) : null,
   };
 }
 
@@ -62,7 +73,7 @@ export function toEvent(r: Rec, master?: Rec): EventT {
     status: status === "tentative" || status === "cancelled" ? status : "confirmed",
     transparency: str(m, "transparency") === "free" ? "free" : "busy", color: colorOf(str(m, "color")), private: v(m, "private") === true,
     travelMin: typeof v(m, "travel_min") === "number" ? (v(m, "travel_min") as number) : null, busy: !!r.busy || !!master?.busy,
-    createdBy: str(master ?? r, "created_by"),
+    attendeesEdit: v(master ?? r, "attendees_can_edit") === true, createdBy: str(master ?? r, "created_by"),
   };
 }
 
@@ -121,8 +132,9 @@ const sigOf = (...rs: (Rec | undefined)[]) => rs.map((r) => (r ? `${r.id}:${Obje
  * Every visible occurrence between two instants. Masters expand in cal-core with their live overrides; an override
  * whose master is gone shows on its own. Cancelled occurrences and calendars hidden by the member are left out.
  */
-export function occurrences(recs: Record<string, Rec>, cals: Map<string, CalendarT>, fromMs: number, toMs: number, tz = viewerTz()): Occ[] {
-  const live = Object.values(recs).filter((r) => !isDeleted(r) && cals.has(r.list_id));
+export function occurrences(recs: Record<string, Rec>, cals: Map<string, CalendarT>, fromMs: number, toMs: number, tz = viewerTz(), invited?: Map<string, InvitedAt>): Occ[] {
+  const inv = (r: Rec) => invited?.get(str(r, "series_id") ?? r.id);
+  const live = Object.values(recs).filter((r) => !isDeleted(r) && (cals.has(r.list_id) || !!inv(r)));
   const overrides = new Map<string, Rec[]>();
   for (const r of live) { const s = str(r, "series_id"); if (s) overrides.set(s, [...(overrides.get(s) ?? []), r]); }
   const from = new Date(fromMs).toISOString(), to = new Date(toMs).toISOString();
@@ -132,7 +144,8 @@ export function occurrences(recs: Record<string, Rec>, cals: Map<string, Calenda
     const master = sid ? recs[sid] : undefined;
     if (sid && master) continue; // expanded with its master, or in the trash with it
     const ovs = sid ? [] : (overrides.get(r.id) ?? []);
-    const cal = cals.get(r.list_id)!;
+    const at = inv(r);
+    const cal = cals.get(r.list_id) ?? at!.cal;
     if (cal.hidden) continue;
     const key = `${r.id}@${from}@${to}@${tz}`, sig = sigOf(r, ...ovs);
     let occ = cache.get(key)?.sig === sig ? cache.get(key)!.occ : null;
@@ -157,7 +170,7 @@ export function occurrences(recs: Record<string, Rec>, cals: Map<string, Calenda
       out.push({
         key: `${r.id}/${o.recurrence_id}`, ev, master: masterEv, recurrenceId: recurring ? o.recurrence_id : null, recurring,
         start: o.start, startTz: o.start_tz, end: o.end, endTz: o.end_tz, allDay: isAllDay(o.start),
-        startMs: Date.parse(o.start_utc), endMs: Date.parse(o.end_utc), cal,
+        startMs: Date.parse(o.start_utc), endMs: Date.parse(o.end_utc), cal, invite: at?.invite ?? null,
       });
     }
   }
@@ -254,14 +267,15 @@ export function newEventFields(o: { title: string; start: string; end: string; a
 }
 
 /** The occurrence a selection points at: the event (master) id and, in a series, the recurrence id. */
-export function findOcc(recs: Record<string, Rec>, cals: Map<string, CalendarT>, id: string, rid: string | null): Occ | null {
+export function findOcc(recs: Record<string, Rec>, cals: Map<string, CalendarT>, id: string, rid: string | null, invited?: Map<string, InvitedAt>): Occ | null {
   const m = recs[id];
   if (!m || isDeleted(m)) return null;
   const ov = rid ? Object.values(recs).find((r) => !isDeleted(r) && str(r, "series_id") === id && wallDiff(str(r, "recurrence_id") ?? "", rid) === 0) : undefined;
   const at = (ov && str(ov, "start")) || rid || str(m, "start") || "";
   if (!at) return null;
   const c = naive(at), day = 86400000;
-  const found = occurrences({ [m.id]: m, ...(ov ? { [ov.id]: ov } : {}) }, new Map([...cals].map(([k, x]) => [k, { ...x, hidden: false }])), c - 3 * day, c + 3 * day + Math.max(0, naive(str(m, "end") ?? at) - naive(str(m, "start") ?? at)));
+  const found = occurrences({ [m.id]: m, ...(ov ? { [ov.id]: ov } : {}) }, new Map([...cals].map(([k, x]) => [k, { ...x, hidden: false }])), c - 3 * day, c + 3 * day + Math.max(0, naive(str(m, "end") ?? at) - naive(str(m, "start") ?? at)), viewerTz(),
+    invited && new Map([...invited].map(([k, x]) => [k, { ...x, cal: { ...x.cal, hidden: false } }])));
   return found.find((o) => (rid ? o.recurrenceId !== null && wallDiff(o.recurrenceId, rid) === 0 : true)) ?? null;
 }
 /** Instant of a wall time: in its zone, or in the browser's for floating times. */

@@ -69,5 +69,8 @@
   "car": "car",
   "world": "world",
   "printer": "printer",
-  "calplus": "calendar-plus"
+  "calplus": "calendar-plus",
+  "rss": "rss",
+  "server": "server",
+  "refresh": "refresh"
 }

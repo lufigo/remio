@@ -1,6 +1,6 @@
 <script lang="ts">
   import { addDays, CAL_COLORS, isoWeek, occurrences, weekStart, firstDay, localMs, daysOf, type CalendarT } from "../../lib/calendar";
-  import { fmtMonthYear, fmtWeekdayNarrow, locale } from "../../lib/calfmt";
+  import { fmtDayLong, fmtMonthYear, fmtWeekdayNarrow, locale } from "../../lib/calfmt";
   import { t } from "../../lib/i18n.svelte";
   import { collapse } from "../../lib/motion";
   import { store } from "../../lib/store.svelte";
@@ -18,7 +18,7 @@
   const busyDays = $derived.by(() => {
     if (!store.calReady) return new Set<string>();
     const set = new Set<string>();
-    for (const o of occurrences(store.recs.event, store.calMap, localMs(days[0]!), localMs(addDays(days[41]!, 1)))) {
+    for (const o of occurrences(store.recs.event, store.calMap, localMs(days[0]!), localMs(addDays(days[41]!, 1)), undefined, store.invited)) {
       const [a, b] = daysOf(o);
       for (let d = a; d <= b; d = addDays(d, 1)) set.add(d);
     }
@@ -56,6 +56,22 @@
     ]);
   }
   const ROLE = { busy: "roleBusy", read: "roleRead", write: "roleWrite", owner: "roleWrite" } as const;
+  const KIND = { subscription: { icon: "rss", label: "calKindSub" }, holidays: { icon: "world", label: "calKindHolidays" }, caldav: { icon: "server", label: "calKindCaldav" } } as const;
+  const kindOf = (c: CalendarT) => (c.kind in KIND ? KIND[c.kind as keyof typeof KIND] : null);
+  function addMenu(e: MouseEvent) {
+    store.openMenu(e, [
+      { label: t("calNew"), icon: "plus", run: () => (editing = { id: null, name: "", color: CAL_COLORS[(mine.length + 1) % CAL_COLORS.length]! }) },
+      "sep",
+      { label: t("calAddSub"), icon: "rss", run: () => (store.calAdd = "subscription") },
+      { label: t("calAddHolidays"), icon: "world", run: () => (store.calAdd = "holidays") },
+      { label: t("calAddCaldav"), icon: "server", run: () => (store.calAdd = "caldav") },
+    ]);
+  }
+  /** Pending invitations with their first start, soonest first. */
+  const pending = $derived(store.pendingInvites.map((i) => {
+    const r = store.recs.event[i.eventId]!;
+    return { i, title: String(r.fields.title?.v ?? "") || t("untitled"), start: String(r.fields.start?.v ?? "") };
+  }).sort((a, b) => (a.start < b.start ? -1 : 1)));
 </script>
 
 <div class="mm" aria-label={t("calMiniMonth")}>
@@ -86,12 +102,25 @@
       <button class="kcb" class:off={c.hidden} style:--cc={c.color} role="checkbox" aria-checked={!c.hidden} aria-label={c.name}
         onclick={() => store.setCalendarPersonal(c, { hidden: !c.hidden })}>{#if !c.hidden}<Icon name="check" size={12} />{/if}</button>
       <span class="kcn">{c.name}</span>
+      {#if c.syncError}<span class="kerr" role="img" aria-label={`${t("calSyncFailed")}: ${t(`calErr_${c.syncError}` as never) ?? c.syncError}`} title={t("calSyncFailed")}><Icon name="alert" size={15} /></span>{/if}
+      {#if kindOf(c)}<span class="kr" role="img" aria-label={t(kindOf(c)!.label)} title={t(kindOf(c)!.label)}><Icon name={kindOf(c)!.icon} size={15} /></span>{/if}
       {#if c.role === "busy" || c.role === "read"}<span class="pill">{t(ROLE[c.role])}</span>
       {:else if c.shared}<span class="kr" role="img" aria-label={t("sharedWith")}><Icon name="group" size={15} /></span>{/if}
       <button class="more" aria-label={`${t("moreActions")}: ${c.name}`} onclick={(e) => menu(e, c)}><Icon name="dots" size={16} /></button>
     </div>
   </li>
 {/snippet}
+
+{#if pending.length}
+  <h2>{t("calInvitations")}</h2>
+  <ul>
+    {#each pending as p (p.i.id)}
+      <li><button class="kinv" onclick={() => { store.go({ kind: "calendar", mode: view?.mode ?? "week", date: p.start.slice(0, 10) }); store.calSel = { id: p.i.eventId, rid: null }; }}>
+        <span class="kcn">{p.title}</span><small>{fmtDayLong(p.start.slice(0, 10))}{p.start.length > 10 ? ` ${p.start.slice(11, 16)}` : ""}</small>
+      </button></li>
+    {/each}
+  </ul>
+{/if}
 
 <h2>{t("calMine")}</h2>
 <ul>{#each mine as c (c.id)}{@render row(c)}{/each}</ul>
@@ -112,7 +141,7 @@
     <div class="acts"><button class="btn primary" type="submit">{editing.id ? t("save") : t("create")}</button><button class="btn" type="button" onclick={() => (editing = null)}>{t("cancel")}</button></div>
   </form>
 {:else}
-  <button class="add" onclick={() => (editing = { id: null, name: "", color: CAL_COLORS[(mine.length + 1) % CAL_COLORS.length]! })}>+ {t("calNew")}</button>
+  <button class="add" aria-haspopup="menu" onclick={addMenu}>+ {t("calAddCal")}</button>
 {/if}
 
 
@@ -156,6 +185,10 @@
   .kcb.off{background:transparent;box-shadow:inset 0 0 0 2px var(--cc)}
   .kcn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .kr{color:var(--muted);display:flex}
+  .kerr{color:var(--danger,#c0204a);display:flex}
+  .kinv{display:grid;width:100%;text-align:left;padding:0.25rem 0.375rem;border-radius:8px;font-size:0.875rem;min-width:0}
+  .kinv small{color:var(--muted);font-size:0.75rem}
+  @media (hover:hover) and (pointer:fine){.kinv:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}}
   .pill{font-size:0.6875rem;font-weight:600;background:var(--fill);color:var(--muted);border-radius:99px;padding:1px 0.5rem;white-space:nowrap}
   .more{width:1.75rem;height:1.75rem;display:grid;place-items:center;border-radius:7px;color:var(--muted);opacity:0}
   .kcr:hover .more,.more:focus-visible{opacity:1}

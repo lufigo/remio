@@ -9,7 +9,7 @@
 
   /** The quick popover of a new event (WebKalNova): grows from the drawn event and points at it (D-103). */
   const d = $derived(store.calDraft!);
-  const writable = $derived(store.calendars.filter((c) => c.role === "owner" || c.role === "write"));
+  const writable = $derived(store.calendars.filter((c) => store.canEdit(c.id)));
   const cal = $derived(store.calMap.get(d.calendarId));
   let el = $state<HTMLElement>();
   const W = 320;

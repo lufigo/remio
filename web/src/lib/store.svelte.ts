@@ -6,7 +6,7 @@ import { Clock, parse as parseHlc } from "./hlc";
 import { i18n, t } from "./i18n.svelte";
 import { advance } from "./recurrence";
 import { isDeleted, mergeRec, type Entity, type Rec } from "./merge";
-import { DEFAULT_ALARMS, eventFromTask, shiftWall, taskFromEvent, taskItems, toCalendar, wallDiff, type CalendarT, type Occ } from "./calendar";
+import { DEFAULT_ALARMS, eventFromTask, shiftWall, taskFromEvent, taskItems, toCalendar, wallDiff, type CalendarT, type Invite, type InvitedAt, type Occ, type Response } from "./calendar";
 import { loadCalCore } from "./calcore";
 import { deleteOccurrence, editOccurrence, type CalChange, type Patch, type Scope } from "./series";
 import { byPosition, inSmart, MAX_UPLOAD, SMART, toAttachment, toList, toTag, toTask, type AttachmentT, type ListT, type Member, type Smart, type TagT, type Task } from "./model";
@@ -31,11 +31,16 @@ type Pull = {
   records: (Rec & { calendar_id?: string })[]; list_removed: { list_id: string; seq: number }[]; calendar_removed?: { calendar_id: string; seq: number }[];
   next_cursor: number; has_more: boolean; server_hlc: string;
 };
-const ENTITIES: Entity[] = ["list", "list_member", "tag", "task", "task_tag", "completion", "attachment", "calendar", "calendar_member", "event", "event_alarm", "link"];
+const ENTITIES: Entity[] = ["list", "list_member", "tag", "task", "task_tag", "completion", "attachment", "calendar", "calendar_member", "event", "event_alarm", "event_attendee", "link"];
 /** Entities whose container is a calendar: sent as calendar_id, kept locally as list_id like the rest (D-098). */
-const CAL_ENTITIES = new Set<Entity>(["calendar", "calendar_member", "event", "event_alarm"]);
+const CAL_ENTITIES = new Set<Entity>(["calendar", "calendar_member", "event", "event_alarm", "event_attendee"]);
 export type CalRole = "write" | "read" | "busy";
 export type CalMember = { user_id: string; display_name: string; role: CalRole | "owner" };
+export type Attendees = { organizer: { user_id: string; display_name: string } | null; can_edit: boolean; attendees: { user_id: string; display_name: string; response: Response }[] };
+export type Subscription = { url: string | null; refresh_min: number; refresh_min_min: number; fetched_at: string | null; next_fetch_at: string | null; error: string | null };
+export type CalDavRemote = { url: string; name: string; color: string | null; read_only: boolean; connected: boolean };
+export type CalDavAccount = { id: string; url: string; host: string; username: string; error: string | null; calendars: { calendar_id: string; name: string; url: string; error: string | null; synced_at: string | null }[] };
+export type CalDavState = { host: string; account_id: string | null; pending: number; error: string | null; synced_at: string | null; next_sync_at: string; refresh_min: number };
 export type IcsFeed = { available: boolean; enabled: boolean; detail: "full" | "busy" | null; include_tasks: boolean; created_at: string | null; fetched_at: string | null };
 export type ImportPreview = {
   calendar: { name: string | null; color: string | null }; counts: { new: number; changed: number; same: number };
@@ -58,7 +63,7 @@ export function parseHash(h: string): View {
   if (h === "#/notes/mentions") return { kind: "notes-mentions" };
   const nt = /^#\/notes(?:\/([\w-]+))?$/.exec(h);
   if (nt) return { kind: "notes", id: nt[1] ?? null };
-  const ad = /^#\/admin(?:\/(overview|users|auth|devices|links|backup))?$/.exec(h);
+  const ad = /^#\/admin(?:\/(overview|users|auth|calendar|devices|links|backup))?$/.exec(h);
   if (ad) return { kind: "admin", page: (ad[1] ?? "overview") as Page };
   const tg = /^#\/tag\/(.+)$/.exec(h);
   if (tg) { try { return { kind: "tag", key: decodeURIComponent(tg[1]!) }; } catch { /* fall through to the default view */ } }
@@ -286,7 +291,7 @@ class Store {
   private onHash = () => {
     this.view = parseHash(location.hash);
     if (this.view.kind !== "admin" && this.view.kind !== "auth" && location.hash) this.lastHash[this.module] = location.hash;
-    if (!this.inCalendar) { this.calSel = null; this.calDraft = null; this.calShareId = null; this.calImport = null; }
+    if (!this.inCalendar) { this.calSel = null; this.calDraft = null; this.calShareId = null; this.calImport = null; this.calAdd = null; }
     this.selectedId = this.selectNext;
     this.selectNext = null;
     this.query = "";
@@ -375,6 +380,7 @@ class Store {
   }
 
   private put(rec: Rec) {
+    if (!this.recs[rec.entity]) return; // an entity this version does not know yet (a newer server)
     this.recs[rec.entity][rec.id] = mergeRec(this.recs[rec.entity][rec.id], rec);
   }
 
@@ -596,8 +602,124 @@ class Store {
   });
   calMap = $derived(new Map(this.calendars.map((c) => [c.id, c])));
   /** Where a new event goes: the first visible calendar the user may write to. */
-  defaultCalendar = $derived(this.calendars.find((c) => !c.hidden && (c.role === "owner" || c.role === "write")) ?? this.calendars.find((c) => c.role === "owner" || c.role === "write") ?? null);
-  canEdit(calendarId: string) { const r = this.calMap.get(calendarId)?.role; return r === "owner" || r === "write"; }
+  defaultCalendar = $derived(this.calendars.find((c) => !c.hidden && this.canEdit(c.id)) ?? this.calendars.find((c) => this.canEdit(c.id)) ?? null);
+  /** Events of a subscription or of holidays come only from outside (D-093, D-104), whatever the role. */
+  canEdit(calendarId: string) { const c = this.calMap.get(calendarId); return !!c && !c.readOnly && (c.role === "owner" || c.role === "write"); }
+  /** An occurrence: as a member by the calendar, as an invited guest only when the organizer lets attendees edit (D-091). */
+  canEditOcc(o: Occ) {
+    if (o.ev.busy) return false;
+    if (this.calMap.has(o.master.calendarId)) return this.canEdit(o.master.calendarId);
+    return !!o.invite && o.master.attendeesEdit;
+  }
+
+  // ---- invitations (D-091) ----
+  /** My invitations by event: the attendee rows with my user id. */
+  invites = $derived.by(() => {
+    const m = new Map<string, Invite>();
+    for (const r of Object.values(this.recs.event_attendee)) {
+      if (isDeleted(r) || r.fields.user_id?.v !== this.me?.id) continue;
+      const resp = String(r.fields.response?.v ?? "needs_action");
+      m.set(String(r.fields.event_id?.v), {
+        id: r.id, eventId: String(r.fields.event_id?.v), calendarId: r.list_id,
+        response: (["accepted", "tentative", "declined"].includes(resp) ? resp : "needs_action") as Response,
+        displayCalendarId: typeof r.fields.display_calendar_id?.v === "string" ? (r.fields.display_calendar_id.v as string) : null,
+      });
+    }
+    return m;
+  });
+  /**
+   * Where each invited event shows: in the calendar the attendee chose, else the default one. `all` also has the
+   * declined ones, which stay out of the views but open from the list of invitations.
+   */
+  private invitedAt(all: boolean) {
+    const m = new Map<string, InvitedAt>();
+    const fallback = this.defaultCalendar ?? this.calendars[0];
+    for (const inv of this.invites.values()) {
+      if (!all && inv.response === "declined") continue;
+      const cal = (inv.displayCalendarId && this.calMap.get(inv.displayCalendarId)) || fallback;
+      if (cal) m.set(inv.eventId, { cal, invite: inv });
+    }
+    return m;
+  }
+  invited = $derived(this.invitedAt(false));
+  invitedAll = $derived(this.invitedAt(true));
+  /** Invitations still waiting for an answer, nearest first. */
+  pendingInvites = $derived([...this.invites.values()].filter((i) => i.response === "needs_action" && this.recs.event[i.eventId] && !isDeleted(this.recs.event[i.eventId]!)));
+  respond(inv: Invite, f: { response?: Response; display_calendar_id?: string | null }) {
+    void this.commit("event_attendee", inv.id, inv.calendarId, f);
+  }
+  /** Invites a user to an event (its series), or invites again after a removal. */
+  inviteToEvent(o: Occ, userId: string) {
+    const old = Object.values(this.recs.event_attendee).find((r) => r.fields.event_id?.v === o.master.id && r.fields.user_id?.v === userId);
+    if (old && isDeleted(old)) void this.send([this.restoreChange(old)]);
+    else if (old) return;
+    else void this.commit("event_attendee", uuid7(), o.master.calendarId, { event_id: o.master.id, user_id: userId });
+  }
+  uninvite(o: Occ, userId: string) {
+    const r = Object.values(this.recs.event_attendee).find((x) => !isDeleted(x) && x.fields.event_id?.v === o.master.id && x.fields.user_id?.v === userId);
+    if (r) void this.commit("event_attendee", r.id, r.list_id, {}, true);
+  }
+  attendeesOf(o: Occ) { return api<Attendees>(`/calendars/${o.master.calendarId}/events/${o.master.id}/attendees`); }
+  /** A copy of one occurrence in a calendar of mine (from a subscription, holidays or a calendar I only read). */
+  copyOcc(o: Occ, calendarId: string) {
+    const e = o.ev;
+    const id = this.createEvent(calendarId, {
+      uid: `${crypto.randomUUID()}@remio`, title: e.title, location: e.location, notes: e.notes, url: e.url, conference_url: e.conferenceUrl,
+      start: o.start, start_tz: o.startTz, end: o.end, end_tz: o.endTz, rdates: [], exdates: [], status: e.status === "cancelled" ? "confirmed" : e.status,
+      transparency: e.transparency, private: false,
+    });
+    this.flash(t("calCopied", this.calMap.get(calendarId)?.name ?? ""), { label: t("open"), run: () => { this.calSel = { id, rid: null }; } });
+  }
+
+  // ---- calendars from outside: subscriptions, holidays, CalDAV (D-093, D-104) ----
+  /** The "add calendar" dialog. */
+  calAdd = $state<"subscription" | "holidays" | "caldav" | null>(null);
+  private async afterAdd(id: string) {
+    await this.sync();
+    this.calAdd = null;
+    this.calSel = null; this.selectedId = null; this.calShareId = id;
+  }
+  /** Subscribes to an address; returns an error code for the dialog instead of a toast. */
+  async subscribe(body: { url: string; name?: string; refresh_min?: number }): Promise<string | null> {
+    try { const r = await api<{ calendar_id: string }>("/calendars/subscriptions", { method: "POST", body }); await this.afterAdd(r.calendar_id); return null; }
+    catch (e) { return this.codeOf(e); }
+  }
+  subscription(id: string) { return api<Subscription>(`/calendars/${id}/subscription`); }
+  async setSubscription(id: string, refresh_min: number) { try { return await api<Subscription>(`/calendars/${id}/subscription`, { method: "PATCH", body: { refresh_min } }); } catch (e) { this.fail(e); return null; } }
+  async refreshSubscription(id: string) { try { const r = await api<Subscription>(`/calendars/${id}/subscription/refresh`, { method: "POST" }); await this.sync(); return r; } catch (e) { this.fail(e); return null; } }
+  holidayRegions() { return api<{ code: string; name: string }[]>("/calendars/holidays/regions"); }
+  async addHolidays(region: string): Promise<string | null> {
+    try { const r = await api<{ calendar_id: string }>("/calendars/holidays", { method: "POST", body: { region } }); await this.afterAdd(r.calendar_id); return null; }
+    catch (e) { return this.codeOf(e); }
+  }
+  caldavAccounts() { return api<CalDavAccount[]>("/calendars/caldav/accounts"); }
+  async caldavSignIn(body: { url: string; username: string; password: string }): Promise<{ account: CalDavAccount & { remote: CalDavRemote[] } } | { error: string }> {
+    try { return { account: await api<CalDavAccount & { remote: CalDavRemote[] }>("/calendars/caldav/accounts", { method: "POST", body }) }; }
+    catch (e) { return { error: this.codeOf(e) }; }
+  }
+  caldavRemote(accountId: string) { return api<CalDavRemote[]>(`/calendars/caldav/accounts/${accountId}/remote`); }
+  /** Connects the chosen calendars one by one; returns the first error code, if any. */
+  async caldavConnect(accountId: string, remote: CalDavRemote[]): Promise<string | null> {
+    let first: string | null = null, last: string | null = null;
+    for (const r of remote) {
+      try { last = (await api<{ calendar_id: string }>(`/calendars/caldav/accounts/${accountId}/calendars`, { method: "POST", body: { url: r.url, name: r.name, ...(r.color ? { color: r.color } : {}) } })).calendar_id; }
+      catch (e) { first ??= this.codeOf(e); }
+    }
+    if (last) await this.afterAdd(last);
+    return first;
+  }
+  async caldavPassword(accountId: string, password: string): Promise<string | null> {
+    try { await api(`/calendars/caldav/accounts/${accountId}`, { method: "PATCH", body: { password } }); return null; } catch (e) { return this.codeOf(e); }
+  }
+  async caldavDisconnect(accountId: string) {
+    try { await api(`/calendars/caldav/accounts/${accountId}`, { method: "DELETE" }); this.calShareId = null; await this.sync(); return true; } catch (e) { this.fail(e); return false; }
+  }
+  caldavState(id: string) { return api<CalDavState>(`/calendars/${id}/caldav`); }
+  async caldavSync(id: string) { try { await api(`/calendars/${id}/caldav/sync`, { method: "POST" }); await this.sync(); return true; } catch (e) { this.fail(e); return false; } }
+  private codeOf(e: unknown) {
+    if (e instanceof AuthError) { this.me = null; return "auth"; }
+    return e instanceof ApiError ? (e.code ?? "error") : "offline";
+  }
   alarmsOf(eventId: string) {
     return Object.values(this.recs.event_alarm).filter((r) => !isDeleted(r) && r.fields.event_id?.v === eventId)
       .map((r) => ({ id: r.id, calendarId: r.list_id, offset: typeof r.fields.offset_min?.v === "number" ? (r.fields.offset_min.v as number) : null, at: (r.fields.at?.v as string | null) ?? null, urgent: r.fields.urgent?.v === true }))

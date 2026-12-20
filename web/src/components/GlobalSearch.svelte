@@ -53,7 +53,7 @@
     const out: { h: Hit; start: string }[] = [];
     for (const r of Object.values(store.recs.event)) {
       if (isDeleted(r) || r.busy || r.fields.series_id?.v) continue;
-      const cal = store.calMap.get(r.list_id);
+      const cal = store.calMap.get(r.list_id) ?? store.invitedAll.get(r.id)?.cal;
       const title = String(r.fields.title?.v ?? ""), place = String(r.fields.location?.v ?? ""), notes = String(r.fields.notes?.v ?? "");
       if (!cal || !(matches(title, q) || matches(place, q) || matches(notes, q))) continue;
       const start = String(r.fields.start?.v ?? "");

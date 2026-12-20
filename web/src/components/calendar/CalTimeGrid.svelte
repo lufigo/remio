@@ -78,7 +78,7 @@
   const msAt = (day: number, t: number) => localMs(days[day]!) + t; // wall offset; a DST day is off by its hour, rare enough for drawing
   function down(e: PointerEvent, o?: Occ, kind: Drag["kind"] = "new") {
     if (e.button !== 0) return;
-    if (o && (o.ev.busy || !store.canEdit(o.cal.id))) return;
+    if (o && !store.canEditOcc(o)) return;
     if (!o && !store.defaultCalendar) return;
     const p = at(e);
     drag = { kind, o, day0: p.day, t0: p.t, day: p.day, t: p.t, moved: false, px: e.clientX, py: e.clientY };
@@ -198,7 +198,7 @@
                 <b>{o.ev.busy ? t("calBusy") : o.ev.title || t("untitled")}</b>
                 {#if !short || s.cols === 1}<span class="km">{fmtTime(o.startMs)}{#if !short && o.ev.location}{` · ${o.ev.location}`}{/if}</span>{/if}
                 <span class="kic">{#if o.recurring}<Icon name="repeat" size={11} />{/if}{#if o.ev.conferenceUrl}<Icon name="video" size={11} />{/if}{#if o.ev.private}<Icon name="lock" size={11} />{/if}</span>
-                {#if !o.ev.busy && store.canEdit(o.cal.id)}<span class="grip" role="presentation" onpointerdown={(e) => down(e, o, "resize")}></span>{/if}
+                {#if store.canEditOcc(o)}<span class="grip" role="presentation" onpointerdown={(e) => down(e, o, "resize")}></span>{/if}
               </button>
               {/if}
             {/each}

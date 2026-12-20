@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from "../../lib/i18n.svelte";
-  import { store, type CalMember, type CalRole, type IcsFeed } from "../../lib/store.svelte";
+  import { store, type CalDavState, type CalMember, type CalRole, type IcsFeed, type Subscription } from "../../lib/store.svelte";
   import Icon from "../Icon.svelte";
   import { ALLDAY_CHOICES, alarmText, TIMED_CHOICES } from "./alarms";
 
@@ -23,6 +23,43 @@
     if (store.calMap.get(id)?.role === "owner") { try { feed = await store.icsFeed(id); } catch { feed = null; } }
   }
   $effect(() => { if (store.calShareId) void load(store.calShareId); });
+
+  // where the events come from (D-093, D-104): the state is reloaded whenever a sync changes the calendar record
+  let sub = $state<Subscription | null>(null);
+  let dav = $state<CalDavState | null>(null);
+  let srcBusy = $state(false);
+  let newPw = $state(""), pwErr = $state<string | null>(null);
+  $effect(() => {
+    const id = c?.id, kind = c?.kind;
+    void c?.syncedAt; void c?.syncError;
+    sub = null; dav = null;
+    if (!id) return;
+    if (kind === "subscription") store.subscription(id).then((r) => (sub = r), () => (sub = null));
+    if (kind === "caldav") store.caldavState(id).then((r) => (dav = r), () => (dav = null));
+  });
+  async function refreshNow() {
+    if (!c) return;
+    srcBusy = true;
+    if (c.kind === "subscription") { const r = await store.refreshSubscription(c.id); if (r) sub = r; }
+    else if (c.kind === "caldav" && (await store.caldavSync(c.id))) { try { dav = await store.caldavState(c.id); } catch { /* shown on the next change */ } }
+    srcBusy = false;
+  }
+  async function setRefresh(min: number) { if (c) { const r = await store.setSubscription(c.id, min); if (r) sub = r; } }
+  async function savePassword(e: SubmitEvent) {
+    e.preventDefault();
+    if (!dav?.account_id || !c) return;
+    srcBusy = true; pwErr = null;
+    const code = await store.caldavPassword(dav.account_id, newPw);
+    newPw = "";
+    srcBusy = false;
+    if (code) pwErr = (t(`calErr_${code.replace(/^caldav_/, "")}` as never) as string | undefined) ?? t("errGeneric");
+    else await refreshNow();
+  }
+  function disconnect() {
+    if (dav?.account_id && confirm(t("calCaldavDisconnectQ", dav.host))) void store.caldavDisconnect(dav.account_id);
+  }
+  const INTERVALS = [15, 30, 60, 180, 360, 720, 1440];
+  const errText = (code: string | null) => (code ? ((t(`calErr_${code}` as never) as string | undefined) ?? t("errGeneric")) : null);
 
   // finding people, debounced; results older than the latest query are dropped
   let q = $state("");
@@ -76,6 +113,43 @@
       <span class="dot" aria-hidden="true"></span><h2>{c.name}</h2>
       <button class="x" aria-label={t("close")} onclick={() => (store.calShareId = null)}><Icon name="close" size={18} /></button>
     </div>
+
+    {#if c.kind !== "local"}
+      <section>
+        <h3>{t("calSource")}</h3>
+        {#if c.kind === "holidays"}
+          <p class="hint">{t("calHolidaysSource")}</p>
+        {:else if c.kind === "subscription"}
+          {#if sub?.url}<div class="url"><code>{sub.url}</code></div>{/if}
+          <p class="hint">{t("calSubSource")}</p>
+          {#if owner && sub}
+            <label class="fld"><span>{t("calRefreshEvery")}</span>
+              <select value={sub.refresh_min} onchange={(e) => void setRefresh(+e.currentTarget.value)}>
+                {#each INTERVALS.filter((m) => m >= sub!.refresh_min_min || m === sub!.refresh_min) as m (m)}<option value={m}>{t(m < 60 ? "calEveryMin" : m < 1440 ? "calEveryHours" : "calEveryDay", String(m < 60 ? m : m / 60))}</option>{/each}
+              </select></label>
+          {/if}
+          <p class="hint">{t("calLastSync", when(sub?.fetched_at ?? c.syncedAt))}</p>
+        {:else if c.kind === "caldav"}
+          {#if dav}<p class="hint">{t("calCaldavSource", dav.host)}</p>{/if}
+          <p class="hint">{t("calLastSync", when(dav?.synced_at ?? c.syncedAt))}</p>
+          {#if dav?.pending}<p class="pend"><Icon name="upload" size={14} />{t("calPending", String(dav.pending))}</p>{/if}
+        {/if}
+        {#if c.syncError}<p class="err" role="alert"><Icon name="alert" size={14} />{errText(c.syncError)}</p>{/if}
+        {#if c.kind === "caldav" && c.syncError === "auth" && dav?.account_id}
+          <form class="pw" onsubmit={savePassword}>
+            <input type="password" bind:value={newPw} required maxlength="1000" autocomplete="current-password" placeholder={t("calCaldavNewPw")} aria-label={t("calCaldavNewPw")} />
+            <button class="btn primary" disabled={srcBusy || !newPw}>{t("save")}</button>
+          </form>
+          {#if pwErr}<p class="err" role="alert">{pwErr}</p>{/if}
+        {/if}
+        {#if c.kind !== "holidays" && (owner || (c.kind === "caldav" && c.role === "write"))}
+          <div class="acts">
+            <button class="btn" disabled={srcBusy} onclick={() => void refreshNow()}><Icon name="refresh" size={16} />{c.kind === "caldav" ? t("calSyncNow") : t("calRefreshNow")}</button>
+            {#if c.kind === "caldav" && dav?.account_id}<button class="btn" onclick={disconnect}>{t("calCaldavDisconnect")}</button>{/if}
+          </div>
+        {/if}
+      </section>
+    {/if}
 
     <section>
       <h3>{t("members")}</h3>
@@ -196,6 +270,10 @@
   .acts{display:flex;gap:0.5rem;flex-wrap:wrap}
   .acts .btn,.leave{display:inline-flex;align-items:center;gap:0.375rem;text-decoration:none}
   .leave{width:fit-content}
+  .err,.pend{font-size:0.8125rem;display:flex;align-items:center;gap:0.375rem}
+  .err{color:var(--red)}
+  .pw{display:flex;gap:0.5rem}
+  .pw input{flex:1;min-width:0}
   .ask{background:var(--bg);border-radius:10px;padding:0.75rem;display:grid;gap:0.5rem;font-size:0.8125rem}
   .copy-label{display:inline-flex;align-items:center;gap:0.375rem;transition:opacity 200ms ease,filter 200ms ease}
   .copy-label.swapping{opacity:.6;filter:blur(2px)}

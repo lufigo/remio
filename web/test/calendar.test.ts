@@ -23,13 +23,47 @@ const rec = (id: string, f: Record<string, unknown>, o: Partial<Rec> = {}): Rec 
 const PRG = "Europe/Prague";
 const calT = (o: Partial<import("../src/lib/calendar").CalendarT> = {}) => ({
   id: "C1", name: "Práce", color: "#1b8a3d", icon: null, position: "a", kind: "local", role: "owner" as const, hidden: false,
-  notifyChanges: false, defaultAlarms: { timed: [-15], all_day: [-900] }, memberId: "M1", shared: false, ...o,
+  notifyChanges: false, defaultAlarms: { timed: [-15], all_day: [-900] }, memberId: "M1", shared: false,
+  readOnly: false, syncedAt: null, syncError: null, refreshMin: null, ...o,
 });
 const standup = () => rec("S", {
   uid: "standup@x", title: "Stand-up", notes: "", location: "Zasedačka", start: "2026-12-14T09:00", start_tz: PRG, end: "2026-12-14T09:30", end_tz: PRG,
   rrule: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", rdates: [], exdates: [], status: "confirmed", transparency: "busy", private: false,
 });
 const utc = (s: string) => Date.parse(s);
+
+describe("calendars from outside and invitations (stage 2)", () => {
+  it("marks subscriptions and holidays read-only and reads their sync state", () => {
+    const c = (kind: string, f: Record<string, unknown> = {}) => cal.toCalendar(rec("K", { name: "X", kind, ...f }, { entity: "calendar" }), undefined, 1);
+    expect(c("subscription", { synced_at: "2027-01-01T10:00:00Z", sync_error: "timeout", refresh_min: 60 })).toMatchObject({ readOnly: true, syncedAt: "2027-01-01T10:00:00Z", syncError: "timeout", refreshMin: 60 });
+    expect(c("holidays").readOnly).toBe(true);
+    expect(c("caldav").readOnly).toBe(false); // edited here and written back (D-093)
+    expect(c("local").readOnly).toBe(false);
+  });
+  it("shows an invited event of a calendar I am not a member of in my chosen calendar, overrides too", () => {
+    const m = { ...standup(), list_id: "ORG" };
+    m.fields.attendees_can_edit = { v: true, hlc: h };
+    const ov = rec("O1", { uid: "standup@x", series_id: "S", recurrence_id: "2026-12-16T09:00", start: "2026-12-16T11:00", start_tz: PRG, end: "2026-12-16T11:30", end_tz: PRG }, { list_id: "ORG" });
+    const mine = calT({ id: "MINE", name: "Moje", color: "#c0204a" });
+    const invite = { id: "A1", eventId: "S", calendarId: "ORG", response: "accepted" as const, displayCalendarId: "MINE" };
+    const occ = cal.occurrences({ S: m, O1: ov }, new Map([["MINE", mine]]), utc("2026-12-14T00:00:00Z"), utc("2026-12-19T00:00:00Z"), PRG, new Map([["S", { cal: mine, invite }]]));
+    expect(occ).toHaveLength(5);
+    expect(occ.every((o) => o.cal.id === "MINE" && o.invite?.id === "A1")).toBe(true);
+    expect(occ[2]!.start).toBe("2026-12-16T11:00:00");
+    expect(occ[0]!.master.attendeesEdit).toBe(true);
+    // without the invitation the organizer's calendar is unknown here, and a hidden display calendar hides it
+    expect(cal.occurrences({ S: m }, new Map([["MINE", mine]]), utc("2026-12-14T00:00:00Z"), utc("2026-12-19T00:00:00Z"), PRG)).toEqual([]);
+    expect(cal.occurrences({ S: m }, new Map(), utc("2026-12-14T00:00:00Z"), utc("2026-12-19T00:00:00Z"), PRG, new Map([["S", { cal: { ...mine, hidden: true }, invite }]]))).toEqual([]);
+  });
+  it("finds an invited occurrence for the detail pane, even in a hidden calendar", () => {
+    const m = { ...standup(), list_id: "ORG" };
+    const mine = calT({ id: "MINE", hidden: true });
+    const invite = { id: "A1", eventId: "S", calendarId: "ORG", response: "declined" as const, displayCalendarId: null };
+    const o = cal.findOcc({ S: m }, new Map(), "S", "2026-12-16T09:00", new Map([["S", { cal: mine, invite }]]));
+    expect(o?.invite?.response).toBe("declined");
+    expect(o?.start).toBe("2026-12-16T09:00:00");
+  });
+});
 
 describe("occurrences", () => {
   it("expands a series in the range, with a moved and a cancelled override and an exdate", () => {

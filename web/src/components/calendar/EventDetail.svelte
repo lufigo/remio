@@ -1,25 +1,53 @@
 <script lang="ts">
   import { describeRule } from "../../lib/calcore";
-  import { addDays, CAL_COLORS, findOcc, localDate, localMs, presetRule, ruleEnd, rulePreset, viewerTz, wallIn, withEnd, type Preset, type RuleEnd } from "../../lib/calendar";
+  import { addDays, CAL_COLORS, findOcc, type Response, localDate, localMs, presetRule, ruleEnd, rulePreset, viewerTz, wallIn, withEnd, type Preset, type RuleEnd } from "../../lib/calendar";
   import { fmtRange } from "../../lib/calfmt";
   import { i18n, t } from "../../lib/i18n.svelte";
   import { overridesOf } from "../../lib/series";
-  import { store } from "../../lib/store.svelte";
+  import { store, type Attendees } from "../../lib/store.svelte";
+  import { isDeleted } from "../../lib/merge";
   import Icon from "../Icon.svelte";
   import { ALLDAY_CHOICES, alarmText, TIMED_CHOICES } from "./alarms";
 
   /** The detail pane of an event (WebKalUdalost). Changes of a series ask for their scope first (D-103). */
-  const o = $derived(store.calSel && store.calReady ? findOcc(store.recs.event, store.calMap, store.calSel.id, store.calSel.rid) : null);
+  const o = $derived(store.calSel && store.calReady ? findOcc(store.recs.event, store.calMap, store.calSel.id, store.calSel.rid, store.invitedAll) : null);
   $effect(() => { if (store.calSel && store.calReady && !o) store.calSel = null; }); // deleted, or the access is gone
   const ev = $derived(o?.ev);
-  const ro = $derived(!o || o.ev.busy || !store.canEdit(o.cal.id));
+  const ro = $derived(!o || !store.canEditOcc(o));
+  /** A member of the event's calendar, not only an invited guest. */
+  const member = $derived(!!o && store.calMap.has(o.master.calendarId));
+  const ownCal = $derived(o ? store.calMap.get(o.master.calendarId) ?? null : null);
+
+  // attendees (D-091): names from the server, reloaded when the rows change
+  let att = $state<Attendees | null>(null);
+  const attSig = $derived(o ? `${o.master.id}:${Object.values(store.recs.event_attendee).filter((r) => r.fields.event_id?.v === o.master.id).map((r) => `${r.id}${isDeleted(r)}${r.fields.response?.v}`).join()}` : "");
+  $effect(() => {
+    const sig = attSig, cur = o;
+    if (!cur || cur.ev.busy || (!member && !cur.invite)) { att = null; return; }
+    const h = setTimeout(() => { store.attendeesOf(cur).then((r) => { if (sig === attSig) att = r; }, () => (att = null)); }, 150);
+    return () => clearTimeout(h);
+  });
+  /** Who may invite: Owner and Edits in a calendar of their own kind `local`, for events whose content they see (D-091). */
+  const canInvite = $derived(!!o && member && !ro && ownCal?.kind === "local");
+  let q = $state("");
+  let found = $state<{ id: string; display_name: string }[] | null>(null);
+  $effect(() => {
+    const v = q.trim();
+    if (v.length < 2) { found = null; return; }
+    const h = setTimeout(async () => {
+      try { const r = await store.searchUsers(v); if (v === q.trim()) found = r.filter((u) => u.id !== store.me?.id && !att?.attendees.some((a) => a.user_id === u.id)); } catch { found = []; }
+    }, 250);
+    return () => clearTimeout(h);
+  });
+  const RESPONSES: Response[] = ["accepted", "tentative", "declined"];
+  const RESP_LABEL = { needs_action: "calRespNone", accepted: "calRespYes", tentative: "calRespMaybe", declined: "calRespNo" } as const;
   const alarms = $derived(o ? store.alarmsOf(o.master.id) : []);
   const preset = $derived<Preset>(o ? rulePreset(o.master.rrule) : "none");
   const end = $derived<RuleEnd>(o ? ruleEnd(o.master.rrule) : { kind: "never" });
   const ruleText = $derived.by(() => { try { return o?.master.rrule ? describeRule(o.master.rrule, o.master.start, o.master.startTz, i18n.lang) : ""; } catch { return o?.master.rrule ?? ""; } });
   const zone = $derived(o && !o.allDay && o.startTz && o.startTz !== viewerTz() ? o.startTz : null);
   const linked = $derived(o ? store.linksOf("event", o.master.id).filter((l) => l.type === "task").map((l) => store.tasks.find((x) => x.id === l.id)!).filter(Boolean) : []);
-  const writable = $derived(store.calendars.filter((c) => c.role === "owner" || c.role === "write"));
+  const writable = $derived(store.calendars.filter((c) => store.canEdit(c.id)));
 
   const edit = (patch: Record<string, unknown>) => { if (o && !ro) store.editOcc(o, patch); };
   /** A text field commits when it loses focus, and only when it changed. */
@@ -81,7 +109,24 @@
         onblur={(e) => text("title", e.currentTarget.value, ev.title)} onkeydown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />{/key}{/if}
       <button class="x" aria-label={t("close")} onclick={() => (store.calSel = null)}><Icon name="close" size={18} /></button>
     </div>
-    <p class="cal">{o.cal.name}{#if o.cal.shared} · {t("sharedWith")}{/if}{#if ro && !ev.busy} · {t("roleRead")}{/if}</p>
+    <p class="cal">{[o.cal.name, o.invite && att?.organizer ? t("calInvitedBy", att.organizer.display_name) : o.cal.shared ? t("sharedWith") : "", ro && !ev.busy ? t("roleRead") : ""].filter(Boolean).join(" · ")}</p>
+
+    {#if o.invite}
+      <section class="inv">
+        <h3>{t("calYourAnswer")}</h3>
+        <div class="seg" role="radiogroup" aria-label={t("calYourAnswer")}>
+          {#each RESPONSES as r (r)}
+            <button role="radio" aria-checked={o.invite.response === r} class:on={o.invite.response === r} onclick={() => store.respond(o.invite!, { response: r })}>{t(RESP_LABEL[r])}</button>
+          {/each}
+        </div>
+        <label class="fld"><span>{t("calShowIn")}</span>
+          <select value={o.invite.displayCalendarId ?? ""} onchange={(e) => store.respond(o.invite!, { display_calendar_id: e.currentTarget.value || null })}>
+            <option value="">{t("calDefaultCal")}</option>
+            {#each store.calendars.filter((c) => c.role === "owner") as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
+          </select></label>
+        {#if !o.master.attendeesEdit}<p class="hint">{t("calInviteReadOnly")}</p>{/if}
+      </section>
+    {/if}
 
     <section>
       <h3>{t("calWhen")}</h3>
@@ -172,13 +217,13 @@
             <option value="confirmed">{t("calConfirmed")}</option><option value="tentative">{t("calTentative")}</option>
           </select>
         </label>
-        <label class="chk"><input type="checkbox" checked={ev.private} disabled={ro || (o.cal.role !== "owner" && ev.createdBy !== store.me?.id)} onchange={(e) => edit({ private: e.currentTarget.checked })} /><Icon name="lock" size={14} />{t("calPrivate")}</label>
+        <label class="chk"><input type="checkbox" checked={ev.private} disabled={ro || !member || (ownCal?.role !== "owner" && ev.createdBy !== store.me?.id)} onchange={(e) => edit({ private: e.currentTarget.checked })} /><Icon name="lock" size={14} />{t("calPrivate")}</label>
         {#if !ro}
           <div class="sw" role="radiogroup" aria-label={t("calColor")}>
             <button class="swatch none" role="radio" aria-checked={!ev.color} aria-label={t("calColorOfCal")} style:--c={o.cal.color} onclick={() => edit({ color: null })}></button>
             {#each CAL_COLORS as c (c)}<button class="swatch" role="radio" aria-checked={ev.color === c} aria-label={c} style:--c={c} onclick={() => edit({ color: c })}></button>{/each}
           </div>
-          {#if writable.length > 1}
+          {#if writable.length > 1 && member}
             <label class="fld"><span>{t("calCalendar")}</span>
               <select value={o.master.calendarId} onchange={(e) => store.moveEvent(o, e.currentTarget.value)}>
                 {#each writable as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
@@ -191,6 +236,44 @@
       <section>
         <h3>{t("notes")}</h3>
         {#key ev.notes}<textarea rows="4" value={ev.notes} disabled={ro} aria-label={t("notes")} maxlength="20000" onblur={(e) => text("notes", e.currentTarget.value, ev.notes)}></textarea>{/key}
+      </section>
+    {/if}
+
+    {#if !ev.busy && (att?.attendees.length || canInvite)}
+      <section>
+        <h3>{t("calAttendees")}</h3>
+        {#if att?.organizer}
+          <div class="mem"><span class="av" aria-hidden="true">{att.organizer.display_name.trim().charAt(0).toUpperCase()}</span>
+            <span class="nm">{att.organizer.display_name}</span><span class="rl">{t("calOrganizer")}</span></div>
+        {/if}
+        {#each att?.attendees ?? [] as a (a.user_id)}
+          <div class="mem"><span class="av" style:--c="#3f7d45" aria-hidden="true">{a.display_name.trim().charAt(0).toUpperCase()}</span>
+            <span class="nm">{a.display_name}{#if a.user_id === store.me?.id}{" "}({t("you")}){/if}</span>
+            <span class="rl resp {a.response}">{#if a.response === "accepted"}<Icon name="check" size={13} />{:else if a.response === "declined"}<Icon name="close" size={13} />{/if}{t(RESP_LABEL[a.response])}</span>
+            {#if canInvite}<button class="x" aria-label={`${t("remove")}: ${a.display_name}`} onclick={() => store.uninvite(o, a.user_id)}><Icon name="close" size={16} /></button>{/if}
+          </div>
+        {/each}
+        {#if canInvite}
+          <label class="srch"><Icon name="search" size={16} />
+            <input type="search" bind:value={q} placeholder={t("calInvitePeople")} aria-label={t("calInvitePeople")} maxlength="100" /></label>
+          {#each found ?? [] as u (u.id)}
+            <div class="mem"><span class="av" style:--c="#3f7d45" aria-hidden="true">{u.display_name.trim().charAt(0).toUpperCase()}</span><span class="nm">{u.display_name}</span>
+              <button class="btn sm primary" onclick={() => { store.inviteToEvent(o, u.id); q = ""; }}>{t("invite")}</button></div>
+          {:else}{#if found}<p class="hint">{t("noUsers")}</p>{/if}{/each}
+          {#if att?.attendees.length}
+            <label class="chk"><input type="checkbox" checked={o.master.attendeesEdit} onchange={(e) => store.applyCal([{ entity: "event", id: o.master.id, calendarId: o.master.calendarId, fields: { attendees_can_edit: e.currentTarget.checked } }])} />{t("calAttendeesEdit")}</label>
+          {/if}
+        {/if}
+      </section>
+    {/if}
+
+    {#if !ev.busy && (!member || ro) && !o.invite && writable.length}
+      <section>
+        <label class="fld"><span><Icon name="copy" size={16} />{t("calCopyTo")}</span>
+          <select value="" onchange={(e) => { const v = e.currentTarget.value; e.currentTarget.value = ""; if (v) store.copyOcc(o, v); }}>
+            <option value="">{t("calChooseCal")}</option>
+            {#each writable as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
+          </select></label>
       </section>
     {/if}
 
@@ -211,7 +294,7 @@
       </section>
     {/if}
 
-    {#if !ro}<button class="btn danger del" onclick={() => store.deleteOcc(o)}><Icon name="trash" size={16} />{t("calDeleteEvent")}</button>{/if}
+    {#if !ro && member}<button class="btn danger del" onclick={() => store.deleteOcc(o)}><Icon name="trash" size={16} />{t("calDeleteEvent")}</button>{/if}
   </aside>
 {/if}
 
@@ -253,6 +336,16 @@
   .lt .ck{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--muted);flex:none}
   .lt .ck.done{background:var(--muted)}
   .del{display:inline-flex;align-items:center;gap:0.375rem;margin-top:0.75rem;width:fit-content}
+  .mem{display:flex;align-items:center;gap:0.625rem;min-height:2.25rem;font-size:0.875rem}
+  .av{width:1.75rem;height:1.75rem;border-radius:50%;background:var(--c,var(--accent));color:#fff;display:grid;place-items:center;font-size:0.75rem;font-weight:700;flex:none}
+  .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rl{font-size:0.75rem;color:var(--muted);display:inline-flex;align-items:center;gap:0.1875rem}
+  .resp.accepted{color:var(--ok,#1b8a3d)}
+  .srch{display:flex;align-items:center;gap:0.375rem;background:var(--bg);border-radius:8px;padding:0 0.5rem;color:var(--muted)}
+  .srch input{border:0;background:none;padding:0.5rem 0;flex:1;min-width:0}
+  .seg{display:flex;padding:2px;border-radius:10px;background:var(--fill);font-size:0.8125rem;font-weight:600}
+  .seg button{flex:1;padding:0.375rem 0.5rem;border-radius:8px;color:var(--muted);transition:background-color 140ms ease,color 140ms ease}
+  .seg button.on{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
   @media (max-width:760px){.detail{position:fixed;inset:0;z-index:5}}
   @media print{.detail{display:none}}
 </style>
