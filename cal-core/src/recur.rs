@@ -141,7 +141,7 @@ pub(crate) fn normalize_until(rule: &str, start: &EventTime) -> Result<String, E
 
 pub fn parse_rule(rule: &str, start: &EventTime) -> Result<RRule, Error> {
     let s = normalize_until(rule, start)?;
-    let r: RRule<Unvalidated> = s.parse().map_err(|e: rrule::RRuleError| Error::InvalidRule(e.to_string()))?;
+    let r: RRule<Unvalidated> = crate::rule::parse(&s).map_err(Error::InvalidRule)?;
     // clients never create these, and they make a rule explode into millions of instances
     if matches!(r.get_freq(), Frequency::Secondly | Frequency::Minutely) {
         return Err(Error::InvalidRule("FREQ below HOURLY is not supported".into()));

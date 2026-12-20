@@ -2,7 +2,7 @@
 //! Rules that do not fit a sentence get a generic "Custom" label; the editor shows the details.
 
 use chrono::{Datelike, Weekday};
-use rrule::{Frequency, NWeekday, RRule, Unvalidated};
+use rrule::{Frequency, NWeekday};
 
 use crate::recur::parse_rule;
 use crate::time::{local_in, EventTime};
@@ -91,8 +91,7 @@ fn custom(lang: Lang) -> String {
 pub fn describe(rule: &str, start: &EventTime, lang: Lang) -> String {
     // validated: proves the rule is sound and turns UNTIL into an instant
     let Ok(valid) = parse_rule(rule, start) else { return custom(lang) };
-    let Ok(raw) = rule.trim().trim_start_matches("RRULE:").parse::<RRule<Unvalidated>>()
-        .or_else(|_| "FREQ=DAILY".parse::<RRule<Unvalidated>>()) else { return custom(lang) };
+    let Ok(raw) = crate::rule::parse(rule).or_else(|_| crate::rule::parse("FREQ=DAILY")) else { return custom(lang) };
     let cs = lang == Lang::Cs;
     let n = raw.get_interval().max(1);
     let days = raw.get_by_weekday();

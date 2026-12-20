@@ -6,6 +6,7 @@ pub mod api;
 pub mod describe;
 pub mod ical;
 pub mod recur;
+pub(crate) mod rule;
 pub mod time;
 
 #[cfg(feature = "wasm")]
