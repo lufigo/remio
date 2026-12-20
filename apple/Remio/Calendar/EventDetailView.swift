@@ -11,7 +11,10 @@ struct EventDetailView: View {
     @State private var editing = false
     @State private var asking = false
 
-    private var occ: Occ? { findOcc(model.cal.events, cals: model.cal.calMap, id: ref.id, rid: ref.rid) }
+    private var occ: Occ? { model.cal.find(id: ref.id, rid: ref.rid) }
+    @State private var attendees: EventAttendees?
+    @State private var query = ""
+    @State private var found: [Person]?
 
     var body: some View {
         Group {
@@ -23,7 +26,7 @@ struct EventDetailView: View {
         .navigationTitle(occ?.displayTitle ?? "")
         .titleMode(.inline)
         .toolbar {
-            if let o = occ, model.cal.canEdit(o.cal.id), !o.ev.busy {
+            if let o = occ, model.cal.canEditOcc(o) {
                 ToolbarItem(placement: .trailingBar) {
                     Button("Edit") { editing = true }.keyboardShortcut("e", modifiers: .command)
                 }
@@ -53,10 +56,15 @@ struct EventDetailView: View {
                 .padding(.vertical, 4)
             }
             if !o.ev.busy { links(o) }
+            if let inv = o.invite { InviteAnswerSection(occ: o, invite: inv, organizer: attendees?.organizer?.displayName) }
             Section {
                 LabeledContent {
                     HStack(spacing: 6) { CalDot(color: o.cal.tint); Text(o.cal.name) }
                 } label: { Text("Calendar") }
+                if !o.ev.busy && !model.cal.canEditOcc(o) && o.invite == nil {
+                    Label(model.cal.calMap[o.master.calendarId]?.readOnly == true ? LocalizedStringKey("Read-only calendar") : LocalizedStringKey("View only"), systemImage: "eye")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
                 let alarms = model.cal.alarmsOf(o.master.id)
                 if !alarms.isEmpty {
                     LabeledContent {
@@ -75,7 +83,23 @@ struct EventDetailView: View {
                 Section("Notes") { Text(o.ev.notes).textSelection(.enabled) }
             }
             if !o.ev.busy { EventTasksSection(occ: o) }
-            if model.cal.canEdit(o.cal.id), !o.ev.busy {
+            if !o.ev.busy, attendees?.attendees.isEmpty == false || canInvite(o) {
+                AttendeesSection(occ: o, attendees: attendees, canInvite: canInvite(o), query: $query, found: found)
+            }
+            if !o.ev.busy, !model.cal.isMember(o) || !model.cal.canEditOcc(o), o.invite == nil, !model.cal.writable.isEmpty {
+                Section {
+                    Menu {
+                        ForEach(model.cal.writable) { c in
+                            Button(c.name) { model.copyOcc(o, to: c.id) }
+                        }
+                    } label: {
+                        Label("Copy to…", systemImage: "doc.on.doc").frame(minHeight: 44, alignment: .leading).contentShape(.rect)
+                    }
+                } footer: {
+                    Text("A copy of this occurrence in a calendar of yours, as an event of its own.")
+                }
+            }
+            if model.cal.canEditOcc(o), model.cal.isMember(o) {
                 Section {
                     Button(role: .destructive) {
                         if o.recurring { asking = true } else { delete(o, nil) }
@@ -84,6 +108,8 @@ struct EventDetailView: View {
             }
         }
         .groupedList()
+        .task(id: attendeeKey(o)) { await loadAttendees(o) }
+        .task(id: query) { await find() }
         .confirmationDialog("This is a repeating event.", isPresented: $asking, titleVisibility: .visible) {
             // D-103: the narrowest first
             Button("Delete This Event Only", role: .destructive) { delete(o, .this) }
@@ -111,8 +137,142 @@ struct EventDetailView: View {
         }
     }
 
+    /// Who may invite: Owner and Can edit in a calendar of remio's own kind, for events whose content they see (D-091).
+    private func canInvite(_ o: Occ) -> Bool {
+        model.cal.isMember(o) && model.cal.canEditOcc(o) && model.cal.calMap[o.master.calendarId]?.kind == "local"
+    }
+
+    /// Changes when the attendee rows of the event do, so the names reload.
+    private func attendeeKey(_ o: Occ) -> String {
+        "\(o.master.id):\(model.cal.attendeesSignature(event: o.master.id))"
+    }
+
+    private func loadAttendees(_ o: Occ) async {
+        guard !o.ev.busy, model.cal.isMember(o) || o.invite != nil else { attendees = nil; return }
+        try? await Task.sleep(for: .milliseconds(150))
+        guard !Task.isCancelled else { return }
+        do throws(APIError) { attendees = try await model.attendees(of: o) } catch { attendees = nil }
+    }
+
+    private func find() async {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard q.count >= 2 else { found = nil; return }
+        try? await Task.sleep(for: .milliseconds(250))
+        guard !Task.isCancelled else { return }
+        let hits = await model.searchPeople(q)
+        found = hits.filter { p in p.id != model.userId && !(attendees?.attendees ?? []).contains { $0.userId == p.id } }
+    }
+
     private func delete(_ o: Occ, _ scope: SeriesScope?) {
         model.deleteOcc(o, scope: scope ?? .this)
         if let onClose { onClose() } else { dismiss() }
+    }
+}
+
+/// My answer to an invitation and the calendar of mine it shows in (D-091).
+private struct InviteAnswerSection: View {
+    @Environment(AppModel.self) private var model
+    let occ: Occ
+    let invite: Invite
+    let organizer: String?
+
+    var body: some View {
+        Section {
+            Picker("Your Answer", selection: Binding(get: { invite.response }, set: { model.respond(invite, response: $0) })) {
+                Text("Accept").tag(CalResponse.accepted)
+                Text("Maybe").tag(CalResponse.tentative)
+                Text("Decline").tag(CalResponse.declined)
+                if invite.response == .needsAction { Text("No answer").tag(CalResponse.needsAction) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .accessibilityLabel(Text("Your Answer"))
+            .frame(minHeight: 44)
+            Picker("Show In", selection: Binding(get: { invite.displayCalendarId ?? "" }, set: { model.showInvite(invite, in: $0.isEmpty ? nil : $0) })) {
+                Text("Default Calendar").tag("")
+                ForEach(model.cal.calendars.filter { $0.role == .owner }) { c in
+                    HStack { CalDot(color: c.tint); Text(c.name) }.tag(c.id)
+                }
+            }
+        } header: {
+            Text("Your Answer")
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                if let organizer { Text("Invited by \(organizer)") }
+                if !occ.master.attendeesEdit { Text("The organizer does not let attendees change the event. Your alerts are your own.") }
+            }
+        }
+    }
+}
+
+/// The organizer and the invited with their answers; Owner and Can edit of a remio calendar invite and remove (D-091).
+private struct AttendeesSection: View {
+    @Environment(AppModel.self) private var model
+    let occ: Occ
+    let attendees: EventAttendees?
+    let canInvite: Bool
+    @Binding var query: String
+    let found: [Person]?
+
+    var body: some View {
+        Section("Attendees") {
+            if let o = attendees?.organizer {
+                HStack(spacing: 10) {
+                    Avatar(name: o.displayName, color: .accentColor)
+                    Text(o.displayName).lineLimit(1)
+                    Spacer(minLength: 8)
+                    Text("Organizer").foregroundStyle(.secondary)
+                }
+                .frame(minHeight: 44)
+            }
+            ForEach(attendees?.attendees ?? []) { a in
+                HStack(spacing: 10) {
+                    Avatar(name: a.displayName, color: .green)
+                    Group { if a.userId == model.userId { Text("\(a.displayName) (you)") } else { Text(verbatim: a.displayName) } }.lineLimit(1)
+                    Spacer(minLength: 8)
+                    response(CalResponse.of(a.response)).font(.footnote)
+                    if canInvite {
+                        Button { model.uninvite(a.userId, from: occ) } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(minWidth: 44, minHeight: 44)
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(Text("Remove \(a.displayName)"))
+                    }
+                }
+                .frame(minHeight: 44)
+            }
+            if canInvite {
+                HStack {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+                    TextField("Invite People from remio", text: $query)
+                        .autocorrectionDisabled()
+                        .capitalization(.never)
+                }
+                .frame(minHeight: 44)
+                ForEach(found ?? []) { p in
+                    HStack {
+                        Avatar(name: p.displayName, color: .green)
+                        Text(p.displayName)
+                        Spacer()
+                        Button("Invite") { model.invite(p.id, to: occ); query = "" }.buttonStyle(.borderless)
+                    }
+                    .frame(minHeight: 44)
+                }
+                if found?.isEmpty == true { Text("No one found").foregroundStyle(.secondary) }
+                if attendees?.attendees.isEmpty == false {
+                    Toggle("Attendees Can Edit the Event", isOn: Binding(get: { occ.master.attendeesEdit }, set: { model.setAttendeesEdit(occ, $0) }))
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func response(_ r: CalResponse) -> some View {
+        switch r {
+        case .accepted: Label("Accepted", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+        case .tentative: Label("Maybe", systemImage: "questionmark.circle").foregroundStyle(.secondary)
+        case .declined: Label("Declined", systemImage: "xmark.circle").foregroundStyle(.secondary)
+        case .needsAction: Label("No answer", systemImage: "clock").foregroundStyle(.secondary)
+        }
+
     }
 }

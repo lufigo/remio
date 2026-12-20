@@ -89,7 +89,7 @@ class ReminderReceiver : BroadcastReceiver() {
         if (r.kind == ReminderKind.EVENT) {
             // the alarm is still there and the occurrence has not moved
             val d = cz.remio.android.buildCalData(a.repo.records.first(), a.userId)
-            return cz.remio.core.calendar.planEventReminders(d.events, d.calMap, d.alarms, r.atMillis - 1, ZoneId.systemDefault(), horizonMs = 60_000, limit = 100)
+            return cz.remio.core.calendar.planEventReminders(d.events, d.calMap, d.alarms, r.atMillis - 1, ZoneId.systemDefault(), horizonMs = 60_000, limit = 100, invited = d.invited)
                 .any { it.key == r.key && kotlin.math.abs(it.atMillis - r.atMillis) < 60_000 } || r.key.endsWith(":snooze")
         }
         val rec = a.repo.records.first().find { it.entity == Entities.TASK && it.id == r.taskId && !it.isDeleted } ?: return false

@@ -35,7 +35,20 @@ data class Alarms(val timed: List<Int>, val allDay: List<Int>)
 data class CalendarT(
     val id: String, val name: String, val color: String, val icon: String?, val position: String, val kind: String,
     val role: Role, val hidden: Boolean, val notifyChanges: Boolean, val defaultAlarms: Alarms, val memberId: String?, val shared: Boolean,
-)
+    /** Events come from outside only: a subscribed address or the holiday generator (D-093, D-104). */
+    val readOnly: Boolean = false, val syncedAt: String? = null, val syncError: String? = null, val refreshMin: Int? = null,
+) {
+    /** Events may be written here: by role, never in a subscription or holidays. */
+    val canEdit get() = role.canEdit && !readOnly
+}
+
+enum class Response(val wire: String) { NEEDS_ACTION("needs_action"), ACCEPTED("accepted"), TENTATIVE("tentative"), DECLINED("declined");
+    companion object { fun of(s: String?) = entries.find { it.wire == s } ?: NEEDS_ACTION } }
+
+/** My invitation to someone's event (D-091): the row lives in the organizer's calendar. */
+data class Invite(val id: String, val eventId: String, val calendarId: String, val response: Response, val displayCalendarId: String?)
+/** Where an invited event shows: the attendee's chosen calendar (colour, hiding) and the invitation itself. */
+data class InvitedAt(val cal: CalendarT, val invite: Invite)
 
 data class EventT(
     val id: String, val calendarId: String, val uid: String, val seriesId: String?, val recurrenceId: String?, val splitFrom: String?,
@@ -43,6 +56,7 @@ data class EventT(
     val start: String, val startTz: String?, val end: String, val endTz: String?,
     val rrule: String?, val rdates: List<String>, val exdates: List<String>,
     val status: String, val transparency: String, val color: String?, val private: Boolean, val travelMin: Int?, val busy: Boolean,
+    val attendeesEdit: Boolean = false,
 )
 
 /** One occurrence on screen: times as instants in ms, all-day ones as local dates. */
@@ -50,6 +64,8 @@ data class Occ(
     val key: String, val ev: EventT, val master: EventT, val recurrenceId: String?, val recurring: Boolean,
     val start: String, val startTz: String?, val end: String, val endTz: String?,
     val allDay: Boolean, val startMs: Long, val endMs: Long, val cal: CalendarT,
+    /** Set when I am invited to this event. */
+    val invite: Invite? = null,
 )
 
 data class EventAlarm(val id: String, val calendarId: String, val eventId: String, val offsetMin: Int?, val at: String?, val urgent: Boolean)
@@ -58,7 +74,7 @@ val DEFAULT_ALARMS = Alarms(listOf(-15), listOf(-900))
 val CAL_COLORS = listOf("#0071e3", "#1b8a3d", "#c46f00", "#8e3fc8", "#0e7c86", "#c0204a", "#5e5ce6", "#6b7785")
 
 private fun Rec.v(n: String): JsonElement? = fields[n]?.v?.takeIf { it !is JsonNull }
-internal fun Rec.str(n: String): String? = (v(n) as? JsonPrimitive)?.takeIf { it.isString }?.content
+fun Rec.str(n: String): String? = (v(n) as? JsonPrimitive)?.takeIf { it.isString }?.content
 private fun Rec.bool(n: String) = (v(n) as? JsonPrimitive)?.booleanOrNull == true
 private fun Rec.strs(n: String) = (v(n) as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList()
 private fun ints(e: JsonElement?) = (e as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.intOrNull } ?: emptyList()
@@ -71,6 +87,8 @@ fun toCalendar(r: Rec, mine: Rec?, members: Int): CalendarT {
         role = Role.of(mine?.str("role")), hidden = mine?.bool("hidden") == true, notifyChanges = mine?.bool("notify_changes") == true,
         defaultAlarms = da?.let { Alarms(ints(it["timed"]), ints(it["all_day"])) } ?: DEFAULT_ALARMS,
         memberId = mine?.id, shared = members > 1,
+        readOnly = (r.str("kind") ?: "local") in setOf("subscription", "holidays"),
+        syncedAt = r.str("synced_at"), syncError = r.str("sync_error"), refreshMin = (r.v("refresh_min") as? JsonPrimitive)?.intOrNull,
     )
 }
 
@@ -89,8 +107,25 @@ fun toEvent(r: Rec, master: Rec? = null): EventT {
         status = if (status == "tentative" || status == "cancelled") status else "confirmed",
         transparency = if (m.str("transparency") == "free") "free" else "busy", color = m.str("color"), private = m.bool("private"),
         travelMin = (m.v("travel_min") as? JsonPrimitive)?.intOrNull, busy = r.busy || master?.busy == true,
+        attendeesEdit = (master ?: r).bool("attendees_can_edit"),
     )
 }
+
+/** My invitations by event id: the attendee rows with my user id. */
+fun invitesOf(recs: List<Rec>, userId: String): Map<String, Invite> = recs.asSequence()
+    .filter { it.entity == Entities.EVENT_ATTENDEE && !it.isDeleted && it.str("user_id") == userId && it.str("event_id") != null }
+    .associate { r -> r.str("event_id")!! to Invite(r.id, r.str("event_id")!!, r.listId, Response.of(r.str("response")), r.str("display_calendar_id")) }
+
+/**
+ * Where each invited event shows: in the calendar the attendee chose, else [fallback]. [all] also keeps the declined
+ * ones, which stay out of the views but still open in the detail.
+ */
+fun invitedAt(invites: Map<String, Invite>, cals: Map<String, CalendarT>, fallback: CalendarT?, all: Boolean): Map<String, InvitedAt> =
+    invites.values.mapNotNull { i ->
+        if (!all && i.response == Response.DECLINED) return@mapNotNull null
+        val cal = i.displayCalendarId?.let(cals::get) ?: fallback ?: return@mapNotNull null
+        i.eventId to InvitedAt(cal, i)
+    }.toMap()
 
 fun toAlarm(r: Rec) = EventAlarm(
     r.id, r.listId, r.str("event_id") ?: "", (r.v("offset_min") as? JsonPrimitive)?.intOrNull, r.str("at"), r.bool("urgent"),
@@ -136,8 +171,12 @@ private fun utc(ms: Long) = Instant.ofEpochMilli(ms).atOffset(ZoneOffset.UTC).tr
  * Every visible occurrence between two instants. Masters expand in cal-core with their live overrides; an override
  * whose master is gone shows on its own. Cancelled occurrences and calendars hidden by the member are left out.
  */
-fun occurrences(events: List<Rec>, cals: Map<String, CalendarT>, fromMs: Long, toMs: Long, device: ZoneId = ZoneId.systemDefault()): List<Occ> {
-    val live = events.filter { it.entity == Entities.EVENT && !it.isDeleted && it.listId in cals }
+fun occurrences(
+    events: List<Rec>, cals: Map<String, CalendarT>, fromMs: Long, toMs: Long, device: ZoneId = ZoneId.systemDefault(),
+    invited: Map<String, InvitedAt> = emptyMap(),
+): List<Occ> {
+    fun inv(r: Rec) = invited[r.str("series_id") ?: r.id]
+    val live = events.filter { it.entity == Entities.EVENT && !it.isDeleted && (it.listId in cals || inv(it) != null) }
     val byId = events.filter { it.entity == Entities.EVENT }.associateBy { it.id }
     val overrides = live.filter { it.str("series_id") != null }.groupBy { it.str("series_id")!! }
     val from = utc(fromMs); val to = utc(toMs); val tz = device.id
@@ -145,7 +184,8 @@ fun occurrences(events: List<Rec>, cals: Map<String, CalendarT>, fromMs: Long, t
     for (r in live) {
         val sid = r.str("series_id")
         if (sid != null && byId[sid] != null) continue // expanded with its master, or in the trash with it
-        val cal = cals.getValue(r.listId)
+        val at = inv(r)
+        val cal = cals[r.listId] ?: at!!.cal
         if (cal.hidden) continue
         val ovs = if (sid != null) emptyList() else overrides[r.id].orEmpty()
         val key = "${r.id}@$from@$to@$tz"; val sig = sigOf(r, *ovs.toTypedArray())
@@ -172,7 +212,7 @@ fun occurrences(events: List<Rec>, cals: Map<String, CalendarT>, fromMs: Long, t
             out += Occ(
                 key = "${r.id}/${o.recurrenceId}", ev = ev, master = masterEv, recurrenceId = if (recurring) o.recurrenceId else null, recurring = recurring,
                 start = o.start, startTz = o.startTz, end = o.end, endTz = o.endTz, allDay = isAllDay(o.start),
-                startMs = Instant.parse(o.startUtc).toEpochMilli(), endMs = Instant.parse(o.endUtc).toEpochMilli(), cal = cal,
+                startMs = Instant.parse(o.startUtc).toEpochMilli(), endMs = Instant.parse(o.endUtc).toEpochMilli(), cal = cal, invite = at?.invite,
             )
         }
     }
@@ -283,13 +323,17 @@ fun newEventFields(title: String, start: String, end: String, allDay: Boolean, t
 }
 
 /** The occurrence a selection points at: the event (master) id and, in a series, the recurrence id. */
-fun findOcc(events: List<Rec>, cals: Map<String, CalendarT>, id: String, rid: String?, device: ZoneId = ZoneId.systemDefault()): Occ? {
+fun findOcc(
+    events: List<Rec>, cals: Map<String, CalendarT>, id: String, rid: String?, device: ZoneId = ZoneId.systemDefault(),
+    invited: Map<String, InvitedAt> = emptyMap(),
+): Occ? {
     val m = events.find { it.entity == Entities.EVENT && it.id == id }?.takeIf { !it.isDeleted } ?: return null
     val ov = rid?.let { r -> events.find { !it.isDeleted && it.str("series_id") == id && it.str("recurrence_id")?.let { x -> wallDiff(x, r) == 0L } == true } }
     val at = ov?.str("start") ?: rid ?: m.str("start") ?: return null
     val c = instantOf(at, null, device); val day = 86_400_000L
     val len = maxOf(0L, wallDiff(m.str("start") ?: at, m.str("end") ?: at) * 60_000)
     val visible = cals.mapValues { it.value.copy(hidden = false) }
-    val found = occurrences(listOfNotNull(m, ov), visible, c - 3 * day, c + 3 * day + len, device)
+    val shown = invited.mapValues { (_, x) -> x.copy(cal = x.cal.copy(hidden = false)) }
+    val found = occurrences(listOfNotNull(m, ov), visible, c - 3 * day, c + 3 * day + len, device, shown)
     return found.find { o -> if (rid != null) o.recurrenceId != null && wallDiff(o.recurrenceId, rid) == 0L else true }
 }

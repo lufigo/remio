@@ -28,7 +28,7 @@ fun rememberOccurrences(d: CalData, from: LocalDate, toExclusive: LocalDate): St
     val zone = ZoneId.systemDefault()
     return produceState(initialValue = emptyList(), d, from, toExclusive) {
         value = withContext(Dispatchers.Default) {
-            occurrences(d.events, d.calMap, from.atStartOfDay(zone).toInstant().toEpochMilli(), toExclusive.atStartOfDay(zone).toInstant().toEpochMilli(), zone)
+            occurrences(d.events, d.calMap, from.atStartOfDay(zone).toInstant().toEpochMilli(), toExclusive.atStartOfDay(zone).toInstant().toEpochMilli(), zone, d.invited)
         }
     }
 }

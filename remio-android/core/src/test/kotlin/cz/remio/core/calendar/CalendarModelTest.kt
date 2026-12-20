@@ -52,6 +52,63 @@ class CalendarModelTest {
         assertEquals(utc("2026-12-16T09:00:00Z"), moved.startMs) // 10:00 in Prague
     }
 
+    // ---- stage 2: calendars from outside and invitations (D-091, D-093, D-104) ----
+
+    @Test fun subscriptionsAndHolidaysAreReadOnlyEvenForTheOwner() {
+        fun kind(k: String, extra: Map<String, Any?> = emptyMap()) = toCalendar(
+            Rec("calendar", "K", "K", 1, (mapOf("name" to "X", "kind" to k) + extra).mapValues { Field(json(it.value), h) }),
+            Rec("calendar_member", "M", "K", 1, mapOf("role" to Field(json("owner"), h))), 1,
+        )
+        val sub = kind("subscription", mapOf("synced_at" to "2027-01-01T10:00:00Z", "sync_error" to "timeout", "refresh_min" to 60))
+        assertTrue(sub.readOnly); assertFalse(sub.canEdit)
+        assertEquals("timeout", sub.syncError); assertEquals(60, sub.refreshMin); assertEquals("2027-01-01T10:00:00Z", sub.syncedAt)
+        assertFalse(kind("holidays").canEdit)
+        assertTrue(kind("caldav").canEdit) // edited here and written back (D-093)
+        assertTrue(kind("local").canEdit)
+    }
+
+    private fun attendee(id: String, user: String, response: String?, display: String? = null, deleted: String? = null) = Rec(
+        "event_attendee", id, "ORG", 1,
+        mapOf("event_id" to "S", "user_id" to user, "response" to response, "display_calendar_id" to display).mapValues { Field(json(it.value), h) }, deleted,
+    )
+
+    @Test fun readsOnlyMyLiveInvitations() {
+        val inv = invitesOf(listOf(attendee("A1", "me", "accepted", "MINE"), attendee("A2", "other", null), attendee("A3", "me", null).copy(fields = attendee("A3", "me", null).fields + ("event_id" to Field(json("T"), h)), deleted = "x")), "me")
+        assertEquals(setOf("S"), inv.keys)
+        assertEquals(Invite("A1", "S", "ORG", Response.ACCEPTED, "MINE"), inv["S"])
+        assertEquals(Response.NEEDS_ACTION, invitesOf(listOf(attendee("A", "me", "nonsense")), "me")["S"]!!.response)
+    }
+
+    @Test fun showsAnInvitedSeriesInMyChosenCalendarWithItsOverrides() {
+        val m = standup(mapOf("attendees_can_edit" to true)).copy(listId = "ORG")
+        val o1 = ov("O1", mapOf("recurrence_id" to "2026-12-16T09:00", "start" to "2026-12-16T11:00", "start_tz" to "Europe/Prague", "end" to "2026-12-16T11:30", "end_tz" to "Europe/Prague")).copy(listId = "ORG")
+        val mine = calT().copy(id = "MINE", name = "Moje")
+        val mineMap = mapOf("MINE" to mine)
+        val invites = invitesOf(listOf(attendee("A1", "me", "accepted", "MINE")), "me")
+        val shown = invitedAt(invites, mineMap, null, all = false)
+        val o = occurrences(listOf(m, o1), mineMap, utc("2026-12-14T00:00:00Z"), utc("2026-12-19T00:00:00Z"), prg, shown)
+        assertEquals(5, o.size)
+        assertTrue(o.all { it.cal.id == "MINE" && it.invite?.id == "A1" })
+        assertEquals("2026-12-16T11:00:00", o[2].start)
+        assertTrue(o[0].master.attendeesEdit)
+        // no invitation: the organizer's calendar is unknown here; a hidden display calendar hides it
+        assertTrue(occurrences(listOf(m), mineMap, utc("2026-12-14T00:00:00Z"), utc("2026-12-19T00:00:00Z"), prg).isEmpty())
+        val hidden = invitedAt(invites, mapOf("MINE" to mine.copy(hidden = true)), null, all = false)
+        assertTrue(occurrences(listOf(m), emptyMap(), utc("2026-12-14T00:00:00Z"), utc("2026-12-19T00:00:00Z"), prg, hidden).isEmpty())
+    }
+
+    @Test fun declinedInvitationsStayOutOfViewsButOpenInTheDetail() {
+        val m = standup().copy(listId = "ORG")
+        val fallback = calT().copy(id = "DEF")
+        val invites = invitesOf(listOf(attendee("A1", "me", "declined", "GONE")), "me")
+        assertTrue(invitedAt(invites, emptyMap(), fallback, all = false).isEmpty())
+        val all = invitedAt(invites, emptyMap(), fallback, all = true)
+        assertEquals("DEF", all["S"]!!.cal.id) // the chosen calendar is gone: the default one
+        val o = findOcc(listOf(m), emptyMap(), "S", "2026-12-16T09:00", prg, all.mapValues { it.value.copy(cal = it.value.cal.copy(hidden = true)) })
+        assertEquals(Response.DECLINED, o?.invite?.response)
+        assertEquals("2026-12-16T09:00:00", o?.start)
+    }
+
     @Test fun leavesOutHiddenCalendarsAndOverridesOfADeletedSeries() {
         val gone = listOf(standup().copy(deleted = "5.0000.a"), ov("O1", mapOf("recurrence_id" to "2026-12-16T09:00", "start" to "2026-12-16T10:00", "start_tz" to "Europe/Prague", "end" to "2026-12-16T10:30", "end_tz" to "Europe/Prague")))
         assertTrue(occ(gone, "2026-12-14T00:00:00Z", "2026-12-19T00:00:00Z").isEmpty())

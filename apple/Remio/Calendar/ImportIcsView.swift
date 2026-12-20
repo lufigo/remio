@@ -34,7 +34,7 @@ struct ImportIcsView: View {
     @State private var importing = false
     @State private var error: String?
 
-    private var targets: [CalendarT] { model.cal.calendars.filter { $0.role.canEdit && $0.kind == "local" } }
+    private var targets: [CalendarT] { model.cal.calendars.filter { model.cal.canEdit($0.id) && $0.kind == "local" } }
 
     var body: some View {
         NavigationStack {

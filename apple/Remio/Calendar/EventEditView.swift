@@ -38,7 +38,7 @@ struct EventEditView: View {
     private var occ: Occ? { if case .edit(let o) = mode { o } else { nil } }
     private var isNew: Bool { occ == nil }
     private var dirty: Bool { form != original }
-    private var writable: [CalendarT] { model.cal.calendars.filter { $0.role.canEdit } }
+    private var writable: [CalendarT] { model.cal.writable }
     private var originalRule: String? { occ?.master.rrule }
 
     var body: some View {
@@ -80,9 +80,12 @@ struct EventEditView: View {
                     }
                 }
                 Section {
-                    Picker("Calendar", selection: $form.calendarId) {
-                        ForEach(writable) { c in
-                            HStack { CalDot(color: c.tint); Text(c.name) }.tag(c.id)
+                    // an invited guest edits the organizer's event in place: it cannot move to a calendar of theirs
+                    if occ.map(model.cal.isMember) ?? true {
+                        Picker("Calendar", selection: $form.calendarId) {
+                            ForEach(writable) { c in
+                                HStack { CalDot(color: c.tint); Text(c.name) }.tag(c.id)
+                            }
                         }
                     }
                     NavigationLink {
@@ -172,7 +175,7 @@ struct EventEditView: View {
         var f = Form()
         switch mode {
         case .new(let day, let minute, let calendarId):
-            let cal = calendarId.flatMap { model.cal.calMap[$0] }.flatMap { $0.role.canEdit ? $0 : nil } ?? model.cal.defaultCalendar
+            let cal = calendarId.flatMap { model.cal.calMap[$0] }.flatMap { model.cal.canEdit($0.id) ? $0 : nil } ?? model.cal.defaultCalendar
             f.calendarId = cal?.id ?? ""
             let base = CalDay.date(day)
             let m = minute ?? nextHalfHour(day)
@@ -195,7 +198,7 @@ struct EventEditView: View {
             }
             f.preset = rulePreset(o.master.rrule)
             f.ruleEnd = ruleEnd(o.master.rrule)
-            f.calendarId = o.cal.id
+            f.calendarId = o.master.calendarId
             f.alarms = Set(model.cal.alarmsOf(o.master.id).compactMap(\.offsetMin))
             f.travel = o.ev.travelMin ?? 0
             f.url = o.ev.url ?? ""
@@ -295,7 +298,7 @@ struct EventEditView: View {
         let alarms = form.alarms.sorted(by: >)
         let finish: @MainActor ([Edit], SeriesScope) -> Void = { edits, s in
             let target = followEdit(o, patch: p, edits: edits, scope: s).id
-            if alarmsChanged { model.setAlarms(eventId: target, calendarId: o.cal.id, offsets: alarms) }
+            if alarmsChanged { model.setAlarms(eventId: target, calendarId: o.master.calendarId, offsets: alarms) }
             if let moveTo { model.moveEvent(o, to: moveTo, pending: edits) }
         }
         if p.isEmpty { finish([], scope) } else { model.editOcc(o, p, scope: scope, then: finish) }

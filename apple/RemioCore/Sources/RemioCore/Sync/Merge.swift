@@ -12,9 +12,11 @@ public enum Entities {
     public static let calendarMember = "calendar_member"
     public static let event = "event"
     public static let eventAlarm = "event_alarm"
+    /// An invitation of a remio user to an event (D-091); its container is the organizer's calendar.
+    public static let eventAttendee = "event_attendee"
     public static let link = "link"
     /// Records of these travel with `calendar_id` instead of `list_id` (D-098); locally the calendar is their container.
-    public static let calendarEntities: Set<String> = [calendar, calendarMember, event, eventAlarm]
+    public static let calendarEntities: Set<String> = [calendar, calendarMember, event, eventAlarm, eventAttendee]
 }
 
 private func newer(_ a: String?, _ b: String?) -> String? {

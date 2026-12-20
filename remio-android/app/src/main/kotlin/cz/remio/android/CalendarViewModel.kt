@@ -8,6 +8,12 @@ import cz.remio.core.calendar.CAL_COLORS
 import cz.remio.core.calendar.CalChange
 import cz.remio.core.calendar.CalendarT
 import cz.remio.core.calendar.EventAlarm
+import cz.remio.core.calendar.Invite
+import cz.remio.core.calendar.InvitedAt
+import cz.remio.core.calendar.Response
+import cz.remio.core.calendar.invitedAt
+import cz.remio.core.calendar.invitesOf
+import kotlinx.serialization.json.contentOrNull
 import cz.remio.core.calendar.Occ
 import cz.remio.core.calendar.Patch
 import cz.remio.core.calendar.Scope
@@ -47,6 +53,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import cz.remio.core.calendar.str
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
@@ -65,11 +73,26 @@ data class CalData(
     val lists: List<TaskList> = emptyList(), val tasks: List<Task> = emptyList(), val links: List<Rec> = emptyList(),
     /** Lists whose tasks the calendar leaves out (D-094), kept on this device only. */
     val tasksOff: Set<String> = emptySet(),
+    /** My invitations to other people's events, by event id (D-091). */
+    val invites: Map<String, Invite> = emptyMap(),
 ) {
     val calMap: Map<String, CalendarT> = calendars.associateBy { it.id }
-    /** Where a new event goes: the first visible calendar the user may write to. */
-    val defaultCalendar: CalendarT? = calendars.firstOrNull { !it.hidden && it.role.canEdit } ?: calendars.firstOrNull { it.role.canEdit }
-    fun canEdit(calendarId: String) = calMap[calendarId]?.role?.canEdit == true
+    /** Where a new event goes: the first visible calendar the user may write to (never a subscription or holidays). */
+    val defaultCalendar: CalendarT? = calendars.firstOrNull { !it.hidden && it.canEdit } ?: calendars.firstOrNull { it.canEdit }
+    fun canEdit(calendarId: String) = calMap[calendarId]?.canEdit == true
+    /** An occurrence: as a member by the calendar, as an invited guest only when the organizer lets attendees edit. */
+    fun canEditOcc(o: Occ): Boolean = when {
+        o.ev.busy -> false
+        o.master.calendarId in calMap -> canEdit(o.master.calendarId)
+        else -> o.invite != null && o.master.attendeesEdit
+    }
+    /** Where invited events show; [invitedAll] also has the declined ones, which only open in the detail. */
+    val invited: Map<String, InvitedAt> = invitedAt(invites, calMap, defaultCalendar ?: calendars.firstOrNull(), all = false)
+    val invitedAll: Map<String, InvitedAt> = invitedAt(invites, calMap, defaultCalendar ?: calendars.firstOrNull(), all = true)
+    /** Invitations still waiting for an answer, nearest first. */
+    val pendingInvites: List<Pair<Invite, Rec>> = invites.values.filter { it.response == Response.NEEDS_ACTION }
+        .mapNotNull { i -> events.find { it.id == i.eventId && !it.isDeleted }?.let { i to it } }
+        .sortedBy { (it.second.fields["start"]?.v as? JsonPrimitive)?.content ?: "" }
     fun alarmsOf(eventId: String) = alarms.filter { it.eventId == eventId }.sortedBy { it.offsetMin ?: 0 }
     /** Where a new task from an event goes: the first list. */
     val defaultList: TaskList? get() = lists.firstOrNull()
@@ -92,14 +115,18 @@ fun buildCalData(recs: List<Rec>, userId: String): CalData {
     fun pos(c: CalendarT) = (mine[c.id]?.fields?.get("position")?.v as? JsonPrimitive)?.content ?: c.position
     val sorted = cals.sortedWith(compareBy<CalendarT> { it.role != cz.remio.core.calendar.Role.OWNER }.thenBy { pos(it) }.thenBy { it.id })
     val live = sorted.map { it.id }.toSet()
+    // invited events live in the organizer's calendar, which is not mine: they come with my attendee row (D-091)
+    val invites = invitesOf(recs, userId)
+    fun invitedEvent(r: Rec) = ((r.fields["series_id"]?.v as? JsonPrimitive)?.contentOrNull ?: r.id) in invites
     val lists = recs.filter { it.entity == Entities.LIST && !it.isDeleted }.map { it.toList() }.sortedWith(compareBy({ it.position }, { it.id }))
     val liveLists = lists.map { it.id }.toSet()
     return CalData(
         userId, sorted,
-        recs.filter { it.entity == Entities.EVENT && it.listId in live },
-        recs.filter { it.entity == Entities.EVENT_ALARM && !it.isDeleted && it.listId in live }.map(::toAlarm),
+        recs.filter { it.entity == Entities.EVENT && (it.listId in live || invitedEvent(it)) },
+        recs.filter { it.entity == Entities.EVENT_ALARM && !it.isDeleted }.map(::toAlarm).filter { it.calendarId in live || it.eventId in invites },
         lists, recs.filter { it.entity == Entities.TASK && !it.isDeleted && it.listId in liveLists }.map { it.toTask() },
         recs.filter { it.entity == Entities.LINK && !it.isDeleted },
+        invites = invites,
     )
 }
 
@@ -270,7 +297,7 @@ class CalendarViewModel @Inject constructor(
     /** A task becomes an event too (D-095): the task stays, the event is linked to it. Returns the event's destination, or null without a writable calendar. */
     fun convertTaskToEvent(t: Task): String? {
         val d = data.value ?: return null
-        val cal = d.defaultCalendar?.takeIf { it.role.canEdit } ?: return null
+        val cal = d.defaultCalendar?.takeIf { it.canEdit } ?: return null
         val id = Uuid7.generate()
         val fields = eventFromTask(t, java.time.LocalDate.now().toString())
         val allDay = (fields["start"] as String).length == 10
@@ -332,6 +359,80 @@ class CalendarViewModel @Inject constructor(
     suspend fun issueIcs(c: CalendarT, detail: String): IcsFeed? = call { it.issueIcs(c.id, cz.remio.core.net.IcsDetail(detail)) }
     suspend fun patchIcs(c: CalendarT, detail: String): IcsFeed? = call { it.patchIcs(c.id, cz.remio.core.net.IcsDetail(detail)) }
     suspend fun deleteIcs(c: CalendarT): Boolean = call { it.deleteIcs(c.id) } != null
+
+    // ---- invitations (D-091) ----
+    fun respond(inv: Invite, response: Response? = null, displayCalendarId: String? = null, clearDisplay: Boolean = false) {
+        val f = mutableMapOf<String, Any?>()
+        response?.let { f["response"] = it.wire }
+        if (displayCalendarId != null || clearDisplay) f["display_calendar_id"] = displayCalendarId
+        send(listOf(Edit(Entities.EVENT_ATTENDEE, inv.id, inv.calendarId, f.toPatch())))
+    }
+    /** Invites a user to an event (its series), or invites again after a removal. */
+    fun inviteToEvent(o: Occ, userId: String) {
+        val a = loggedIn ?: return
+        viewModelScope.launch {
+            val all = a.repo.records.first().filter { it.entity == Entities.EVENT_ATTENDEE }
+            val old = all.find { it.str("event_id") == o.master.id && it.str("user_id") == userId }
+            when {
+                old == null -> send(listOf(Edit(Entities.EVENT_ATTENDEE, Uuid7.generate(), o.master.calendarId, patchOf("event_id" to o.master.id, "user_id" to userId))))
+                old.isDeleted -> send(listOf(Edit(Entities.EVENT_ATTENDEE, old.id, old.listId, restore = true)))
+            }
+        }
+    }
+    fun uninvite(o: Occ, userId: String) {
+        val a = loggedIn ?: return
+        viewModelScope.launch {
+            val r = a.repo.records.first().find { it.entity == Entities.EVENT_ATTENDEE && !it.isDeleted && it.str("event_id") == o.master.id && it.str("user_id") == userId }
+            if (r != null) send(listOf(Edit(Entities.EVENT_ATTENDEE, r.id, r.listId, delete = true)))
+        }
+    }
+    suspend fun attendees(o: Occ): cz.remio.core.net.Attendees? = loggedIn?.let { a -> runCatching { a.api.attendees(o.master.calendarId, o.master.id) }.getOrNull() }
+    fun setAttendeesEdit(o: Occ, on: Boolean) = send(listOf(Edit(Entities.EVENT, o.master.id, o.master.calendarId, patchOf("attendees_can_edit" to on))))
+    /** A copy of one occurrence in a calendar of mine (from a subscription, holidays or a calendar I only read); returns its id. */
+    fun copyOcc(o: Occ, calendarId: String): String {
+        val e = o.ev
+        return createEvent(calendarId, patchOf(
+            "uid" to "${java.util.UUID.randomUUID()}@remio", "title" to e.title, "location" to e.location, "notes" to e.notes, "url" to e.url,
+            "conference_url" to e.conferenceUrl, "start" to o.start, "start_tz" to o.startTz, "end" to o.end, "end_tz" to o.endTz,
+            "rdates" to emptyList<String>(), "exdates" to emptyList<String>(), "status" to if (e.status == "cancelled") "confirmed" else e.status,
+            "transparency" to e.transparency, "private" to false,
+        ))
+    }
+
+    // ---- calendars from outside: subscriptions, holidays, CalDAV (D-093, D-104) ----
+    /** A call whose error code goes back to the screen instead of a toast ("offline" without a network). */
+    sealed interface Result<out T> { data class Ok<T>(val v: T) : Result<T>; data class Err(val code: String) : Result<Nothing> }
+    private suspend fun <T> attempt(block: suspend (cz.remio.core.net.RemioApi) -> T): Result<T> {
+        val a = loggedIn ?: return Result.Err("auth")
+        return try { Result.Ok(block(a.api)) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+            Result.Err(cz.remio.core.net.apiErrorCode(e) ?: "offline")
+        }
+    }
+    private suspend fun synced() { loggedIn?.repo?.sync() }
+    suspend fun subscribe(url: String, name: String?) = attempt { it.subscribe(cz.remio.core.net.SubscribeBody(url, name)) }.also { if (it is Result.Ok) synced() }
+    suspend fun holidayRegions() = attempt { it.holidayRegions() }
+    suspend fun addHolidays(region: String) = attempt { it.addHolidays(cz.remio.core.net.RegionBody(region)) }.also { if (it is Result.Ok) synced() }
+    suspend fun caldavAccounts() = attempt { it.caldavAccounts() }
+    /** The password goes only into this request, it is not kept (D-100). */
+    suspend fun caldavSignIn(url: String, user: String, password: String) = attempt { it.caldavSignIn(cz.remio.core.net.CalDavSignIn(url, user, password)) }
+    suspend fun caldavRemote(accountId: String) = attempt { it.caldavRemote(accountId) }
+    /** Connects the chosen calendars one by one; the first error, or the id of the last calendar connected. */
+    suspend fun caldavConnect(accountId: String, remote: List<cz.remio.core.net.CalDavRemote>): Result<String> {
+        var last: String? = null; var first: String? = null
+        for (r in remote) when (val x = attempt { it.caldavConnect(accountId, cz.remio.core.net.CalDavConnect(r.url, r.name.ifBlank { null }, r.color)) }) {
+            is Result.Ok -> last = x.v.calendarId
+            is Result.Err -> if (first == null) first = x.code
+        }
+        if (last != null) synced()
+        return first?.let { Result.Err(it) } ?: Result.Ok(last ?: "")
+    }
+    suspend fun caldavPassword(accountId: String, password: String) = attempt { it.caldavPassword(accountId, cz.remio.core.net.CalDavPassword(password)) }.also { if (it is Result.Ok) synced() }
+    suspend fun caldavDisconnect(accountId: String) = attempt { it.caldavDisconnect(accountId) }.also { if (it is Result.Ok) synced() }
+    suspend fun caldavState(c: CalendarT) = attempt { it.caldavState(c.id) }
+    suspend fun caldavSync(c: CalendarT) = attempt { it.caldavSync(c.id) }.also { if (it is Result.Ok) synced() }
+    suspend fun subscription(c: CalendarT) = attempt { it.subscription(c.id) }
+    suspend fun setSubscription(c: CalendarT, min: Int) = attempt { it.setSubscription(c.id, cz.remio.core.net.RefreshBody(min)) }
+    suspend fun refreshSubscription(c: CalendarT) = attempt { it.refreshSubscription(c.id) }.also { if (it is Result.Ok) synced() }
 
     /** A picked .ics file waiting for its preview and the calendar to import into. */
     data class Pending(val name: String, val ics: String)

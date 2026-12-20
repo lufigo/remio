@@ -89,12 +89,12 @@ fun alarmAt(o: Occ, a: EventAlarm, zone: ZoneId = ZoneId.systemDefault()): Long?
  */
 fun planEventReminders(
     events: List<Rec>, cals: Map<String, CalendarT>, alarms: List<EventAlarm>, nowMs: Long, zone: ZoneId = ZoneId.systemDefault(),
-    horizonMs: Long = 14L * 86_400_000, limit: Int = 60,
+    horizonMs: Long = 14L * 86_400_000, limit: Int = 60, invited: Map<String, InvitedAt> = emptyMap(),
 ): List<Reminder> {
     if (alarms.isEmpty()) return emptyList()
     val byEvent = alarms.groupBy { it.eventId }
     // the earliest alarm offered is a week before an all-day event, so a week back covers every alarm in the horizon
-    val occ = occurrences(events, cals, nowMs - 8 * 86_400_000L, nowMs + horizonMs + 8 * 86_400_000L, zone)
+    val occ = occurrences(events, cals, nowMs - 8 * 86_400_000L, nowMs + horizonMs + 8 * 86_400_000L, zone, invited)
     val out = mutableListOf<Reminder>()
     for (o in occ) {
         if (o.ev.busy) continue

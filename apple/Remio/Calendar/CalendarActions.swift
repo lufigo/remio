@@ -153,7 +153,7 @@ extension AppModel {
     /// A task becomes an event too: the task stays, the event is linked to it and gets the calendar's default alarms.
     /// Returns the event's id, nil without a calendar the user may write to.
     func convertTaskToEvent(_ t: TaskItem) -> String? {
-        guard let c = cal.defaultCalendar, c.role.canEdit else { return nil }
+        guard let c = cal.defaultCalendar, cal.canEdit(c.id) else { return nil }
         let id = createEvent(calendarId: c.id, fields: eventFromTask(t, today: library.today))
         let lid = Uuid7.generate()
         commit([Edit(entity: Entities.link, id: lid, listId: lid, fields: convertedLink(from: (type: "task", id: t.id), to: (type: "event", id: id)))])

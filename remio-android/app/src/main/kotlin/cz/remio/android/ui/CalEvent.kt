@@ -64,6 +64,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cz.remio.android.CalendarViewModel
 import cz.remio.android.R
+import kotlinx.coroutines.launch
 import cz.remio.core.calendar.Occ
 import cz.remio.core.calendar.Preset
 import cz.remio.core.calendar.RuleEnd
@@ -102,7 +103,7 @@ private fun openUri(ctx: android.content.Context, u: Uri) {
 private fun rememberOcc(cvm: CalendarViewModel, arg: String): Occ? {
     val d = cvm.data.collectAsStateWithLifecycle().value ?: return null
     val (id, rid) = parseEventArg(arg)
-    return remember(d, id, rid) { findOcc(d.events, d.calMap, id, rid) }
+    return remember(d, id, rid) { findOcc(d.events, d.calMap, id, rid, invited = d.invitedAll) }
 }
 
 /** Event detail (D-099): everything about one occurrence; Edit and Delete only where the calendar allows writing. */
@@ -113,6 +114,7 @@ fun EventDetailScreen(arg: String, onBack: () -> Unit, onOpen: (String) -> Unit,
     val d = cvm.data.collectAsStateWithLifecycle().value
     val o = rememberOcc(cvm, arg)
     val deletedMsg = stringResource(R.string.cal_event_deleted)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var wasThere by remember { mutableStateOf(false) }
     if (o != null) wasThere = true
     LaunchedEffect(o == null, d) { if (o == null && d != null && wasThere) onBack() } // deleted elsewhere
@@ -120,7 +122,7 @@ fun EventDetailScreen(arg: String, onBack: () -> Unit, onOpen: (String) -> Unit,
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onBack) { Ic(ic.back, description = stringResource(R.string.back)) }
             Spacer(Modifier.weight(1f))
-            if (o != null && d != null && d.canEdit(o.cal.id) && !o.ev.busy) {
+            if (o != null && d != null && d.canEditOcc(o)) {
                 IconButton({ onOpen("eventedit:$arg") }) { Ic(ic.edit, description = stringResource(R.string.edit)) }
                 IconButton({
                     cvm.deleteOcc(o) { undo -> notify(deletedMsg, undo) }
@@ -167,17 +169,27 @@ fun EventDetailScreen(arg: String, onBack: () -> Unit, onOpen: (String) -> Unit,
                     EvRow(ic.bell, alarmLabel(ctx, a.offsetMin, o.allDay), sub = if (a.urgent) stringResource(R.string.cal_urgent_alarm) else null)
                 }
             }
-            Grp {
+            val invited = o.invite != null && o.master.calendarId !in d.calMap
+            if (!invited) Grp {
                 Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(12.dp).clip(CircleShape).background(calColor(o.cal.color)))
                     Spacer(Modifier.width(16.dp))
-                    Column {
+                    Column(Modifier.weight(1f)) {
                         Text(o.cal.name)
-                        if (o.cal.shared) Text(stringResource(R.string.cal_shared_calendar), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                        val kind = when (o.cal.kind) { "subscription" -> R.string.cal_kind_sub; "holidays" -> R.string.cal_kind_holidays; "caldav" -> R.string.cal_kind_caldav; else -> null }
+                        if (kind != null) Text(stringResource(kind), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                        else if (o.cal.shared) Text(stringResource(R.string.cal_shared_calendar), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                     }
+                    kindIcon(o.cal.kind)?.let { Ic(it, size = 20.dp, tint = scheme.onSurfaceVariant) }
                 }
             }
+            var att by remember(o.master.id) { mutableStateOf<cz.remio.core.net.Attendees?>(null) }
+            var attReload by remember { mutableStateOf(0) }
+            LaunchedEffect(o.master.id, attReload, o.master.calendarId) { if (!o.ev.busy) att = cvm.attendees(o) }
+            InvitationSection(o, d, cvm, att?.organizer?.displayName?.ifBlank { null })
             if (o.ev.notes.isNotBlank()) Grp { Text(o.ev.notes, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium) }
+            AttendeesSection(o, d, cvm, att) { scope.launch { kotlinx.coroutines.delay(600); attReload++ } }
+            CopyToSection(o, d, cvm, onOpen, notify)
             EventTaskLinks(o, d, cvm, onOpen, notify)
             Spacer(Modifier.heightIn(min = 24.dp))
         }
@@ -279,7 +291,7 @@ fun EventEditScreen(isNew: Boolean, arg: String, onDone: () -> Unit, cvm: Calend
     val dirty = form != base
     var confirm by remember { mutableStateOf(false) }
     BackHandler(dirty) { confirm = true }
-    val writable = d.calendars.filter { it.role.canEdit }
+    val writable = d.calendars.filter { it.canEdit }
     fun set(x: Form) { f = x }
 
     fun save() {
@@ -313,8 +325,8 @@ fun EventEditScreen(isNew: Boolean, arg: String, onDone: () -> Unit, cvm: Calend
         // alarms are personal records of the master (D-092)
         if (form.alarms != b.alarms) {
             val old = d.alarmsOf(o.master.id)
-            old.filter { it.offsetMin !in form.alarms }.forEach { cvm.setAlarm(o.master.id, o.cal.id, it.id, null, false, remove = true) }
-            form.alarms.filter { a -> old.none { it.offsetMin == a } }.forEach { cvm.setAlarm(o.master.id, o.cal.id, null, it, false) }
+            old.filter { it.offsetMin !in form.alarms }.forEach { cvm.setAlarm(o.master.id, o.master.calendarId, it.id, null, false, remove = true) }
+            form.alarms.filter { a -> old.none { it.offsetMin == a } }.forEach { cvm.setAlarm(o.master.id, o.master.calendarId, null, it, false) }
         }
         val moving = form.calendarId != b.calendarId
         // a series asks first; the form stays open until it is answered, so a cancelled question loses nothing
@@ -365,9 +377,12 @@ fun EventEditScreen(isNew: Boolean, arg: String, onDone: () -> Unit, cvm: Calend
                     }
                     if (untilPick) DateDialog(LocalDate.parse(form.sd).plusMonths(3).toString(), { untilPick = false }) { set(form.copy(end = RuleEnd.Until(it))); untilPick = false }
                 }
-                GrpDivider()
-                val cal = d.calMap[form.calendarId]
-                Picker(R.drawable.ic_calendar, stringResource(R.string.cal_calendar), cal?.name ?: "—", writable.map { it.id to it.name }, dot = cal?.color) { set(form.copy(calendarId = it)) }
+                // an invited guest edits the organizer's event in place: it cannot move to a calendar of theirs
+                if (o == null || o.master.calendarId in d.calMap) {
+                    GrpDivider()
+                    val cal = d.calMap[form.calendarId]
+                    Picker(R.drawable.ic_calendar, stringResource(R.string.cal_calendar), cal?.name ?: "—", writable.map { it.id to it.name }, dot = cal?.color) { set(form.copy(calendarId = it)) }
+                }
                 GrpDivider()
                 val offsets = if (form.allDay) ALL_DAY_ALARMS else TIMED_ALARMS
                 Picker(ic.bell, stringResource(R.string.cal_alarm),

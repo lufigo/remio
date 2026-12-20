@@ -151,6 +151,7 @@ fun CalShareScreen(calId: String, onBack: () -> Unit, cvm: CalendarViewModel = h
             }
             Note(stringResource(R.string.cal_defaults_note))
 
+            SourceSection(c, cvm, onGone = onBack)
             if (owner) IcsSection(c, cvm)
             Spacer(Modifier.height(24.dp))
         }
@@ -348,7 +349,7 @@ fun rememberIcsPicker(cvm: CalendarViewModel): () -> Unit {
 }
 
 /** Calendars an import can go to: the user's own local ones they may write to. */
-private fun importTargets(d: CalData) = d.calendars.filter { it.role.canEdit && (it.kind == "local" || it.kind == "default") }
+private fun importTargets(d: CalData) = d.calendars.filter { it.canEdit && (it.kind == "local" || it.kind == "default") }
 
 /** Preview of a picked file: what is new, changed and the same, warnings, the calendar to import into. */
 @OptIn(ExperimentalMaterial3Api::class)

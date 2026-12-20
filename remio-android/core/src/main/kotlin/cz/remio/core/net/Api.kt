@@ -123,6 +123,31 @@ import java.util.concurrent.TimeUnit
 )
 @Serializable data class ImportResult(@SerialName("import_id") val importId: String? = null, val counts: ImportCounts = ImportCounts())
 
+// calendars from outside (D-093, D-104) and attendees (D-091)
+@Serializable data class NewCalendar(@SerialName("calendar_id") val calendarId: String)
+@Serializable data class SubscribeBody(val url: String, val name: String? = null)
+@Serializable data class Subscription(
+    val url: String? = null, @SerialName("refresh_min") val refreshMin: Int = 60, @SerialName("refresh_min_min") val refreshMinMin: Int = 15,
+    @SerialName("fetched_at") val fetchedAt: String? = null, val error: String? = null,
+)
+@Serializable data class RefreshBody(@SerialName("refresh_min") val refreshMin: Int)
+@Serializable data class Region(val code: String, val name: String)
+@Serializable data class RegionBody(val region: String)
+@Serializable data class CalDavSignIn(val url: String, val username: String, val password: String)
+@Serializable data class CalDavRemote(val url: String, val name: String = "", val color: String? = null, @SerialName("read_only") val readOnly: Boolean = false, val connected: Boolean = false)
+@Serializable data class CalDavAccount(
+    val id: String, val host: String = "", val username: String = "", val error: String? = null, val remote: List<CalDavRemote> = emptyList(),
+)
+@Serializable data class CalDavConnect(val url: String, val name: String? = null, val color: String? = null)
+@Serializable data class CalDavPassword(val password: String)
+@Serializable data class CalDavState(
+    val host: String = "", @SerialName("account_id") val accountId: String? = null, val pending: Int = 0, val error: String? = null,
+    @SerialName("synced_at") val syncedAt: String? = null,
+)
+@Serializable data class AttendeeDto(@SerialName("user_id") val userId: String, @SerialName("display_name") val displayName: String = "", val response: String = "needs_action")
+@Serializable data class Attendees(val organizer: UserRefOrg? = null, @SerialName("can_edit") val canEdit: Boolean = false, val attendees: List<AttendeeDto> = emptyList())
+@Serializable data class UserRefOrg(@SerialName("user_id") val userId: String, @SerialName("display_name") val displayName: String = "")
+
 interface RemioApi {
     @GET("health") suspend fun health(): Health
     @GET("notes/tree") suspend fun notesTree(): NotesTree
@@ -162,6 +187,23 @@ interface RemioApi {
     @POST("calendars/{id}/import/preview") suspend fun importPreview(@Path("id") id: String, @Body b: IcsBody): ImportPreview
     @POST("calendars/{id}/import") suspend fun importIcs(@Path("id") id: String, @Body b: IcsBody): ImportResult
     @POST("calendars/{id}/import/{importId}/undo") suspend fun undoImport(@Path("id") id: String, @Path("importId") importId: String)
+
+    // calendars from outside: subscriptions, holidays, CalDAV (D-093, D-104); attendees (D-091)
+    @POST("calendars/subscriptions") suspend fun subscribe(@Body b: SubscribeBody): NewCalendar
+    @GET("calendars/{id}/subscription") suspend fun subscription(@Path("id") id: String): Subscription
+    @retrofit2.http.PATCH("calendars/{id}/subscription") suspend fun setSubscription(@Path("id") id: String, @Body b: RefreshBody): Subscription
+    @POST("calendars/{id}/subscription/refresh") suspend fun refreshSubscription(@Path("id") id: String): Subscription
+    @GET("calendars/holidays/regions") suspend fun holidayRegions(): List<Region>
+    @POST("calendars/holidays") suspend fun addHolidays(@Body b: RegionBody): NewCalendar
+    @GET("calendars/caldav/accounts") suspend fun caldavAccounts(): List<CalDavAccount>
+    @POST("calendars/caldav/accounts") suspend fun caldavSignIn(@Body b: CalDavSignIn): CalDavAccount
+    @GET("calendars/caldav/accounts/{id}/remote") suspend fun caldavRemote(@Path("id") id: String): List<CalDavRemote>
+    @POST("calendars/caldav/accounts/{id}/calendars") suspend fun caldavConnect(@Path("id") id: String, @Body b: CalDavConnect): NewCalendar
+    @retrofit2.http.PATCH("calendars/caldav/accounts/{id}") suspend fun caldavPassword(@Path("id") id: String, @Body b: CalDavPassword)
+    @DELETE("calendars/caldav/accounts/{id}") suspend fun caldavDisconnect(@Path("id") id: String)
+    @GET("calendars/{id}/caldav") suspend fun caldavState(@Path("id") id: String): CalDavState
+    @POST("calendars/{id}/caldav/sync") suspend fun caldavSync(@Path("id") id: String)
+    @GET("calendars/{id}/events/{eventId}/attendees") suspend fun attendees(@Path("id") id: String, @Path("eventId") eventId: String): Attendees
 }
 
 /** The `code` of an API error response (`invalid_credentials`, `email_taken`...), or null for a network failure. */

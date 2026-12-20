@@ -206,6 +206,13 @@ final class AppModel {
         }
     }
 
+    /// Syncs and waits until the screens have what came: after a REST call that made records on the server.
+    func sync() async {
+        guard let engine else { return }
+        await engine.sync()
+        if let recs = try? await database?.allRecords() { lastRecords = recs; rebuild() }
+    }
+
     /// The app is in front: sync and keep the SSE connection. In the background it closes (silent push comes later, step 5).
     func setActive(_ isActive: Bool) {
         active = isActive

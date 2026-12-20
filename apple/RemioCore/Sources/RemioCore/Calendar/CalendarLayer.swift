@@ -115,8 +115,8 @@ public func movePatch(_ o: Occ, days: Int, minutes: Int, device: TimeZone = .cur
     return ["start": .string(wallIn(s, o.startTz, device: device)), "end": .string(wallIn(e, o.endTz ?? o.startTz, device: device))]
 }
 
-/// Whether an occurrence may be dragged: a calendar the user writes to, and not busy time.
-public func canDrag(_ o: Occ, cal: CalData) -> Bool { cal.canEdit(o.cal.id) && !o.ev.busy }
+/// Whether an occurrence may be dragged: a calendar the user writes to (or an invitation that allows edits), not busy time.
+public func canDrag(_ o: Occ, cal: CalData) -> Bool { cal.canEditOcc(o) }
 
 // MARK: personal alarms of events (D-092)
 
@@ -155,7 +155,7 @@ extension Reminders {
         let to = now.addingTimeInterval(horizon + TimeInterval(ahead * 60) + 86_400)
         var out: [Reminder] = []
         var seenFixed = Set<String>()
-        for o in occurrences(cal.events, cals: cal.calMap, from: from, to: to, device: device) where !o.ev.busy {
+        for o in cal.occurrences(from: from, to: to, device: device) where !o.ev.busy {
             let alarms = (byEvent[o.master.id] ?? []) + (o.ev.id != o.master.id ? byEvent[o.ev.id] ?? [] : [])
             for a in alarms {
                 if a.offsetMin == nil {

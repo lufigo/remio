@@ -94,6 +94,21 @@ class FakeApi : RemioApi {
     override suspend fun importPreview(id: String, b: cz.remio.core.net.IcsBody) = cz.remio.core.net.ImportPreview()
     override suspend fun importIcs(id: String, b: cz.remio.core.net.IcsBody) = cz.remio.core.net.ImportResult()
     override suspend fun undoImport(id: String, importId: String) {}
+    override suspend fun subscribe(b: cz.remio.core.net.SubscribeBody) = cz.remio.core.net.NewCalendar("x")
+    override suspend fun subscription(id: String) = cz.remio.core.net.Subscription()
+    override suspend fun setSubscription(id: String, b: cz.remio.core.net.RefreshBody) = cz.remio.core.net.Subscription()
+    override suspend fun refreshSubscription(id: String) = cz.remio.core.net.Subscription()
+    override suspend fun holidayRegions() = emptyList<cz.remio.core.net.Region>()
+    override suspend fun addHolidays(b: cz.remio.core.net.RegionBody) = cz.remio.core.net.NewCalendar("x")
+    override suspend fun caldavAccounts() = emptyList<cz.remio.core.net.CalDavAccount>()
+    override suspend fun caldavSignIn(b: cz.remio.core.net.CalDavSignIn) = cz.remio.core.net.CalDavAccount("x")
+    override suspend fun caldavRemote(id: String) = emptyList<cz.remio.core.net.CalDavRemote>()
+    override suspend fun caldavConnect(id: String, b: cz.remio.core.net.CalDavConnect) = cz.remio.core.net.NewCalendar("x")
+    override suspend fun caldavPassword(id: String, b: cz.remio.core.net.CalDavPassword) {}
+    override suspend fun caldavDisconnect(id: String) {}
+    override suspend fun caldavState(id: String) = cz.remio.core.net.CalDavState()
+    override suspend fun caldavSync(id: String) {}
+    override suspend fun attendees(id: String, eventId: String) = cz.remio.core.net.Attendees()
     override suspend fun archive(before: String?, limit: Int) = cz.remio.core.net.ArchivePage()
     override suspend fun upload(id: String, body: okhttp3.RequestBody) {}
     override suspend fun download(id: String): okhttp3.ResponseBody = throw UnsupportedOperationException()

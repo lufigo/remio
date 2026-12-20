@@ -100,7 +100,7 @@ fun CalendarScreen(
     val hooks = remember(cvm) { TaskHooks(open = { onOpen("caltask:${it.id}") }, toggle = { cvm.toggleTask(it) }) }
     // a move the user may not make slides back with a message (D-102)
     val move: (Occ, Long) -> Boolean = { o, by ->
-        if (d != null && d.canEdit(o.cal.id) && !o.ev.busy) { cvm.moveBy(o, by); true }
+        if (d != null && d.canEditOcc(o)) { cvm.moveBy(o, by); true }
         else { android.widget.Toast.makeText(ctx, R.string.cal_move_refused, android.widget.Toast.LENGTH_SHORT).show(); false }
     }
     Box(Modifier.fillMaxSize()) {
@@ -143,6 +143,8 @@ fun CalendarsPanel(d: CalData, cvm: CalendarViewModel, open: Boolean, onClose: (
     val deletedMsg = stringResource(R.string.cal_deleted)
     var edit by remember { mutableStateOf<CalendarT?>(null) }
     var creating by remember { mutableStateOf(false) }
+    var addMenu by remember { mutableStateOf(false) }
+    var adding by remember { mutableStateOf<AddKind?>(null) }
     val importIcs = rememberIcsPicker(cvm)
     val share: (CalendarT) -> Unit = { onClose(); onOpen("calshare:${it.id}") }
     AnimatedVisibility(open, enter = fadeIn(), exit = fadeOut()) {
@@ -155,6 +157,7 @@ fun CalendarsPanel(d: CalData, cvm: CalendarViewModel, open: Boolean, onClose: (
         Surface(Modifier.width(320.dp).fillMaxHeight(), color = scheme.surfaceContainerLow, shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp)) {
             Column(Modifier.statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(vertical = 12.dp)) {
                 Text(stringResource(R.string.cal_calendars), Modifier.padding(start = 28.dp, top = 12.dp, bottom = 12.dp), style = MaterialTheme.typography.titleLarge)
+                PendingInvites(d) { onClose(); onOpen(it) }
                 val (mine, shared) = d.calendars.partition { it.role == Role.OWNER }
                 if (mine.isNotEmpty()) PanelLabel(stringResource(R.string.cal_my))
                 for (c in mine) CalRow(c, cvm, { share(c) }, { edit = c }) { cvm.deleteCalendar(c); notify(deletedMsg.replace("%s", c.name)) { cvm.restoreCalendar(c) } }
@@ -177,12 +180,23 @@ fun CalendarsPanel(d: CalData, cvm: CalendarViewModel, open: Boolean, onClose: (
                 Row(Modifier.fillMaxWidth().height(56.dp).clickable { creating = true }.padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically) {
                     Ic(ic.plus); Spacer(Modifier.width(16.dp)); Text(stringResource(R.string.cal_new_calendar))
                 }
+                Box {
+                    Row(Modifier.fillMaxWidth().height(56.dp).clickable { addMenu = true }.padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Ic(R.drawable.ic_calendar_plus); Spacer(Modifier.width(16.dp)); Text(stringResource(R.string.cal_add_cal))
+                    }
+                    DropdownMenu(addMenu, { addMenu = false }) {
+                        DropdownMenuItem({ Text(stringResource(R.string.cal_add_sub)) }, { addMenu = false; adding = AddKind.SUBSCRIPTION }, leadingIcon = { Ic(R.drawable.ic_rss) })
+                        DropdownMenuItem({ Text(stringResource(R.string.cal_add_holidays)) }, { addMenu = false; adding = AddKind.HOLIDAYS }, leadingIcon = { Ic(R.drawable.ic_world) })
+                        DropdownMenuItem({ Text(stringResource(R.string.cal_add_caldav)) }, { addMenu = false; adding = AddKind.CALDAV }, leadingIcon = { Ic(R.drawable.ic_server) })
+                    }
+                }
                 Row(Modifier.fillMaxWidth().height(56.dp).clickable { onClose(); importIcs() }.padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically) {
                     Ic(ic.upload); Spacer(Modifier.width(16.dp)); Text(stringResource(R.string.cal_import))
                 }
             }
         }
     }
+    adding?.let { k -> AddCalendarDialog(k, cvm, { adding = null }) { id -> adding = null; onClose(); onOpen("calshare:$id") } }
     if (creating) CalendarDialog(null, cvm.nextColor(), { creating = false }) { n, c -> cvm.createCalendar(n, c); creating = false }
     edit?.let { c -> CalendarDialog(c, c.color, { edit = null }) { n, col -> cvm.updateCalendar(c, n, col); edit = null } }
 }
@@ -197,7 +211,9 @@ private fun CalRow(c: CalendarT, cvm: CalendarViewModel, onShare: () -> Unit, on
     Row(Modifier.fillMaxWidth().height(56.dp).clickable { cvm.setHidden(c, !c.hidden) }.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Checkbox(!c.hidden, { cvm.setHidden(c, !it) }, colors = CheckboxDefaults.colors(checkedColor = color, uncheckedColor = color))
         Text(c.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (c.shared && c.role == Role.OWNER) Ic(ic.users, size = 18.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (c.syncError != null) Ic(ic.alert, size = 18.dp, tint = MaterialTheme.colorScheme.error, description = stringResource(R.string.cal_sync_failed))
+        kindIcon(c.kind)?.let { Ic(it, Modifier.padding(start = 4.dp), size = 18.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (c.shared && c.role == Role.OWNER) Ic(ic.users, Modifier.padding(start = 4.dp), size = 18.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         when (c.role) {
             Role.BUSY -> RolePill(stringResource(R.string.cal_role_busy))
             Role.READ -> RolePill(stringResource(R.string.cal_role_read))

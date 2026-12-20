@@ -39,7 +39,7 @@ extension AppModel {
             return true
         }
         guard p.count == 3, p[0] == "remio-event",
-              let o = findOcc(cal.events, cals: cal.calMap, id: p[1], rid: p[2].isEmpty ? nil : p[2]) else { return false }
+              let o = cal.find(id: p[1], rid: p[2].isEmpty ? nil : p[2]) else { return false }
         guard canDrag(o, cal: cal) else { notice(String(localized: "You can’t change events in this calendar.")); return false }
         guard let patch = movePatch(o, days: daysBetween(daysOf(o).0, day), minutes: 0) else { return false }
         editOcc(o, patch)
@@ -654,7 +654,7 @@ struct EventPopover: View {
     let handlers: CalHandlers
 
     var body: some View {
-        if let o = findOcc(model.cal.events, cals: model.cal.calMap, id: ref.id, rid: ref.rid) {
+        if let o = model.cal.find(id: ref.id, rid: ref.rid) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     CalDot(color: o.tint, size: 10)

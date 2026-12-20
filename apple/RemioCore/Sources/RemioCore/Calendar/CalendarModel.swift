@@ -34,6 +34,48 @@ public struct CalendarT: Sendable, Hashable, Identifiable {
     public var defaultAlarms: CalAlarms
     public var memberId: String?
     public var shared: Bool
+    /// Events come from outside only: a subscribed address or the holiday generator (D-093, D-104).
+    public var readOnly: Bool
+    public var syncedAt: String?
+    public var syncError: String?
+    public var refreshMin: Int?
+
+    public init(id: String, name: String, color: String, icon: String?, position: String, kind: String, role: CalRole, hidden: Bool,
+                notifyChanges: Bool, defaultAlarms: CalAlarms, memberId: String?, shared: Bool,
+                syncedAt: String? = nil, syncError: String? = nil, refreshMin: Int? = nil) {
+        self.id = id; self.name = name; self.color = color; self.icon = icon; self.position = position; self.kind = kind; self.role = role
+        self.hidden = hidden; self.notifyChanges = notifyChanges; self.defaultAlarms = defaultAlarms; self.memberId = memberId; self.shared = shared
+        readOnly = Self.readOnlyKinds.contains(kind)
+        self.syncedAt = syncedAt; self.syncError = syncError; self.refreshMin = refreshMin
+    }
+
+    /// Kinds whose events only the server writes.
+    public static let readOnlyKinds: Set<String> = ["subscription", "holidays"]
+}
+
+/// An invited user's answer (D-091).
+public enum CalResponse: String, Sendable, Hashable, CaseIterable {
+    case needsAction = "needs_action", accepted, tentative, declined
+    public static func of(_ s: String?) -> CalResponse { s.flatMap(CalResponse.init(rawValue:)) ?? .needsAction }
+}
+
+/// My invitation to someone's event (D-091): the row lives in the organizer's calendar.
+public struct Invite: Sendable, Hashable, Identifiable {
+    public var id: String
+    public var eventId: String
+    public var calendarId: String
+    public var response: CalResponse
+    public var displayCalendarId: String?
+    public init(id: String, eventId: String, calendarId: String, response: CalResponse, displayCalendarId: String?) {
+        self.id = id; self.eventId = eventId; self.calendarId = calendarId; self.response = response; self.displayCalendarId = displayCalendarId
+    }
+}
+
+/// Where an invited event shows: the attendee's chosen calendar (colour, hiding) and the invitation itself.
+public struct InvitedAt: Sendable, Hashable {
+    public var cal: CalendarT
+    public var invite: Invite
+    public init(cal: CalendarT, invite: Invite) { self.cal = cal; self.invite = invite }
 }
 
 public struct EventT: Sendable, Hashable, Identifiable {
@@ -61,6 +103,8 @@ public struct EventT: Sendable, Hashable, Identifiable {
     public var isPrivate: Bool
     public var travelMin: Int?
     public var busy: Bool
+    /// Invited users may change the event (the series' setting, D-091).
+    public var attendeesEdit: Bool
 }
 
 /// One occurrence on screen: instants as dates, all-day ones also as local dates in `start` and `end`.
@@ -78,6 +122,8 @@ public struct Occ: Sendable, Hashable, Identifiable {
     public var startAt: Date
     public var endAt: Date
     public var cal: CalendarT
+    /// Set when I am invited to this event.
+    public var invite: Invite?
     public var id: String { key }
 }
 
@@ -106,7 +152,8 @@ public func toCalendar(_ r: Rec, mine: Rec?, members: Int) -> CalendarT {
     return CalendarT(
         id: r.id, name: r.str("name") ?? "", color: color, icon: r.str("icon"), position: r.str("position") ?? "", kind: r.str("kind") ?? "local",
         role: .of(mine?.str("role")), hidden: mine?.flag("hidden") == true, notifyChanges: mine?.flag("notify_changes") == true,
-        defaultAlarms: alarms, memberId: mine?.id, shared: members > 1)
+        defaultAlarms: alarms, memberId: mine?.id, shared: members > 1,
+        syncedAt: r.str("synced_at"), syncError: r.str("sync_error"), refreshMin: r.v("refresh_min")?.int)
 }
 
 /// An override has only the fields it changed (D-101): the rest comes from its master.
@@ -124,7 +171,8 @@ public func toEvent(_ r: Rec, master: Rec? = nil) -> EventT {
         rrule: m.str("rrule"), rdates: m.strs("rdates"), exdates: m.strs("exdates"),
         status: status == "tentative" || status == "cancelled" ? status! : "confirmed",
         transparency: m.str("transparency") == "free" ? "free" : "busy", color: m.str("color"), isPrivate: m.flag("private"),
-        travelMin: m.v("travel_min")?.int, busy: r.busy || master?.busy == true)
+        travelMin: m.v("travel_min")?.int, busy: r.busy || master?.busy == true,
+        attendeesEdit: (master ?? r).flag("attendees_can_edit"))
 }
 
 public func toAlarm(_ r: Rec) -> EventAlarm {
@@ -218,8 +266,11 @@ private func parseUTC(_ s: String) -> Date { gregorianUTC.date(from: wallParts(S
 
 /// Every visible occurrence between two instants. Masters expand in cal-core with their live overrides; an override
 /// whose master is gone shows on its own. Cancelled occurrences and calendars hidden by the member are left out.
-public func occurrences(_ events: [Rec], cals: [String: CalendarT], from: Date, to: Date, device: TimeZone = .current) -> [Occ] {
-    let live = events.filter { $0.entity == Entities.event && !$0.isDeleted && cals[$0.listId] != nil }
+/// `invited` adds events of calendars I am not a member of, by event (series) id: they show in the calendar given.
+public func occurrences(_ events: [Rec], cals: [String: CalendarT], from: Date, to: Date, device: TimeZone = .current,
+                        invited: [String: InvitedAt] = [:]) -> [Occ] {
+    func inv(_ r: Rec) -> InvitedAt? { invited.isEmpty ? nil : invited[r.str("series_id") ?? r.id] }
+    let live = events.filter { $0.entity == Entities.event && !$0.isDeleted && (cals[$0.listId] != nil || inv($0) != nil) }
     var byId: [String: Rec] = [:]
     for e in events where e.entity == Entities.event { byId[e.id] = e }
     var overrides: [String: [Rec]] = [:]
@@ -229,7 +280,8 @@ public func occurrences(_ events: [Rec], cals: [String: CalendarT], from: Date, 
     for r in live {
         let sid = r.str("series_id")
         if let sid, byId[sid] != nil { continue } // expanded with its master, or in the trash with it
-        guard let cal = cals[r.listId], !cal.hidden else { continue }
+        let at = inv(r)
+        guard let cal = cals[r.listId] ?? at?.cal, !cal.hidden else { continue }
         let ovs = sid != nil ? [] : overrides[r.id] ?? []
         let key = "\(r.id)@\(f)@\(t)@\(tz)", sg = sig([r] + ovs)
         let m = toEvent(r)
@@ -254,7 +306,7 @@ public func occurrences(_ events: [Rec], cals: [String: CalendarT], from: Date, 
             if ev.status == "cancelled" { continue }
             out.append(Occ(key: "\(r.id)/\(o.recurrenceId)", ev: ev, master: m, recurrenceId: recurring ? o.recurrenceId : nil, recurring: recurring,
                            start: o.start, startTz: o.startTz, end: o.end, endTz: o.endTz, allDay: isAllDay(o.start),
-                           startAt: parseUTC(o.startUtc), endAt: parseUTC(o.endUtc), cal: cal))
+                           startAt: parseUTC(o.startUtc), endAt: parseUTC(o.endUtc), cal: cal, invite: at?.invite))
         }
     }
     return out.sorted { a, b in
@@ -387,14 +439,17 @@ public func newEventFields(title: String, start: String, end: String, allDay: Bo
 }
 
 /// The occurrence a selection points at: the event (master) id and, in a series, the recurrence id.
-public func findOcc(_ events: [Rec], cals: [String: CalendarT], id: String, rid: String?, device: TimeZone = .current) -> Occ? {
+public func findOcc(_ events: [Rec], cals: [String: CalendarT], id: String, rid: String?, device: TimeZone = .current,
+                    invited: [String: InvitedAt] = [:]) -> Occ? {
     guard let m = events.first(where: { $0.entity == Entities.event && $0.id == id }), !m.isDeleted else { return nil }
     let ov = rid.flatMap { r in events.first { !$0.isDeleted && $0.str("series_id") == id && $0.str("recurrence_id").map { wallDiff($0, r) == 0 } == true } }
     guard let at = ov?.str("start") ?? rid ?? m.str("start") else { return nil }
     let c = instantOf(at, nil, device: device), day: TimeInterval = 86_400
     let len = TimeInterval(max(0, wallDiff(m.str("start") ?? at, m.str("end") ?? at)) * 60)
     let visible = cals.mapValues { var x = $0; x.hidden = false; return x }
-    let found = occurrences([m] + (ov.map { [$0] } ?? []), cals: visible, from: c.addingTimeInterval(-3 * day), to: c.addingTimeInterval(3 * day + len), device: device)
+    let shown = invited.mapValues { var x = $0; x.cal.hidden = false; return x }
+    let found = occurrences([m] + (ov.map { [$0] } ?? []), cals: visible, from: c.addingTimeInterval(-3 * day), to: c.addingTimeInterval(3 * day + len),
+                            device: device, invited: shown)
     return found.first { o in
         guard let rid else { return true }
         return o.recurrenceId.map { wallDiff($0, rid) == 0 } == true
@@ -407,25 +462,84 @@ public func findOcc(_ events: [Rec], cals: [String: CalendarT], id: String, rid:
 public struct CalData: Sendable, Equatable {
     public var userId: String
     public var calendars: [CalendarT]
-    /// Event records of live calendars, trashed ones too (an override needs its master's state).
+    /// Event records of live calendars and of events I am invited to, trashed ones too (an override needs its master's state).
     public var events: [Rec]
     public var alarms: [EventAlarm]
     /// Live links (D-101): `converted` between a task and an event, shown in both details.
     public var links: [Rec]
+    /// Attendee rows (D-091), trashed ones too: inviting again restores the old row.
+    public var attendees: [Rec]
     public var calMap: [String: CalendarT]
+    /// My invitations by event id.
+    public var invites: [String: Invite]
+    /// Where invited events show, declined ones left out (the views).
+    public var invited: [String: InvitedAt]
+    /// The same with declined ones too (the detail, opened from the list of invitations).
+    public var invitedAll: [String: InvitedAt]
 
     public static let empty = CalData(userId: "", calendars: [], events: [], alarms: [])
 
-    public init(userId: String, calendars: [CalendarT], events: [Rec], alarms: [EventAlarm], links: [Rec] = []) {
-        self.userId = userId; self.calendars = calendars; self.events = events; self.alarms = alarms; self.links = links
+    public init(userId: String, calendars: [CalendarT], events: [Rec], alarms: [EventAlarm], links: [Rec] = [], attendees: [Rec] = []) {
+        self.userId = userId; self.calendars = calendars; self.events = events; self.alarms = alarms; self.links = links; self.attendees = attendees
         calMap = Dictionary(calendars.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        invites = myInvites(attendees, userId: userId)
+        invitedAll = [:]; invited = [:]
+        let fallback = defaultCalendar ?? calendars.first
+        for inv in invites.values {
+            guard let c = inv.displayCalendarId.flatMap({ calMap[$0] }) ?? fallback else { continue }
+            invitedAll[inv.eventId] = InvitedAt(cal: c, invite: inv)
+            if inv.response != .declined { invited[inv.eventId] = InvitedAt(cal: c, invite: inv) }
+        }
     }
 
     /// Where a new event goes: the first visible calendar the user may write to.
-    public var defaultCalendar: CalendarT? { calendars.first { !$0.hidden && $0.role.canEdit } ?? calendars.first { $0.role.canEdit } }
-    public func canEdit(_ calendarId: String) -> Bool { calMap[calendarId]?.role.canEdit == true }
+    public var defaultCalendar: CalendarT? { calendars.first { !$0.hidden && canEdit($0.id) } ?? calendars.first { canEdit($0.id) } }
+    /// Events of a subscription or of holidays come only from outside (D-093, D-104), whatever the role.
+    public func canEdit(_ calendarId: String) -> Bool { calMap[calendarId].map { !$0.readOnly && $0.role.canEdit } == true }
+    /// Calendars a new or copied event may go to.
+    public var writable: [CalendarT] { calendars.filter { canEdit($0.id) } }
+    /// An occurrence: as a member by the calendar, as an invited guest only when the organizer lets attendees edit (D-091).
+    public func canEditOcc(_ o: Occ) -> Bool {
+        if o.ev.busy { return false }
+        if calMap[o.master.calendarId] != nil { return canEdit(o.master.calendarId) }
+        return o.invite != nil && o.master.attendeesEdit
+    }
+    /// A member of the event's calendar, not only an invited guest.
+    public func isMember(_ o: Occ) -> Bool { calMap[o.master.calendarId] != nil }
     public func linked(_ type: String, _ id: String) -> [LinkEnd] { linksOf(links, type: type, id: id) }
     public func alarmsOf(_ eventId: String) -> [EventAlarm] { alarms.filter { $0.eventId == eventId }.sorted { ($0.offsetMin ?? 0) < ($1.offsetMin ?? 0) } }
+
+    /// Occurrences of visible calendars and of accepted or open invitations.
+    public func occurrences(from: Date, to: Date, device: TimeZone = .current) -> [Occ] {
+        RemioCore.occurrences(events, cals: calMap, from: from, to: to, device: device, invited: invited)
+    }
+    /// The occurrence a selection points at, in hidden calendars and declined invitations too.
+    public func find(id: String, rid: String?, device: TimeZone = .current) -> Occ? {
+        findOcc(events, cals: calMap, id: id, rid: rid, device: device, invited: invitedAll)
+    }
+    /// Invitations still waiting for an answer, with their event, soonest first.
+    public var pendingInvites: [(invite: Invite, event: EventT)] {
+        var byId: [String: Rec] = [:]
+        for e in events { byId[e.id] = e }
+        return invites.values.filter { $0.response == .needsAction }
+            .compactMap { i in byId[i.eventId].flatMap { $0.isDeleted ? nil : (i, toEvent($0)) } }
+            .sorted { $0.1.start != $1.1.start ? $0.1.start < $1.1.start : $0.0.id < $1.0.id }
+    }
+    /// The attendee row of a user for an event (a trashed one too).
+    public func attendeeRow(event eventId: String, user: String) -> Rec? {
+        attendees.first { $0.str("event_id") == eventId && $0.str("user_id") == user && !$0.isDeleted }
+            ?? attendees.first { $0.str("event_id") == eventId && $0.str("user_id") == user }
+    }
+
+    /// A signature of an event's attendee rows: it changes when someone is invited, removed or answers.
+    public func attendeesSignature(event eventId: String) -> String {
+        attendees.filter { $0.str("event_id") == eventId }
+            .map { "\($0.id)\($0.isDeleted)\($0.str("response") ?? "")" }.sorted().joined(separator: ",")
+    }
+
+    public static func == (a: CalData, b: CalData) -> Bool {
+        a.userId == b.userId && a.calendars == b.calendars && a.events == b.events && a.alarms == b.alarms && a.links == b.links && a.attendees == b.attendees
+    }
 
     public init(records recs: [Rec], userId: String) {
         let members = recs.filter { $0.entity == Entities.calendarMember && !$0.isDeleted }
@@ -442,11 +556,26 @@ public struct CalData: Sendable, Equatable {
             return a.id < b.id
         }
         let live = Set(sorted.map(\.id))
+        let attendees = recs.filter { $0.entity == Entities.eventAttendee }
+        let invitedIds = Set(myInvites(attendees, userId: userId).keys)
+        func keep(_ r: Rec) -> Bool { live.contains(r.listId) || invitedIds.contains(r.id) || r.str("series_id").map(invitedIds.contains) == true }
         self.init(userId: userId, calendars: sorted,
-                  events: recs.filter { $0.entity == Entities.event && live.contains($0.listId) },
-                  alarms: recs.filter { $0.entity == Entities.eventAlarm && !$0.isDeleted && live.contains($0.listId) }.map(toAlarm),
-                  links: recs.filter { $0.entity == Entities.link && !$0.isDeleted })
+                  events: recs.filter { $0.entity == Entities.event && keep($0) },
+                  alarms: recs.filter { $0.entity == Entities.eventAlarm && !$0.isDeleted && (live.contains($0.listId) || $0.str("event_id").map(invitedIds.contains) == true) }.map(toAlarm),
+                  links: recs.filter { $0.entity == Entities.link && !$0.isDeleted },
+                  attendees: attendees)
     }
+}
+
+/// My invitations: the live attendee rows with my user id, by event.
+func myInvites(_ attendees: [Rec], userId: String) -> [String: Invite] {
+    var out: [String: Invite] = [:]
+    guard !userId.isEmpty else { return out }
+    for r in attendees where !r.isDeleted && r.str("user_id") == userId {
+        guard let ev = r.str("event_id") else { continue }
+        out[ev] = Invite(id: r.id, eventId: ev, calendarId: r.listId, response: .of(r.str("response")), displayCalendarId: r.str("display_calendar_id"))
+    }
+    return out
 }
 
 /// Where the edited occurrence is now: a split moves it to the new series, a moved series moves its recurrence id.

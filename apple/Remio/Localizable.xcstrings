@@ -2,6 +2,372 @@
   "sourceLanguage" : "en",
   "strings" : {
     "" : {},
+    "A copy of this occurrence in a calendar of yours, as an event of its own." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopie tohoto výskytu ve tvém kalendáři jako samostatná událost."
+          }
+        }
+      }
+    },
+    "Accept" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přijmout"
+          }
+        }
+      }
+    },
+    "Accepted" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přijato"
+          }
+        }
+      }
+    },
+    "Address" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresa"
+          }
+        }
+      }
+    },
+    "Attendees" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Účastníci"
+          }
+        }
+      }
+    },
+    "Attendees Can Edit the Event" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Účastníci mohou událost upravovat"
+          }
+        }
+      }
+    },
+    "CalDAV Account" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Účet CalDAV"
+          }
+        }
+      }
+    },
+    "CalDAV account" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Účet CalDAV"
+          }
+        }
+      }
+    },
+    "Calendars on %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalendáře na %@"
+          }
+        }
+      }
+    },
+    "Connect a CalDAV Account…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Připojit účet CalDAV…"
+          }
+        }
+      }
+    },
+    "Connect (%lld)" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Připojit (%lld)"
+          }
+        }
+      }
+    },
+    "connected" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "připojený"
+          }
+        }
+      }
+    },
+    "Connected Accounts" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Připojené účty"
+          }
+        }
+      }
+    },
+    "Copied to %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zkopírováno do kalendáře %@"
+          }
+        }
+      }
+    },
+    "Copy to…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zkopírovat do…"
+          }
+        }
+      }
+    },
+    "Country" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Země"
+          }
+        }
+      }
+    },
+    "Decline" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odmítnout"
+          }
+        }
+      }
+    },
+    "Declined" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odmítnuto"
+          }
+        }
+      }
+    },
+    "Default Calendar" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Výchozí kalendář"
+          }
+        }
+      }
+    },
+    "Disconnect Account" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odpojit účet"
+          }
+        }
+      }
+    },
+    "Disconnect Account…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odpojit účet…"
+          }
+        }
+      }
+    },
+    "Disconnect the account on %@?" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odpojit účet na %@?"
+          }
+        }
+      }
+    },
+    "Every hour" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Každou hodinu"
+          }
+        }
+      }
+    },
+    "Every %lld hours" : {
+      "localizations" : {
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Každou %lld hodinu"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Každé %lld hodiny"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Každých %lld hodin"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Every %lld minutes" : {
+      "localizations" : {
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Každou %lld minutu"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Každé %lld minuty"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Každých %lld minut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "From the calendar" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podle kalendáře"
+          }
+        }
+      }
+    },
+    "Holidays" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Svátky"
+          }
+        }
+      }
+    },
+    "Holidays…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Svátky…"
+          }
+        }
+      }
+    },
+    "Invitations" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozvánky"
+          }
+        }
+      }
+    },
+    "Invite People from remio" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozvat lidi z remia"
+          }
+        }
+      }
+    },
+    "Invited by %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozvánka od %@"
+          }
+        }
+      }
+    },
+    "Its calendars go to the trash in remio and stay on the server." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeho kalendáře půjdou v remiu do koše, na serveru zůstanou."
+          }
+        }
+      }
+    },
+    "Last Synced" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naposledy synchronizováno"
+          }
+        }
+      }
+    },
     "%lld changes have not been sent yet and will be lost." : {
       "localizations" : {
         "cs" : {
@@ -174,6 +540,476 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Made by remio, they update on their own and cannot be edited." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vytváří je remio, mění se samy a nejdou upravit."
+          }
+        }
+      }
+    },
+    "Maybe" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Možná"
+          }
+        }
+      }
+    },
+    "New App Password" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nové heslo aplikace"
+          }
+        }
+      }
+    },
+    "Nextcloud, iCloud, Fastmail, Radicale and others. Events change in remio, offline too, and the changes are written back to the server." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nextcloud, iCloud, Fastmail, Radicale a další. Události se mění v remiu i offline a změny se zapíšou zpět na server."
+          }
+        }
+      }
+    },
+    "No answer" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bez odpovědi"
+          }
+        }
+      }
+    },
+    "Once a day" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jednou denně"
+          }
+        }
+      }
+    },
+    "Opens the event to answer" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otevře událost k odpovědi"
+          }
+        }
+      }
+    },
+    "Or Another Account" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nebo jiný účet"
+          }
+        }
+      }
+    },
+    "Organizer" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Organizátor"
+          }
+        }
+      }
+    },
+    "Public holidays as a read-only calendar. Later years are added on their own." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Státní svátky jako kalendář jen ke čtení. Další roky se doplní samy."
+          }
+        }
+      }
+    },
+    "Read-only calendar" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalendář jen ke čtení"
+          }
+        }
+      }
+    },
+    "Refresh" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obnovovat"
+          }
+        }
+      }
+    },
+    "Refresh Now" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obnovit hned"
+          }
+        }
+      }
+    },
+    "Save Password" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uložit heslo"
+          }
+        }
+      }
+    },
+    "Show In" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zobrazit v"
+          }
+        }
+      }
+    },
+    "Sign In" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přihlásit"
+          }
+        }
+      }
+    },
+    "Something went wrong on the server." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na serveru nastala chyba."
+          }
+        }
+      }
+    },
+    "Source" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zdroj"
+          }
+        }
+      }
+    },
+    "Subscribe" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odebírat"
+          }
+        }
+      }
+    },
+    "Subscribe to an Address" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odebírat z adresy"
+          }
+        }
+      }
+    },
+    "Subscribe to an Address…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odebírat z adresy…"
+          }
+        }
+      }
+    },
+    "Subscribed address" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odběr z adresy"
+          }
+        }
+      }
+    },
+    "Sync failed" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronizace selhala"
+          }
+        }
+      }
+    },
+    "Sync failed: %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronizace selhala: %@"
+          }
+        }
+      }
+    },
+    "The address is not valid. It has to start with https:// or webcal://." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresa není platná. Musí začínat https:// nebo webcal://."
+          }
+        }
+      }
+    },
+    "The address of an .ics calendar (Google, iCloud, Outlook, timetables). The server fetches it and the events are read-only." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresa kalendáře ve formátu .ics (Google, iCloud, Outlook, rozvrhy). Server ji stahuje sám a události jsou jen ke čtení."
+          }
+        }
+      }
+    },
+    "The address points into a local network, which the server may not reach." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresa vede do místní sítě, tam server nesmí."
+          }
+        }
+      }
+    },
+    "The administrator turned external calendars off." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administrátor externí kalendáře vypnul."
+          }
+        }
+      }
+    },
+    "The calendar is connected already." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalendář už je připojený."
+          }
+        }
+      }
+    },
+    "The calendar is larger than the server allows." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalendář je větší, než server dovolí."
+          }
+        }
+      }
+    },
+    "The calendar was not found on the server." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalendář na serveru nebyl nalezen."
+          }
+        }
+      }
+    },
+    "The event changed meanwhile, it will be tried again." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Událost se mezitím změnila, zkusí se to znovu."
+          }
+        }
+      }
+    },
+    "The events are read-only. You can copy them to a calendar of your own." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Události jsou jen ke čtení. Do vlastního kalendáře si je můžeš zkopírovat."
+          }
+        }
+      }
+    },
+    "The organizer does not let attendees change the event. Your alerts are your own." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Organizátor nedovolil účastníkům událost měnit. Upozornění si nastavíš sám."
+          }
+        }
+      }
+    },
+    "The server cannot be reached." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server není dostupný."
+          }
+        }
+      }
+    },
+    "The server did not allow access." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server přístup nedovolil."
+          }
+        }
+      }
+    },
+    "The server did not answer in time." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server neodpověděl včas."
+          }
+        }
+      }
+    },
+    "The server has no calendar with events." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na serveru není žádný kalendář s událostmi."
+          }
+        }
+      }
+    },
+    "The server refused the user name or password." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server odmítl jméno nebo heslo."
+          }
+        }
+      }
+    },
+    "The server returned an error." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server vrátil chybu."
+          }
+        }
+      }
+    },
+    "The server sent data remio does not understand." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server poslal data, kterým remio nerozumí."
+          }
+        }
+      }
+    },
+    "There is no CalDAV server at the address." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na adrese není server CalDAV."
+          }
+        }
+      }
+    },
+    "There is no calendar (.ics) at the address." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na adrese není kalendář (.ics)."
+          }
+        }
+      }
+    },
+    "This account is connected already." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tenhle účet už je připojený."
+          }
+        }
+      }
+    },
+    "Use an app password, not the account’s main one. remio stores it encrypted and never shows it." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Použij heslo aplikace, ne hlavní heslo účtu. remio ho uloží šifrovaně a nikomu ho neukáže."
+          }
+        }
+      }
+    },
+    "User" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uživatel"
+          }
+        }
+      }
+    },
+    "Waiting to be sent: %lld" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Čeká na odeslání: %lld"
           }
         }
       }
@@ -4378,6 +5214,26 @@
         }
       }
     },
+    "You already have the holidays of this country." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Svátky této země už máš."
+          }
+        }
+      }
+    },
+    "You are not connected to the internet." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nejsi připojený k internetu."
+          }
+        }
+      }
+    },
     "You can only read this note." : {
       "localizations" : {
         "cs" : {
@@ -5585,6 +6441,36 @@
         }
       }
     },
+    "You cannot connect more CalDAV accounts." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Víc účtů CalDAV připojit nejde."
+          }
+        }
+      }
+    },
+    "You cannot have more holiday calendars." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Víc kalendářů se svátky mít nejde."
+          }
+        }
+      }
+    },
+    "You have reached the limit of external calendars." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dosáhl jsi limitu externích kalendářů."
+          }
+        }
+      }
+    },
     "You no longer have access to this note (%@)." : {
       "localizations" : {
         "cs" : {
@@ -5601,6 +6487,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Účet a všechno, co je jen tvoje, se ze serveru hned smaže: nesdílené seznamy s úkoly a soubory a tvoje kolekce poznámek."
+          }
+        }
+      }
+    },
+    "Your Answer" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tvoje odpověď"
           }
         }
       }

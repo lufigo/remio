@@ -148,7 +148,7 @@ extension Occ {
 /// The occurrences of visible calendars that touch the days given (device zone).
 func occurrences(_ cal: CalData, days: [String]) -> [Occ] {
     guard let first = days.first, let last = days.last else { return [] }
-    return occurrences(cal.events, cals: cal.calMap, from: CalDay.date(first), to: CalDay.date(addDays(last, 1)))
+    return cal.occurrences(from: CalDay.date(first), to: CalDay.date(addDays(last, 1)))
 }
 
 /// Occurrences by the local days they cover.

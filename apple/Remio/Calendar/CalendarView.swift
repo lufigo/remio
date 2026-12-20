@@ -46,8 +46,8 @@ struct CalendarView: View {
         }
         .onChange(of: model.cal.events.count) {
             // a deleted or moved event closes its detail
-            if let s = selection, findOcc(model.cal.events, cals: model.cal.calMap, id: s.id, rid: s.rid) == nil { selection = nil }
-            if let p = popover, findOcc(model.cal.events, cals: model.cal.calMap, id: p.id, rid: p.rid) == nil { popover = nil }
+            if let s = selection, model.cal.find(id: s.id, rid: s.rid) == nil { selection = nil }
+            if let p = popover, model.cal.find(id: p.id, rid: p.rid) == nil { popover = nil }
         }
         .onChange(of: model.eventToOpen) { openRequested() }
         .onAppear { openRequested() }
@@ -112,11 +112,12 @@ struct CalendarView: View {
         guard let target = model.eventToOpen else { return }
         model.eventToOpen = nil
         query = ""
-        var o = target.rid == nil ? nil : findOcc(model.cal.events, cals: model.cal.calMap, id: target.id, rid: target.rid)
+        calendars = false
+        var o = target.rid == nil ? nil : model.cal.find(id: target.id, rid: target.rid)
         if o == nil {
             let today = CalDay.today()
             let ahead = occurrences(model.cal, days: (0..<366).map { addDays(today, $0) }).filter { $0.master.id == target.id }
-            o = ahead.first ?? findOcc(model.cal.events, cals: model.cal.calMap, id: target.id, rid: nil)
+            o = ahead.first ?? model.cal.find(id: target.id, rid: nil)
         }
         guard let o else { show(String(localized: "The event is no longer in the calendar.")); return }
         day = daysOf(o).0
@@ -151,7 +152,7 @@ struct CalendarView: View {
                 .navigationDestination(item: $selection) { EventDetailView(ref: $0) }
                 .sheet(isPresented: $calendars) {
                     NavigationStack {
-                        List { CalendarsList(); TaskLayerSection() }
+                        List { CalendarsList(); InvitationsSection(); TaskLayerSection() }
                             .groupedList()
                             .navigationTitle(Text("Calendars"))
                             .titleMode(.inline)
@@ -169,6 +170,7 @@ struct CalendarView: View {
             List {
                 Section { MiniMonth(day: $day).padding(.vertical, 4) }
                 CalendarsList()
+                InvitationsSection()
                 TaskLayerSection()
             }
             .appSwitcher(title: nil)

@@ -59,7 +59,7 @@ class ReminderEngine @Inject constructor(private val session: SessionManager, pr
         val x = last ?: return@withLock
         val allDay = runCatching { java.time.LocalTime.parse(settings.allDayTime.value) }.getOrDefault(java.time.LocalTime.of(9, 0))
         val zone = ZoneId.systemDefault(); val now = System.currentTimeMillis()
-        val events = runCatching { cz.remio.core.calendar.planEventReminders(x.cal.events, x.cal.calMap, x.cal.alarms, now, zone) }.getOrDefault(emptyList())
+        val events = runCatching { cz.remio.core.calendar.planEventReminders(x.cal.events, x.cal.calMap, x.cal.alarms, now, zone, invited = x.cal.invited) }.getOrDefault(emptyList())
         scheduler.apply(planReminders(x.tasks, x.user, zone, now, allDayTime = allDay) + events)
     }
 }

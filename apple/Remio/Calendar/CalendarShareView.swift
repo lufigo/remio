@@ -19,6 +19,13 @@ struct CalendarShareView: View {
     @State private var error: String?
     @State private var askLeave = false
     @State private var askReplace = false
+    // where the events come from (D-093, D-104)
+    @State private var sub: CalSubscription?
+    @State private var dav: CalDavState?
+    @State private var srcBusy = false
+    @State private var newPassword = ""
+    @State private var passwordError: String?
+    @State private var askDisconnect = false
 
     private var c: CalendarT? { model.cal.calMap[calendarId] }
     private var owner: Bool { c?.role == .owner }
@@ -36,6 +43,7 @@ struct CalendarShareView: View {
         }
         .task { await load() }
         .task(id: query) { await find() }
+        .task(id: sourceKey) { await loadSource() }
         .onChange(of: model.cal.calMap[calendarId] == nil) { if $1 { dismiss() } } // deleted, or left
     }
 
@@ -47,6 +55,7 @@ struct CalendarShareView: View {
                     Text(c.name).font(.headline)
                 }
             }
+            if c.kind != "local" { source(c) }
             membersSection(c)
             mine(c)
             if owner, let feed, feed.available { ics(feed) }
@@ -63,6 +72,127 @@ struct CalendarShareView: View {
             Button("Replace Link", role: .destructive) { issue(feed?.detail ?? "full") }
             Button("Cancel", role: .cancel) {}
         } message: { Text("The old one stops working and subscriptions in other apps need setting up again.") }
+        .confirmationDialog(Text("Disconnect the account on \(dav?.host ?? "")?"), isPresented: $askDisconnect, titleVisibility: .visible) {
+            Button("Disconnect Account", role: .destructive) { disconnect() }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("Its calendars go to the trash in remio and stay on the server.") }
+    }
+
+    // MARK: source (D-093, D-104)
+
+    /// Reloads the source's state whenever a sync changes the calendar record.
+    private var sourceKey: String { [c?.kind, c?.syncedAt, c?.syncError].map { $0 ?? "" }.joined(separator: "|") }
+
+    @ViewBuilder private func source(_ c: CalendarT) -> some View {
+        Section {
+            switch c.kind {
+            case "holidays":
+                Text("Made by remio, they update on their own and cannot be edited.").foregroundStyle(.secondary)
+            case "subscription":
+                if let url = sub?.url {
+                    Text(verbatim: url).font(.footnote.monospaced()).textSelection(.enabled).lineLimit(3)
+                }
+                Text("The events are read-only. You can copy them to a calendar of your own.").font(.footnote).foregroundStyle(.secondary)
+                if owner, let sub {
+                    Picker("Refresh", selection: Binding(get: { sub.refreshMin }, set: { setRefresh($0) })) {
+                        ForEach(refreshChoices(sub), id: \.self) { Text(refreshLabel($0)).tag($0) }
+                    }
+                }
+                lastSync(sub?.fetchedAt ?? c.syncedAt)
+            case "caldav":
+                if let dav { LabeledContent("CalDAV Account") { Text(dav.host) } }
+                lastSync(dav?.syncedAt ?? c.syncedAt)
+                if let n = dav?.pending, n > 0 {
+                    Label("Waiting to be sent: \(n)", systemImage: "arrow.up.circle").foregroundStyle(.secondary)
+                }
+            default:
+                EmptyView()
+            }
+            if let e = c.syncError {
+                Label(calSourceMessage(e), systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+            }
+            if c.kind == "caldav", c.syncError.map(calSourceErrorKey) == "auth", dav?.accountId != nil {
+                SecureField("New App Password", text: $newPassword)
+                    #if os(iOS)
+                    .textContentType(.password)
+                    #endif
+                    .onSubmit(savePassword)
+                Button("Save Password", systemImage: "key") { savePassword() }.disabled(srcBusy || newPassword.isEmpty)
+                if let passwordError { Text(passwordError).foregroundStyle(.red) }
+            }
+            if c.kind != "holidays", owner || (c.kind == "caldav" && c.role == .write) {
+                Button(c.kind == "caldav" ? LocalizedStringKey("Sync Now") : LocalizedStringKey("Refresh Now"), systemImage: "arrow.clockwise") { refreshNow() }
+                    .disabled(srcBusy)
+                if c.kind == "caldav", dav?.accountId != nil {
+                    Button("Disconnect Account…", systemImage: "xmark.circle", role: .destructive) { askDisconnect = true }
+                }
+            }
+        } header: {
+            Text("Source")
+        }
+    }
+
+    private func lastSync(_ at: String?) -> some View {
+        LabeledContent("Last Synced") {
+            Text(at.flatMap(parseInstant).map { $0.formatted(date: .abbreviated, time: .shortened) } ?? String(localized: "never yet"))
+        }
+    }
+
+    private func refreshChoices(_ s: CalSubscription) -> [Int] {
+        [15, 30, 60, 180, 360, 720, 1440].filter { $0 >= (s.refreshMinMin ?? 15) || $0 == s.refreshMin } + ([15, 30, 60, 180, 360, 720, 1440].contains(s.refreshMin) ? [] : [s.refreshMin])
+    }
+
+    private func refreshLabel(_ m: Int) -> String {
+        if m >= 1440 && m % 1440 == 0 { return m == 1440 ? String(localized: "Once a day") : String(localized: "Every \(m / 1440) days") }
+        if m >= 60 && m % 60 == 0 { return m == 60 ? String(localized: "Every hour") : String(localized: "Every \(m / 60) hours") }
+        return String(localized: "Every \(m) minutes")
+    }
+
+    private func loadSource() async {
+        guard let c else { return }
+        switch c.kind {
+        case "subscription": sub = try? await model.calendarSubscription(c.id)
+        case "caldav": dav = try? await model.caldavState(c.id)
+        default: break
+        }
+    }
+
+    private func setRefresh(_ m: Int) {
+        run { sub = try await model.setSubscriptionRefresh(calendarId, minutes: m) }
+    }
+
+    private func refreshNow() {
+        guard let c else { return }
+        srcBusy = true
+        let kind = c.kind
+        run {
+            defer { srcBusy = false }
+            if kind == "subscription" { sub = try await model.refreshSubscription(calendarId) }
+            else if kind == "caldav" { try await model.caldavSync(calendarId); dav = try? await model.caldavState(calendarId) }
+        }
+    }
+
+    private func savePassword() {
+        guard let id = dav?.accountId, !newPassword.isEmpty, !srcBusy else { return }
+        let pw = newPassword
+        newPassword = "" // never kept in the screen longer than the request
+        passwordError = nil
+        srcBusy = true
+        Task {
+            do throws(APIError) {
+                try await model.caldavSetPassword(id, password: pw)
+                srcBusy = false
+                refreshNow()
+            } catch {
+                srcBusy = false
+                passwordError = error.sourceMessage
+            }
+        }
+    }
+
+    private func disconnect() {
+        guard let id = dav?.accountId else { return }
+        run { try await model.caldavDisconnect(id) }
     }
 
     // MARK: members
@@ -264,7 +394,7 @@ struct CalendarShareView: View {
 }
 
 /// A person's initial in a circle; the name stays next to it.
-private struct Avatar: View {
+struct Avatar: View {
     let name: String
     let color: Color
     @ScaledMetric private var size: CGFloat = 28
@@ -291,7 +421,7 @@ extension APIError {
             case (403, _): String(localized: "You cannot do this in this calendar.")
             case (404, _): String(localized: "Not found. It may have been deleted.")
             case (_, "already_member"): String(localized: "Already a member.")
-            default: String(localized: "The server refused it (\(code)).")
+            default: calSourceText(code) ?? String(localized: "The server refused it (\(code)).")
             }
         default: String(localized: "Something went wrong. Try again.")
         }
