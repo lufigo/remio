@@ -68,7 +68,10 @@ private fun MainNav(vm: MainViewModel) {
     var stack by rememberSaveable { mutableStateOf(if (ui.getBoolean("onboarded", false)) "home" else "home|reminders:onboarding") }
     val dests = stack.split("|")
     val layout = layoutFor(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp)
+    val cvm: cz.remio.android.CalendarViewModel = hiltViewModel()
     fun go(d: String) { stack = Nav.open(stack, d, layout) }
+    /** Switching modules starts that module afresh (tasks are the root). */
+    fun module(m: Module) { stack = when (m) { Module.TASKS -> "home"; Module.NOTES -> "home|notes:"; Module.CALENDAR -> "home|calendar:" } }
     fun back() { stack = Nav.back(stack) }
     fun top(i: Int) { stack = if (i == 0) "home" else "home|${TOP[i]}" }
     BackHandler(dests.size > 1 && layout != Layout.COMPACT) { back() }
@@ -158,15 +161,18 @@ private fun MainNav(vm: MainViewModel) {
                             // module switcher above "new": the badge of the current module opens tasks and notes
                             var modules by remember { mutableStateOf(false) }
                             val inNotes = panes.overlay?.let(::kindOf) == "notes"
+                            val mod = if (Nav.calTop(stack) != null) Module.CALENDAR else if (inNotes) Module.NOTES else Module.TASKS
                             Box {
                                 Column(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).clickable { modules = true }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    ModuleBadge(inNotes, 40.dp); Ic(ic.chevronDown, size = 14.dp, tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                                    ModuleBadge(mod, 40.dp); Ic(ic.chevronDown, size = 14.dp, tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 androidx.compose.material3.DropdownMenu(modules, { modules = false }) {
-                                    ModuleItems(inNotes, onTasks = { modules = false; drawer = false; stack = "home" }, onNotes = { modules = false; drawer = false; go("notes:") })
+                                    ModuleItems(mod) { modules = false; drawer = false; if (it != mod) module(it) }
                                 }
                             }
-                            androidx.compose.material3.FloatingActionButton({ drawer = false; if (inNotes) newNote++ else newTask = true }, containerColor = if (inNotes) NotesColor else TasksColor, contentColor = androidx.compose.ui.graphics.Color.White) { Ic(ic.plus, description = stringResource(if (inNotes) R.string.notes_new_note else R.string.new_task)) }
+                            androidx.compose.material3.FloatingActionButton({ drawer = false; when (mod) { Module.CALENDAR -> go("eventnew:"); Module.NOTES -> newNote++; else -> newTask = true } }, containerColor = mod.color, contentColor = androidx.compose.ui.graphics.Color.White) {
+                                Ic(ic.plus, description = stringResource(when (mod) { Module.CALENDAR -> R.string.cal_new_event; Module.NOTES -> R.string.notes_new_note; else -> R.string.new_task }))
+                            }
                         }
                     },
                 ) {
@@ -176,7 +182,14 @@ private fun MainNav(vm: MainViewModel) {
                     }
                     Box(Modifier.weight(1f), contentAlignment = railCenter) { Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     val inNotes = panes.overlay?.let(::kindOf) == "notes"
-                    if (inNotes) {
+                    if (Nav.calTop(stack) != null) {
+                        // the calendar's views live here on wide layouts, the Calendars panel slides out over them (D-099)
+                        val tab by cvm.tab.collectAsStateWithLifecycle()
+                        val items = listOf(Triple(cz.remio.android.CalTab.AGENDA, R.drawable.ic_list_details, R.string.cal_agenda), Triple(cz.remio.android.CalTab.DAY, ic.clock, R.string.cal_day), Triple(cz.remio.android.CalTab.MONTH, R.drawable.ic_calendar_month, R.string.cal_month))
+                        for ((t, icon, label) in items) NavigationRailItem(tab == t && !CalPanel.open.value, { CalPanel.open.value = false; if (tab == t) cvm.day.value = java.time.LocalDate.now().toString() else cvm.tab.value = t }, icon = { Ic(icon) }, label = { Text(stringResource(label), maxLines = 1) })
+                        NavigationRailItem(CalPanel.open.value, { CalPanel.open.value = !CalPanel.open.value }, icon = { Ic(R.drawable.ic_layout_sidebar) }, label = { Text(stringResource(R.string.cal_calendars), maxLines = 1) })
+                        NavigationRailItem(false, { CalPanel.open.value = false; stack = "home|settings" }, icon = { Ic(icons[3]) }, label = { Text(stringResource(labels[3])) })
+                    } else if (inNotes) {
                         // the tabs of the notes live here (one menu): collections, search, trash, properties, then the app settings
                         val tabs = listOf(Triple("tree", ic.folder, R.string.notes_collections), Triple("search", ic.search, R.string.search), Triple("trash", ic.trash, R.string.trash), Triple("props", ic.tag, R.string.notes_prop_settings))
                         for ((name, icon, label) in tabs) NavigationRailItem(notesPage == name, { drawer = false; notesGo = notesGo.first + 1 to name }, icon = { Ic(icon) }, label = { Text(stringResource(label), maxLines = 1) })
@@ -204,7 +217,10 @@ private fun MainNav(vm: MainViewModel) {
                             "settings" -> SettingsScreen(vm, onOpen = ::go)
                             "trash" -> TrashScreen(vm, onBack = ::back)
                             "account" -> AccountScreen(vm, onBack = ::back)
-                            "notes" -> NotesScreen(vm, arg, onBack = ::back, onOpenTask = { go("task:$it") }, onSettings = { go("settings:") })
+                            "notes" -> NotesScreen(vm, arg, onBack = ::back, onOpenTask = { go("task:$it") }, onSettings = { go("settings:") }, onCalendar = { module(Module.CALENDAR) })
+                            "calendar" -> CalendarScreen(vm, onOpen = ::go, onModule = ::module, onSearch = { go("search:") }, onSettings = { go("settings:") }, notify = notify)
+                            "event" -> EventDetailScreen(arg, onBack = ::back, onOpen = ::go, notify = notify)
+                            "eventedit", "eventnew" -> EventEditScreen(kind == "eventnew", arg, onDone = ::back)
                             "tags" -> TagsScreen(vm, onBack = ::back, notify = notify)
                             "share" -> ShareScreen(vm, arg, onBack = ::back)
                             "reminders" -> RemindersScreen(vm, arg == "onboarding") { ui.edit().putBoolean("onboarded", true).apply(); back() }
@@ -235,7 +251,9 @@ private fun MainNav(vm: MainViewModel) {
                     }
                 } else {
                     val panes = Nav.panes(stack)
-                    when (panes.overlay?.let(::kindOf)) {
+                    val calTop = Nav.calTop(stack)
+                    if (calTop != null) CalendarWide(vm, calTop, ::go, ::back, ::module, { go("search:") }, { stack = "home|settings" }, notify)
+                    else when (panes.overlay?.let(::kindOf)) {
                         "search" -> SearchScreen(vm, onBack = { stack = "home" }, onOpen = { t -> stack = "home|smart:today|$t" }, onOpenNote = { go("notes:$it") })
                         "settings" -> SettingsScreen(vm, onOpen = ::go)
                         "trash" -> TrashScreen(vm, onBack = ::back)
@@ -252,6 +270,7 @@ private fun MainNav(vm: MainViewModel) {
         }
     }
     }
+    SeriesSheet(cvm) // the series question of the calendar, wherever it was asked from
     val data by vm.data.collectAsStateWithLifecycle()
     val d = data
     if (newTask && layout != Layout.COMPACT && d != null) {

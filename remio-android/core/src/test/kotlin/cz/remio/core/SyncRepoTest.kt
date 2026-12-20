@@ -61,7 +61,8 @@ class FakeApi : RemioApi {
     var pushResult: (PushRequest) -> PushResponse = { r -> PushResponse(r.changes.map { ChangeResult(it.changeId, "applied") }, "9000.0000.srv") }
     val pulls = ArrayDeque<() -> PullResponse>()
     val pullCursors = mutableListOf<Long>()
-    override suspend fun pull(cursor: Long, limit: Int): PullResponse { pullCursors += cursor; return pulls.removeFirst()() }
+    val pullModules = mutableListOf<String?>()
+    override suspend fun pull(cursor: Long, limit: Int, modules: String?): PullResponse { pullCursors += cursor; pullModules += modules; return pulls.removeFirst()() }
     override suspend fun push(b: PushRequest): PushResponse { pushed += b; return pushResult(b) }
     override suspend fun health() = Health()
     override suspend fun notesTree() = cz.remio.core.net.NotesTree()
@@ -145,6 +146,7 @@ class SyncRepoTest {
 
     @Test fun cursorExpiredDoesAFullResync() = runBlocking {
         store.meta["cursor"] = "50"
+        store.meta[SyncRepo.META_MODULES] = SyncRepo.MODULES
         store.putRecords(listOf(task("old", "l1", 1, "gone on server", "1.0000.x")))
         api.pulls += { throw http(410) }
         api.pulls += { page(task("new", "l1", 9, "fresh", "100.0000.srv")) }
@@ -223,5 +225,45 @@ class SyncRepoTest {
         repo.sync()
         assertEquals(1, store.puts - before)
         assertEquals("c", title("c"))
+    }
+
+    @Test fun calendarRecordsKeepTheirCalendarAsContainerAndTravelWithCalendarId() = runBlocking {
+        val wire = """{"records":[
+            {"entity":"event","id":"e1","calendar_id":"c1","seq":4,"fields":{"title":{"v":"Stand-up","hlc":"1.0000.s"}},"deleted":null,"restored":null},
+            {"entity":"event","id":"e2","calendar_id":"c1","seq":5,"fields":{"start":{"v":"2026-12-21T09:00","hlc":"1.0000.s"}},"deleted":null,"restored":null,"busy":true},
+            {"entity":"link","id":"k1","list_id":"k1","seq":6,"fields":{},"deleted":null,"restored":null}
+          ],"list_removed":[],"calendar_removed":[],"next_cursor":6,"has_more":false}"""
+        api.pulls += { cz.remio.core.net.RemioJson.decodeFromString(PullResponse.serializer(), wire) }
+        repo.sync()
+        assertEquals("tasks,calendar,links", api.pullModules.single())
+        assertEquals("c1", store.recs.value["event" to "e1"]!!.listId)
+        assertTrue(store.recs.value["event" to "e2"]!!.busy)
+        assertEquals("k1", store.recs.value["link" to "k1"]!!.listId)
+
+        repo.commit(listOf(Edit("event", "e1", "c1", mapOf("title" to JsonPrimitive("Daily"))), Edit("task", "t1", "l1", mapOf("title" to JsonPrimitive("x")))))
+        val json = store.queue.map { cz.remio.core.net.RemioJson.encodeToString(Change.serializer(), it) }
+        assertTrue(json[0].contains("\"calendar_id\":\"c1\""))
+        assertTrue(!json[1].contains("calendar_id")) // never a null the server would refuse
+    }
+
+    @Test fun aRemovedCalendarTakesItsRecordsAlong() = runBlocking {
+        api.pulls += { PullResponse(listOf(Rec("event", "e1", "", 1, calendarId = "c1"), Rec("event", "e2", "", 2, calendarId = "c2")), nextCursor = 2) }
+        repo.sync()
+        api.pulls += { PullResponse(calendarRemoved = listOf(cz.remio.core.net.CalendarRemoved("c1", 3)), nextCursor = 3) }
+        repo.sync()
+        assertNull(store.recs.value["event" to "e1"])
+        assertEquals("c2", store.recs.value["event" to "e2"]!!.listId)
+    }
+
+    @Test fun anInstallThatPulledOnlyTasksStartsTheCursorOverOnce() = runBlocking {
+        store.meta[SyncRepo.META_CURSOR] = "40"
+        store.recs.value = mapOf(("task" to "t1") to task("t1", "l1", 40, "kept", "1.0000.s"))
+        api.pulls += { page() }
+        api.pulls += { page(next = 40) }
+        repo.sync()
+        repo.sync()
+        assertEquals(listOf(0L, 0L), api.pullCursors) // the page was empty, so the cursor stays at 0 too
+        assertEquals("kept", title())
+        assertEquals(SyncRepo.MODULES, store.meta[SyncRepo.META_MODULES])
     }
 }

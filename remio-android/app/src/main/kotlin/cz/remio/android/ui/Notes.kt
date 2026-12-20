@@ -100,7 +100,7 @@ private fun rows(t: NoteTree, expanded: Set<String>, alwaysShared: Boolean): Lis
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NotesScreen(vm: MainViewModel, initial: String = "", onBack: () -> Unit, onOpenTask: (String) -> Unit = {}, newNote: Int = 0, go: Pair<Int, String> = 0 to "", bar: Boolean = true, onPage: (String) -> Unit = {}, onSettings: () -> Unit = {}) {
+fun NotesScreen(vm: MainViewModel, initial: String = "", onBack: () -> Unit, onOpenTask: (String) -> Unit = {}, newNote: Int = 0, go: Pair<Int, String> = 0 to "", bar: Boolean = true, onPage: (String) -> Unit = {}, onSettings: () -> Unit = {}, onCalendar: () -> Unit = {}) {
     val auth = vm.auth.collectAsState().value as? Auth.LoggedIn ?: return
     val store = remember(auth.conn) { NotesStore(NotesApi(auth.conn), vm.notesCache) }
     val scope = rememberCoroutineScope()
@@ -206,7 +206,7 @@ fun NotesScreen(vm: MainViewModel, initial: String = "", onBack: () -> Unit, onO
             if (t != null) Column {
               if (offline) Text(stringResource(R.string.notes_tree_offline), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
               Box(Modifier.weight(1f)) { TreePage(t, store, open, ::toggle, { if (bar) push(Page.Note(it)) else stack = listOf(Page.Tree, Page.Note(it)) }, ::trashed, { id -> expanded = expanded + id }, { coll, id -> push(Page.Share(coll, id)) }, { importInto = it; pickImport.launch("*/*") }, { c -> exportOf { store.api.exportCollection(c.id) to c.name } },
-                top = if (bar) ({ ModuleSearchBar(true, auth.name, rail = false, onTasks = onBack, onNotes = {}, onSearch = { stack = listOf(Page.Search) }, onSettings = onSettings) }) else null,
+                top = if (bar) ({ ModuleSearchBar(Module.NOTES, auth.name, rail = false, onModule = { if (it == Module.TASKS) onBack() else onCalendar() }, onSearch = { stack = listOf(Page.Search) }, onSettings = onSettings) }) else null,
                 onNewCollection = { name -> scope.launch { store.createCollection(name)?.let { expanded = expanded + it } } },
             ) }
             }

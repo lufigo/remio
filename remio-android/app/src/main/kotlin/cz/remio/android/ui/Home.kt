@@ -66,7 +66,7 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit, rail: Boolean = fals
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = 96.dp)) {
             item {
-                ModuleSearchBar(notes = false, name = d.myName, rail = rail, onTasks = {}, onNotes = { onOpen("notes:") }, onSearch = { onOpen("search:") }, onSettings = { onOpen("settings:") })
+                ModuleSearchBar(Module.TASKS, name = d.myName, rail = rail, onModule = { onOpen(if (it == Module.NOTES) "notes:" else "calendar:") }, onSearch = { onOpen("search:") }, onSettings = { onOpen("settings:") })
             }
             item {
                 val counts = mapOf(
@@ -240,38 +240,43 @@ fun ListIcon(icon: cz.remio.core.model.TablerIndex.Icon?, size: androidx.compose
     if (icon != null) TablerIcon(icon, tint = Color.White, size = size) else Ic(ic.list, tint = Color.White, size = size)
 }
 
-/** The icon and colour of a module, the same as on the web (Sidebar.svelte). */
+/** The modules of the suite with their colour and icon, the same as on the web (Sidebar.svelte). */
+enum class Module(val color: Color, @androidx.annotation.DrawableRes val icon: Int, @androidx.annotation.StringRes val label: Int) {
+    TASKS(TasksColor, R.drawable.ic_check, R.string.tasks),
+    NOTES(NotesColor, R.drawable.ic_notes, R.string.notes_title),
+    CALENDAR(CalendarColor, R.drawable.ic_calendar, R.string.cal_title),
+}
+
 @Composable
-fun ModuleBadge(notes: Boolean, size: androidx.compose.ui.unit.Dp = 32.dp) {
-    Box(Modifier.size(size).clip(RoundedCornerShape(size / 3)).background(if (notes) NotesColor else TasksColor), contentAlignment = Alignment.Center) {
-        Ic(if (notes) R.drawable.ic_notes else ic.check, size = size * 0.6f, tint = Color.White)
+fun ModuleBadge(module: Module, size: androidx.compose.ui.unit.Dp = 32.dp) {
+    Box(Modifier.size(size).clip(RoundedCornerShape(size / 3)).background(module.color), contentAlignment = Alignment.Center) {
+        Ic(module.icon, size = size * 0.6f, tint = Color.White)
     }
 }
 
-/** The two rows of the module switcher (tasks, notes); the current one is ticked. Goes inside a DropdownMenu. */
+/** The rows of the module switcher; the current one is ticked. Goes inside a DropdownMenu. */
 @Composable
-fun ModuleItems(notes: Boolean, onTasks: () -> Unit, onNotes: () -> Unit) {
-    DropdownMenuItem({ Text(stringResource(R.string.tasks)) }, onTasks, leadingIcon = { ModuleBadge(false) }, trailingIcon = { if (!notes) Ic(ic.check) })
-    DropdownMenuItem({ Text(stringResource(R.string.notes_title)) }, onNotes, leadingIcon = { ModuleBadge(true) }, trailingIcon = { if (notes) Ic(ic.check) })
+fun ModuleItems(current: Module, onPick: (Module) -> Unit) {
+    for (m in Module.entries) DropdownMenuItem({ Text(stringResource(m.label)) }, { onPick(m) }, leadingIcon = { ModuleBadge(m) }, trailingIcon = { if (m == current) Ic(ic.check) })
 }
 
-/** `.mod`: the chip with the current module; its popup switches between tasks and notes, [more] adds rows below them. */
+/** `.mod`: the chip with the current module; its popup switches modules, [more] adds rows below them. */
 @Composable
-fun ModuleChip(notes: Boolean, onTasks: () -> Unit, onNotes: () -> Unit, more: @Composable () -> Unit = {}) {
+fun ModuleChip(current: Module, onPick: (Module) -> Unit, more: @Composable () -> Unit = {}) {
     var open by remember { mutableStateOf(false) }
     Box {
         Row(
-            Modifier.padding(start = 4.dp).height(40.dp).clip(RoundedCornerShape(20.dp)).background(if (notes) NotesColor else TasksColor)
+            Modifier.padding(start = 4.dp).height(40.dp).clip(RoundedCornerShape(20.dp)).background(current.color)
                 .clickable { open = true }.padding(start = 12.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             val on = Color.White
-            Ic(if (notes) R.drawable.ic_notes else ic.check, size = 18.dp, tint = on)
-            Text(stringResource(if (notes) R.string.notes_title else R.string.tasks), style = MaterialTheme.typography.labelLarge, color = on)
+            Ic(current.icon, size = 18.dp, tint = on)
+            Text(stringResource(current.label), style = MaterialTheme.typography.labelLarge, color = on)
             Ic(ic.chevronDown, size = 18.dp, tint = on)
         }
         DropdownMenu(open, { open = false }) {
-            ModuleItems(notes, onTasks = { open = false; onTasks() }, onNotes = { open = false; onNotes() })
+            ModuleItems(current) { open = false; if (it != current) onPick(it) }
             more()
         }
     }
@@ -279,16 +284,16 @@ fun ModuleChip(notes: Boolean, onTasks: () -> Unit, onNotes: () -> Unit, more: @
 
 /** `.search`: the pill at the top of the home screens of both modules: module chip, a field that opens the global search, the account. */
 @Composable
-fun ModuleSearchBar(notes: Boolean, name: String, rail: Boolean, onTasks: () -> Unit, onNotes: () -> Unit, onSearch: () -> Unit, onSettings: () -> Unit, more: @Composable () -> Unit = {}) {
+fun ModuleSearchBar(module: Module, name: String, rail: Boolean, onModule: (Module) -> Unit, onSearch: () -> Unit, onSettings: () -> Unit, more: @Composable () -> Unit = {}) {
     Row(
         Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp).fillMaxWidth().height(56.dp).clip(RoundedCornerShape(28.dp))
             .then(if (rail) Modifier else Modifier.background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onSearch)).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // with the rail the module switcher sits above "new" in the rail, so the chip stays only on the phone
-        if (!rail) ModuleChip(notes, onTasks, onNotes, more)
-        if (rail) Text(stringResource(if (notes) R.string.notes_collections else R.string.lists), Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.titleLarge)
-        else Text(stringResource(R.string.search_hint), Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        if (!rail) ModuleChip(module, onModule, more)
+        if (rail) Text(stringResource(when (module) { Module.NOTES -> R.string.notes_collections; Module.CALENDAR -> R.string.cal_title; else -> R.string.lists }), Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.titleLarge)
+        else Text(stringResource(if (module == Module.CALENDAR) R.string.cal_search_hint else R.string.search_hint), Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         Box(Modifier.padding(horizontal = 8.dp).clickable(onClick = onSettings)) { Avatar(name.ifBlank { "?" }, 32) }
     }
 }

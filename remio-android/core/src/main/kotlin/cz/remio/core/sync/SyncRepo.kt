@@ -54,6 +54,7 @@ class SyncRepo(
             val hlc = clock.tick()
             Change(
                 changeId = newId(), entity = e.entity, id = e.id, listId = e.listId,
+                calendarId = e.listId.takeIf { e.entity in Entities.CALENDAR_ENTITIES },
                 fields = e.fields.mapValues { (_, v) -> Field(v, hlc) },
                 deleted = if (e.delete) hlc else null, restored = if (e.restore) hlc else null,
             )
@@ -110,9 +111,12 @@ class SyncRepo(
     }
 
     private suspend fun pull() {
+        // a device that synced only tasks never got the records of a new module below its cursor: pull from the start once
+        // (D-098); what is already here stays, the merge keeps whichever side is newer
+        if (store.meta(META_MODULES) != MODULES) { store.setMeta(META_CURSOR, "0"); store.setMeta(META_MODULES, MODULES) }
         var cursor = store.meta(META_CURSOR)?.toLongOrNull() ?: 0
         while (true) {
-            val r = try { api.pull(cursor) } catch (e: HttpException) {
+            val r = try { api.pull(cursor, modules = MODULES) } catch (e: HttpException) {
                 if (e.code() == 410) { resync(); cursor = 0; continue } // cursor_expired, full resync (D-037)
                 throw e
             }
@@ -127,7 +131,7 @@ class SyncRepo(
     private suspend fun apply(r: PullResponse) = localLock.withLock {
         r.serverHlc?.let(clock::observe)
         // records and removals interleave by seq: a re-added list must not be wiped by an older removal
-        val items = r.records.map { it.seq to it } + r.listRemoved.map { it.seq to it.listId }
+        val items = r.records.map { it.seq to it.normalized() } + r.listRemoved.map { it.seq to it.listId } + r.calendarRemoved.map { it.seq to it.calendarId }
         val batch = LinkedHashMap<Pair<String, String>, Rec>()
         suspend fun flush() { if (batch.isNotEmpty()) { store.putRecords(batch.values.toList()); batch.clear() } }
         for ((_, x) in items.sortedBy { it.first }) {
@@ -161,6 +165,9 @@ class SyncRepo(
         const val META_CURSOR = "cursor"
         const val META_HLC = "hlc"
         const val META_HLC_TAG = "hlc_tag"
+        const val META_MODULES = "modules"
+        /** What this app pulls: the calendar module and links between modules came with D-098 and D-101. */
+        const val MODULES = "tasks,calendar,links"
         const val BATCH = 200 // the server accepts 500 changes and 1 MB
     }
 }

@@ -14,7 +14,9 @@ fun layoutFor(widthDp: Int) = when {
 }
 
 private val VIEW_KINDS = setOf("smart", "list", "tag")
-private val OVERLAY_KINDS = setOf("trash", "share", "reminders", "search", "settings", "tags", "notes", "account")
+private val OVERLAY_KINDS = setOf("trash", "share", "reminders", "search", "settings", "tags", "notes", "account", "calendar", "event", "eventedit", "eventnew")
+/** The calendar module's own destinations above "calendar:" (D-089). */
+private val EVENT_KINDS = setOf("event", "eventedit", "eventnew")
 fun kindOf(dest: String) = dest.substringBefore(":")
 
 /**
@@ -29,8 +31,18 @@ object Nav {
         return when (kindOf(dest)) {
             in VIEW_KINDS -> "home|$dest"
             "task" -> (parts.filter { kindOf(it) != "task" && kindOf(it) !in OVERLAY_KINDS } + dest).joinToString("|")
+            "calendar" -> "home|$dest"
+            // the calendar's pane shows one event at a time; edit stays on top of its detail so back returns to it
+            "event", "eventnew" -> (parts.filter { kindOf(it) !in EVENT_KINDS } + dest).joinToString("|")
             else -> "$stack|$dest"
         }
+    }
+
+    /** On wide layouts: what the calendar shows when it is open ("calendar:" or an event destination), else null. */
+    fun calTop(stack: String): String? {
+        val parts = stack.split("|")
+        val i = parts.indexOfLast { kindOf(it) == "calendar" }
+        return if (i >= 0 && parts.drop(i + 1).all { kindOf(it) in EVENT_KINDS }) parts.last() else null
     }
 
     fun back(stack: String): String = stack.split("|").dropLast(1).joinToString("|").ifEmpty { "home" }

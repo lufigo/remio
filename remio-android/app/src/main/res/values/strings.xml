@@ -453,4 +453,77 @@
     <string name="push_unavailable">Not available on this device</string>
     <string name="push_no_distributor">Install a distributor such as ntfy</string>
     <string name="push_distributor">Distributor</string>
+    <!-- calendar module (D-089) -->
+    <string name="cal_title">Calendar</string>
+    <string name="cal_search_hint">Search the calendar</string>
+    <string name="cal_agenda">Agenda</string>
+    <string name="cal_day">Day</string>
+    <string name="cal_month">Month</string>
+    <string name="cal_calendars">Calendars</string>
+    <string name="cal_event">Event</string>
+    <string name="cal_prev">Previous</string>
+    <string name="cal_next">Next</string>
+    <string name="cal_no_events">Nothing planned</string>
+    <string name="cal_all_day_short">all day</string>
+    <string name="cal_until">until %s</string>
+    <string name="cal_busy">Busy</string>
+    <string name="cal_busy_note">You see only that this time is taken.</string>
+    <string name="cal_my">My calendars</string>
+    <string name="cal_shared">Shared with me</string>
+    <string name="cal_new_calendar">New calendar</string>
+    <string name="cal_edit_calendar">Edit calendar</string>
+    <string name="cal_name">Name</string>
+    <string name="cal_deleted">Calendar “%s” deleted</string>
+    <string name="cal_role_busy">busy only</string>
+    <string name="cal_role_read">read only</string>
+    <string name="cal_series_title">Repeating event</string>
+    <string name="cal_series_edit">Change only this event or the following ones too?</string>
+    <string name="cal_series_delete">Delete only this event or the following ones too?</string>
+    <string name="cal_this_one">Just this one</string>
+    <string name="cal_following">This and following</string>
+    <string name="cal_all">All events</string>
+    <string name="cal_select_event">Select an event</string>
+    <string name="cal_event_deleted">Event deleted</string>
+    <string name="cal_event_gone">This event no longer exists.</string>
+    <string name="cal_travel_n">%d min travel time</string>
+    <string name="cal_tentative">Tentative</string>
+    <string name="cal_cancelled">Cancelled</string>
+    <string name="cal_navigate">Navigate</string>
+    <string name="cal_join">Join</string>
+    <string name="cal_urgent_alarm">Urgent, as an alarm</string>
+    <string name="cal_shared_calendar">Shared calendar</string>
+    <string name="cal_new_event">New event</string>
+    <string name="cal_edit_event">Edit event</string>
+    <string name="cal_title_hint">Title</string>
+    <string name="cal_all_day">All day</string>
+    <string name="cal_starts">Starts</string>
+    <string name="cal_ends">Ends</string>
+    <string name="cal_end_before_start">The end is before the start</string>
+    <string name="cal_repeat">Repeat</string>
+    <string name="cal_repeat_end">End repeat</string>
+    <string name="cal_never">Never</string>
+    <string name="cal_on_date">On a date</string>
+    <string name="cal_calendar">Calendar</string>
+    <string name="cal_alarm">Alert</string>
+    <string name="cal_none">None</string>
+    <string name="cal_travel">Travel time</string>
+    <string name="cal_location">Location</string>
+    <string name="cal_url">Link</string>
+    <string name="cal_zone">Times in %s</string>
+    <string name="cal_discard_title">Discard the changes?</string>
+    <string name="cal_discard">Discard</string>
+    <string name="cal_keep_editing">Keep editing</string>
+    <string name="cal_repeat_none">Never</string>
+    <string name="cal_repeat_weekdays">Every weekday</string>
+    <string name="cal_repeat_custom">Custom</string>
+    <string name="cal_alarm_at_time">At a time</string>
+    <string name="cal_alarm_at_start">At start</string>
+    <string name="cal_alarm_same_day">On the day at %s</string>
+    <plurals name="cal_alarm_after"><item quantity="one">%d minute after</item><item quantity="other">%d minutes after</item></plurals>
+    <plurals name="cal_alarm_days"><item quantity="one">%d day before</item><item quantity="other">%d days before</item></plurals>
+    <plurals name="cal_alarm_days_at"><item quantity="one">%1$d day before at %2$s</item><item quantity="other">%1$d days before at %2$s</item></plurals>
+    <plurals name="cal_alarm_hours"><item quantity="one">%d hour before</item><item quantity="other">%d hours before</item></plurals>
+    <plurals name="cal_alarm_minutes"><item quantity="one">%d minute before</item><item quantity="other">%d minutes before</item></plurals>
+    <plurals name="cal_events_count"><item quantity="one">%d event</item><item quantity="other">%d events</item></plurals>
+    <plurals name="cal_times"><item quantity="one">After %d time</item><item quantity="other">After %d times</item></plurals>
 </resources>

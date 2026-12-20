@@ -17,8 +17,8 @@ class RoomLocalStore(private val db: RemioDb, private val json: Json = Json { ig
     private val dao = db.dao()
     private val fieldsSer = MapSerializer(String.serializer(), Field.serializer())
 
-    private fun RecordRow.toRec() = Rec(entity, id, listId, seq, json.decodeFromString(fieldsSer, fields), deleted, restored)
-    private fun Rec.toRow() = RecordRow(entity, id, listId, seq, json.encodeToString(fieldsSer, fields), deleted, restored)
+    private fun RecordRow.toRec() = Rec(entity, id, listId, seq, json.decodeFromString(fieldsSer, fields), deleted, restored, busy = busy)
+    private fun Rec.toRow() = RecordRow(entity, id, listId, seq, json.encodeToString(fieldsSer, fields), deleted, restored, busy)
 
     override fun observeRecords(): Flow<List<Rec>> = dao.observeRecords().map { rows -> rows.map { it.toRec() } }
     override fun observeOutboxSize() = dao.observeOutboxSize()

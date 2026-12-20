@@ -73,7 +73,9 @@ fun rustCrate(name: String, dirName: String, lib: String, features: List<String>
         val crate = crateDir
         val cargoPath = cargoBin
         val path = rustPath
-        val target = cargoTarget.get().asFile.absolutePath
+        // the generator builds with its own features: in the host library's target dir it would overwrite that
+        // library, so every later build (the signed release step too) would run the Rust tasks again
+        val target = layout.buildDirectory.dir("$name/bindgen-target").get().asFile.absolutePath
         doLast {
             val ext = if (System.getProperty("os.name").startsWith("Mac")) "dylib" else "so"
             exec.exec {

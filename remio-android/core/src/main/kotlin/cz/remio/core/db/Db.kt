@@ -1,6 +1,7 @@
 package cz.remio.core.db
 
 import androidx.room3.AutoMigration
+import androidx.room3.ColumnInfo
 import androidx.room3.Dao
 import androidx.room3.Database
 import androidx.room3.Entity
@@ -15,6 +16,8 @@ import kotlinx.coroutines.flow.Flow
 data class RecordRow(
     val entity: String, val id: String, val listId: String, val seq: Long,
     val fields: String, val deleted: String?, val restored: String?,
+    /** An event seen only as busy time (D-091). */
+    @ColumnInfo(defaultValue = "0") val busy: Boolean = false,
 )
 
 @Entity(tableName = "outbox")
@@ -89,8 +92,8 @@ interface RemioDao {
 }
 
 @Database(
-    entities = [RecordRow::class, OutboxRow::class, MetaRow::class, NoteDocRow::class], version = 2, exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    entities = [RecordRow::class, OutboxRow::class, MetaRow::class, NoteDocRow::class], version = 3, exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class RemioDb : RoomDatabase() {
     abstract fun dao(): RemioDao

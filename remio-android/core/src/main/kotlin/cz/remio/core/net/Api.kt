@@ -82,10 +82,12 @@ import java.util.concurrent.TimeUnit
 @Serializable data class ChangeResult(@SerialName("change_id") val changeId: String, val status: String, val error: ApiError? = null)
 @Serializable data class PushResponse(val results: List<ChangeResult> = emptyList(), @SerialName("server_hlc") val serverHlc: String? = null)
 @Serializable data class ListRemoved(@SerialName("list_id") val listId: String, val seq: Long = 0)
+@Serializable data class CalendarRemoved(@SerialName("calendar_id") val calendarId: String, val seq: Long = 0)
 @Serializable data class PullResponse(
     val records: List<Rec> = emptyList(), @SerialName("list_removed") val listRemoved: List<ListRemoved> = emptyList(),
     @SerialName("next_cursor") val nextCursor: Long, @SerialName("has_more") val hasMore: Boolean = false,
     @SerialName("server_hlc") val serverHlc: String? = null,
+    @SerialName("calendar_removed") val calendarRemoved: List<CalendarRemoved> = emptyList(),
 )
 @Serializable data class UserRef(val id: String, @SerialName("display_name") val displayName: String = "")
 @Serializable data class MemberDto(@SerialName("user_id") val userId: String, @SerialName("display_name") val displayName: String = "", val role: String = "member")
@@ -123,7 +125,7 @@ interface RemioApi {
     @GET("archive") suspend fun archive(@Query("before") before: String?, @Query("limit") limit: Int = 50): ArchivePage
     @PUT("attachments/{id}") suspend fun upload(@Path("id") id: String, @Body body: okhttp3.RequestBody)
     @Streaming @GET("attachments/{id}") suspend fun download(@Path("id") id: String): okhttp3.ResponseBody
-    @GET("sync/pull") suspend fun pull(@Query("cursor") cursor: Long, @Query("limit") limit: Int = 500): PullResponse
+    @GET("sync/pull") suspend fun pull(@Query("cursor") cursor: Long, @Query("limit") limit: Int = 500, @Query("modules") modules: String? = null): PullResponse
     @POST("sync/push") suspend fun push(@Body b: PushRequest): PushResponse
 }
 

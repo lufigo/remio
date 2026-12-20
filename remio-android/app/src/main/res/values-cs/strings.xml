@@ -453,4 +453,77 @@
     <string name="push_unavailable">Na tomto zařízení není k dispozici</string>
     <string name="push_no_distributor">Nainstaluj distributora, třeba ntfy</string>
     <string name="push_distributor">Distributor</string>
+    <!-- calendar module (D-089) -->
+    <string name="cal_title">Kalendář</string>
+    <string name="cal_search_hint">Hledat v kalendáři</string>
+    <string name="cal_agenda">Agenda</string>
+    <string name="cal_day">Den</string>
+    <string name="cal_month">Měsíc</string>
+    <string name="cal_calendars">Kalendáře</string>
+    <string name="cal_event">Událost</string>
+    <string name="cal_prev">Předchozí</string>
+    <string name="cal_next">Další</string>
+    <string name="cal_no_events">Nic naplánováno</string>
+    <string name="cal_all_day_short">celý den</string>
+    <string name="cal_until">do %s</string>
+    <string name="cal_busy">Obsazeno</string>
+    <string name="cal_busy_note">Vidíte jen, že je tento čas obsazený.</string>
+    <string name="cal_my">Moje kalendáře</string>
+    <string name="cal_shared">Sdílené se mnou</string>
+    <string name="cal_new_calendar">Nový kalendář</string>
+    <string name="cal_edit_calendar">Upravit kalendář</string>
+    <string name="cal_name">Název</string>
+    <string name="cal_deleted">Kalendář „%s“ smazán</string>
+    <string name="cal_role_busy">obsazeno</string>
+    <string name="cal_role_read">jen čtení</string>
+    <string name="cal_series_title">Opakovaná událost</string>
+    <string name="cal_series_edit">Změnit jen tuto událost, nebo i další?</string>
+    <string name="cal_series_delete">Smazat jen tuto událost, nebo i další?</string>
+    <string name="cal_this_one">Jen tato</string>
+    <string name="cal_following">Tato a další</string>
+    <string name="cal_all">Celá série</string>
+    <string name="cal_select_event">Vyberte událost</string>
+    <string name="cal_event_deleted">Událost smazána</string>
+    <string name="cal_event_gone">Tato událost už neexistuje.</string>
+    <string name="cal_travel_n">%d min na cestu</string>
+    <string name="cal_tentative">Předběžně</string>
+    <string name="cal_cancelled">Zrušeno</string>
+    <string name="cal_navigate">Navigovat</string>
+    <string name="cal_join">Připojit</string>
+    <string name="cal_urgent_alarm">Naléhavé, jako alarm</string>
+    <string name="cal_shared_calendar">Sdílený kalendář</string>
+    <string name="cal_new_event">Nová událost</string>
+    <string name="cal_edit_event">Upravit událost</string>
+    <string name="cal_title_hint">Název</string>
+    <string name="cal_all_day">Celý den</string>
+    <string name="cal_starts">Začátek</string>
+    <string name="cal_ends">Konec</string>
+    <string name="cal_end_before_start">Konec je před začátkem</string>
+    <string name="cal_repeat">Opakování</string>
+    <string name="cal_repeat_end">Konec opakování</string>
+    <string name="cal_never">Nikdy</string>
+    <string name="cal_on_date">V den</string>
+    <string name="cal_calendar">Kalendář</string>
+    <string name="cal_alarm">Upozornění</string>
+    <string name="cal_none">Žádné</string>
+    <string name="cal_travel">Čas na cestu</string>
+    <string name="cal_location">Místo</string>
+    <string name="cal_url">Odkaz</string>
+    <string name="cal_zone">Časy v pásmu %s</string>
+    <string name="cal_discard_title">Zahodit změny?</string>
+    <string name="cal_discard">Zahodit</string>
+    <string name="cal_keep_editing">Pokračovat v úpravách</string>
+    <string name="cal_repeat_none">Neopakuje se</string>
+    <string name="cal_repeat_weekdays">Každý pracovní den</string>
+    <string name="cal_repeat_custom">Vlastní</string>
+    <string name="cal_alarm_at_time">V daný čas</string>
+    <string name="cal_alarm_at_start">V čase začátku</string>
+    <string name="cal_alarm_same_day">V den události v %s</string>
+    <plurals name="cal_alarm_after"><item quantity="one">%d minutu po</item><item quantity="few">%d minuty po</item><item quantity="many">%d minut po</item><item quantity="other">%d minut po</item></plurals>
+    <plurals name="cal_alarm_days"><item quantity="one">%d den předem</item><item quantity="few">%d dny předem</item><item quantity="many">%d dní předem</item><item quantity="other">%d dní předem</item></plurals>
+    <plurals name="cal_alarm_days_at"><item quantity="one">%1$d den předem v %2$s</item><item quantity="few">%1$d dny předem v %2$s</item><item quantity="many">%1$d dní předem v %2$s</item><item quantity="other">%1$d dní předem v %2$s</item></plurals>
+    <plurals name="cal_alarm_hours"><item quantity="one">%d hodinu předem</item><item quantity="few">%d hodiny předem</item><item quantity="many">%d hodin předem</item><item quantity="other">%d hodin předem</item></plurals>
+    <plurals name="cal_alarm_minutes"><item quantity="one">%d minutu předem</item><item quantity="few">%d minuty předem</item><item quantity="many">%d minut předem</item><item quantity="other">%d minut předem</item></plurals>
+    <plurals name="cal_events_count"><item quantity="one">%d událost</item><item quantity="few">%d události</item><item quantity="many">%d událostí</item><item quantity="other">%d událostí</item></plurals>
+    <plurals name="cal_times"><item quantity="one">Po %d opakování</item><item quantity="few">Po %d opakováních</item><item quantity="many">Po %d opakováních</item><item quantity="other">Po %d opakováních</item></plurals>
 </resources>

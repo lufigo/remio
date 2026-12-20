@@ -111,6 +111,7 @@ val OkColor = Color(0xFF1B8A3D)
 /** The colours of the modules (tasks, notes): their badge in the switcher and their "new" buttons, fixed in light and dark and not dynamic. */
 val TasksColor = Color(0xFF0071E3)
 val NotesColor = Color(0xFF0F8B8D)
+val CalendarColor = Color(0xFFE5243B)
 
 fun parseColor(hex: String?, fallback: Color): Color = runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(fallback)
 

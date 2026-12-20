@@ -101,6 +101,18 @@ class MergeTest {
         assertEquals(5, m.seq)
     }
 
+    @Test fun busyFromTheServerDropsWhatWasReadable() {
+        val read = rec("title" to ("Onkologie" to "100.0000.a"), "start" to ("2026-12-17T10:30:00" to "100.0000.a"), seq = 5)
+        val busy = rec("start" to ("2026-12-17T10:30:00" to "100.0000.a"), seq = 9).copy(busy = true)
+        val m = mergeRec(read, busy)
+        assertTrue(m.busy)
+        assertEquals(setOf("start"), m.fields.keys)
+        // an older page that still says busy does not wipe a record already readable again
+        val again = mergeRec(read.copy(seq = 12), busy)
+        assertEquals(setOf("title", "start"), again.fields.keys)
+        assertTrue(!again.busy)
+    }
+
     @Test fun trashFollowsNewestOfDeleteAndRestore() {
         assertTrue(rec(deleted = "200.0000.a").isDeleted)
         assertTrue(!rec(deleted = "200.0000.a", restored = "300.0000.a").isDeleted)

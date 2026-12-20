@@ -96,7 +96,8 @@ fun screenTransition(from: String, to: String, on: Boolean): ContentTransform {
 
 private fun depth(d: String) = when (kindOf(d)) {
     "home", "search", "settings" -> 0
-    "task", "trash", "tags", "share", "reminders", "account" -> 2
+    "task", "trash", "tags", "share", "reminders", "account", "event" -> 2
+    "eventedit", "eventnew" -> 3
     else -> 1
 }
 
