@@ -34,6 +34,10 @@ final class AppModel {
     private(set) var library = Library(today: Day.today().description)
     /// Tags, members, attachments and the trash, from the same records.
     private(set) var extras = Extras()
+    /// Calendars, events and their alarms (D-089), from the same records.
+    private(set) var cal = CalData.empty
+    /// A change of a series waiting for the scope question (D-103: "Just this one" first).
+    var seriesAsk: SeriesAsk?
     /// Names of list members by list, fetched when a shared list is opened (sync carries only ids).
     private(set) var people: [String: [Person]] = [:]
     /// The last deletion, offered back for a few seconds (D-042: no confirmation, Undo instead).
@@ -259,6 +263,8 @@ final class AppModel {
         lastRecords = []
         library = Library(today: Day.today().description)
         extras = Extras()
+        cal = .empty
+        seriesAsk = nil
         people = [:]
         undo = nil
         await notes?.closeNote()
@@ -279,6 +285,8 @@ final class AppModel {
         if next != library { library = next }
         let more = Extras(records: lastRecords)
         if more != extras { extras = more }
+        let calendar = CalData(records: lastRecords, userId: userId ?? "")
+        if calendar != cal { cal = calendar }
         scheduleReplan()
     }
 
@@ -439,6 +447,8 @@ final class AppModel {
     func offerUndo(_ message: String, action: @escaping @MainActor () -> Void) {
         offerUndo(message, [], action: action)
     }
+
+    func offerUndo(_ message: String, edits: [Edit]) { offerUndo(message, edits, action: nil) }
 
     private func offerUndo(_ message: String, _ edits: [Edit], action: (@MainActor () -> Void)? = nil) {
         undo = UndoOffer(message: message, edits: edits, action: action)
@@ -720,7 +730,16 @@ struct UndoOffer: Identifiable, Equatable {
 }
 
 /// The two apps in one (D-054, D-065).
-enum AppModule: String { case tasks, notes }
+enum AppModule: String {
+    case tasks, notes, calendar
+    var title: LocalizedStringResource {
+        switch self {
+        case .tasks: "Tasks"
+        case .notes: "Notes"
+        case .calendar: "Calendar"
+        }
+    }
+}
 
 /// Something opened, for the recents of Search Everywhere.
 enum Recent: Hashable {

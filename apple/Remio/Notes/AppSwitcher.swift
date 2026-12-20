@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "✓ remio ⌄" at the top left: a click switches between Tasks and Notes (D-065, artifact IphonePrepinac,
+/// "✓ remio ⌄" at the top left: a click switches between Tasks, Notes and Calendar (D-065, artifact IphonePrepinac,
 /// IphoneSlozky, IpadPoznamky). Shown only while notes are enabled (Debug builds until the editor works);
 /// otherwise the screen keeps its plain "remio" title.
 struct AppSwitcher: ViewModifier {
@@ -61,6 +61,7 @@ extension AppSwitcher {
             Picker(selection: $model.module) {
                 Label("Tasks", systemImage: "checkmark.circle").tag(AppModule.tasks)
                 Label("Notes", systemImage: "doc.text").tag(AppModule.notes)
+                Label("Calendar", systemImage: "calendar").tag(AppModule.calendar)
             } label: { Text("Switch app") }
             .pickerStyle(.inline)
             .labelsHidden()
@@ -73,7 +74,7 @@ extension AppSwitcher {
             .contentShape(.rect)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("Switch app"))
-            .accessibilityValue(Text(model.module == .notes ? "Notes" : "Tasks"))
+            .accessibilityValue(Text(model.module.title))
         }
     }
 }
@@ -98,7 +99,7 @@ private struct MacAppSwitcher: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text("Switch app"))
-        .accessibilityValue(Text(model.module == .notes ? "Notes" : "Tasks"))
+        .accessibilityValue(Text(model.module.title))
         // pointing at the chevron, so the panel opens under the button and not past the window's left edge
         .popover(isPresented: $open, attachmentAnchor: .point(.bottomTrailing), arrowEdge: .bottom) {
             VStack(spacing: 2) {
@@ -106,6 +107,8 @@ private struct MacAppSwitcher: View {
                     detail: Text("\(model.library.count(.today)) today"), keys: "⌥⌘1")
                 row(.notes, title: "Notes", symbol: "doc.text.fill", color: Color(hex: "#c46f00"),
                     detail: Text("\(model.notes?.mentions.count ?? 0) mentions"), keys: "⌥⌘2")
+                row(.calendar, title: "Calendar", symbol: "calendar", color: calendarColor,
+                    detail: Text("\(model.cal.calendars.count) calendars"), keys: "⌥⌘3")
             }
             .padding(6)
             .frame(width: 240)

@@ -3,7 +3,8 @@ DerivedData/
 .build/
 .swiftpm/
 *.xcuserstate
-# Built by Tools/build-yrs.sh (D-076)
+# Built by Tools/build-rust.sh (D-076, D-098)
 RemioCore/Frameworks/
 RemioCore/Sources/YrsBridge/
 RemioCore/Sources/CalCore/
+RustFFI/target/

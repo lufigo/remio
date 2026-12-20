@@ -53,22 +53,39 @@ public struct Rec: Codable, Hashable, Sendable {
     public var fields: [String: Field]
     public var deleted: String?
     public var restored: String?
+    /// An event seen only as busy time, without its content (D-091).
+    public var busy: Bool
 
-    enum CodingKeys: String, CodingKey { case entity, id, listId = "list_id", seq, fields, deleted, restored }
+    enum CodingKeys: String, CodingKey { case entity, id, listId = "list_id", calendarId = "calendar_id", seq, fields, deleted, restored, busy }
 
-    public init(entity: String, id: String, listId: String, seq: Int64 = 0, fields: [String: Field] = [:], deleted: String? = nil, restored: String? = nil) {
-        self.entity = entity; self.id = id; self.listId = listId; self.seq = seq; self.fields = fields; self.deleted = deleted; self.restored = restored
+    public init(entity: String, id: String, listId: String, seq: Int64 = 0, fields: [String: Field] = [:], deleted: String? = nil, restored: String? = nil, busy: Bool = false) {
+        self.entity = entity; self.id = id; self.listId = listId; self.seq = seq; self.fields = fields; self.deleted = deleted; self.restored = restored; self.busy = busy
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(entity, forKey: .entity)
+        try c.encode(id, forKey: .id)
+        try c.encode(listId, forKey: .listId)
+        try c.encode(seq, forKey: .seq)
+        try c.encode(fields, forKey: .fields)
+        try c.encodeIfPresent(deleted, forKey: .deleted)
+        try c.encodeIfPresent(restored, forKey: .restored)
+        if busy { try c.encode(busy, forKey: .busy) }
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         entity = try c.decode(String.self, forKey: .entity)
         id = try c.decode(String.self, forKey: .id)
-        listId = try c.decode(String.self, forKey: .listId)
+        // calendar records name their calendar, a link has no container: it is its own (D-098, D-101)
+        listId = try c.decodeIfPresent(String.self, forKey: .listId) ?? c.decodeIfPresent(String.self, forKey: .calendarId) ?? id
         seq = try c.decodeIfPresent(Int64.self, forKey: .seq) ?? 0
         fields = try c.decodeIfPresent([String: Field].self, forKey: .fields) ?? [:]
         deleted = try c.decodeIfPresent(String.self, forKey: .deleted)
         restored = try c.decodeIfPresent(String.self, forKey: .restored)
+        busy = try c.decodeIfPresent(Bool.self, forKey: .busy) ?? false
+        if Entities.calendarEntities.contains(entity), let cal = try c.decodeIfPresent(String.self, forKey: .calendarId) { listId = cal }
     }
 
     /// D-042: in the trash while the delete is newer than the last restore.

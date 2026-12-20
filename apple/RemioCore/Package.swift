@@ -10,12 +10,11 @@ let package = Package(
     dependencies: [.package(url: "https://github.com/groue/GRDB.swift.git", from: "7.12.0")],
     targets: [
         .target(name: "RemioCore", dependencies: [.product(name: "GRDB", package: "GRDB.swift"), "YrsBridge", "CalCore"]),
-        // The Yjs bridge (D-076): both are built by apple/Tools/build-yrs.sh and not committed.
-        .binaryTarget(name: "YrsBridgeFFI", path: "Frameworks/YrsBridgeFFI.xcframework"),
-        .target(name: "YrsBridge", dependencies: ["YrsBridgeFFI"], swiftSettings: [.swiftLanguageMode(.v5)]),
-        // The calendar core (D-098): built by apple/Tools/build-cal-core.sh and not committed either.
-        .binaryTarget(name: "CalCoreFFI", path: "Frameworks/CalCoreFFI.xcframework"),
-        .target(name: "CalCore", dependencies: ["CalCoreFFI"], swiftSettings: [.swiftLanguageMode(.v5)]),
+        // The Rust of the Yjs bridge (D-076) and of the calendar core (D-098) in one static library, and the Swift
+        // bindings of both: built by apple/Tools/build-rust.sh and not committed.
+        .binaryTarget(name: "RemioFFI", path: "Frameworks/RemioFFI.xcframework"),
+        .target(name: "YrsBridge", dependencies: ["RemioFFI"], swiftSettings: [.swiftLanguageMode(.v5)]),
+        .target(name: "CalCore", dependencies: ["RemioFFI"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "RemioCoreTests", dependencies: ["RemioCore", "YrsBridge", "CalCore"]),
     ]
 )

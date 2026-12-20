@@ -16,7 +16,7 @@ jobs:
           sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
           xcodebuild -version
       - name: Yjs bridge and cal-core for Apple (D-076, D-098)
-        run: sh apple/Tools/build-yrs.sh && sh apple/Tools/build-cal-core.sh
+        run: sh apple/Tools/build-rust.sh
       - run: cd apple/RemioCore && swift test
       - name: Unsigned build of the Mac app
         run: xcodebuild -project apple/Remio.xcodeproj -scheme Remio-DMG -destination 'generic/platform=macOS' build CODE_SIGNING_ALLOWED=NO SPARKLE_PUBLIC_KEY=x

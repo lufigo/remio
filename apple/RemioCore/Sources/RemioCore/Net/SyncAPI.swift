@@ -7,23 +7,33 @@ public struct ListRemoved: Codable, Hashable, Sendable {
     public init(listId: String, seq: Int64) { self.listId = listId; self.seq = seq }
 }
 
+public struct CalendarRemoved: Codable, Hashable, Sendable {
+    public var calendarId: String
+    public var seq: Int64
+    enum CodingKeys: String, CodingKey { case calendarId = "calendar_id", seq }
+    public init(calendarId: String, seq: Int64) { self.calendarId = calendarId; self.seq = seq }
+}
+
 public struct PullResponse: Codable, Sendable {
     public var records: [Rec]
     public var listRemoved: [ListRemoved]
+    /// Calendars this user no longer sees: their records go too (D-098).
+    public var calendarRemoved: [CalendarRemoved] = []
     public var nextCursor: Int64
     public var hasMore: Bool
     public var serverHlc: String?
 
-    enum CodingKeys: String, CodingKey { case records, listRemoved = "list_removed", nextCursor = "next_cursor", hasMore = "has_more", serverHlc = "server_hlc" }
+    enum CodingKeys: String, CodingKey { case records, listRemoved = "list_removed", calendarRemoved = "calendar_removed", nextCursor = "next_cursor", hasMore = "has_more", serverHlc = "server_hlc" }
 
-    public init(records: [Rec] = [], listRemoved: [ListRemoved] = [], nextCursor: Int64, hasMore: Bool = false, serverHlc: String? = nil) {
-        self.records = records; self.listRemoved = listRemoved; self.nextCursor = nextCursor; self.hasMore = hasMore; self.serverHlc = serverHlc
+    public init(records: [Rec] = [], listRemoved: [ListRemoved] = [], calendarRemoved: [CalendarRemoved] = [], nextCursor: Int64, hasMore: Bool = false, serverHlc: String? = nil) {
+        self.records = records; self.listRemoved = listRemoved; self.calendarRemoved = calendarRemoved; self.nextCursor = nextCursor; self.hasMore = hasMore; self.serverHlc = serverHlc
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         records = try c.decodeIfPresent([Rec].self, forKey: .records) ?? []
         listRemoved = try c.decodeIfPresent([ListRemoved].self, forKey: .listRemoved) ?? []
+        calendarRemoved = try c.decodeIfPresent([CalendarRemoved].self, forKey: .calendarRemoved) ?? []
         nextCursor = try c.decode(Int64.self, forKey: .nextCursor)
         hasMore = try c.decodeIfPresent(Bool.self, forKey: .hasMore) ?? false
         serverHlc = try c.decodeIfPresent(String.self, forKey: .serverHlc)
@@ -55,7 +65,7 @@ public struct PushResponse: Codable, Sendable {
 
 /// What the sync engine needs from the server. `APIClient` implements it, tests use a fake.
 public protocol SyncTransport: Sendable {
-    func pull(cursor: Int64) async throws(APIError) -> PullResponse
+    func pull(cursor: Int64, modules: String?) async throws(APIError) -> PullResponse
     func push(deviceId: String, changes: [Change]) async throws(APIError) -> PushResponse
     /// One SSE connection (`GET /sync/events`): yields once per event of `type`, ends when the server closes it.
     func liveEvents(type: String) async -> AsyncThrowingStream<Void, any Error>
@@ -84,8 +94,10 @@ public struct SSEParser: Sendable {
 }
 
 extension APIClient: SyncTransport {
-    public func pull(cursor: Int64) async throws(APIError) -> PullResponse {
-        try await send("GET", "sync/pull", query: [URLQueryItem(name: "cursor", value: String(cursor)), URLQueryItem(name: "limit", value: "500")])
+    public func pull(cursor: Int64, modules: String? = nil) async throws(APIError) -> PullResponse {
+        var q = [URLQueryItem(name: "cursor", value: String(cursor)), URLQueryItem(name: "limit", value: "500")]
+        if let modules { q.append(URLQueryItem(name: "modules", value: modules)) }
+        return try await send("GET", "sync/pull", query: q)
     }
 
     public func push(deviceId: String, changes: [Change]) async throws(APIError) -> PushResponse {

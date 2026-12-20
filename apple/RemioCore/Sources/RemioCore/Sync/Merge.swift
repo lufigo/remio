@@ -8,6 +8,13 @@ public enum Entities {
     public static let taskTag = "task_tag"
     public static let completion = "completion"
     public static let attachment = "attachment"
+    public static let calendar = "calendar"
+    public static let calendarMember = "calendar_member"
+    public static let event = "event"
+    public static let eventAlarm = "event_alarm"
+    public static let link = "link"
+    /// Records of these travel with `calendar_id` instead of `list_id` (D-098); locally the calendar is their container.
+    public static let calendarEntities: Set<String> = [calendar, calendarMember, event, eventAlarm]
 }
 
 private func newer(_ a: String?, _ b: String?) -> String? {
@@ -20,12 +27,15 @@ private func newer(_ a: String?, _ b: String?) -> String? {
 /// so a stale pull never undoes a newer local change. The same as `mergeRec` on Android.
 public func mergeRec(_ existing: Rec?, _ incoming: Rec) -> Rec {
     guard var out = existing else { return incoming }
+    // a role lowered to Busy (or an event made private): what the user could read before must not stay on the device
+    if incoming.busy && !out.busy && incoming.seq >= out.seq { out.fields = [:] }
     for (name, f) in incoming.fields {
         if let cur = out.fields[name], Hlc.compare(f.hlc, cur.hlc) <= 0 { continue }
         out.fields[name] = f
     }
     out.deleted = newer(out.deleted, incoming.deleted)
     out.restored = newer(out.restored, incoming.restored)
+    if incoming.seq > 0 && incoming.seq >= out.seq { out.busy = incoming.busy } // only the server says what this user may see, its newest page wins (D-091)
     out.seq = max(out.seq, incoming.seq)
     return out
 }
@@ -48,6 +58,24 @@ public struct Change: Codable, Hashable, Sendable {
     }
 
     public var asRec: Rec { Rec(entity: entity, id: id, listId: listId, seq: 0, fields: fields, deleted: deleted, restored: restored) }
+
+    private enum ExtraKeys: String, CodingKey { case calendarId = "calendar_id" }
+
+    /// Calendar records go out with `calendar_id` as well: the server takes their container from there (D-098).
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(changeId, forKey: .changeId)
+        try c.encode(entity, forKey: .entity)
+        try c.encode(id, forKey: .id)
+        try c.encode(listId, forKey: .listId)
+        try c.encode(fields, forKey: .fields)
+        try c.encodeIfPresent(deleted, forKey: .deleted)
+        try c.encodeIfPresent(restored, forKey: .restored)
+        if Entities.calendarEntities.contains(entity) {
+            var x = encoder.container(keyedBy: ExtraKeys.self)
+            try x.encode(listId, forKey: .calendarId)
+        }
+    }
 }
 
 /// A write to one record: the fields to set, or a delete (to the trash, D-042), or a restore.

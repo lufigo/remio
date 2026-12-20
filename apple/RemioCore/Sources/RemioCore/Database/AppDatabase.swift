@@ -56,6 +56,10 @@ public final class AppDatabase: Sendable {
                 t.column("opened_at", .double).notNull()
             }
         }
+        // Calendar (D-091): an event of a calendar shared as busy time only comes without its content.
+        m.registerMigration("v3") { db in
+            try db.alter(table: "records") { t in t.add(column: "busy", .boolean).notNull().defaults(to: false) }
+        }
         return m
     }
 
@@ -158,7 +162,8 @@ public final class AppDatabase: Sendable {
     public func apply(_ page: PullResponse, clock: String) throws {
         try writer.write { db in
             enum Item { case rec(Rec), removed(String) }
-            let items = (page.records.map { ($0.seq, Item.rec($0)) } + page.listRemoved.map { ($0.seq, Item.removed($0.listId)) })
+            let items = (page.records.map { ($0.seq, Item.rec($0)) } + page.listRemoved.map { ($0.seq, Item.removed($0.listId)) }
+                + page.calendarRemoved.map { ($0.seq, Item.removed($0.calendarId)) })
                 .enumerated().sorted { ($0.element.0, $0.offset) < ($1.element.0, $1.offset) }.map(\.element.1)
             for item in items {
                 switch item {
@@ -239,6 +244,7 @@ public final class AppDatabase: Sendable {
         public static let cursor = "cursor"
         public static let hlc = "hlc"
         public static let hlcTag = "hlc_tag"
+        public static let modules = "modules"
     }
 
     // MARK: helpers
@@ -251,8 +257,8 @@ public final class AppDatabase: Sendable {
 
     private static func put(_ r: Rec, _ db: Database) throws {
         try db.execute(
-            sql: "INSERT OR REPLACE INTO records (entity, id, list_id, seq, fields, deleted, restored) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            arguments: [r.entity, r.id, r.listId, r.seq, try json(r.fields), r.deleted, r.restored])
+            sql: "INSERT OR REPLACE INTO records (entity, id, list_id, seq, fields, deleted, restored, busy) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            arguments: [r.entity, r.id, r.listId, r.seq, try json(r.fields), r.deleted, r.restored, r.busy])
     }
 
     private static func record(_ entity: String, _ id: String, _ db: Database) throws -> Rec? {
@@ -262,7 +268,8 @@ public final class AppDatabase: Sendable {
     private static func rec(_ row: Row) throws -> Rec {
         let fields: String = row["fields"]
         return Rec(entity: row["entity"], id: row["id"], listId: row["list_id"], seq: row["seq"],
-                   fields: try JSONDecoder().decode([String: Field].self, from: Data(fields.utf8)), deleted: row["deleted"], restored: row["restored"])
+                   fields: try JSONDecoder().decode([String: Field].self, from: Data(fields.utf8)), deleted: row["deleted"], restored: row["restored"],
+                   busy: row["busy"] ?? false)
     }
 
     private static func setMeta(_ key: String, _ value: String, _ db: Database) throws {

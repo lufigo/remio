@@ -1,0 +1,22 @@
+[package]
+name = "remio_apple_ffi"
+version = "0.1.0"
+edition = "2021"
+description = "The Rust cores of the Apple client in one static library: the Yjs bridge (D-076) and cal-core (D-098)"
+publish = false
+
+# Two Rust static libraries in one binary each carry the standard library, and the Mac linker refuses the duplicate
+# `rust_eh_personality`. UniFFI's answer is one library that re-exports every crate; Android keeps two shared libraries.
+[lib]
+crate-type = ["staticlib"]
+path = "src/lib.rs"
+
+[dependencies]
+yrs_bridge = { path = "../../yrs-bridge" }
+cal_core = { path = "../../cal-core", features = ["uniffi"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = "debuginfo"

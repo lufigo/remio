@@ -268,7 +268,7 @@ jobs:
           sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
           xcodebuild -version
       - name: Yjs bridge and cal-core for Apple (D-076, D-098)
-        run: sh apple/Tools/build-yrs.sh && sh apple/Tools/build-cal-core.sh
+        run: sh apple/Tools/build-rust.sh
       - run: cd apple/RemioCore && swift test
 
   # Developer ID build, notarized DMG and the Sparkle appcast. The owner's approval guards the certificate and keys.
@@ -296,8 +296,7 @@ jobs:
       - name: Yjs bridge, cal-core and Swift packages before any secret exists
         # The build scripts of third-party crates run here, with no certificate and no keys in reach.
         run: |
-          sh apple/Tools/build-yrs.sh
-          sh apple/Tools/build-cal-core.sh
+          sh apple/Tools/build-rust.sh
           xcodebuild -resolvePackageDependencies -project apple/Remio.xcodeproj -scheme Remio-DMG -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm"
       - name: Import the Developer ID certificate and profile
         env:

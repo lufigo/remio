@@ -5,6 +5,8 @@ import Foundation
 /// so a stale pull never undoes a newer local edit. A port of `SyncRepo` on Android, with the same tests.
 public actor SyncEngine {
     public static let batch = 200 // the server takes 500 changes and 1 MB
+    /// What this client pulls (D-098); an install that pulled less starts the cursor over once.
+    public static let modules = "tasks,calendar,links"
 
     private let db: AppDatabase
     private let api: any SyncTransport
@@ -139,11 +141,16 @@ public actor SyncEngine {
     }
 
     private func pull() async throws {
+        if try db.meta(AppDatabase.MetaKey.modules) != Self.modules {
+            // the records kept so far stay, the merge sorts out what comes again
+            try db.setMeta(AppDatabase.MetaKey.cursor, "0")
+            try db.setMeta(AppDatabase.MetaKey.modules, Self.modules)
+        }
         var cursor = Int64(try db.meta(AppDatabase.MetaKey.cursor) ?? "0") ?? 0
         while true {
             let page: PullResponse
             do {
-                page = try await api.pull(cursor: cursor)
+                page = try await api.pull(cursor: cursor, modules: Self.modules)
             } catch {
                 // cursor_expired: full resync (D-037). A plain `if case` and not a `catch .server(410, _) where`
                 // pattern: that form crashed the compiler of Xcode 26.6 (Swift 6.3.3, an ownership error in SIL).

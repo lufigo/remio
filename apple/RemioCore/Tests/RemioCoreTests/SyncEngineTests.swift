@@ -14,12 +14,15 @@ final class FakeTransport: SyncTransport, @unchecked Sendable {
 
     var pushed: [[Change]] { lock.withLock { _pushed } }
     var cursors: [Int64] { lock.withLock { _cursors } }
+    private var _modules: [String?] = []
+    var modules: [String?] { lock.withLock { _modules } }
     func onPull(_ f: @escaping () throws(APIError) -> PullResponse) { lock.withLock { pulls.append(f) } }
     func onPush(_ f: @escaping ([Change]) throws(APIError) -> PushResponse) { lock.withLock { pushResult = f } }
 
-    func pull(cursor: Int64) async throws(APIError) -> PullResponse {
+    func pull(cursor: Int64, modules: String?) async throws(APIError) -> PullResponse {
         let next: () throws(APIError) -> PullResponse = lock.withLock {
             _cursors.append(cursor)
+            _modules.append(modules)
             return pulls.isEmpty ? { PullResponse(nextCursor: cursor) } : pulls.removeFirst()
         }
         return try next()
@@ -105,6 +108,7 @@ struct SyncEngineTests {
 
     @Test func anExpiredCursorDoesAFullResync() async throws {
         try db.setMeta("cursor", "50")
+        try db.setMeta("modules", SyncEngine.modules)
         try db.put([task("old", "l1", 1, "gone on server", "1.0000.x")])
         api.onPull { () throws(APIError) in throw .server(status: 410, code: "cursor_expired") }
         api.onPull { page(task("new", "l1", 9, "fresh", "100.0000.srv")) }
@@ -112,6 +116,43 @@ struct SyncEngineTests {
         #expect(api.cursors == [50, 0])
         #expect(try title("old") == nil)
         #expect(try title("new") == "fresh")
+    }
+
+    @Test func calendarRecordsKeepTheirCalendarAsContainerAndTravelWithCalendarId() async throws {
+        try db.setMeta("modules", SyncEngine.modules)
+        let json = #"{"entity":"event","id":"e1","calendar_id":"c1","seq":4,"fields":{"title":{"v":"Oběd","hlc":"1.0000.x"}},"busy":true}"#
+        let ev = try JSONDecoder().decode(Rec.self, from: Data(json.utf8))
+        #expect(ev.listId == "c1" && ev.busy)
+        let link = try JSONDecoder().decode(Rec.self, from: Data(#"{"entity":"link","id":"k1","seq":5,"fields":{}}"#.utf8))
+        #expect(link.listId == "k1") // a link has no container
+        api.onPull { page(ev, link) }
+        await engine.sync()
+        #expect(try db.record("event", "e1")?.busy == true)
+        #expect(api.modules == [SyncEngine.modules])
+        try await engine.commit(Edit(entity: "event", id: "e2", listId: "c1", fields: ["title": .string("Nové")]))
+        let change = try #require(try db.outbox(limit: 1).first)
+        let body = try JSONSerialization.jsonObject(with: JSONEncoder().encode(change)) as! [String: Any]
+        #expect(body["calendar_id"] as? String == "c1")
+        let task = try JSONSerialization.jsonObject(with: JSONEncoder().encode(Change(changeId: "x", entity: "task", id: "t", listId: "l"))) as! [String: Any]
+        #expect(task["calendar_id"] == nil)
+    }
+
+    @Test func aRemovedCalendarTakesItsRecordsAlong() async throws {
+        try db.setMeta("modules", SyncEngine.modules)
+        try db.put([Rec(entity: "event", id: "e1", listId: "c1", seq: 2), Rec(entity: "event", id: "e2", listId: "c2", seq: 2)])
+        api.onPull { PullResponse(calendarRemoved: [CalendarRemoved(calendarId: "c1", seq: 5)], nextCursor: 5) }
+        await engine.sync()
+        #expect(try db.record("event", "e1") == nil)
+        #expect(try db.record("event", "e2") != nil)
+    }
+
+    @Test func anInstallThatPulledOnlyTasksStartsTheCursorOverOnce() async throws {
+        try db.setMeta("cursor", "40")
+        try db.put([task("kept", "l1", 30, "stays", "1.0000.x")])
+        await engine.sync()
+        await engine.sync()
+        #expect(api.cursors == [0, 0])
+        #expect(try title("kept") == "stays")
     }
 
     @Test func aResyncLaysQueuedEditsBackOnTop() async throws {
@@ -232,7 +273,7 @@ extension APIClientTests {
         let store = MemoryTokenStore()
         store.save(Tokens(access: "A", refresh: "R", deviceId: "d1"))
         let api = APIClient(server: URL(string: "https://remio.test")!, tokens: store, session: FakeServer.session())
-        let p = try await api.pull(cursor: 7)
+        let p = try await api.pull(cursor: 7, modules: nil)
         #expect(p.records.single?.fields["title"]?.v == .string("A"))
         #expect(p.listRemoved == [ListRemoved(listId: "l2", seq: 8)])
         let r = try await api.push(deviceId: "d1", changes: [Change(changeId: "c1", entity: "task", id: "t1", listId: "l1",
@@ -244,4 +285,21 @@ extension APIClientTests {
 
 extension Array {
     var single: Element? { count == 1 ? first : nil }
+}
+
+@Suite struct MergeBusyTests {
+    private func f(_ v: String, _ hlc: String = "100.0000.a") -> Field { Field(v: .string(v), hlc: hlc) }
+
+    @Test func busyFromTheServerDropsWhatWasReadable() {
+        let read = Rec(entity: "event", id: "e1", listId: "c1", seq: 5, fields: ["title": f("Onkologie"), "start": f("2026-12-17T10:30:00")])
+        let busy = Rec(entity: "event", id: "e1", listId: "c1", seq: 9, fields: ["start": f("2026-12-17T10:30:00")], busy: true)
+        let m = mergeRec(read, busy)
+        #expect(m.busy)
+        #expect(Set(m.fields.keys) == ["start"])
+        // an older page that still says busy does not wipe a record already readable again
+        var newer = read; newer.seq = 12
+        let again = mergeRec(newer, busy)
+        #expect(Set(again.fields.keys) == ["title", "start"])
+        #expect(!again.busy)
+    }
 }

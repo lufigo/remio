@@ -38,7 +38,7 @@ security find-identity -v -p codesigning | grep -q "Developer ID Application" ||
   { echo "No 'Developer ID Application' certificate in the keychain." >&2; exit 1; }
 xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1 ||
   { echo "Notary profile '$NOTARY_PROFILE' is missing: xcrun notarytool store-credentials $NOTARY_PROFILE ..." >&2; exit 1; }
-[ -n "$APP_IN" ] || [ -d apple/RemioCore/Frameworks/YrsBridgeFFI.xcframework ] || sh apple/Tools/build-yrs.sh
+[ -n "$APP_IN" ] || [ -d apple/RemioCore/Frameworks/RemioFFI.xcframework ] || sh apple/Tools/build-rust.sh
 
 echo "== Sparkle tools"
 SPARKLE_BIN=$(sh "$ROOT/apple/Tools/sparkle-tools.sh")

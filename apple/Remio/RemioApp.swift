@@ -82,6 +82,8 @@ struct RootView: View {
             Group {
                 if AppModel.notesEnabled && model.module == .notes, let notes = model.notes {
                     NotesView(store: notes)
+                } else if AppModel.notesEnabled && model.module == .calendar {
+                    CalendarView()
                 } else {
                     #if os(iOS)
                     MainView(me: me)
