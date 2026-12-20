@@ -10,7 +10,7 @@ import { serverHlc } from "../../lib/hlc.js";
 export const DELETED_NAME = "Deleted account";
 
 type Row = Record<string, any>;
-export type Deleted = { devices: string[]; listIds: string[]; noteUsers: string[] };
+export type Deleted = { devices: string[]; listIds: string[]; calendarIds: string[]; noteUsers: string[] };
 
 /**
  * Deletes an account at once (D-069). A shared list or note collection the user owns passes to another member,
@@ -68,6 +68,39 @@ export async function deleteAccount(db: Db, userId: string, dataDir: string): Pr
       for (const g of deadIds) touched.delete(g);
     }
 
+    // ---- calendars (D-096): like lists, a shared one passes to the member with the strongest role ----
+    const calTouched = new Set<string>();
+    const calGone: string[] = [];
+    for (const m of await q(sql`select id, calendar_id, role from calendar_members where user_id = ${userId} and deleted_at is null`)) {
+      if (m.role === "owner") {
+        const [heir] = await q(sql`select id, user_id from calendar_members
+          where calendar_id = ${m.calendar_id} and user_id <> ${userId} and deleted_at is null
+          order by case role when 'write' then 0 when 'read' then 1 else 2 end, joined_at, id limit 1`);
+        if (!heir) { calGone.push(m.calendar_id); continue; }
+        await tx.execute(sql`update calendars set owner_id = ${heir.user_id}, seq = nextval('change_seq'), updated_at = now() where id = ${m.calendar_id}`);
+        await tx.execute(sql`update calendar_members set role = 'owner', seq = nextval('change_seq'), updated_at = now(),
+          hlc = hlc || ${JSON.stringify({ role: s })}::jsonb where id = ${heir.id}`);
+        // the new owner sees private events in full now: send the calendar's events again
+        await tx.execute(sql`update events set seq = nextval('change_seq') where calendar_id = ${m.calendar_id} and deleted_at is null`);
+      }
+      await tx.execute(sql`update calendar_members set deleted_at = now(), deleted_hlc = ${s}, seq = nextval('change_seq'), updated_at = now()
+        where id = ${m.id}`);
+      await tx.execute(sql`delete from event_alarms where calendar_id = ${m.calendar_id} and user_id = ${userId}`);
+      await tx.execute(sql`insert into calendar_removals (id, calendar_id, user_id) values (${randomUUID()}, ${m.calendar_id}, ${userId})`);
+      calTouched.add(m.calendar_id);
+    }
+    const deadCal = sql`select id from calendars where id in (${calGone.length ? sql.join(calGone.map((g) => sql`${g}::uuid`), sql`, `) : sql`null`})
+      or (owner_id = ${userId} and not exists (select 1 from calendar_members m where m.calendar_id = calendars.id and m.deleted_at is null and m.user_id <> ${userId}))`;
+    const deadCalIds = (await q(deadCal)).map((r) => r.id as string);
+    if (deadCalIds.length) {
+      const ids = sql.join(deadCalIds.map((g) => sql`${g}::uuid`), sql`, `);
+      for (const t of ["event_alarms", "events", "calendar_members", "calendar_removals"]) {
+        await tx.execute(sql`delete from ${sql.identifier(t)} where calendar_id in (${ids})`);
+      }
+      await tx.execute(sql`delete from calendars where id in (${ids})`);
+      for (const g of deadCalIds) calTouched.delete(g);
+    }
+
     // ---- notes ----
     const noteUsers = new Set<string>();
     const colls = await q(sql`select id from note_collections where owner_id = ${userId}`);
@@ -118,7 +151,7 @@ export async function deleteAccount(db: Db, userId: string, dataDir: string): Pr
     await tx.execute(sql`update users set status = 'deleted', role = 'user', display_name = ${DELETED_NAME}, email = null,
       email_verified_at = null, password_hash = null, oidc_issuer = null, oidc_sub = null, prefs = '{}'::jsonb,
       failed_logins = 0, failed_since = null, locked_until = null, last_seen_at = null where id = ${userId}`);
-    return { devices: devs.map((d) => d.id as string), listIds: [...touched], noteUsers: [...noteUsers] };
+    return { devices: devs.map((d) => d.id as string), listIds: [...touched], calendarIds: [...calTouched], noteUsers: [...noteUsers] };
   });
 
   // the rows are gone, so a file left behind here would only wait for sweepOrphans

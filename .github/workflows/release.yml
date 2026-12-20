@@ -30,6 +30,11 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
+      # cal-core (D-098): its own tests, then the WASM the server tests load
+      - run: |
+          cd cal-core && cargo test --locked
+          cargo install wasm-bindgen-cli --version 0.2.130 --locked
+          ./tools/build-wasm.sh
       - run: pnpm -r typecheck
       - run: pnpm --filter @remio/web check
       - run: pnpm -r test

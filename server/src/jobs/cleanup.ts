@@ -21,14 +21,19 @@ export async function runCleanup(db: Db, dataDir: string, now = new Date()): Pro
     or parent_id in (select id from tasks where deleted_at < ${cut})`;
   const dueTags = sql`select id from tags where deleted_at < ${cut} or list_id in (${dueLists})`;
   const dueAtt = sql`deleted_at < ${cut} or list_id in (${dueLists}) or task_id in (${dueTasks})`;
+  // calendars: a deleted calendar takes its events, a deleted master its overrides, an event its reminders
+  const dueCals = sql`select id from calendars where deleted_at < ${cut}`;
+  const dueEvents = sql`select id from events where deleted_at < ${cut} or calendar_id in (${dueCals})
+    or series_id in (select id from events where deleted_at < ${cut})`;
 
   let noteKeys: string[] = [];
   const { keys, rows } = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(2)`); // same lock as every seq-assigning write
-    const tombstones = ["lists", "list_members", "tags", "tasks", "task_tags", "attachments"]
+    const tombstones = ["lists", "list_members", "tags", "tasks", "task_tags", "attachments", "calendars", "calendar_members", "events", "event_alarms"]
       .map((t) => `select seq from ${t} where deleted_at < `).map((q) => sql`${sql.raw(q)}${cut}`);
     const [m] = (await tx.execute(sql`select max(seq)::text as m from (
-      ${sql.join(tombstones, sql` union all `)} union all select seq from list_removals where created_at < ${cut}) s`)).rows as { m: string | null }[];
+      ${sql.join(tombstones, sql` union all `)} union all select seq from list_removals where created_at < ${cut}
+      union all select seq from calendar_removals where created_at < ${cut}) s`)).rows as { m: string | null }[];
     const keys = ((await tx.execute(sql`select storage_key from attachments where ${dueAtt}`)).rows as { storage_key: string }[]).map((r) => r.storage_key);
 
     // notes: what was trashed more than 30 days ago, with everything below it (the foreign keys cascade to docs and file rows)
@@ -51,6 +56,11 @@ export async function runCleanup(db: Db, dataDir: string, now = new Date()): Pro
     await del(sql`delete from list_members where deleted_at < ${cut} or list_id in (${dueLists})`);
     await del(sql`delete from lists where id in (${dueLists})`);
     await del(sql`delete from list_removals where created_at < ${cut}`);
+    await del(sql`delete from event_alarms where deleted_at < ${cut} or calendar_id in (${dueCals}) or event_id in (${dueEvents})`);
+    await del(sql`delete from events where id in (${dueEvents})`);
+    await del(sql`delete from calendar_members where deleted_at < ${cut} or calendar_id in (${dueCals})`);
+    await del(sql`delete from calendars where id in (${dueCals})`);
+    await del(sql`delete from calendar_removals where created_at < ${cut}`);
     await del(sql`delete from sync_changes where created_at < ${cut}`);
     // sign-in throttling: a day-old counter or lock means nothing any more (D-075)
     await del(sql`delete from login_failures where coalesce(locked_until, since) < now() - interval '1 day'`);

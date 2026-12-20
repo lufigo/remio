@@ -1,11 +1,13 @@
 import { and, desc, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import type { Db } from "../../db/index.js";
-import { attachments, listMembers, listRemovals, lists, syncChanges, syncState, tags, tasks } from "../../db/schema.js";
+import { attachments, calendarMembers, calendarRemovals, calendars, events, listMembers, listRemovals, lists, syncChanges, syncState, tags, tasks } from "../../db/schema.js";
+import { CalCoreError, calCore } from "../../lib/cal-core.js";
 import { ApiError } from "../../lib/errors.js";
 import { MAX_FUTURE_MS, cmpHlc, parseHlc, serverHlc } from "../../lib/hlc.js";
-import { ENTITIES, toRecord } from "./entities.js";
+import { ENTITIES, type Module, type Spec, toRecord } from "./entities.js";
 
+/** `list_id` is the id of the container: the list, or the calendar of a calendar entity (sent as calendar_id). */
 export type Change = {
   change_id: string; entity: string; id: string; list_id: string;
   fields: Record<string, { v?: unknown; hlc: string }>; deleted?: string | null; restored?: string | null;
@@ -15,7 +17,7 @@ export type Result = {
   lost_fields?: string[]; error?: { code: string; message: string };
 };
 type Auth = { userId: string; deviceId: string };
-export type Effects = { lists: Set<string>; assigned: { userId: string; listId: string }[] };
+export type Effects = { lists: Set<string>; calendars?: Set<string>; assigned: { userId: string; listId: string }[] };
 export type Ctx = { maxAttachmentBytes: number; now?: number; effects?: Effects };
 type Fx = { changed?: boolean; assigned?: { userId: string; listId: string } };
 
@@ -25,6 +27,15 @@ class Reject extends Error {
 const rejected = (id: string, e: Reject): Result => ({ change_id: id, status: "rejected", error: { code: e.code, message: e.message } });
 const same = (a: unknown, b: unknown) => (a instanceof Date && b instanceof Date ? +a === +b : a === b);
 const pgCode = (e: any) => e?.cause?.code ?? e?.code;
+
+export type CalendarRole = "owner" | "write" | "read" | "busy";
+export const calendarRole = async (tx: any, calendarId: string, userId: string) => {
+  const [r] = await tx.select({ role: calendarMembers.role }).from(calendarMembers)
+    .where(and(eq(calendarMembers.calendarId, calendarId), eq(calendarMembers.userId, userId), isNull(calendarMembers.deletedAt)));
+  return r?.role as CalendarRole | undefined;
+};
+const roleIn = (tx: any, spec: Spec, id: string, userId: string): Promise<string | undefined> =>
+  spec.container === "calendar" ? calendarRole(tx, id, userId) : memberRole(tx, id, userId);
 
 export const memberRole = async (tx: any, listId: string, userId: string) => {
   const [r] = await tx.select({ role: listMembers.role }).from(listMembers)
@@ -53,7 +64,8 @@ export async function pushChange(db: Db, auth: Auth, ch: Change, ctx: Ctx): Prom
       return result;
     });
     if (fx.changed && ctx.effects) {
-      ctx.effects.lists.add(ch.list_id);
+      if (ENTITIES[ch.entity]?.container === "calendar") (ctx.effects.calendars ??= new Set()).add(ch.list_id);
+      else ctx.effects.lists.add(ch.list_id);
       if (fx.assigned) ctx.effects.assigned.push(fx.assigned);
     }
     return out;
@@ -70,8 +82,9 @@ export async function pushChange(db: Db, auth: Auth, ch: Change, ctx: Ctx): Prom
 
 async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx: Fx): Promise<Result> {
   const spec = ENTITIES[ch.entity];
-  if (!spec || (spec.readOnly && ch.entity !== "list_member")) throw new Reject("unsupported_entity");
-  if (ch.entity === "list" && ch.id !== ch.list_id) throw new Reject("validation", "list id must equal list_id");
+  if (!spec || (spec.readOnly && !spec.selfRow)) throw new Reject("unsupported_entity");
+  const isContainer = spec.listCol === "id";
+  if (isContainer && ch.id !== ch.list_id) throw new Reject("validation", `${ch.entity} id must equal its container id`);
 
   if (ch.deleted && ch.restored) throw new Reject("validation", "a change cannot delete and restore");
   const names = Object.keys(ch.fields);
@@ -93,16 +106,19 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
 
   const [existing] = await tx.select().from(spec.table).where(eq(spec.table.id, ch.id)).for("update");
   if (existing && existing[spec.listCol] !== ch.list_id) throw new Reject("forbidden");
-  const role = await memberRole(tx, ch.list_id, auth.userId);
-  if (!role && !(ch.entity === "list" && !existing)) throw new Reject("forbidden");
-  if (ch.entity === "list_member") {
-    // only the member themself, only their own row, only position (membership changes use the members API)
+  const role = await roleIn(tx, spec, ch.list_id, auth.userId);
+  if (!role && !(isContainer && !existing)) throw new Reject("forbidden");
+  if (spec.selfRow) {
+    // only the member themself, only their own row, only personal fields (membership changes use the members API)
     if (!existing || existing.userId !== auth.userId || ch.deleted || ch.restored) throw new Reject("forbidden");
   }
+  if (spec.personal && existing && existing[spec.ownerCol!] !== auth.userId) throw new Reject("forbidden");
+  if (spec.container === "calendar") checkCalendarRole(ch, existing, role, auth);
   if (ch.entity === "attachment" && parsed.size_bytes > ctx.maxAttachmentBytes) throw new Reject("too_large");
-  if (ch.entity !== "list") {
-    const [l] = await tx.select({ d: lists.deletedAt }).from(lists).where(eq(lists.id, ch.list_id));
-    if (!l || l.d) throw new Reject("list_deleted");
+  if (!isContainer) {
+    const parent = spec.container === "calendar" ? calendars : lists;
+    const [l] = await tx.select({ d: parent.deletedAt }).from(parent).where(eq(parent.id, ch.list_id));
+    if (!l || l.d) throw new Reject(spec.container === "calendar" ? "calendar_deleted" : "list_deleted");
   }
   if (!existing) {
     if ((ch.deleted || ch.restored) && !names.length) throw new Reject("not_found"); // e.g. already purged
@@ -140,6 +156,7 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
     }
   }
 
+  if (ch.entity === "event") eventBounds(existing, set);
   if (!existing || Object.keys(set).length) fx.changed = true;
   if (ch.entity === "task" && set.assigneeId && set.assigneeId !== existing?.assigneeId && set.assigneeId !== auth.userId) {
     fx.assigned = { userId: set.assigneeId, listId: ch.list_id };
@@ -153,7 +170,7 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
     }
     await tx.insert(spec.table).values({
       id: ch.id, ...set, ...extra, hlc,
-      ...(spec.listCol === "listId" ? { listId: ch.list_id } : {}),
+      ...(spec.listCol !== "id" ? { [spec.listCol]: ch.list_id } : {}),
       ...(spec.ownerCol ? { [spec.ownerCol]: auth.userId } : {}),
     });
     if (ch.entity === "list") {
@@ -161,6 +178,13 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
       await tx.insert(listMembers).values({
         id: randomUUID(), listId: ch.id, userId: auth.userId, role: "owner", position: parsed.position,
         hlc: { user_id: s, role: s, position: s, joined_at: s },
+      });
+    }
+    if (ch.entity === "calendar") {
+      const s = serverHlc(now);
+      await tx.insert(calendarMembers).values({
+        id: randomUUID(), calendarId: ch.id, userId: auth.userId, role: "owner", position: parsed.position,
+        hlc: { user_id: s, role: s, position: s, joined_at: s, hidden: s, color: s, default_alarms: s },
       });
     }
   } else if (Object.keys(set).length) {
@@ -178,6 +202,40 @@ async function checkRestorable(tx: any, ch: Change, row: any) {
   if (ch.entity === "task" && row.parentId && !(await live(tasks, row.parentId))) throw bad;
   if (ch.entity === "task_tag" && (!(await live(tasks, row.taskId)) || !(await live(tags, row.tagId)))) throw bad;
   if (ch.entity === "attachment" && !(await live(tasks, row.taskId))) throw bad;
+  if (ch.entity === "event" && row.seriesId && !(await live(events, row.seriesId))) throw bad;
+  if (ch.entity === "event_alarm" && !(await live(events, row.eventId))) throw bad;
+}
+
+/**
+ * Roles of a shared calendar (D-091): the owner changes the calendar itself, owner and write change events,
+ * read and busy change nothing but their own membership row and reminders. A private event of someone else
+ * reaches a member only as busy time, so it cannot be pushed back either.
+ */
+function checkCalendarRole(ch: Change, existing: any, role: string | undefined, auth: Auth) {
+  if (ch.entity === "calendar" && existing && role !== "owner") throw new Reject("forbidden");
+  if (ch.entity === "event") {
+    if (role !== "owner" && role !== "write") throw new Reject("forbidden");
+    if (existing?.private && existing.createdBy !== auth.userId && role !== "owner") throw new Reject("forbidden");
+  }
+  if (ch.entity === "event_alarm" && role === "busy") throw new Reject("forbidden");
+}
+
+/** The UTC range columns of an event from its merged times (cal-core); a bad time, zone or rule rejects the change. */
+function eventBounds(existing: any, set: Record<string, any>) {
+  const timeCols = ["start", "startTz", "end", "endTz", "rrule", "rdates", "exdates"];
+  if (existing && !timeCols.some((c) => c in set)) return;
+  const v = (c: string) => (c in set ? set[c] : existing?.[c]);
+  try {
+    const b = calCore.bounds({
+      start: v("start"), start_tz: v("startTz") ?? null, end: v("end"), end_tz: v("endTz") ?? null,
+      rrule: v("rrule") ?? null, rdates: v("rdates") ?? [], exdates: v("exdates") ?? [],
+    });
+    set.startUtc = new Date(b.start_utc);
+    set.endUtc = b.end_utc ? new Date(b.end_utc) : null;
+  } catch (e) {
+    if (e instanceof CalCoreError) throw new Reject("validation", e.message);
+    throw e;
+  }
 }
 
 /** Cross-record rules: references stay inside the list, one level of subtasks, no impersonation. */
@@ -205,6 +263,24 @@ async function checkRefs(tx: any, ch: Change, p: Record<string, any>, auth: Auth
     if (p.tag_id && !(await inList(tags, p.tag_id))) throw bad("tag not in list");
   }
   if (ch.entity === "attachment" && p.task_id && !(await inList(tasks, p.task_id))) throw bad("task not in list");
+  if (ch.entity === "event") {
+    const inCal = async (id: string) => (await tx.select().from(events)
+      .where(and(eq(events.id, id), eq(events.calendarId, ch.list_id), isNull(events.deletedAt))))[0];
+    if ("series_id" in p || "recurrence_id" in p) {
+      if (!p.series_id !== !p.recurrence_id) throw bad("an override needs both series_id and recurrence_id");
+      if (p.series_id) {
+        const master = await inCal(p.series_id);
+        if (!master || master.seriesId) throw bad("series_id must be a master event in the same calendar");
+        if ("uid" in p && p.uid !== master.uid) throw bad("an override has the uid of its master");
+      }
+    }
+    if (p.split_from && !(await inCal(p.split_from))) throw bad("split_from is not an event in this calendar");
+  }
+  if (ch.entity === "event_alarm" && p.event_id) {
+    const [e] = await tx.select({ id: events.id }).from(events)
+      .where(and(eq(events.id, p.event_id), eq(events.calendarId, ch.list_id), isNull(events.deletedAt)));
+    if (!e) throw bad("event not in calendar");
+  }
   if (ch.entity === "completion") {
     if (p.task_id && !(await inList(tasks, p.task_id))) throw bad("task not in list");
     if (p.completed_by && p.completed_by !== auth.userId) throw bad("completed_by must be the caller");
@@ -225,35 +301,54 @@ export async function archive(db: Db, userId: string, o: { listId?: string; befo
   return { records: rows.slice(0, o.limit).map((r) => toRecord("task", r)), has_more: rows.length > o.limit };
 }
 
-export async function pull(db: Db, userId: string, cursor: number, limit: number) {
+export async function pull(db: Db, userId: string, cursor: number, limit: number, modules: Module[] = ["tasks"]) {
   const [state] = await db.select().from(syncState);
   if (cursor > 0 && BigInt(cursor) < (state?.purgedSeq ?? 0n)) throw new ApiError(410, "cursor_expired");
 
   const c = BigInt(cursor);
-  const mine = db.select({ id: listMembers.listId }).from(listMembers)
+  const myLists = db.select({ id: listMembers.listId }).from(listMembers)
     .where(and(eq(listMembers.userId, userId), isNull(listMembers.deletedAt)));
+  const myCalendars = db.select({ id: calendarMembers.calendarId }).from(calendarMembers)
+    .where(and(eq(calendarMembers.userId, userId), isNull(calendarMembers.deletedAt)));
   const cutoff = new Date(Date.now() - ARCHIVE_DAYS * 86_400_000);
+  const withCalendar = modules.includes("calendar");
+  const roles = new Map<string, string>(withCalendar
+    ? (await db.select({ c: calendarMembers.calendarId, r: calendarMembers.role }).from(calendarMembers)
+      .where(and(eq(calendarMembers.userId, userId), isNull(calendarMembers.deletedAt)))).map((r) => [r.c, r.r])
+    : []);
+  // busy-only view (D-091): the role Busy, or a private event of someone else in a calendar the user does not own
+  const busy = (row: any) => roles.get(row.calendarId) === "busy" || (row.private && row.createdBy !== userId && roles.get(row.calendarId) !== "owner");
 
-  const items: { seq: bigint; record?: any; removed?: any }[] = [];
+  const items: { seq: bigint; record?: any; removed?: any; calRemoved?: any }[] = [];
   for (const [entity, spec] of Object.entries(ENTITIES)) {
+    if (!modules.includes(spec.module)) continue;
     const t = spec.table;
     const rows = await db.select().from(t)
       .where(and(
-        gt(t.seq, c), inArray(t[spec.listCol], mine),
+        gt(t.seq, c), inArray(t[spec.listCol], spec.container === "calendar" ? myCalendars : myLists),
         entity === "task" ? or(isNull(tasks.completedAt), gt(tasks.completedAt, cutoff)) : undefined,
+        spec.personal ? eq(t[spec.ownerCol!], userId) : undefined,
       ))
       .orderBy(t.seq).limit(limit + 1);
-    for (const r of rows as any[]) items.push({ seq: r.seq, record: toRecord(entity, r) });
+    for (const r of rows as any[]) items.push({ seq: r.seq, record: toRecord(entity, r, { busy: entity === "event" && busy(r) }) });
   }
-  const removals = await db.select().from(listRemovals)
-    .where(and(eq(listRemovals.userId, userId), gt(listRemovals.seq, c))).orderBy(listRemovals.seq).limit(limit + 1);
-  for (const r of removals) items.push({ seq: r.seq, removed: { list_id: r.listId, seq: Number(r.seq) } });
+  if (modules.includes("tasks")) {
+    const removals = await db.select().from(listRemovals)
+      .where(and(eq(listRemovals.userId, userId), gt(listRemovals.seq, c))).orderBy(listRemovals.seq).limit(limit + 1);
+    for (const r of removals) items.push({ seq: r.seq, removed: { list_id: r.listId, seq: Number(r.seq) } });
+  }
+  if (withCalendar) {
+    const removals = await db.select().from(calendarRemovals)
+      .where(and(eq(calendarRemovals.userId, userId), gt(calendarRemovals.seq, c))).orderBy(calendarRemovals.seq).limit(limit + 1);
+    for (const r of removals) items.push({ seq: r.seq, calRemoved: { calendar_id: r.calendarId, seq: Number(r.seq) } });
+  }
 
   items.sort((a, b) => (a.seq < b.seq ? -1 : 1));
   const page = items.slice(0, limit);
   return {
     records: page.flatMap((i) => (i.record ? [i.record] : [])),
     list_removed: page.flatMap((i) => (i.removed ? [i.removed] : [])),
+    ...(withCalendar ? { calendar_removed: page.flatMap((i) => (i.calRemoved ? [i.calRemoved] : [])) } : {}),
     next_cursor: page.length ? Number(page[page.length - 1]!.seq) : cursor,
     has_more: items.length > limit,
     server_hlc: serverHlc(),

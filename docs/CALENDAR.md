@@ -5,7 +5,15 @@ Třetí modul remia vedle úkolů a poznámek. Rozhodnutí: D-089 až D-103 v [d
 ## Stav
 - 2026-12-19: funkce a rozsah dohodnuté.
 - 2026-12-19: návrh obrazovek etapy 1 v artefaktu „remio – návrh“ na stránce Kalendář (46 obrazovek: web 10, iPad 10, iPhone 8, Mac 10, Android 8 včetně Z Fold). Apple obrazovky prošly kontrolou podle HIG, web a Android kontrolou detailů, opravy jsou v artefaktu a pravidla v D-103 a v části Rozhraní.
-- Další krok: `cal-core` a server.
+- 2026-12-20: na větvi `calendar` začal `cal-core` a server (postup níže).
+
+## Postup etapy 1
+1. [x] `cal-core`: čas s pásmem (DST mezera a překryv podle RFC 5545), rozvinutí série s výjimkami, RDATE a EXDATE, rozsah série v UTC, popis pravidla česky a anglicky, sdílené vektory v `cal-core/tests/vectors/`, WASM pro Node a web.
+2. [x] Server, sync: entity `calendar`, `calendar_member`, `event`, `event_alarm` v pull/push s `calendar_id`, `modules` v pullu, projekce `busy`, role, `raw_ical` jen zápis, UTC rozsah z `cal-core`, kontrola výjimek proti sérii, výchozí kalendář Osobní, sdílení `/calendars/:id/members`, smazání účtu, čištění po 30 dnech, migrace 0021, testy `server/test/calendar.test.ts`.
+3. [ ] `cal-core`: čtení a zápis iCal (VEVENT, VTIMEZONE, VALARM), korpus `.ics`; menší WASM (teď asi 2,3 MB).
+4. [ ] Server: ICS export s tokenem (hash, ETag, limit), import `.ics` s aktualizací podle UID, upozornění na změny ve sdílených kalendářích, vypínače a limity pro admina, `links` (D-101), hledání.
+5. [ ] UniFFI vazby pro Kotlin a Swift (skripty jako u `yrs-bridge`).
+6. [ ] Klienty: web, Android a Apple současně.
 
 ## Etapy (každá na všech klientech, D-089)
 
@@ -45,6 +53,12 @@ Třetí modul remia vedle úkolů a poznámek. Rozhodnutí: D-089 až D-103 v [d
 - Údaje CalDAV šifrované klíčem v `secrets`, ICS tokeny jen jako hash.
 - Výjimky dědí nepřepsaná pole, „tato a další“ rozdělí klient (`split_from`), vazby mezi moduly v obecné tabulce `links` (D-101).
 - Testy: vektory v Rustu, korpus `.ics`, CalDAV proti Radicale a Nextcloudu.
+
+### Jak to je v kódu
+- `cal-core/`: Rust, toolchain v `cal-core/rust-toolchain.toml`. Testy `cd cal-core && cargo test --locked`, WASM `cal-core/tools/build-wasm.sh` (potřebuje `wasm-bindgen-cli` 0.2.130), výstup v `cal-core/pkg/node` a `pkg/web` mimo git. Rozhraní je JSON dovnitř i ven (`expand`, `bounds`, `validate`, `describe`), chyba jako `{"error":{"code","message"}}`.
+- Server načte WASM v `server/src/lib/cal-core.ts` (cesta `CAL_CORE_JS`, jinak z repa, v image `/app/cal-core/node`). Image staví `cal-core` ve vlastní fázi Dockerfile, `release.yml` pouští testy `cal-core` před testy serveru.
+- Časy události: `start` a `end` jako `YYYY-MM-DD` (celodenní, konec výlučný) nebo `YYYY-MM-DDTHH:MM[:SS]` s pásmem v `start_tz` a `end_tz` (bez pásma floating). `start_utc` a `end_utc` počítá server pro dotazy na rozsah, u nekonečné série je `end_utc` prázdné, u floating a celodenních je rozsah rozšířený o 14 h na obě strany.
+- Projekce `busy` (role Obsazeno a cizí soukromé události mimo vlastníka): jen `uid`, série, časy, pravidlo, stav a dostupnost, záznam má `busy: true` a push na něj server odmítne.
 
 ## Datový model (náčrt, D-090)
 - `calendars`: vlastník, název, barva, ikona, druh (`local`, `subscription`, `caldav`), nastavení exportu, napojení.

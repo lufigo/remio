@@ -1,3 +1,15 @@
+# cal-core (D-098): recurrence and time zones in Rust, loaded by the server as WebAssembly
+FROM rust:1.100.1-alpine AS calcore
+# RUSTUP_TOOLCHAIN: the image's own toolchain (the same version as cal-core/rust-toolchain.toml), without its Android targets
+ENV RUSTUP_TOOLCHAIN=1.100.1
+RUN apk add --no-cache musl-dev && rustup target add wasm32-unknown-unknown \
+ && cargo install wasm-bindgen-cli --version 0.2.130 --locked
+WORKDIR /src/cal-core
+COPY cal-core/Cargo.toml cal-core/Cargo.lock ./
+COPY cal-core/src src
+RUN cargo build --locked --release --lib --target wasm32-unknown-unknown --features wasm \
+ && wasm-bindgen --target nodejs --out-dir /out/node target/wasm32-unknown-unknown/release/cal_core.wasm
+
 FROM node:22-alpine AS base
 RUN corepack enable
 WORKDIR /app
@@ -19,6 +31,7 @@ ENV NODE_ENV=production
 COPY --from=build /out /app
 COPY --from=build /app/server/dist /app/dist
 COPY --from=build /app/web/dist /app/web
+COPY --from=calcore /out/node /app/cal-core/node
 RUN mkdir /data && chown node /data
 USER node
 EXPOSE 3000

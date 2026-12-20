@@ -1,0 +1,53 @@
+import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+
+/**
+ * cal-core (D-098) as WebAssembly: the same recurrence and time-zone rules as the native clients.
+ * Built by cal-core/tools/build-wasm.sh; the Docker image copies pkg/node next to the server.
+ */
+type Raw = { expand(i: string): string; bounds(i: string): string; validate(i: string): string; describe(i: string): string };
+
+export type SeriesIn = {
+  start: string; start_tz?: string | null; end: string; end_tz?: string | null;
+  rrule?: string | null; rdates?: string[]; exdates?: string[];
+};
+export type Bounds = { start_utc: string; end_utc: string | null };
+export type Occurrence = {
+  recurrence_id: string; start: string; start_tz: string | null; end: string; end_tz: string | null;
+  start_utc: string; end_utc: string; override_id: string | null;
+};
+
+export class CalCoreError extends Error {
+  constructor(public code: string, message: string) { super(message); }
+}
+
+let raw: Raw | undefined;
+
+function load(): Raw {
+  if (raw) return raw;
+  const candidates = [
+    process.env.CAL_CORE_JS,
+    fileURLToPath(new URL("../../../cal-core/pkg/node/cal_core.js", import.meta.url)), // repo: server/src/lib
+    fileURLToPath(new URL("../../cal-core/node/cal_core.js", import.meta.url)), // image: /app/dist/lib
+  ].filter((p): p is string => !!p);
+  const found = candidates.find((p) => existsSync(p));
+  if (!found) throw new Error(`cal-core WASM not found (run cal-core/tools/build-wasm.sh), looked in ${candidates.join(", ")}`);
+  raw = createRequire(import.meta.url)(found) as Raw;
+  return raw;
+}
+
+function call<T>(fn: keyof Raw, input: unknown): T {
+  const r = JSON.parse(load()[fn](JSON.stringify(input))) as { ok?: T; error?: { code: string; message: string } };
+  if (r.error) throw new CalCoreError(r.error.code, r.error.message);
+  return r.ok as T;
+}
+
+export const calCore = {
+  /** Throws CalCoreError for a bad time, zone or rule. */
+  validate: (s: SeriesIn) => call<null>("validate", s),
+  bounds: (s: SeriesIn) => call<Bounds>("bounds", s),
+  expand: (i: { series: SeriesIn; overrides?: unknown[]; from: string; to: string; viewer_tz: string; limit?: number }) =>
+    call<{ occurrences: Occurrence[]; truncated: boolean }>("expand", i),
+  describe: (i: { rule: string; start: string; start_tz?: string | null; lang: string }) => call<string>("describe", i),
+};

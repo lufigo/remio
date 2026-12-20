@@ -192,6 +192,14 @@ export const listRemovals = pgTable("list_removals", {
   createdAt: ts("created_at").notNull().defaultNow(),
 });
 
+export const calendarRemovals = pgTable("calendar_removals", {
+  id: uuid("id").primaryKey(),
+  calendarId: uuid("calendar_id").notNull(),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  seq: bigint("seq", { mode: "bigint" }).notNull().default(sql`nextval('change_seq')`),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
 export const hlcState = pgTable("hlc_state", {
   id: integer("id").primaryKey().default(1),
   hlc: text("hlc").notNull(),
@@ -358,3 +366,93 @@ export const relayDevices = pgTable("relay_devices", {
   relayId: uuid("relay_id").notNull(),
   createdAt: ts("created_at").notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.provider, t.token] })]);
+
+// ---- Calendar (D-089 to D-101): synced like lists, a calendar is the container of its events -----------
+
+export const calendars = pgTable("calendars", {
+  ...sync(),
+  ownerId: uuid("owner_id").notNull().references(() => users.id),
+  name: text("name").notNull(),
+  color: text("color"),
+  icon: text("icon"),
+  position: text("position").notNull(),
+  // local: events live in remio; subscription and caldav come in stage 2 (D-093)
+  kind: text("kind", { enum: ["local", "subscription", "caldav"] }).notNull().default("local"),
+  // secret ICS link (D-100): only the sha256 of the 256-bit token, shown once, replaced to revoke
+  icsTokenHash: text("ics_token_hash").unique(),
+  icsCreatedAt: ts("ics_created_at"),
+  icsFetchedAt: ts("ics_fetched_at"),
+}, seqIdx("calendars"));
+
+export const calendarMembers = pgTable("calendar_members", {
+  ...sync(),
+  calendarId: uuid("calendar_id").notNull().references(() => calendars.id),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  // busy: only blocks of time; read; write; the owner shares, deletes and connects (D-091)
+  role: text("role", { enum: ["owner", "write", "read", "busy"] }).notNull(),
+  position: text("position").notNull(),
+  // personal for the member: own colour, hidden in the views, default reminders (D-092)
+  color: text("color"),
+  hidden: boolean("hidden").notNull().default(false),
+  defaultAlarms: jsonb("default_alarms").$type<{ timed: number[]; all_day: number[] }>().notNull()
+    .default({ timed: [-15], all_day: [-900] }),
+  joinedAt: ts("joined_at").notNull().defaultNow(),
+}, (c) => [
+  index("calendar_members_seq_idx").on(c.seq),
+  index("calendar_members_user_idx").on(c.userId),
+  uniqueIndex("calendar_members_uniq").on(c.calendarId, c.userId).where(sql`deleted_at is null`),
+]);
+
+export const events = pgTable("events", {
+  ...sync(),
+  calendarId: uuid("calendar_id").notNull().references(() => calendars.id),
+  uid: text("uid").notNull(), // iCalendar UID, shared by a master and its overrides
+  // an override (changed occurrence) points at its master and the original start it replaces (D-090)
+  seriesId: uuid("series_id"),
+  recurrenceId: text("recurrence_id"),
+  splitFrom: uuid("split_from"), // "this and following" made a new series from this one (D-101)
+  title: text("title").notNull().default(""),
+  location: text("location"),
+  notes: text("notes").notNull().default(""),
+  url: text("url"),
+  conferenceUrl: text("conference_url"),
+  // local time plus IANA zone, a date for all-day events, no zone for floating (D-090, cal-core/src/time.rs)
+  start: text("start").notNull(),
+  startTz: text("start_tz"),
+  end: text("end").notNull(),
+  endTz: text("end_tz"),
+  rrule: text("rrule"),
+  rdates: jsonb("rdates").$type<string[]>().notNull().default([]),
+  exdates: jsonb("exdates").$type<string[]>().notNull().default([]),
+  status: text("status", { enum: ["confirmed", "tentative", "cancelled"] }).notNull().default("confirmed"),
+  transparency: text("transparency", { enum: ["busy", "free"] }).notNull().default("busy"),
+  color: text("color"),
+  private: boolean("private").notNull().default(false), // CLASS:PRIVATE, others see only busy time (D-091)
+  travelMin: integer("travel_min"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  // the original VEVENT of an import, for a lossless export; never sent to devices (D-098)
+  rawIcal: text("raw_ical"),
+  // computed by cal-core for range queries: first start and last end of the series, null end = endless
+  startUtc: ts("start_utc").notNull(),
+  endUtc: ts("end_utc"),
+}, (c) => [
+  index("events_seq_idx").on(c.seq),
+  index("events_range_idx").on(c.calendarId, c.startUtc, c.endUtc).where(sql`deleted_at is null`),
+  index("events_series_idx").on(c.seriesId),
+  uniqueIndex("events_uid_uniq").on(c.calendarId, c.uid, sql`coalesce(${c.recurrenceId}, '')`).where(sql`deleted_at is null`),
+]);
+
+// Personal reminders (D-092): every member has their own, nobody else syncs them.
+export const eventAlarms = pgTable("event_alarms", {
+  ...sync(),
+  calendarId: uuid("calendar_id").notNull().references(() => calendars.id),
+  eventId: uuid("event_id").notNull().references(() => events.id),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  offsetMin: integer("offset_min"), // relative to the start, negative = before; all-day starts at local midnight
+  at: ts("at"), // absolute, instead of the offset
+  urgent: boolean("urgent").notNull().default(false),
+}, (c) => [
+  index("event_alarms_seq_idx").on(c.seq),
+  index("event_alarms_event_user_idx").on(c.eventId, c.userId),
+]);
+

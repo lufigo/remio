@@ -16,6 +16,7 @@ tags:
   - { name: me }
   - { name: sync }
   - { name: lists }
+  - { name: calendars }
   - { name: attachments }
   - { name: notes }
   - { name: public }
@@ -286,6 +287,45 @@ paths:
       responses:
         "204": { description: Odebráno, odebranému klientovi přijde list_removed }
 
+  /calendars/{calendarId}/members:
+    get:
+      tags: [calendars]
+      summary: Členové kalendáře (jen pro členy)
+      parameters: [{ $ref: "#/components/parameters/CalendarId" }]
+      responses:
+        "200":
+          description: Vlastník první
+          content: { application/json: { schema: { type: array, items: { type: object, properties: { user_id: { type: string, format: uuid }, display_name: { type: string }, role: { $ref: "#/components/schemas/CalendarRole" } } } } } }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [calendars]
+      summary: Sdílet kalendář s uživatelem remia (jen vlastník, D-091)
+      parameters: [{ $ref: "#/components/parameters/CalendarId" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [user_id], properties: { user_id: { type: string, format: uuid }, role: { enum: [write, read, busy], default: read } } } } }
+      responses:
+        "204": { description: Člen přidán, kalendář se k němu dostane v dalším pullu }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { description: Už je členem (already_member), změň roli přes PATCH, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /calendars/{calendarId}/members/{userId}:
+    patch:
+      tags: [calendars]
+      summary: Změnit roli člena (jen vlastník); kalendář přijde členovi znovu v novém pohledu
+      parameters: [{ $ref: "#/components/parameters/CalendarId" }, { name: userId, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [role], properties: { role: { enum: [write, read, busy] } } } } }
+      responses:
+        "204": { description: Změněno }
+        "409": { description: Vlastník roli nemění (owner_role), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    delete:
+      tags: [calendars]
+      summary: Odebrat člena, nebo odejít z kalendáře (člen sám sebe); vlastník neodchází, kalendář smaže
+      parameters: [{ $ref: "#/components/parameters/CalendarId" }, { name: userId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "204": { description: Odebráno, odebranému klientovi přijde calendar_removed, jeho připomínky se smažou }
+
   /sync/push:
     post:
       tags: [sync]
@@ -305,6 +345,10 @@ paths:
       parameters:
         - { name: cursor, in: query, required: true, schema: { type: integer, format: int64, minimum: 0 } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 500 } }
+        - name: modules
+          in: query
+          description: Moduly oddělené čárkou (tasks, calendar). Bez parametru jen úkoly, takže starší klienty entity kalendáře nedostanou (D-098). S calendar server při prvním pullu založí kalendář Osobní.
+          schema: { type: string, example: "tasks,calendar", default: tasks }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/PullResponse" } } } }
         "410": { description: Kurzor je starší než retence tombstonů (cursor_expired), udělej plný resync, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
@@ -778,6 +822,7 @@ components:
   parameters:
     DeviceId: { name: deviceId, in: path, required: true, schema: { type: string, format: uuid } }
     ListId: { name: listId, in: path, required: true, schema: { type: string, format: uuid } }
+    CalendarId: { name: calendarId, in: path, required: true, schema: { type: string, format: uuid } }
     Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
     Token: { name: token, in: path, required: true, schema: { type: string, minLength: 43, maxLength: 43 }, description: Token veřejného odkazu (32 náhodných bajtů, base64url) }
     AttachmentId: { name: attachmentId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -935,15 +980,26 @@ components:
         hlc: { $ref: "#/components/schemas/Hlc" }
     Entity:
       type: string
-      enum: [list, list_member, tag, task, task_tag, completion, attachment]
+      enum: [list, list_member, tag, task, task_tag, completion, attachment, calendar, calendar_member, event, event_alarm]
+      description: >-
+        Entity kalendáře (D-098) mají místo list_id calendar_id. calendar: name, color, icon, position, kind (jen server).
+        calendar_member: osobní pole position, color, hidden, default_alarms ({timed, all_day} v minutách), mění jen sám člen.
+        event: uid, series_id a recurrence_id (výjimka série), split_from, title, location, notes, url, conference_url,
+        start, start_tz, end, end_tz (místní čas nebo datum a pásmo IANA, D-090), rrule, rdates, exdates, status, transparency,
+        color, private, travel_min, raw_ical (jen zápis, nikdy se neposílá). event_alarm: event_id, offset_min nebo at, urgent;
+        jen vlastní připomínky uživatele (D-092).
+    CalendarRole:
+      type: string
+      enum: [owner, write, read, busy]
     Change:
       type: object
-      required: [change_id, entity, id, list_id]
+      required: [change_id, entity, id]
       properties:
         change_id: { type: string, format: uuid }
         entity: { $ref: "#/components/schemas/Entity" }
         id: { type: string, format: uuid }
-        list_id: { type: string, format: uuid }
+        list_id: { type: string, format: uuid, description: Seznam (u calendar a list je to id záznamu); povinné u entit úkolů }
+        calendar_id: { type: string, format: uuid, description: Kalendář; povinné u entit kalendáře }
         fields: { type: object, additionalProperties: { $ref: "#/components/schemas/FieldValue" } }
         deleted: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Hlc" }], description: HLC smazání (do koše) }
         restored: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Hlc" }], description: HLC obnovy z koše, nikdy spolu s deleted (D-042) }
@@ -968,23 +1024,29 @@ components:
         server_hlc: { $ref: "#/components/schemas/Hlc" }
     Record:
       type: object
-      required: [entity, id, list_id, seq]
+      required: [entity, id, seq]
       properties:
         entity: { $ref: "#/components/schemas/Entity" }
         id: { type: string, format: uuid }
         list_id: { type: string, format: uuid }
+        calendar_id: { type: string, format: uuid, description: Místo list_id u entit kalendáře }
         seq: { type: integer, format: int64 }
+        busy: { type: boolean, description: Jen čas události, bez názvu a podrobností (role Obsazeno nebo cizí soukromá událost, D-091); takový záznam se nesmí poslat zpět }
         fields: { type: object, additionalProperties: { $ref: "#/components/schemas/FieldValue" } }
         deleted: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Hlc" }] }
         restored: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Hlc" }], description: V koši je záznam, dokud je deleted novější než restored }
     ListRemoved:
       type: object
       properties: { list_id: { type: string, format: uuid }, seq: { type: integer, format: int64 } }
+    CalendarRemoved:
+      type: object
+      properties: { calendar_id: { type: string, format: uuid }, seq: { type: integer, format: int64 } }
     PullResponse:
       type: object
       properties:
         records: { type: array, items: { $ref: "#/components/schemas/Record" } }
         list_removed: { type: array, items: { $ref: "#/components/schemas/ListRemoved" } }
+        calendar_removed: { type: array, items: { $ref: "#/components/schemas/CalendarRemoved" }, description: Jen s modules obsahujícím calendar }
         next_cursor: { type: integer, format: int64 }
         has_more: { type: boolean }
         server_hlc: { $ref: "#/components/schemas/Hlc" }

@@ -1,12 +1,12 @@
 import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Db } from "../../db/index.js";
-import { devices, listMembers, users } from "../../db/schema.js";
+import { calendarMembers, devices, listMembers, users } from "../../db/schema.js";
 import type { PushKind, PushProvider, Pusher } from "../../lib/push/index.js";
 
 type Sub = { deviceId: string; send(seq: number): void; notes?(): void; close(): void };
 type Dev = { id: string; provider: PushProvider; token: string };
 export type WriteEvent = {
-  listIds?: Iterable<string>; users?: string[]; assigned?: { userId: string; listId: string }[]; origin?: string;
+  listIds?: Iterable<string>; calendarIds?: Iterable<string>; users?: string[]; assigned?: { userId: string; listId: string }[]; origin?: string;
 };
 
 // generic text only: no task content ever goes through Apple or Google (D-023)
@@ -74,6 +74,12 @@ export class Notifier {
     if (lists.length) {
       const rows = await this.db.select({ u: listMembers.userId }).from(listMembers)
         .where(and(inArray(listMembers.listId, lists), isNull(listMembers.deletedAt)));
+      for (const r of rows) ids.add(r.u);
+    }
+    const cals = [...(e.calendarIds ?? [])];
+    if (cals.length) {
+      const rows = await this.db.select({ u: calendarMembers.userId }).from(calendarMembers)
+        .where(and(inArray(calendarMembers.calendarId, cals), isNull(calendarMembers.deletedAt)));
       for (const r of rows) ids.add(r.u);
     }
     if (!ids.size) return;

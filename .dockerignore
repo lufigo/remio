@@ -8,3 +8,5 @@ docs
 .pnpm-store
 **/dist
 secrets/
+cal-core/target
+cal-core/pkg

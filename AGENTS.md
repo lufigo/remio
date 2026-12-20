@@ -8,6 +8,7 @@ remio – aplikace na úkoly a připomínky ve stylu Apple Reminders. Server (AP
 ## Struktura repa (monorepo)
 ```
 server/    – API (Fastify), sync, auth, Postgres migrace (Drizzle)
+cal-core/  – sdílené jádro kalendáře v Rustu (opakování, pásma, iCal), WASM a UniFFI (D-098)
 web/       – webový klient a administrace
 api/       – OpenAPI spec (zdroj pravdy) a generované klienty
 apple/     – SwiftUI klient (iPad, iPhone, Mac)
@@ -31,6 +32,7 @@ Vše běží v dockeru, lokální Node ani pnpm není potřeba.
 - Vydání: tag `vX.Y.Z` (všechno), `server-vX.Y.Z` (jen server) nebo `android-vX.Y.Z` (jen aplikace) spustí jediný workflow `release.yml` (testy, jedno schválení v environmentu `release`, image amd64 a arm64 do ghcr.io, podepsané Android APK a AAB, jeden GitHub Release, D-051). Názvy vydání: `remio server X`, `remio Android X`, `remio Mac X`, společné `remio X (server, Android)`; jen společné je Latest a poznámky začínají u předchozího tagu téhož druhu. Tag vytvářej jen po výslovném souhlasu majitele. Na serveru `docker compose pull && docker compose up -d`, viz `docs/OPERATIONS.md`
 - Prezentační web (`site/`, D-085): `python3 site/build.py --test`, náhled `python3 site/build.py /tmp/site && python3 -m http.server -d /tmp/site`. Nasazuje `pages.yml` na GitHub Pages
 - Uživatelská dokumentace (`docs-pages/`, Starlight, česky): `docker run --rm -v "$PWD/docs-pages":/app -w /app node:22-alpine sh -c 'npm ci && npm run build'`, výstup v `docs-pages/dist`, na Pages pod `/remio/docs/` (stejný `pages.yml`). Vyhledávání (Pagefind) funguje jen v buildu, ne v `astro dev`
+- Kalendář (`cal-core/`, D-098): `cd cal-core && cargo test --locked` (Rust z `rustup`, na Macu `export PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$PATH"`), WASM pro server `cal-core/tools/build-wasm.sh` (jednou `cargo install wasm-bindgen-cli --version 0.2.130 --locked`). Bez `cal-core/pkg/node` server kalendář nenačte a jeho testy selžou, takže WASM postav před testy serveru.
 - Nová migrace po změně `server/src/db/schema.ts`: stejný kontejner s `pnpm --filter @remio/server db:generate`
 
 ## Konvence

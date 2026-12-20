@@ -71,7 +71,7 @@ export function meRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier; 
     const r = await deleteAccount(db, req.auth.userId, o.dataDir);
     req.log.info({ user: req.auth.userId }, "account deleted");
     for (const d of r.devices) o.notifier.closeDevice(d);
-    if (r.listIds.length) void o.notifier.afterWrite({ listIds: r.listIds, origin: req.auth.deviceId }).catch((err) => req.log.warn({ err: err.message }, "notify failed"));
+    if (r.listIds.length || r.calendarIds.length) void o.notifier.afterWrite({ listIds: r.listIds, calendarIds: r.calendarIds, origin: req.auth.deviceId }).catch((err) => req.log.warn({ err: err.message }, "notify failed"));
     if (r.noteUsers.length) o.notifier.notesChanged(r.noteUsers);
     o.live.revalidate();
     return reply.code(204).send(); // a web session dies with its revoked device
