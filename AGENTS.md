@@ -43,7 +43,7 @@ Vše běží v dockeru, lokální Node ani pnpm není potřeba.
 - Commity: _(doplnit)_
 
 ## Apple
-- Projekt `apple/Remio.xcodeproj` (synchronizované složky, D-066), logika v lokálním balíčku `apple/RemioCore`. Po checkoutu a po každé změně `yrs-bridge/` nejdřív `apple/Tools/build-yrs.sh` (Rust z `rustup`, asi 3 minuty): sestaví `RemioCore/Frameworks/YrsBridgeFFI.xcframework` a Swift vazby `RemioCore/Sources/YrsBridge/`, obojí mimo git; bez nich se balíček ani aplikace nesestaví (D-076). Testy bez simulátoru: `cd apple/RemioCore && swift test`. Build: `xcodebuild -project apple/Remio.xcodeproj -scheme Remio -destination 'generic/platform=iOS Simulator' build`.
+- Projekt `apple/Remio.xcodeproj` (synchronizované složky, D-066), logika v lokálním balíčku `apple/RemioCore`. Po checkoutu a po každé změně `yrs-bridge/` nejdřív `apple/Tools/build-yrs.sh` (Rust z `rustup`, asi 3 minuty): sestaví `RemioCore/Frameworks/YrsBridgeFFI.xcframework` a Swift vazby `RemioCore/Sources/YrsBridge/`, obojí mimo git; bez nich se balíček ani aplikace nesestaví (D-076). Stejně po checkoutu a po každé změně `cal-core/` `apple/Tools/build-cal-core.sh` (jádro kalendáře, D-098): `RemioCore/Frameworks/CalCoreFFI.xcframework` a `RemioCore/Sources/CalCore/`. Testy bez simulátoru: `cd apple/RemioCore && swift test`. Build: `xcodebuild -project apple/Remio.xcodeproj -scheme Remio -destination 'generic/platform=iOS Simulator' build`.
 - Texty UI v `apple/Remio/Localizable.xcstrings` (zdroj angličtina, překlad čeština), nový klíč vždy s českým překladem.
 - HTTP jen pro `localhost` v Debug buildu, jinak HTTPS (D-022). Tokeny jen v Keychainu.
 
@@ -52,6 +52,7 @@ Vše běží v dockeru, lokální Node ani pnpm není potřeba.
 ## Android
 - Build lokálně přes JBR z Android Studia (Docker image s Android SDK zatím není): `cd remio-android && JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew :core:testDebugUnitTest :app:assembleDebug`. SDK cestu drží `local.properties` (v `.gitignore`).
 - Před každým APK předaným majiteli zvyš `local` verzi v `remio-android/app/build.gradle.kts` (poslední číslo o 1), `versionCode` se z ní počítá.
+- Kalendář staví stejně `cal-core/` (D-098, úlohy `calcore*` v modulu `core`, vazby v balíčku `uniffi.cal_core`); test `CalCoreTest` pouští sdílené vektory z `cal-core/tests/vectors`.
 - Poznámky potřebují Rust (most `yrs-bridge/` v kořeni repa je sdílený s Apple, D-076; verze v `yrs-bridge/rust-toolchain.toml`, cíle `aarch64-linux-android` a `x86_64-linux-android`), `cargo-ndk` 4.1.2 a NDK 27.2.12479018; Gradle spouští `cargo` s `--locked`. Změna `Cargo.lock` nebo verze Rustu jen záměrně. Ve vydání se nativní knihovna staví před dekódováním keystoru.
 - Id z textu poznámky (příloha, odkaz na poznámku) nikdy nevkládej do cesty bez kontroly, `NotesApi.raw` pouští jen `[A-Za-z0-9/_-]` a `UUID_FORMAT` je pro názvy souborů.
 - Vydání Androidu: tag `vX.Y.Z` společně se serverem, nebo `android-vX.Y.Z` jen aplikace (D-051), secrets jsou v environmentu `release`, postup v `docs/ANDROID.md`. Tag vytvářej jen po výslovném souhlasu majitele.

@@ -11,73 +11,93 @@ use crate::time::{parse_zone, EventTime};
 use crate::Error;
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct SeriesIn {
     pub start: String,
     #[serde(default)]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub start_tz: Option<String>,
     pub end: String,
     #[serde(default)]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub end_tz: Option<String>,
     #[serde(default)]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub rrule: Option<String>,
     /// In the start's zone (or dates for an all-day series).
     #[serde(default)]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub rdates: Vec<String>,
     #[serde(default)]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub exdates: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct OverrideIn {
     pub id: String,
     /// In the master's zone, like EXDATE.
     pub recurrence_id: String,
     pub start: String,
     #[serde(default)]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub start_tz: Option<String>,
     pub end: String,
     #[serde(default)]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub end_tz: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct ExpandIn {
     pub series: SeriesIn,
     #[serde(default)]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub overrides: Vec<OverrideIn>,
     pub from: String,
     pub to: String,
     /// IANA zone of the device, for all-day and floating times.
     pub viewer_tz: String,
     #[serde(default = "default_limit")]
-    pub limit: usize,
+    #[cfg_attr(feature = "uniffi", uniffi(default = 1000))]
+    pub limit: u32,
 }
-fn default_limit() -> usize {
+fn default_limit() -> u32 {
     1000
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct OccurrenceOut {
     pub recurrence_id: String,
     pub start: String,
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub start_tz: Option<String>,
     pub end: String,
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub end_tz: Option<String>,
     pub start_utc: String,
     pub end_utc: String,
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub override_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct ExpandOut {
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub occurrences: Vec<OccurrenceOut>,
     pub truncated: bool,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct BoundsOut {
     pub start_utc: String,
     /// `null` for a series that never ends.
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub end_utc: Option<String>,
 }
 
@@ -137,7 +157,7 @@ pub fn expand(input: &ExpandIn) -> Result<ExpandOut, Error> {
     if to < from {
         return Err(Error::InvalidInput("`to` is before `from`".into()));
     }
-    let r = recur::expand(&series, &overrides, from, to, viewer, input.limit)?;
+    let r = recur::expand(&series, &overrides, from, to, viewer, input.limit as usize)?;
     Ok(ExpandOut { occurrences: r.occurrences.iter().map(out).collect(), truncated: r.truncated })
 }
 

@@ -824,7 +824,7 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
   - **Role Obsazeno a soukromé události:** server při pullu pošle jen oříznutou projekci a push takových záznamů odmítne. Původní VEVENT do zařízení nejde.
   - **Moduly v pullu:** klient pošle parametr `modules=tasks,calendar`. Bez něj server posílá jen úkoly, takže starší verze z obchodů nedostanou neznámé entity.
 - **Alternativy:** tři nativní implementace se sdílenými vektory, Rust jen pro mobily, samostatný sync kalendáře, spoléhat na ignorování neznámých entit.
-- **Důsledky:** Docker build serveru a webu potřebuje Rust a `wasm-pack` (nebo předem sestavený WASM), web se zvětší asi o 300 kB (načítat líně až v modulu kalendáře). `apple/Tools/build-yrs.sh` a Gradle sestaví i `cal-core`. Verze Rustu je společná s mostem.
+- **Důsledky:** Docker build serveru a webu potřebuje Rust a `wasm-pack` (nebo předem sestavený WASM), web se zvětší asi o 300 kB (načítat líně až v modulu kalendáře). Apple sestaví `cal-core` skriptem `apple/Tools/build-cal-core.sh` vedle `build-yrs.sh`, Android ho staví Gradle v modulu `core`. Verze Rustu je společná s mostem.
 
 ## D-099 – Kalendář: rozhraní podle platformy
 - **Datum:** 2026-12-19

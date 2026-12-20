@@ -52,7 +52,7 @@ jobs:
         run: sha256sum -c gradle/wrapper/gradle-wrapper.jar.sha256
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: "17", cache: gradle }
-      - name: Rust and NDK for the Yjs bridge (D-064)
+      - name: Rust and NDK for the Yjs bridge and cal-core (D-064, D-098)
         run: |
           rustup target add aarch64-linux-android x86_64-linux-android
           cargo install cargo-ndk --locked --version 4.1.2
@@ -175,14 +175,14 @@ jobs:
           echo "code=$(( BASH_REMATCH[2] * 10000 + BASH_REMATCH[3] * 100 + BASH_REMATCH[4] ))" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: "17", cache: gradle }
-      - name: Rust and NDK for the Yjs bridge (D-064)
+      - name: Rust and NDK for the Yjs bridge and cal-core (D-064, D-098)
         run: |
           rustup target add aarch64-linux-android x86_64-linux-android
           cargo install cargo-ndk --locked --version 4.1.2
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" > /dev/null
-      - name: Build the native Yjs bridge before any secret exists
+      - name: Build the native Yjs bridge and cal-core before any secret exists
         # The Rust build scripts of third-party crates run here, with no keystore and no passwords in reach; the signed build below finds the outputs up to date.
-        run: ./gradlew :core:yrsAndroidLibs :core:yrsKotlin --no-daemon
+        run: ./gradlew :core:yrsAndroidLibs :core:yrsKotlin :core:calcoreAndroidLibs :core:calcoreKotlin --no-daemon
       - name: Decode the keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -267,8 +267,8 @@ jobs:
         run: |
           sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
           xcodebuild -version
-      - name: Yjs bridge for Apple (D-076)
-        run: sh apple/Tools/build-yrs.sh
+      - name: Yjs bridge and cal-core for Apple (D-076, D-098)
+        run: sh apple/Tools/build-yrs.sh && sh apple/Tools/build-cal-core.sh
       - run: cd apple/RemioCore && swift test
 
   # Developer ID build, notarized DMG and the Sparkle appcast. The owner's approval guards the certificate and keys.
@@ -293,10 +293,11 @@ jobs:
         run: |
           sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
           xcodebuild -version
-      - name: Yjs bridge and Swift packages before any secret exists
+      - name: Yjs bridge, cal-core and Swift packages before any secret exists
         # The build scripts of third-party crates run here, with no certificate and no keys in reach.
         run: |
           sh apple/Tools/build-yrs.sh
+          sh apple/Tools/build-cal-core.sh
           xcodebuild -resolvePackageDependencies -project apple/Remio.xcodeproj -scheme Remio-DMG -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm"
       - name: Import the Developer ID certificate and profile
         env:

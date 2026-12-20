@@ -6,3 +6,4 @@ DerivedData/
 # Built by Tools/build-yrs.sh (D-076)
 RemioCore/Frameworks/
 RemioCore/Sources/YrsBridge/
+RemioCore/Sources/CalCore/

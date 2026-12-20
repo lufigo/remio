@@ -11,6 +11,10 @@ pub mod time;
 
 #[cfg(feature = "wasm")]
 mod wasm;
+#[cfg(feature = "uniffi")]
+mod ffi;
+#[cfg(feature = "uniffi")]
+uniffi::setup_scaffolding!("cal_core");
 
 #[derive(Debug, thiserror::Error, PartialEq)]
 pub enum Error {
