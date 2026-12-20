@@ -378,10 +378,6 @@ export const calendars = pgTable("calendars", {
   position: text("position").notNull(),
   // local: events live in remio; subscription and caldav come in stage 2 (D-093)
   kind: text("kind", { enum: ["local", "subscription", "caldav"] }).notNull().default("local"),
-  // secret ICS link (D-100): only the sha256 of the 256-bit token, shown once, replaced to revoke
-  icsTokenHash: text("ics_token_hash").unique(),
-  icsCreatedAt: ts("ics_created_at"),
-  icsFetchedAt: ts("ics_fetched_at"),
 }, seqIdx("calendars"));
 
 export const calendarMembers = pgTable("calendar_members", {
@@ -432,6 +428,8 @@ export const events = pgTable("events", {
   createdBy: uuid("created_by").notNull().references(() => users.id),
   // the original VEVENT of an import, for a lossless export; never sent to devices (D-098)
   rawIcal: text("raw_ical"),
+  // the .ics import that created the event, so the whole import can go to the trash at once (D-093); server only
+  importId: uuid("import_id"),
   // computed by cal-core for range queries: first start and last end of the series, null end = endless
   startUtc: ts("start_utc").notNull(),
   endUtc: ts("end_utc"),
@@ -439,10 +437,27 @@ export const events = pgTable("events", {
   index("events_seq_idx").on(c.seq),
   index("events_range_idx").on(c.calendarId, c.startUtc, c.endUtc).where(sql`deleted_at is null`),
   index("events_series_idx").on(c.seriesId),
+  index("events_import_idx").on(c.calendarId, c.importId).where(sql`import_id is not null`),
   uniqueIndex("events_uid_uniq").on(c.calendarId, c.uid, sql`coalesce(${c.recurrenceId}, '')`).where(sql`deleted_at is null`),
 ]);
 
 // Personal reminders (D-092): every member has their own, nobody else syncs them.
+// Secret ICS links (D-093, D-100): one per calendar, turned on by its owner, and one personal link per user with
+// all their calendars. Only the sha256 of the 256-bit token is kept; a new token replaces the old one.
+export const icsFeeds = pgTable("ics_feeds", {
+  id: uuid("id").primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  calendarId: uuid("calendar_id").references(() => calendars.id), // null: the personal link
+  detail: text("detail", { enum: ["full", "busy"] }).notNull().default("full"),
+  includeTasks: boolean("include_tasks").notNull().default(false), // personal link only: tasks with a date
+  tokenHash: text("token_hash").notNull().unique(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  fetchedAt: ts("fetched_at"),
+}, (c) => [
+  uniqueIndex("ics_feeds_calendar_uniq").on(c.calendarId).where(sql`calendar_id is not null`),
+  uniqueIndex("ics_feeds_personal_uniq").on(c.userId).where(sql`calendar_id is null`),
+]);
+
 export const eventAlarms = pgTable("event_alarms", {
   ...sync(),
   calendarId: uuid("calendar_id").notNull().references(() => calendars.id),

@@ -39,11 +39,7 @@ CREATE TABLE "calendars" (
 	"color" text,
 	"icon" text,
 	"position" text NOT NULL,
-	"kind" text DEFAULT 'local' NOT NULL,
-	"ics_token_hash" text,
-	"ics_created_at" timestamp with time zone,
-	"ics_fetched_at" timestamp with time zone,
-	CONSTRAINT "calendars_ics_token_hash_unique" UNIQUE("ics_token_hash")
+	"kind" text DEFAULT 'local' NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "event_alarms" (
@@ -96,8 +92,21 @@ CREATE TABLE "events" (
 	"travel_min" integer,
 	"created_by" uuid NOT NULL,
 	"raw_ical" text,
+	"import_id" uuid,
 	"start_utc" timestamp with time zone NOT NULL,
 	"end_utc" timestamp with time zone
+);
+--> statement-breakpoint
+CREATE TABLE "ics_feeds" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"user_id" uuid NOT NULL,
+	"calendar_id" uuid,
+	"detail" text DEFAULT 'full' NOT NULL,
+	"include_tasks" boolean DEFAULT false NOT NULL,
+	"token_hash" text NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"fetched_at" timestamp with time zone,
+	CONSTRAINT "ics_feeds_token_hash_unique" UNIQUE("token_hash")
 );
 --> statement-breakpoint
 ALTER TABLE "calendar_members" ADD CONSTRAINT "calendar_members_calendar_id_calendars_id_fk" FOREIGN KEY ("calendar_id") REFERENCES "public"."calendars"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
@@ -109,6 +118,8 @@ ALTER TABLE "event_alarms" ADD CONSTRAINT "event_alarms_event_id_events_id_fk" F
 ALTER TABLE "event_alarms" ADD CONSTRAINT "event_alarms_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "events" ADD CONSTRAINT "events_calendar_id_calendars_id_fk" FOREIGN KEY ("calendar_id") REFERENCES "public"."calendars"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "events" ADD CONSTRAINT "events_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ics_feeds" ADD CONSTRAINT "ics_feeds_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ics_feeds" ADD CONSTRAINT "ics_feeds_calendar_id_calendars_id_fk" FOREIGN KEY ("calendar_id") REFERENCES "public"."calendars"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "calendar_members_seq_idx" ON "calendar_members" USING btree ("seq");--> statement-breakpoint
 CREATE INDEX "calendar_members_user_idx" ON "calendar_members" USING btree ("user_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "calendar_members_uniq" ON "calendar_members" USING btree ("calendar_id","user_id") WHERE deleted_at is null;--> statement-breakpoint
@@ -118,4 +129,7 @@ CREATE INDEX "event_alarms_event_user_idx" ON "event_alarms" USING btree ("event
 CREATE INDEX "events_seq_idx" ON "events" USING btree ("seq");--> statement-breakpoint
 CREATE INDEX "events_range_idx" ON "events" USING btree ("calendar_id","start_utc","end_utc") WHERE deleted_at is null;--> statement-breakpoint
 CREATE INDEX "events_series_idx" ON "events" USING btree ("series_id");--> statement-breakpoint
-CREATE UNIQUE INDEX "events_uid_uniq" ON "events" USING btree ("calendar_id","uid",coalesce("recurrence_id", '')) WHERE deleted_at is null;
+CREATE INDEX "events_import_idx" ON "events" USING btree ("calendar_id","import_id") WHERE import_id is not null;--> statement-breakpoint
+CREATE UNIQUE INDEX "events_uid_uniq" ON "events" USING btree ("calendar_id","uid",coalesce("recurrence_id", '')) WHERE deleted_at is null;--> statement-breakpoint
+CREATE UNIQUE INDEX "ics_feeds_calendar_uniq" ON "ics_feeds" USING btree ("calendar_id") WHERE calendar_id is not null;--> statement-breakpoint
+CREATE UNIQUE INDEX "ics_feeds_personal_uniq" ON "ics_feeds" USING btree ("user_id") WHERE calendar_id is null;

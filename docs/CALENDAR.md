@@ -12,7 +12,8 @@ Třetí modul remia vedle úkolů a poznámek. Rozhodnutí: D-089 až D-103 v [d
 2. [x] Server, sync: entity `calendar`, `calendar_member`, `event`, `event_alarm` v pull/push s `calendar_id`, `modules` v pullu, projekce `busy`, role, `raw_ical` jen zápis, UTC rozsah z `cal-core`, kontrola výjimek proti sérii, výchozí kalendář Osobní, sdílení `/calendars/:id/members`, smazání účtu, čištění po 30 dnech, migrace 0021, testy `server/test/calendar.test.ts`.
 3. [x] `cal-core`: čtení a zápis iCal (VEVENT, VTIMEZONE, VALARM), korpus `.ics` v `cal-core/tests/ics/` (Google, Outlook, Apple, rozbitý soubor) s kontrolou zápisu a zpětného čtení.
 3a. [ ] Menší WASM (teď asi 2,5 MB, většinu tvoří data pásem).
-4. [ ] Server: ICS export s tokenem (hash, ETag, limit), import `.ics` s aktualizací podle UID, upozornění na změny ve sdílených kalendářích, vypínače a limity pro admina, `links` (D-101), hledání.
+4. [x] Server: ICS export (tajný odkaz kalendáře a osobní odkaz, hash tokenu, ETag, limit), import `.ics` s náhledem, aktualizací podle UID a vrácením, vypínač exportu a limit importu pro admina, testy `server/test/calendar-ics.test.ts`.
+4a. [ ] Server: upozornění na změny ve sdílených kalendářích, `links` (D-101), hledání.
 5. [ ] UniFFI vazby pro Kotlin a Swift (skripty jako u `yrs-bridge`).
 6. [ ] Klienty: web, Android a Apple současně.
 
@@ -61,10 +62,13 @@ Třetí modul remia vedle úkolů a poznámek. Rozhodnutí: D-089 až D-103 v [d
 - Zápis: CRLF, zalomení po 75 bajtech, VTIMEZONE pro každé použité pásmo (přechody od prvního roku událostí a roční pravidlo do budoucna), UNTIL podle RFC 5545 (UTC u času s pásmem, datum u celodenních), NAME, COLOR a CONFERENCE z RFC 7986 vedle X- vlastností, `REFRESH-INTERVAL` pro odkaz k odběru.
 - Server načte WASM v `server/src/lib/cal-core.ts` (cesta `CAL_CORE_JS`, jinak z repa, v image `/app/cal-core/node`). Image staví `cal-core` ve vlastní fázi Dockerfile, `release.yml` pouští testy `cal-core` před testy serveru.
 - Časy události: `start` a `end` jako `YYYY-MM-DD` (celodenní, konec výlučný) nebo `YYYY-MM-DDTHH:MM[:SS]` s pásmem v `start_tz` a `end_tz` (bez pásma floating). `start_utc` a `end_utc` počítá server pro dotazy na rozsah, u nekonečné série je `end_utc` prázdné, u floating a celodenních je rozsah rozšířený o 14 h na obě strany.
+- ICS export (`server/src/modules/calendar/feeds.ts`, tabulka `ics_feeds`): odkaz kalendáře zapíná a vyměňuje jen vlastník (`/calendars/:id/ics`), osobní odkaz má každý (`/me/ics`) se všemi neskrytými kalendáři, svými připomínkami a volitelně nehotovými úkoly s datem (floating čas). Token má 256 bitů, v DB je jen sha256, adresa (`https` i `webcal`) se vrátí jen při vytvoření nebo výměně. Veřejné `GET /api/v1/ics/<token>.ics`: soukromé události v odkazu kalendáře vždy jako Obsazeno, v osobním odkazu jen cizí; podrobnost `busy` ukáže jen časy. ETag z obsahu (DTSTAMP je poslední změna, takže nezměněný kalendář má stejný soubor), `Cache-Control: private, max-age=300`, 30 požadavků za minutu, `fetched_at` nejvýš po 5 minutách, token v logu jako `:token`. Neplatný, vyměněný a vypnutý odkaz, smazaný kalendář, smazaný účet i vypnutý export vrací 404.
+- Import (`server/src/modules/calendar/import.ts`): `POST /calendars/:id/import/preview` nic nezapíše a vrátí počty nových, změněných a stejných (podle UID a `recurrence_id`), u změněných seznam polí, a varování z `cal-core`. `POST /calendars/:id/import` (Vlastník a Upravuje, jen `local` kalendář) pod stejným zámkem jako push: nové události dostanou `import_id`, výjimky se navážou na sérii ze souboru i z kalendáře, změněná pole se přepíšou se serverovým HLC, připomínky ze souboru dostane jen importující. Výjimka bez série se uloží jako samostatná událost. `POST /calendars/:id/import/:importId/undo` pošle do koše, co import vytvořil; aktualizované události zůstanou. Limit velikosti nastavuje admin (`/admin/calendar`, výchozí 20 MB, nejvýš 25 MB kvůli limitu 30 MB na proxy), stejně jako vypínač exportu.
 - Projekce `busy` (role Obsazeno a cizí soukromé události mimo vlastníka): jen `uid`, série, časy, pravidlo, stav a dostupnost, záznam má `busy: true` a push na něj server odmítne.
 
 ## Datový model (náčrt, D-090)
-- `calendars`: vlastník, název, barva, ikona, druh (`local`, `subscription`, `caldav`), nastavení exportu, napojení.
+- `calendars`: vlastník, název, barva, ikona, druh (`local`, `subscription`, `caldav`), napojení.
+- `ics_feeds`: uživatel, kalendář (prázdný u osobního odkazu), podrobnost, úkoly, hash tokenu, naposledy staženo.
 - `calendar_members`: uživatel, role (`busy`, `read`, `write`), barva a viditelnost pro člena, výchozí připomínky.
 - `events`: kalendář, UID, `series_id`, `recurrence_id`, začátek a konec (místní čas + TZID, nebo datum), UTC sloupce, RRULE, EXDATE, RDATE, pole události, třída (`private`), původní VEVENT, HLC po polích.
 - `event_alarms`: událost, uživatel, posun nebo absolutní čas, naléhavost.

@@ -22,6 +22,8 @@ import { adminRoutes } from "./modules/admin/routes.js";
 import { attachmentRoutes } from "./modules/attachments/routes.js";
 import { listRoutes } from "./modules/lists/routes.js";
 import { calendarRoutes } from "./modules/calendar/routes.js";
+import { feedRoutes } from "./modules/calendar/feeds.js";
+import { importRoutes } from "./modules/calendar/import.js";
 import { meRoutes } from "./modules/me/routes.js";
 import { noteFileRoutes } from "./modules/notes/files.js";
 import { noteMarkdownRoutes } from "./modules/notes/markdown-io.js";
@@ -38,7 +40,7 @@ import { noteSharingRoutes } from "./modules/notes/sharing.js";
 import { syncRoutes } from "./modules/sync/routes.js";
 
 /** The path without query string, and without the token of a public link. */
-export const logUrl = (u: string) => u.split("?")[0]!.replace(/(\/p\/|\/public\/notes\/)[\w-]+/, "$1:token");
+export const logUrl = (u: string) => u.split("?")[0]!.replace(/(\/p\/|\/public\/notes\/|\/ics\/)[\w-]+/, "$1:token");
 
 export type Deps = {
   pool: Pick<Pool, "query"> & Partial<Pool>; config: Config; oidc: Oidc | null; mailer?: Mailer; pusher?: Pusher; quiet?: boolean; jobs?: boolean;
@@ -111,6 +113,8 @@ export async function buildApp({ pool, config, oidc, mailer = noMail, pusher, qu
     noteSocketRoutes(v1, { db, config, notifier, authenticate: auth, live });
     listRoutes(v1, { db, notifier, authenticate: auth });
     calendarRoutes(v1, { db, notifier, authenticate: auth });
+    feedRoutes(v1, { db, config, authenticate: auth });
+    importRoutes(v1, { db, notifier, authenticate: auth });
     adminRoutes(v1, { db, config, oidc, mailer, pusher, notifier, cleanup, authenticate: auth });
     exportRoutes(v1, { db, config, authenticate: auth });
     attachmentRoutes(v1, { db, config, notifier, authenticate: auth });

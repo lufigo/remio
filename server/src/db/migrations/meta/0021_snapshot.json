@@ -1,5 +1,5 @@
 {
-  "id": "18580cb9-973e-45d4-8421-83d7a1d51fba",
+  "id": "3de07641-fa51-4059-8f71-d044b7883518",
   "prevId": "1aa5305c-0a93-4d7b-818d-e24c073a1e8a",
   "version": "7",
   "dialect": "postgresql",
@@ -677,24 +677,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'local'"
-        },
-        "ics_token_hash": {
-          "name": "ics_token_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ics_created_at": {
-          "name": "ics_created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ics_fetched_at": {
-          "name": "ics_fetched_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -730,15 +712,7 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "calendars_ics_token_hash_unique": {
-          "name": "calendars_ics_token_hash_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "ics_token_hash"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -1412,6 +1386,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "import_id": {
+          "name": "import_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "start_utc": {
           "name": "start_utc",
           "type": "timestamp with time zone",
@@ -1480,6 +1460,28 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "events_import_idx": {
+          "name": "events_import_idx",
+          "columns": [
+            {
+              "expression": "calendar_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "import_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "import_id is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -1569,6 +1571,138 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.ics_feeds": {
+      "name": "ics_feeds",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "calendar_id": {
+          "name": "calendar_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "detail": {
+          "name": "detail",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'full'"
+        },
+        "include_tasks": {
+          "name": "include_tasks",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "fetched_at": {
+          "name": "fetched_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "ics_feeds_calendar_uniq": {
+          "name": "ics_feeds_calendar_uniq",
+          "columns": [
+            {
+              "expression": "calendar_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "calendar_id is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ics_feeds_personal_uniq": {
+          "name": "ics_feeds_personal_uniq",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "calendar_id is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ics_feeds_user_id_users_id_fk": {
+          "name": "ics_feeds_user_id_users_id_fk",
+          "tableFrom": "ics_feeds",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "ics_feeds_calendar_id_calendars_id_fk": {
+          "name": "ics_feeds_calendar_id_calendars_id_fk",
+          "tableFrom": "ics_feeds",
+          "tableTo": "calendars",
+          "columnsFrom": [
+            "calendar_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ics_feeds_token_hash_unique": {
+          "name": "ics_feeds_token_hash_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token_hash"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

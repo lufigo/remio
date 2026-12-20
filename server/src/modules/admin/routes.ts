@@ -12,6 +12,7 @@ import type { Mailer } from "../../lib/mail.js";
 import { normalizeEmail, type Oidc } from "../../lib/oidc.js";
 import { createLink, linkMail, linkUrl } from "../auth/links.js";
 import { authSettings, setAuthSettings } from "../auth/settings.js";
+import { calendarSettings, IMPORT_HARD_MAX_MB, setCalendarSettings } from "../calendar/settings.js";
 import type { Pusher } from "../../lib/push/index.js";
 import type { Notifier } from "../sync/notifier.js";
 
@@ -154,6 +155,20 @@ export function adminRoutes(app: FastifyInstance, o: {
     await setAuthSettings(db, { local: b.local, registration: b.registration, verifyEmail: b.verify_email });
     req.log.info({ admin: req.auth.userId, change: b }, "admin changed sign-in settings");
     return authState(req.auth.userId);
+  });
+
+  // Calendar (D-096): public ICS export switch and the import size limit
+  const calendarState = async () => {
+    const c = await calendarSettings(db);
+    return { ics_export: c.icsExport, import_max_mb: c.importMaxMb, import_hard_max_mb: IMPORT_HARD_MAX_MB };
+  };
+  const calendarPatch = z.object({ ics_export: z.boolean(), import_max_mb: z.number().int().min(1).max(IMPORT_HARD_MAX_MB) }).partial().strict();
+  app.get("/admin/calendar", guard, async () => calendarState());
+  app.patch("/admin/calendar", guard, async (req) => {
+    const b = calendarPatch.parse(req.body);
+    await setCalendarSettings(db, { icsExport: b.ics_export, importMaxMb: b.import_max_mb });
+    req.log.info({ admin: req.auth.userId, change: b }, "admin changed calendar settings");
+    return calendarState();
   });
 
   const inviteRow = (r: typeof authTokens.$inferSelect) => ({ id: r.id, email: r.email, name: r.name, expires_at: r.expiresAt, created_at: r.createdAt });

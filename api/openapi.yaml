@@ -326,6 +326,143 @@ paths:
       responses:
         "204": { description: Odebráno, odebranému klientovi přijde calendar_removed, jeho připomínky se smažou }
 
+  /calendars/{calendarId}/ics:
+    get:
+      tags: [calendars]
+      summary: Stav tajného ICS odkazu kalendáře (jen vlastník); samotný odkaz už znovu ukázat nejde (D-100)
+      parameters: [{ $ref: "#/components/parameters/CalendarId" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/IcsFeed" } } } }
+    post:
+      tags: [calendars]
+      summary: Zapnout nebo vyměnit tajný ICS odkaz; odkaz je v odpovědi jen teď, předchozí přestane fungovat (D-093)
+      parameters: [{ $ref: "#/components/parameters/CalendarId" }]
+      requestBody: { content: { application/json: { schema: { type: object, properties: { detail: { enum: [full, busy], default: full } } } } } }
+      responses:
+        "200": { description: Nový odkaz, content: { application/json: { schema: { $ref: "#/components/schemas/IcsFeedIssued" } } } }
+        "409": { description: Admin export vypnul (ics_export_disabled), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    patch:
+      tags: [calendars]
+      summary: Změnit podrobnosti odkazu bez výměny tokenu
+      parameters: [{ $ref: "#/components/parameters/CalendarId" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { detail: { enum: [full, busy] } } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/IcsFeed" } } } }
+    delete:
+      tags: [calendars]
+      summary: Vypnout odkaz
+      parameters: [{ $ref: "#/components/parameters/CalendarId" }]
+      responses:
+        "204": { description: Odkaz přestal fungovat }
+  /me/ics:
+    get:
+      tags: [calendars]
+      summary: Stav osobního ICS odkazu (všechny neskryté kalendáře uživatele, jeho připomínky, volitelně úkoly s datem)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/IcsFeed" } } } }
+    post:
+      tags: [calendars]
+      summary: Zapnout nebo vyměnit osobní odkaz
+      requestBody: { content: { application/json: { schema: { type: object, properties: { detail: { enum: [full, busy], default: full }, include_tasks: { type: boolean, default: false } } } } } }
+      responses:
+        "200": { description: Nový odkaz, content: { application/json: { schema: { $ref: "#/components/schemas/IcsFeedIssued" } } } }
+    patch:
+      tags: [calendars]
+      summary: Změnit podrobnosti nebo úkoly bez výměny tokenu
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { detail: { enum: [full, busy] }, include_tasks: { type: boolean } } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/IcsFeed" } } } }
+    delete:
+      tags: [calendars]
+      summary: Vypnout osobní odkaz
+      responses:
+        "204": { description: Odkaz přestal fungovat }
+  /ics/{file}:
+    get:
+      tags: [public]
+      security: []
+      summary: Kalendář přes tajný odkaz (`<token>.ics`) pro odběr v jiných aplikacích
+      description: >-
+        Soukromé události vlastníka v odkazu kalendáře a cizí soukromé v osobním odkazu jsou jen jako Obsazeno.
+        Neznámý, vyměněný a vypnutý odkaz i smazaný kalendář vrací 404. Odpověď má ETag (304 na If-None-Match),
+        Cache-Control `private, max-age=300` a limit 30 požadavků za minutu; token se v logu zkrátí na `:token`.
+      parameters: [{ name: file, in: path, required: true, schema: { type: string, pattern: "^[A-Za-z0-9_-]{43}(\\.ics)?$" } }]
+      responses:
+        "200": { description: iCalendar, content: { text/calendar: { schema: { type: string } } } }
+        "304": { description: Beze změny }
+        "404": { description: Neplatný odkaz }
+  /calendars/{calendarId}/import/preview:
+    post:
+      tags: [calendars]
+      summary: Náhled importu `.ics` (nové, změněné, stejné podle UID), nic nezapíše (D-093)
+      parameters: [{ $ref: "#/components/parameters/CalendarId" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/IcsImportIn" } } } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  calendar: { type: object, properties: { name: { type: [string, "null"] }, color: { type: [string, "null"] } } }
+                  counts: { $ref: "#/components/schemas/IcsImportCounts" }
+                  items:
+                    type: array
+                    maxItems: 500
+                    items:
+                      type: object
+                      properties:
+                        uid: { type: string }
+                        recurrence_id: { type: [string, "null"] }
+                        title: { type: string }
+                        start: { type: string }
+                        start_tz: { type: [string, "null"] }
+                        rrule: { type: [string, "null"] }
+                        status: { enum: [new, changed, same] }
+                        changed: { type: array, items: { type: string }, description: Sync pole, která se změní }
+                  truncated: { type: boolean }
+                  warnings: { type: array, items: { $ref: "#/components/schemas/IcsWarning" } }
+        "400": { description: Soubor není iCalendar (invalid_ics), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "413": { description: Větší než limit správce (too_large), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /calendars/{calendarId}/import:
+    post:
+      tags: [calendars]
+      summary: Importovat `.ics` (role Vlastník nebo Upravuje); stejné UID se aktualizuje po polích, připomínky ze souboru dostane jen importující
+      parameters: [{ $ref: "#/components/parameters/CalendarId" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/IcsImportIn" } } } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  import_id: { type: [string, "null"], format: uuid, description: Pro Vrátit; null, když import nic nevytvořil }
+                  counts: { $ref: "#/components/schemas/IcsImportCounts" }
+                  warnings: { type: array, items: { $ref: "#/components/schemas/IcsWarning" } }
+  /calendars/{calendarId}/import/{importId}/undo:
+    post:
+      tags: [calendars]
+      summary: Vrátit import, události jím vytvořené jdou do koše (aktualizované zůstanou)
+      parameters: [{ $ref: "#/components/parameters/CalendarId" }, { name: importId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { trashed: { type: integer } } } } } }
+  /admin/calendar:
+    get:
+      tags: [admin]
+      summary: Nastavení kalendáře pro instanci (D-096)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AdminCalendar" } } } }
+    patch:
+      tags: [admin]
+      summary: Zapnout nebo vypnout ICS export, změnit limit importu
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { ics_export: { type: boolean }, import_max_mb: { type: integer, minimum: 1, maximum: 25 } } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AdminCalendar" } } } }
+
   /sync/push:
     post:
       tags: [sync]
@@ -1038,6 +1175,41 @@ components:
     ListRemoved:
       type: object
       properties: { list_id: { type: string, format: uuid }, seq: { type: integer, format: int64 } }
+    IcsFeed:
+      type: object
+      properties:
+        available: { type: boolean, description: false, když admin export vypnul }
+        enabled: { type: boolean }
+        detail: { enum: [full, busy, null] }
+        include_tasks: { type: boolean }
+        created_at: { type: [string, "null"], format: date-time }
+        fetched_at: { type: [string, "null"], format: date-time, description: Naposledy staženo (po 5 minutách) }
+    IcsFeedIssued:
+      allOf:
+        - { $ref: "#/components/schemas/IcsFeed" }
+        - type: object
+          properties:
+            url: { type: string, description: https adresa s tokenem, zobrazí se jen teď }
+            webcal_url: { type: string }
+    IcsImportIn:
+      type: object
+      required: [ics]
+      properties: { ics: { type: string, description: Obsah souboru; limit nastavuje admin (výchozí 20 MB) } }
+    IcsImportCounts:
+      type: object
+      properties: { new: { type: integer }, changed: { type: integer }, same: { type: integer } }
+    IcsWarning:
+      type: object
+      properties:
+        uid: { type: string }
+        code: { type: string, description: "missing_start, unsupported_event, missing_uid, end_before_start, time_zone, duplicate, orphan_override, range_ignored, extra_rule, too_many_dates, too_many_events" }
+        message: { type: string }
+    AdminCalendar:
+      type: object
+      properties:
+        ics_export: { type: boolean }
+        import_max_mb: { type: integer }
+        import_hard_max_mb: { type: integer }
     CalendarRemoved:
       type: object
       properties: { calendar_id: { type: string, format: uuid }, seq: { type: integer, format: int64 } }
