@@ -8,6 +8,7 @@
   import { isDeleted } from "../../lib/merge";
   import Icon from "../Icon.svelte";
   import { ALLDAY_CHOICES, alarmText, TIMED_CHOICES } from "./alarms";
+  import FindTime from "../bookings/FindTime.svelte";
 
   /** The detail pane of an event (WebKalUdalost). Changes of a series ask for their scope first (D-103). */
   const o = $derived(store.calSel && store.calReady ? findOcc(store.recs.event, store.calMap, store.calSel.id, store.calSel.rid, store.invitedAll) : null);
@@ -30,6 +31,7 @@
   /** Who may invite: Owner and Edits in a calendar of their own kind `local`, for events whose content they see (D-091). */
   const canInvite = $derived(!!o && member && !ro && ownCal?.kind === "local");
   let q = $state("");
+  let finding = $state(false);
   // guests by e-mail (D-107): kept in sync like attendees, the server mails them
   const guests = $derived(o && !o.ev.busy ? store.guestsOf(o.master.id) : []);
   $effect(() => { if (canInvite && !store.invitations) void store.loadInvitations(); });
@@ -105,6 +107,7 @@
   const mapUrl = (q: string) => `https://www.openstreetmap.org/search?query=${encodeURIComponent(q)}`;
 </script>
 
+{#if o && ev && att && finding}<FindTime {o} {att} onclose={() => (finding = false)} />{/if}
 {#if o && ev}
   <aside class="detail" aria-label={t("calEventDetail")} style:--ec={ev.color ?? o.cal.color}>
     <div class="top">
@@ -246,7 +249,8 @@
 
     {#if !ev.busy && (att?.attendees.length || guests.length || canInvite)}
       <section>
-        <h3>{t("calAttendees")}</h3>
+        <div class="h3row"><h3>{t("calAttendees")}</h3>
+          {#if att?.attendees.length && !ro && !o.allDay}<button class="btn sm" onclick={() => (finding = true)}><Icon name="calsched" size={14} /> {t("bk_findTime")}</button>{/if}</div>
         {#if att?.organizer}
           <div class="mem"><span class="av" aria-hidden="true">{att.organizer.display_name.trim().charAt(0).toUpperCase()}</span>
             <span class="nm">{att.organizer.display_name}</span><span class="rl">{t("calOrganizer")}</span></div>
@@ -317,6 +321,8 @@
 {/if}
 
 <style>
+  .h3row{display:flex;align-items:center;justify-content:space-between;gap:0.5rem}
+  .h3row .btn{display:inline-flex;align-items:center;gap:0.25rem}
   .detail{border-left:1px solid var(--line);background:var(--side);padding:1rem 1rem 1.75rem;display:flex;flex-direction:column;gap:0.25rem;overflow:auto;min-height:0}
   .detail > :global(*){flex:none}
   .top{display:flex;align-items:center;gap:0.5rem}

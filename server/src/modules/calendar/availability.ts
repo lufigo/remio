@@ -144,6 +144,18 @@ export async function canSeeBusy(db: Pick<Db, "select">, viewer: string, target:
   return u?.s === "active";
 }
 
+/** A member of the event's calendar or someone invited to it. */
+async function takesPart(db: Pick<Db, "select">, userId: string, eventId: string) {
+  const [ev] = await db.select({ cal: events.calendarId }).from(events).where(and(eq(events.id, eventId), isNull(events.deletedAt)));
+  if (!ev) return false;
+  const [m] = await db.select({ id: calendarMembers.calendarId }).from(calendarMembers)
+    .where(and(eq(calendarMembers.calendarId, ev.cal), eq(calendarMembers.userId, userId), isNull(calendarMembers.deletedAt)));
+  if (m) return true;
+  const [a] = await db.select({ id: eventAttendees.id }).from(eventAttendees)
+    .where(and(eq(eventAttendees.eventId, eventId), eq(eventAttendees.userId, userId), isNull(eventAttendees.deletedAt)));
+  return !!a;
+}
+
 // ---------- routes ----------
 const RANGE_MAX_MS = 42 * 86_400_000; // six weeks: a month view with the days around it
 const PEOPLE_MAX = 20;
@@ -188,15 +200,18 @@ export function availabilityRoutes(app: FastifyInstance, o: { db: Db; authentica
   app.post("/calendar/freebusy", { ...pre, config: { rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req: any) => {
     const b = z.object({
       user_ids: z.array(z.string().uuid()).min(1).max(PEOPLE_MAX), from: z.string().datetime({ offset: true }), to: z.string().datetime({ offset: true }),
+      exclude_event_id: z.string().uuid().optional(),
     }).strict().parse(req.body);
     const from = Date.parse(b.from), to = Date.parse(b.to);
     if (!(to > from) || to - from > RANGE_MAX_MS) return { users: [] };
     const allowed = (await calendarSettings(db)).freeBusy;
     const me = req.auth.userId as string;
+    // the event being rescheduled does not block itself, for anyone; only an event the asker takes part in
+    const exclude = b.exclude_event_id && (await takesPart(db, me, b.exclude_event_id)) ? b.exclude_event_id : null;
     const out = [];
     for (const id of [...new Set(b.user_ids)]) {
       const known = id === me || (allowed && (await canSeeBusy(db, me, id)));
-      const busy = known ? await busyOf(db, id, from, to) : [];
+      const busy = known ? await busyOf(db, id, from, to, { excludeEventId: exclude }) : [];
       out.push({ user_id: id, known, busy: busy.map(([s, e]) => ({ start: new Date(s).toISOString(), end: new Date(e).toISOString() })) });
     }
     return { users: out };

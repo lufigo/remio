@@ -5,8 +5,12 @@
   import { collapse } from "../../lib/motion";
   import { store } from "../../lib/store.svelte";
   import Icon from "../Icon.svelte";
+  import { bk } from "../../lib/bookings.svelte";
 
   const view = $derived(store.view.kind === "calendar" ? store.view : null);
+  const bkPage = $derived(store.view.kind === "bookings" ? store.view.page : null);
+  // the waiting requests show as a count beside "Rezervace" (D-108)
+  $effect(() => { if (store.calReady && !bk.loaded) void bk.load(); });
   const first = $derived(firstDay(locale()));
   // the small month browses on its own; it follows the main view when that moves to another month
   let shown = $state<string | null>(null);
@@ -145,6 +149,14 @@
 {/if}
 
 
+<h2>{t("bk_section")}</h2>
+<ul>
+  <li><button class="kcr nav" class:cur={bkPage === "home" || bkPage === "type" || bkPage === "request"} aria-current={bkPage === "home" ? "page" : undefined} onclick={() => store.go({ kind: "bookings", page: "home", id: null })}>
+    <Icon name="calsched" size={16} /><span class="kcn">{t("bk_title")}</span>{#if bk.pending.length + bk.invites.length}<span class="cnt" aria-label={t("bk_pendingN", String(bk.pending.length + bk.invites.length))}>{bk.pending.length + bk.invites.length}</span>{/if}</button></li>
+  <li><button class="kcr nav" class:cur={bkPage === "free"} aria-current={bkPage === "free" ? "page" : undefined} onclick={() => store.go({ kind: "bookings", page: "free", id: null })}>
+    <Icon name="clock" size={16} /><span class="kcn">{t("bk_freeTitle")}</span></button></li>
+</ul>
+
 {#if store.lists.length}
   <h2>{t("calTasksLayer")}</h2>
   <ul>
@@ -198,5 +210,10 @@
   .swatch{width:22px;height:22px;border-radius:50%;background:var(--c)}
   .swatch.sel{box-shadow:0 0 0 2px var(--side),0 0 0 4px var(--c)}
   .acts{display:flex;gap:0.5rem}
+  .nav{width:100%;text-align:left;color:var(--ink)}
+  .nav :global(.i){color:var(--muted)}
+  .nav.cur{background:var(--sel);font-weight:600}
+  @media (hover:hover) and (pointer:fine){.nav:not(.cur):hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}}
+  .cnt{font-size:0.6875rem;font-weight:700;background:#c46f00;color:#fff;border-radius:99px;padding:0 0.4375rem;min-width:1.25rem;text-align:center}
   .add{color:var(--accent);font-weight:600;font-size:0.875rem;padding:0.5rem 0.375rem;text-align:left}
 </style>

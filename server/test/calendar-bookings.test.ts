@@ -119,6 +119,13 @@ describe.skipIf(!url)("free time and booking pages", () => {
     expect(ofAlice.busy).toEqual([{ start: new Date(at("10:00")).toISOString(), end: new Date(at("11:00")).toISOString() }]);
     expect(JSON.stringify(r.body)).not.toContain("Tajná");
     expect(r.body.users.find((u: any) => u.user_id === bob)).toMatchObject({ known: true, busy: [] }); // oneself
+    // the event being moved does not block itself, but only for someone who takes part in it
+    const ten = (await h.pool.query("select id from events where title = 'Tajná porada' and transparency <> 'free'")).rows[0].id;
+    const ex = (s: Session) => h.call("POST", "/calendar/freebusy", {
+      user_ids: [alice], from: new Date(at("00:00")).toISOString(), to: new Date(at("23:59")).toISOString(), exclude_event_id: ten,
+    }, s.access_token);
+    expect((await ex(a)).body.users[0].busy).toEqual([]);
+    expect((await ex(b)).body.users[0].busy).toHaveLength(1);
     // bob does not share his: alice sees "unknown"
     r = await ask(a);
     expect(r.body.users.find((u: any) => u.user_id === bob)).toMatchObject({ known: false, busy: [] });

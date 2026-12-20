@@ -23,7 +23,8 @@ export type MenuItem = { label: string; icon: string; run: () => void; danger?: 
 export type Theme = "auto" | "light" | "dark";
 export type CalMode = "day" | "week" | "month" | "year" | "agenda";
 export const CAL_MODES: CalMode[] = ["day", "week", "month", "year", "agenda"];
-export type View = { kind: "calendar"; mode: CalMode; date: string } | { kind: "smart"; smart: Smart } | { kind: "list"; id: string } | { kind: "tag"; key: string } | { kind: "trash" } | { kind: "notes"; id: string | null } | { kind: "notes-trash" } | { kind: "notes-mentions" } | { kind: "admin"; page: Page } | { kind: "auth"; mode: AuthMode; token: string | null; error: string | null };
+export type BookingPage = "home" | "free" | "type" | "request";
+export type View = { kind: "calendar"; mode: CalMode; date: string } | { kind: "bookings"; page: BookingPage; id: string | null } | { kind: "smart"; smart: Smart } | { kind: "list"; id: string } | { kind: "tag"; key: string } | { kind: "trash" } | { kind: "notes"; id: string | null } | { kind: "notes-trash" } | { kind: "notes-mentions" } | { kind: "admin"; page: Page } | { kind: "auth"; mode: AuthMode; token: string | null; error: string | null };
 export type TrashItem = { kind: "task" | "list"; id: string; title: string; where: string; deletedAt: number; daysLeft: number; subtasks: number };
 const TRASH_DAYS = 30; // D-015
 type Change = { change_id: string; entity: Entity; id: string; list_id?: string; calendar_id?: string; fields: Rec["fields"]; deleted: string | null; restored?: string | null };
@@ -60,6 +61,9 @@ export function parseHash(h: string): View {
   const au = /^#\/(login|register|forgot)(?:\?error=(\w{1,40}))?$/.exec(h);
   if (au) return { kind: "auth", mode: au[1] as AuthMode, token: null, error: au[2] ?? null };
   if (h === "#/trash") return { kind: "trash" };
+  // free time and booking pages (D-108) live in the calendar module
+  const bk = /^#\/calendar\/bookings(?:\/(free|type|request)(?:\/([\w-]{1,40}))?)?$/.exec(h);
+  if (bk) return { kind: "bookings", page: (bk[1] ?? "home") as BookingPage, id: bk[2] ?? null };
   const cal = /^#\/calendar(?:\/(day|week|month|year|agenda))?(?:\/(\d{4}-\d{2}-\d{2}))?$/.exec(h);
   if (cal) return { kind: "calendar", mode: (cal[1] ?? "week") as CalMode, date: cal[2] && !Number.isNaN(Date.parse(cal[2])) ? cal[2] : dateStr() };
   if (h === "#/notes/trash") return { kind: "notes-trash" };
@@ -282,7 +286,7 @@ class Store {
     this.shareListId = null;
   }
 
-  get inCalendar() { return this.view.kind === "calendar"; }
+  get inCalendar() { return this.view.kind === "calendar" || this.view.kind === "bookings"; }
   get inNotes() { return this.view.kind === "notes" || this.view.kind === "notes-trash" || this.view.kind === "notes-mentions"; }
   /** Set by the notes store: the server says the notes tree changed (SSE `notes`). */
   onNotes: (() => void) | null = null;
@@ -308,7 +312,7 @@ class Store {
     this.navOpen = false;
     const before = location.hash;
     this.selectNext = select;
-    location.hash = v.kind === "calendar" ? `#/calendar/${v.mode}/${v.date}` : v.kind === "notes" ? (v.id ? `#/notes/${v.id}` : "#/notes") : v.kind === "notes-trash" ? "#/notes/trash" : v.kind === "notes-mentions" ? "#/notes/mentions" : v.kind === "smart" ? `#/smart/${v.smart}` : v.kind === "trash" ? "#/trash" : v.kind === "admin" ? `#/admin/${v.page}` : v.kind === "tag" ? `#/tag/${encodeURIComponent(v.key)}` : v.kind === "auth" ? `#/${v.mode}` : `#/list/${v.id}`;
+    location.hash = v.kind === "calendar" ? `#/calendar/${v.mode}/${v.date}` : v.kind === "bookings" ? `#/calendar/bookings${v.page === "home" ? "" : `/${v.page}${v.id ? `/${v.id}` : ""}`}` : v.kind === "notes" ? (v.id ? `#/notes/${v.id}` : "#/notes") : v.kind === "notes-trash" ? "#/notes/trash" : v.kind === "notes-mentions" ? "#/notes/mentions" : v.kind === "smart" ? `#/smart/${v.smart}` : v.kind === "trash" ? "#/trash" : v.kind === "admin" ? `#/admin/${v.page}` : v.kind === "tag" ? `#/tag/${encodeURIComponent(v.key)}` : v.kind === "auth" ? `#/${v.mode}` : `#/list/${v.id}`;
     // the same view fires no hashchange
     if (select && location.hash === before) { this.selectedId = select; this.selectNext = null; }
   }
