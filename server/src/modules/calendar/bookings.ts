@@ -25,6 +25,9 @@ export const TYPES_MAX = 50; // per owner
 export const HOSTS_MAX = 20;
 const PENDING_MAX = 20; // requests of one type waiting for approval
 const ACTIVE_PER_GUEST = 3; // upcoming bookings of one address in one type
+// a public page takes any address without checking it: these cap what one person with many addresses can fill
+export const NEW_PER_TYPE_DAILY = 50; // bookings made on one page in 24 hours
+export const RESCHEDULES_MAX = 3; // moves of one booking by its guest
 const DAILY_MAX = 100, RECIPIENT_DAILY_MAX = 10, SERVER_DAILY_MAX = 1000; // shared with invitations, see imip.ts
 const ATTEMPTS_MAX = 8;
 
@@ -204,6 +207,10 @@ export async function createBooking(db: Db, t: TypeRow, start: number, g: GuestI
     }).from(bookings).leftJoin(events, eq(events.id, bookings.eventId))
       .where(and(eq(bookings.typeId, t.id), inArray(bookings.status, LIVE), isNull(events.deletedAt)));
     if ((t.approval && n!.pending >= PENDING_MAX) || n!.mine >= ACTIVE_PER_GUEST) return { ok: false, error: "limit" } as const;
+    // every state counts here: cancelling and booking again must not reset it
+    const [d] = await tx.select({ n: sql<number>`count(*)::int` }).from(bookings)
+      .where(and(eq(bookings.typeId, t.id), gt(bookings.createdAt, new Date(now - 86_400_000))));
+    if (d!.n >= NEW_PER_TYPE_DAILY) return { ok: false, error: "limit" } as const;
     const day = localOf(start, ctx.tz).day;
     const slot = (await slotsOf(tx, ctx, day, day, now)).get(day)?.find((s) => s.start === start);
     if (!slot) return { ok: false, error: "taken" } as const;
@@ -312,6 +319,7 @@ export async function guestReschedule(db: Db, id: string, start: number, now = D
     if (!x) return { ok: false, error: "unavailable" } as const;
     const { b, t, ev } = x;
     if (!guestMayChange(t, b, ev, now)) return { ok: false, error: "too_late" } as const;
+    if (b.reschedules >= RESCHEDULES_MAX) return { ok: false, error: "limit" } as const;
     const ctx = await contextOf(tx, t);
     if (!ctx || !t.enabled) return { ok: false, error: "unavailable" } as const;
     if (t.hostsMode === "round_robin") ctx.hosts = ctx.hosts.filter((h) => h.userId === b.hostId);
@@ -326,7 +334,7 @@ export async function guestReschedule(db: Db, id: string, start: number, now = D
       imipSequence: sql`${events.imipSequence} + 1`, updatedAt: new Date(), seq: sql`nextval('change_seq')`,
       hlc: sql`${events.hlc} || ${JSON.stringify(hlcOf(["start", "end"]))}::jsonb`,
     }).where(eq(events.id, ev!.id));
-    await tx.update(bookings).set({ startUtc: new Date(start), endUtc: new Date(end) }).where(eq(bookings.id, id));
+    await tx.update(bookings).set({ startUtc: new Date(start), endUtc: new Date(end), reschedules: sql`${bookings.reschedules} + 1` }).where(eq(bookings.id, id));
     await mail(tx, id, "rescheduled");
     const told = t.hostsMode === "collective" ? ctx.hosts.map((h) => h.userId) : [b.hostId];
     return { ok: true, effect: { calendarIds: [ev!.calendarId], push: told.map((u) => ({ userId: u, kind: "moved" } as const)) } } as const;

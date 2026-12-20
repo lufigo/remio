@@ -7,9 +7,9 @@ import type { Notifier } from "../sync/notifier.js";
 import { addDays, localOf, validTz } from "./availability.js";
 import {
   bookingOfToken, bookingsAvailable, bookingToken, CODE_RE, contextOf, createBooking, effective, guestCancel, guestMayChange, guestReschedule,
-  slotsOf, timesOf, type Ctx, type Effect,
+  RESCHEDULES_MAX, slotsOf, timesOf, type Ctx, type Effect,
 } from "./bookings.js";
-import { h, type Locale } from "./imip.js";
+import { h, mailState, type Locale } from "./imip.js";
 
 /**
  * The public booking page (D-108) at /b/<code> and the guest's own booking at /bm/<token>. Plain HTML forms, no
@@ -31,7 +31,7 @@ const P = {
     reschedule: "Přeplánovat", cancel: "Zrušit rezervaci…", cancelAsk: "Opravdu zrušit rezervaci? Hostitel dostane zprávu.", cancelYes: "Zrušit rezervaci", keep: "Ponechat",
     changeNote: (hrs: number) => `Stejné odkazy najdete v e-mailu. Změnit nebo zrušit jde nejpozději ${hrs} h předem.`,
     tooLate: "Rezervaci už tady změnit nejde. Napište prosím hostiteli.", pickNew: "Vyberte nový čas", moveTo: "Přesunout sem",
-    trap: "Toto pole nevyplňujte",
+    trap: "Toto pole nevyplňujte", movedEnough: "Rezervaci už nejde znovu přesunout. Můžete ji zrušit nebo napsat hostiteli.",
   },
   en: {
     choose: "Choose a day and time", min: "minutes", confirmBy: (n: string) => `${n} confirms the booking`, inTz: "Times in", change: "Change",
@@ -48,7 +48,7 @@ const P = {
     reschedule: "Reschedule", cancel: "Cancel booking…", cancelAsk: "Cancel this booking? The host will be told.", cancelYes: "Cancel booking", keep: "Keep it",
     changeNote: (hrs: number) => `The same links are in the e-mail. You can change or cancel up to ${hrs} h before.`,
     tooLate: "This booking can no longer be changed here. Please write to the host.", pickNew: "Choose a new time", moveTo: "Move here",
-    trap: "Leave this field empty",
+    trap: "Leave this field empty", movedEnough: "This booking cannot be moved again. You can cancel it or write to the host.",
   },
 } as const;
 
@@ -120,6 +120,31 @@ ${ty.approval ? `<li>${icon("check")}${h(t.confirmBy(ctx.ownerName))}</li>` : ""
 
 type Q = { lang?: string; tz?: string; month?: string; day?: string; slot?: string; r?: string; e?: string };
 
+/** Query or form values as plain strings: a repeated key or a JSON body gives arrays and objects, which are dropped. */
+export function strings(v: unknown): Record<string, string> {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+  return Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === "string" && e[1].length <= 4000));
+}
+/** Text a guest types, without control and direction-override characters; long answers keep their line breaks. */
+export const clean = (v: string, lines = false) => v.replace(/[\u202a-\u202e\u2066-\u2069]/g, "")
+  .replace(lines ? /[\u0000-\u0009\u000b-\u001f\u007f]/g : /[\u0000-\u001f\u007f]/g, lines ? "" : " ");
+
+/**
+ * A form posted from another site is refused: the guest's link or a page code is the only secret here, but a foreign
+ * page could still make many visitors' browsers book in its name, past the limit per address.
+ */
+export function crossSite(headers: Record<string, string | string[] | undefined>, host: string | undefined) {
+  const site = headers["sec-fetch-site"];
+  if (site) return site !== "same-origin" && site !== "none";
+  const origin = headers.origin;
+  if (typeof origin !== "string" || origin === "null") return typeof origin === "string";
+  try {
+    const o = new URL(origin).host;
+    const pub = mailState()?.publicUrl;
+    return o !== host && (!pub || o !== new URL(pub).host);
+  } catch { return true; }
+}
+
 export function bookingPageRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier; rateMax: number }) {
   const { db } = o;
   const after = (e: Effect, log: any) => {
@@ -133,8 +158,8 @@ export function bookingPageRoutes(app: FastifyInstance, o: { db: Db; notifier: N
     return contextOf(db, t);
   };
   const localeOf = (q: Q, fallback: Locale): Locale => (q.lang === "cs" || q.lang === "en" ? q.lang : fallback);
-  const gone = (reply: FastifyReply, locale: Locale = "cs") =>
-    send(reply, 404, locale, "remio", `<div class="card" style="grid-template-columns:1fr"><section class="main"><h1>remio</h1><p>${h(P[locale].unavailable)}</p></section></div>`);
+  const gone = (reply: FastifyReply, locale: Locale = "cs", status = 404) =>
+    send(reply, status, locale, "remio", `<div class="card" style="grid-template-columns:1fr"><section class="main"><h1>remio</h1><p>${h(P[locale].unavailable)}</p></section></div>`);
 
   /** The picker: a month of days with free times, the chosen day's times; or the form for a chosen time. */
   async function picker(reply: FastifyReply, ctx: Ctx, q: Q, note = "", form: Record<string, string> = {}) {
@@ -246,8 +271,7 @@ ${note ? `<p class="note" role="alert">${h(note)}</p>` : ""}<form class="f" meth
       actions = `<form method="post" class="row"><p class="note" style="flex-basis:100%">${h(p.cancelAsk)}</p><input type="hidden" name="lang" value="${locale}">
 <button class="btn del" name="action" value="cancel">${h(p.cancelYes)}</button><a class="btn sec" href="${h(self + qs({ lang: q.lang }))}">${h(p.keep)}</a></form>`;
     } else if (may) {
-      actions = `<div class="row"><a class="btn sec" href="${h(`/b/${t.code}${qs({ r: token, tz: b.guestTz, lang: q.lang })}`)}">${h(p.reschedule)}</a>
-<a class="btn del" href="${h(self + qs({ cancel: 1, lang: q.lang }))}">${h(p.cancel)}</a></div><p class="muted">${h(p.changeNote(Math.round(t.changeNoticeMin / 60)))}</p>`;
+      actions = `<div class="row">${b.reschedules < RESCHEDULES_MAX ? `<a class="btn sec" href="${h(`/b/${t.code}${qs({ r: token, tz: b.guestTz, lang: q.lang })}`)}">${h(p.reschedule)}</a>\n` : ""}<a class="btn del" href="${h(self + qs({ cancel: 1, lang: q.lang }))}">${h(p.cancel)}</a></div><p class="muted">${h(p.changeNote(Math.round(t.changeNoticeMin / 60)))}</p>`;
     } else if (state === "pending" || state === "confirmed") {
       actions = `<p class="muted">${h(p.tooLate)}</p>`;
     } else if (t.enabled && !t.deletedAt) {
@@ -271,7 +295,7 @@ ${actions}</section></div>`, langHref);
 
     scope.get("/b/:code", read, async (req, reply) => {
       const ctx = await typeOf((req.params as { code: string }).code);
-      const q = req.query as Q;
+      const q = strings(req.query) as Q;
       if (!ctx) return gone(reply, q.lang === "en" ? "en" : "cs");
       if (q.r) { // moving a booking: the link must belong to a booking of this type
         const id = bookingOfToken(q.r);
@@ -284,12 +308,14 @@ ${actions}</section></div>`, langHref);
     scope.post("/b/:code", write, async (req, reply) => {
       const code = (req.params as { code: string }).code;
       const ctx = await typeOf(code);
-      const f = (req.body ?? {}) as Record<string, string>;
+      const f = strings(req.body);
       const q: Q = { lang: f.lang, tz: f.tz, slot: f.slot, r: f.r };
-      if (!ctx) return gone(reply, f.lang === "en" ? "en" : "cs");
+      if (!ctx || crossSite(req.headers, req.headers.host)) return gone(reply, f.lang === "en" ? "en" : "cs", ctx ? 403 : 404);
       const locale = localeOf(q, ctx.locale);
       const t = P[locale];
-      const start = Number(f.slot);
+      // a start the page could have offered: whole milliseconds, from now to the horizon (a day either side)
+      const raw = Number(f.slot), now = Date.now();
+      const start = /^\d{1,15}$/.test(f.slot ?? "") && raw > now - 86_400_000 && raw < now + (ctx.t.horizonDays + 1) * 86_400_000 ? raw : NaN;
       const tz = f.tz && validTz(f.tz) ? f.tz : ctx.tz;
       const day = Number.isFinite(start) ? localOf(start, tz).day : undefined;
       const retry = (note: string, keep = true) => picker(reply, ctx, { ...q, month: day?.slice(0, 7), day, slot: keep ? f.slot : undefined }, note, f);
@@ -298,15 +324,19 @@ ${actions}</section></div>`, langHref);
         const id = bookingOfToken(f.r);
         const [b] = id ? await db.select({ typeId: bookings.typeId }).from(bookings).where(eq(bookings.id, id)) : [];
         if (!id || b?.typeId !== ctx.t.id) return gone(reply, locale);
+        if (!Number.isFinite(start)) return retry(t.taken, false);
         const r = await guestReschedule(db, id, start);
-        if (!r.ok) return r.error === "taken" ? retry(t.taken, false) : own(reply, f.r, { lang: f.lang }, t.tooLate);
+        if (!r.ok) return r.error === "taken" ? retry(t.taken, false) : own(reply, f.r, { lang: f.lang }, r.error === "limit" ? t.movedEnough : t.tooLate);
         after(r.effect, req.log);
         return reply.redirect(`/bm/${f.r}${qs({ moved: 1, lang: f.lang })}`, 303);
       }
       // a filled trap is a robot: it is told the request went out, and nothing is written
       if (f.website) return send(reply, 200, locale, t.sent, `<div class="card" style="grid-template-columns:1fr"><section class="main"><h1>${h(t.sent)}</h1></section></div>`);
-      const parsed = z.object({ name: z.string().trim().min(1).max(200), email: z.string().trim().toLowerCase().max(254).email() }).safeParse(f);
-      const answers = ctx.t.questions.map((x) => ({ label: x.label, answer: String(f[`q_${x.id}`] ?? "").trim().slice(0, 2000), required: x.required }));
+      const parsed = z.object({
+        name: z.string().transform((v) => clean(v).trim()).pipe(z.string().min(1).max(200)),
+        email: z.string().trim().toLowerCase().max(254).email(),
+      }).safeParse(f);
+      const answers = ctx.t.questions.map((x) => ({ label: x.label, answer: clean(f[`q_${x.id}`] ?? "", x.long).trim().slice(0, 2000), required: x.required }));
       if (!parsed.success || answers.some((a) => a.required && !a.answer) || !Number.isFinite(start)) return retry(t.invalid);
       const r = await createBooking(db, ctx.t, start, {
         name: parsed.data.name, email: parsed.data.email, tz, locale,
@@ -317,13 +347,14 @@ ${actions}</section></div>`, langHref);
       return reply.redirect(`/bm/${bookingToken(r.id)}${qs({ new: 1, lang: f.lang })}`, 303);
     });
 
-    scope.get("/bm/:token", read, async (req, reply) => own(reply, (req.params as { token: string }).token, req.query as any));
+    scope.get("/bm/:token", read, async (req, reply) => own(reply, (req.params as { token: string }).token, strings(req.query)));
 
     scope.post("/bm/:token", write, async (req, reply) => {
       const token = (req.params as { token: string }).token;
-      const f = (req.body ?? {}) as Record<string, string>;
+      const f = strings(req.body);
       const id = bookingOfToken(token);
       if (!id) return gone(reply);
+      if (crossSite(req.headers, req.headers.host)) return gone(reply, f.lang === "en" ? "en" : "cs", 403);
       if (f.action === "cancel") {
         const r = await guestCancel(db, id);
         if (r.ok) after(r.effect, req.log);

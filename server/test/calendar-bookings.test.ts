@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { addDays, localOf, merge, weekHoursSchema, zonedToUtc } from "../src/modules/calendar/availability.js";
-import { bookingOfToken, bookingToken, CODE_RE, configureBookings, newCode, sendBookingMailsDue } from "../src/modules/calendar/bookings.js";
+import { bookingOfToken, bookingToken, CODE_RE, configureBookings, newCode, NEW_PER_TYPE_DAILY, RESCHEDULES_MAX, sendBookingMailsDue } from "../src/modules/calendar/bookings.js";
+import { clean, crossSite, strings } from "../src/modules/calendar/booking-page.js";
 import { logUrl } from "../src/app.js";
 import type { InviteMail, Mailer } from "../src/lib/mail.js";
 import { f, setup, uid, url, type Session } from "./helpers.js";
@@ -42,6 +43,23 @@ describe("free time pieces", () => {
     expect(bookingOfToken(t.slice(0, -1) + (t.endsWith("A") ? "B" : "A"))).toBeNull();
     expect(logUrl("/b/k7Qm2xT9ab?month=2027-01")).toBe("/b/:code");
     expect(logUrl(`/bm/${t}`)).toBe("/bm/:token");
+  });
+
+  it("takes only plain strings from a page, without control characters, and refuses forms from other sites", () => {
+    expect(strings({ a: "x", b: ["y", "z"], c: { d: 1 }, e: 5 })).toEqual({ a: "x" });
+    expect(strings(["x"])).toEqual({});
+    expect(strings("x")).toEqual({});
+    expect(clean("Eva\r\nBcc: x\u202eabc")).toBe("Eva  Bcc: xabc");
+    expect(clean("a\nb\tc\u0007", true)).toBe("a\nbc");
+    const host = "remio.example";
+    expect(crossSite({}, host)).toBe(false); // no browser headers: a script, held back by the limits
+    expect(crossSite({ "sec-fetch-site": "same-origin" }, host)).toBe(false);
+    expect(crossSite({ "sec-fetch-site": "none" }, host)).toBe(false);
+    expect(crossSite({ "sec-fetch-site": "cross-site" }, host)).toBe(true);
+    expect(crossSite({ "sec-fetch-site": "same-site" }, host)).toBe(true);
+    expect(crossSite({ origin: "https://remio.example" }, host)).toBe(false);
+    expect(crossSite({ origin: "https://evil.example" }, host)).toBe(true);
+    expect(crossSite({ origin: "null" }, host)).toBe(true);
   });
 });
 
@@ -201,6 +219,15 @@ describe.skipIf(!url)("free time and booking pages", () => {
     expect(moved.statusCode).toBe(303);
     expect((await h.pool.query("select start, imip_sequence from events where id = $1", [ev.id])).rows[0]).toEqual({ start: `${day}T08:30:00`, imip_sequence: 1 });
     expect((await page("POST", `/b/${code}`, { slot: String(at("10:00")), tz: TZ, r: token })).body).toContain("někdo obsadil");
+    // a guest moves a booking only a few times
+    await h.pool.query("update bookings set reschedules = $2 where id = $1", [id, RESCHEDULES_MAX]);
+    expect((await page("POST", `/b/${code}`, { slot: String(at("09:00")), tz: TZ, r: token })).body).toContain("nejde znovu přesunout");
+    expect((await page("GET", `/bm/${token}`)).body).not.toContain("Přeplánovat");
+    expect((await page("GET", `/bm/${token}`)).body).toContain("Zrušit rezervaci");
+    await h.pool.query("update bookings set reschedules = 1 where id = $1", [id]);
+    // the cancel form from another site does nothing
+    expect((await h.app.inject({ method: "POST", url: `/bm/${token}`, payload: "action=cancel",
+      headers: { "content-type": "application/x-www-form-urlencoded", origin: "https://evil.example" } })).statusCode).toBe(403);
     // a link of another type's booking does not move anything here
     const other = await typeOf(a, c, { title: "Jiná" });
     expect((await page("GET", `/b/${other.body.code}?r=${token}`)).statusCode).toBe(404);
@@ -273,6 +300,27 @@ describe.skipIf(!url)("free time and booking pages", () => {
     // three upcoming bookings per address
     for (const time of ["08:00", "08:30", "09:00"]) expect((await book(code, at(time))).statusCode).toBe(303);
     expect((await book(code, at("09:30"))).body).toContain("nejde rezervovat");
+    // and a page takes at most so many a day, whatever the addresses; cancelled ones count too
+    await h.pool.query("update bookings set status = 'cancelled'");
+    await h.pool.query(`insert into bookings (id, type_id, host_id, status, start_utc, end_utc, guest_name, guest_email, guest_tz)
+      select gen_random_uuid(), type_id, host_id, 'cancelled', start_utc, end_utc, guest_name, 'x' || n || '@example.org', guest_tz
+      from bookings, generate_series(1, ${NEW_PER_TYPE_DAILY - 3}) n limit ${NEW_PER_TYPE_DAILY - 3}`);
+    expect((await book(code, at("10:00"), "nova@example.org")).body).toContain("nejde rezervovat");
+    await h.pool.query("update bookings set created_at = now() - interval '25 hours'");
+    expect((await book(code, at("10:00"), "nova@example.org")).statusCode).toBe(303);
+
+    // a form from another site books nothing; odd values give the form again, not an error
+    expect((await h.app.inject({ method: "POST", url: `/b/${code}`, payload: new URLSearchParams({ slot: String(at("11:00")), tz: TZ, name: "X", email: "x@example.org" }).toString(),
+      headers: { "content-type": "application/x-www-form-urlencoded", "sec-fetch-site": "cross-site" } })).statusCode).toBe(403);
+    expect((await h.app.inject({ method: "POST", url: `/b/${code}`, payload: { slot: at("11:00"), tz: [TZ], name: ["X"], email: "x@example.org" } })).statusCode).toBe(200);
+    expect((await book(code, 1e20)).statusCode).toBe(200);
+    expect((await book(code, at("11:00") + 0.5)).statusCode).toBe(200);
+    expect((await page("GET", `/b/${code}?tz=${TZ}&tz=UTC&month=a&month=b&r=x&r=y`)).statusCode).toBe(200);
+    expect((await h.pool.query("select count(*)::int as n from bookings where guest_email = 'x@example.org'")).rows[0].n).toBe(0);
+    // control characters do not reach the host's calendar
+    const odd = await book(code, at("11:30"), "odd@example.org", { name: "Eva\u202e\r\nNová" });
+    expect(odd.statusCode).toBe(303);
+    expect((await h.pool.query("select e.title from bookings b join events e on e.id = b.event_id where b.guest_email = 'odd@example.org'")).rows[0].title).toBe("Konzultace: Eva  Nová");
 
     // only its owner changes a type
     const b = await h.login("bob");

@@ -709,6 +709,7 @@ export const bookings = pgTable("bookings", {
   locale: text("locale", { enum: ["cs", "en"] }).notNull().default("cs"), // of the page the guest booked on, for the e-mails
   answers: jsonb("answers").$type<{ label: string; answer: string }[]>().notNull().default([]),
   cancelledBy: text("cancelled_by", { enum: ["guest", "host"] }),
+  reschedules: integer("reschedules").notNull().default(0), // by the guest, capped: each one moves the event and tells the hosts
   createdAt: ts("created_at").notNull().defaultNow(),
   decidedAt: ts("decided_at"),
 }, (c) => [
