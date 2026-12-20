@@ -71,7 +71,9 @@ Třetí modul remia vedle úkolů a poznámek. Rozhodnutí: D-089 až D-103 v [d
    - Zatím mimo: pozvané události (D-091) se v CalDAV neukazují, jen v kalendáři organizátora. Vypínač pro admina `caldav_server` (výchozí zapnuto).
    - Web: Nastavení › Aplikace kalendáře (adresa serveru, uživatel, nové heslo zobrazené jednou, seznam a zrušení), přepínač v administraci.
    - [x] Android a Apple: správa hesel pro aplikace v Nastavení (Android Účet › Aplikace kalendáře, Apple Účet › Aplikace kalendáře, na Macu karta v Nastavení).
-   - [ ] Ověřit s Apple Kalendářem, Připomínkami, Thunderbirdem a DAVx⁵ za NPM; `security-audit` nové plochy před nasazením (D-105).
+   - [x] Profil pro Apple zařízení (D-106): jednorázový odkaz na `.mobileconfig` (`POST /me/app-passwords/profile`, stažení `GET /api/v1/app-passwords/profile/<token>`, migrace 0027 `dav_profile_links`), tlačítko Nainstalovat profil na iPhonu, iPadu a Macu a Profil pro Apple na webu.
+   - [x] Dotazy Apple Kalendáře a Připomínek, Thunderbirdu a DAVx⁵ přehrané skriptem proti testovacímu serveru (objevení účtu, sync-collection, multiget, časový rozsah, zápis události se sérií a přesunutým výskytem, celodenní událost, úkol a jeho splnění, mazání, 412 a neplatný sync token): vše prošlo.
+   - [ ] Ověřit se skutečnými aplikacemi za NPM; `security-audit` nové plochy před nasazením (D-105).
 2. [ ] Pozvánky e-mailem (iMIP).
 3. [ ] Volný čas a rezervační stránka.
 

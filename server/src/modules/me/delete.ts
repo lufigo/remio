@@ -171,6 +171,7 @@ export async function deleteAccount(db: Db, userId: string, dataDir: string): Pr
     const devs = await q(sql`update devices set revoked_at = coalesce(revoked_at, now()), refresh_token_hash = null,
       push_provider = null, push_token = null, name = '' where user_id = ${userId} returning id`);
     await tx.execute(sql`delete from auth_tokens where user_id = ${userId}`);
+    await tx.execute(sql`delete from dav_profile_links where user_id = ${userId}`);
     await tx.execute(sql`delete from login_failures where user_id = ${userId}`);
     await tx.execute(sql`update users set status = 'deleted', role = 'user', display_name = ${DELETED_NAME}, email = null,
       email_verified_at = null, password_hash = null, oidc_issuer = null, oidc_sub = null, prefs = '{}'::jsonb,

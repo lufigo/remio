@@ -33,6 +33,26 @@
     busy = false;
   }
 
+  // a one-time link to an Apple profile (D-106): the browser downloads it, the device then installs it
+  async function profile() {
+    if (busy || !name.trim()) return;
+    busy = true;
+    err = "";
+    try {
+      const r = await api<{ url: string }>("/me/app-passwords/profile", { method: "POST", body: { name: name.trim() } });
+      const u = new URL(r.url);
+      if (u.origin !== location.origin && u.protocol !== "https:") throw new Error("insecure");
+      location.assign(r.url);
+      name = "";
+      store.flash(t("ap_profileDone"));
+      setTimeout(() => void load(), 3000);
+    } catch (x) {
+      const code = x instanceof ApiError ? x.code : "";
+      err = code === "limit_reached" ? t("ap_limit") : code === "caldav_disabled" ? t("ap_off") : t("au_err_generic");
+    }
+    busy = false;
+  }
+
   async function revoke(it: Item) {
     try {
       await api(`/me/app-passwords/${it.id}`, { method: "DELETE" });
@@ -68,7 +88,9 @@
     <form class="add" onsubmit={create}>
       <label>{t("ap_name")}<input bind:value={name} maxlength="100" placeholder={t("ap_namePh")} required /></label>
       <button class="btn primary" disabled={busy || !name.trim()}><Icon name="key" size={16} /> {t("ap_create")}</button>
+      <button type="button" class="btn" disabled={busy || !name.trim()} onclick={() => void profile()}><Icon name="download" size={16} /> {t("ap_profile")}</button>
     </form>
+    <small>{t("ap_profileHint")}</small>
 
     <div class="grp">{t("ap_list")}
       {#if !s.items.length}<small>{t("ap_empty")}</small>{/if}

@@ -12,6 +12,11 @@ extension AppModel {
         return try await api.createAppPassword(name: name)
     }
 
+    func appPasswordProfileLink(name: String) async throws(APIError) -> AppPasswordProfileLink {
+        guard let api else { throw .signedOut }
+        return try await api.appPasswordProfileLink(name: name)
+    }
+
     func revokeAppPassword(_ id: String) async throws(APIError) {
         guard let api else { throw .signedOut }
         try await api.revokeAppPassword(id)
@@ -22,6 +27,8 @@ extension AppModel {
 /// password shown once, and revoking. Under Account › Calendar Apps.
 struct AppPasswordsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     @State private var state: AppPasswords?
     @State private var name = ""
     @State private var busy = false
@@ -55,8 +62,16 @@ struct AppPasswordsView: View {
                         .onSubmit(create)
                     Button("Create Password", action: create)
                         .disabled(busy || name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Button("Install Profile", systemImage: "gear.badge.checkmark", action: installProfile)
+                        .disabled(busy || name.trimmingCharacters(in: .whitespaces).isEmpty)
                 } header: {
                     Text("New Password")
+                } footer: {
+                    #if os(macOS)
+                    Text("The profile sets up Calendar and Reminders on this Mac, password included. Open the downloaded profile, then install it in System Settings › General › Device Management.")
+                    #else
+                    Text("The profile sets up Calendar and Reminders on this device, password included. Allow the download in Safari, then install it in Settings › Profile Downloaded.")
+                    #endif
                 }
                 Section("Connected Apps") {
                     if state.items.isEmpty { Text("None yet.").foregroundStyle(.secondary) }
@@ -81,6 +96,8 @@ struct AppPasswordsView: View {
         }
         .navigationTitle("Calendar Apps")
         .task { await load() }
+        // back from Safari or System Settings: the profile made a new password
+        .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await load() } } }
         .refreshable { await load() }
         .sheet(item: $fresh) { p in FreshPasswordSheet(password: p) }
     }
@@ -117,6 +134,42 @@ struct AppPasswordsView: View {
                 self.error = switch (error as? APIError)?.code {
                 case "limit_reached": "You cannot have more app passwords, revoke one first."
                 case "caldav_disabled": "The CalDAV server is turned off on this server."
+                default: message(error as? APIError)
+                }
+            }
+            busy = false
+        }
+    }
+
+    /// A one-time link to the profile (D-106), opened in Safari: only Safari installs profiles on iPhone and iPad.
+    private func installProfile() {
+        let n = name.trimmingCharacters(in: .whitespaces)
+        guard !n.isEmpty, !busy else { return }
+        busy = true
+        Task {
+            do {
+                let link = try await model.appPasswordProfileLink(name: String(n.prefix(100)))
+                guard let url = URL(string: link.url), let scheme = url.scheme?.lowercased(),
+                      scheme == "https" || (scheme == "http" && ["localhost", "127.0.0.1"].contains(url.host() ?? "")) else {
+                    self.error = "Something went wrong. Try again."
+                    busy = false
+                    return
+                }
+                #if os(iOS)
+                var safari = URLComponents(url: url, resolvingAgainstBaseURL: false)!
+                safari.scheme = "x-safari-\(scheme)"
+                // x-safari-https opens Safari even when another browser is the default; plain http (a local server) has no such scheme
+                openURL(safari.url ?? url) { accepted in if !accepted { openURL(url) } }
+                #else
+                openURL(url)
+                #endif
+                name = ""
+                error = nil
+            } catch {
+                self.error = switch (error as? APIError)?.code {
+                case "limit_reached": "You cannot have more app passwords, revoke one first."
+                case "caldav_disabled": "The CalDAV server is turned off on this server."
+                case "too_many_links": "Too many profile links at once. Try again in a few minutes."
                 default: message(error as? APIError)
                 }
             }

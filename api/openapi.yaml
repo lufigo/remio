@@ -262,6 +262,39 @@ paths:
                   server_url: { type: string, format: uri }
         "403": { description: "caldav_disabled: CalDAV server je vypnutý", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "409": { description: "limit_reached: už 20 hesel", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /me/app-passwords/profile:
+    post:
+      tags: [me]
+      summary: Jednorázový odkaz na profil pro Apple zařízení (D-106)
+      description: Odkaz platí 10 minut a na jedno stažení. Heslo pro aplikaci vznikne až při stažení profilu, pod zadaným názvem. Nejvýš 5 otevřených odkazů.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [name], additionalProperties: false, properties: { name: { type: string, minLength: 1, maxLength: 100 } } } } }
+      responses:
+        "201":
+          description: Vytvořeno
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, expires_at]
+                properties:
+                  url: { type: string, format: uri, description: "Otevřít v Safari nebo prohlížeči, bez přihlášení" }
+                  expires_at: { type: string, format: date-time }
+        "403": { description: "caldav_disabled", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "limit_reached: už 20 hesel", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "too_many_links: 5 nevyužitých odkazů", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /app-passwords/profile/{token}:
+    get:
+      tags: [me]
+      summary: Profil .mobileconfig s účtem CalDAV (D-106)
+      description: Bez přihlášení, token je tajemství. Při prvním stažení vytvoří heslo pro aplikaci a vloží ho do profilu; odkaz se tím spotřebuje.
+      security: []
+      parameters: [{ name: token, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: Profil, content: { application/x-apple-aspen-config: { schema: { type: string } } } }
+        "409": { description: Účet už má 20 hesel }
+        "410": { description: Odkaz vypršel, byl použit nebo neexistuje }
   /me/app-passwords/{id}:
     delete:
       tags: [me]

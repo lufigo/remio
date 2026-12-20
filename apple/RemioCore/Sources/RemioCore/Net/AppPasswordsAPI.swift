@@ -28,11 +28,22 @@ public struct NewAppPassword: Codable, Hashable, Sendable, Identifiable {
     enum CodingKeys: String, CodingKey { case id, name, password, username, serverURL = "server_url" }
 }
 
+/// A one-time link to an Apple configuration profile with the calendar account (D-106), valid for minutes.
+public struct AppPasswordProfileLink: Codable, Hashable, Sendable {
+    public var url: String
+    public var expiresAt: String
+    enum CodingKeys: String, CodingKey { case url, expiresAt = "expires_at" }
+}
+
 extension APIClient {
     public func appPasswords() async throws(APIError) -> AppPasswords { try await send("GET", "me/app-passwords") }
 
     public func createAppPassword(name: String) async throws(APIError) -> NewAppPassword {
         try await send("POST", "me/app-passwords", body: ["name": name])
+    }
+
+    public func appPasswordProfileLink(name: String) async throws(APIError) -> AppPasswordProfileLink {
+        try await send("POST", "me/app-passwords/profile", body: ["name": name])
     }
 
     public func revokeAppPassword(_ id: String) async throws(APIError) {

@@ -408,6 +408,16 @@
         }
       }
     },
+    "Install Profile" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nainstalovat profil"
+          }
+        }
+      }
+    },
     "Invitations" : {
       "localizations" : {
         "cs" : {
@@ -1054,6 +1064,26 @@
         }
       }
     },
+    "The profile sets up Calendar and Reminders on this device, password included. Allow the download in Safari, then install it in Settings › Profile Downloaded." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil nastaví Kalendář a Připomínky v tomto zařízení i s heslem. V Safari povol stažení a pak ho nainstaluj v Nastavení › Stažený profil."
+          }
+        }
+      }
+    },
+    "The profile sets up Calendar and Reminders on this Mac, password included. Open the downloaded profile, then install it in System Settings › General › Device Management." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil nastaví Kalendář a Připomínky na tomto Macu i s heslem. Otevři stažený profil a nainstaluj ho v Nastavení systému › Obecné › Správa zařízení."
+          }
+        }
+      }
+    },
     "The server cannot be reached." : {
       "localizations" : {
         "cs" : {
@@ -1150,6 +1180,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tenhle účet už je připojený."
+          }
+        }
+      }
+    },
+    "Too many profile links at once. Try again in a few minutes." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Příliš mnoho odkazů na profil najednou. Zkus to znovu za pár minut."
           }
         }
       }

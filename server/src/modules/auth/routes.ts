@@ -4,7 +4,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { Config } from "../../config.js";
 import type { Db } from "../../db/index.js";
-import { devices, users } from "../../db/schema.js";
+import { davProfileLinks, devices, users } from "../../db/schema.js";
 import { ApiError } from "../../lib/errors.js";
 import type { Mailer } from "../../lib/mail.js";
 import { OIDC_SCOPES, normalizeEmail, type Oidc, type OidcIdentity } from "../../lib/oidc.js";
@@ -294,6 +294,7 @@ export function authRoutes(app: FastifyInstance, o: { db: Db; config: Config; oi
       // whoever knew the old password is signed out everywhere
       await tx.update(devices).set({ revokedAt: new Date(), refreshTokenHash: null, pushToken: null })
         .where(and(eq(devices.userId, link.userId!), isNull(devices.revokedAt)));
+      await tx.delete(davProfileLinks).where(eq(davProfileLinks.userId, link.userId!));
       return link.userId!;
     });
     const devs = await db.select({ id: devices.id }).from(devices).where(eq(devices.userId, userId));

@@ -2,7 +2,7 @@ import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { Db } from "../../db/index.js";
-import { authTokens, devices, users } from "../../db/schema.js";
+import { authTokens, davProfileLinks, devices, users } from "../../db/schema.js";
 import { ApiError } from "../../lib/errors.js";
 import type { Notifier } from "../sync/notifier.js";
 import { checkPassword, hashPassword, PASSWORD_MAX } from "../../lib/password.js";
@@ -98,6 +98,8 @@ export function meRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier; 
       // a reset link issued before the change must not undo it
       await tx.update(authTokens).set({ usedAt: new Date() })
         .where(and(eq(authTokens.userId, u!.id), eq(authTokens.kind, "reset"), isNull(authTokens.usedAt)));
+      // an unused link to a calendar profile would make a password after the change (D-106)
+      await tx.delete(davProfileLinks).where(eq(davProfileLinks.userId, u!.id));
     });
     const others = await db.update(devices)
       .set({ revokedAt: new Date(), refreshTokenHash: null, pushToken: null })

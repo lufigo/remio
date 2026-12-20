@@ -928,3 +928,17 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
   - Admin může CalDAV server vypnout pro celou instanci.
 - **Alternativy:** hlavní heslo místních účtů (OIDC účty by CalDAV neměly, heslo v cizích aplikacích), jen události bez úkolů (úkoly mají jiný model, VTODO později).
 - **Důsledky:** Nová přihlašovací plocha s Basic auth, před nasazením projde `security-audit`. Úkoly přes VTODO ztrácejí, co VTODO neumí (přílohy, přiřazení, naléhavost), a server musí umět splnění opakovaného úkolu podle pravidel remia.
+
+## D-106 – Kalendář: profil pro Apple zařízení přes jednorázový odkaz
+- **Datum:** 2026-12-20
+- **Stav:** Platné
+- **Kontext:** Ruční nastavení účtu CalDAV na iPhonu, iPadu a Macu znamená opsat server, uživatele a heslo. Apple umí účet nastavit konfiguračním profilem (`.mobileconfig`), ten ale musí heslo obsahovat a server z hesla pro aplikace drží jen otisk (D-105).
+- **Rozhodnutí:**
+  - Přihlášený uživatel si vyžádá odkaz na profil (`POST /me/app-passwords/profile` s názvem). Odkaz platí 10 minut a na jedno stažení, server z něj drží jen otisk, nejvýš 5 nevyužitých odkazů na účet.
+  - Heslo pro aplikace vznikne až při stažení profilu (`GET /api/v1/app-passwords/profile/<token>`, bez přihlášení), pod zadaným názvem a v limitu 20 hesel. Čitelné heslo se nikde neukládá.
+  - Profil obsahuje jeden účet `com.apple.caldav.account` (server, port, SSL, adresa principalu, uživatel, heslo). Není podepsaný, zařízení ho ukáže jako neověřený.
+  - Tlačítko je na iPhonu a iPadu (Účet › Aplikace kalendáře, odkaz se otevře vždy v Safari přes `x-safari-https`, jen Safari profily instaluje), na Macu (Nastavení › Aplikace kalendáře, stáhne prohlížeč) a na webu (Nastavení › Aplikace kalendáře).
+  - Změna a obnova hesla účtu a smazání účtu nevyužité odkazy zruší.
+- **Alternativy:** profil bez hesla (uživatel heslo stejně kopíruje), profil sestavený aplikací ze zobrazeného hesla (na iPhonu se profil ze sdílení instaluje oklikou přes Soubory).
+- **Důsledky:** Odkaz je tajemství v URL, proto krátká platnost, jedno použití, `no-store` a `no-referrer`. Podepsání profilu by chtělo certifikát a je mimo rozsah. Android profil nemá, DAVx⁵ se nastavuje ručně.
+

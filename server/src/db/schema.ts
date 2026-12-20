@@ -585,6 +585,16 @@ export const eventAlarms = pgTable("event_alarms", {
 ]);
 
 
+// One-time links to an Apple configuration profile (D-106): the profile's app password is made when the link is used,
+// so only the link's hash is kept, for ten minutes at most.
+export const davProfileLinks = pgTable("dav_profile_links", {
+  tokenHash: text("token_hash").primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  expiresAt: ts("expires_at").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+}, (c) => [index("dav_profile_links_user_idx").on(c.userId)]);
+
 // CalDAV server (D-105): the name a calendar app gave an object, when it is not the default one (<uid>.ics).
 // A task made by a calendar app keeps the app's UID here (tasks have no uid of their own, their id is the UID).
 export const davNames = pgTable("dav_names", {

@@ -96,6 +96,66 @@ describe.skipIf(!url)("CalDAV server", () => {
     expect((await dav(d, "PROPFIND", "/dav/", undefined, { depth: "0" })).statusCode).toBe(401);
   });
 
+  it("hands out an Apple profile once through a short-lived link (D-106)", async () => {
+    const root = await h.login("root");
+    const a = await h.login("alice");
+    const made = await h.call("POST", "/me/app-passwords/profile", { name: "iPhone" }, a.access_token);
+    expect(made.status).toBe(201);
+    const path = new URL(made.body.url).pathname.replace(/^\/api\/v1/, "");
+    expect(path).toMatch(/^\/app-passwords\/profile\/[A-Za-z0-9_-]{43}$/);
+    // only the link's hash is kept, and no password exists before the download
+    expect(JSON.stringify((await h.pool.query("select * from dav_profile_links")).rows)).not.toContain(path.split("/").pop());
+    expect((await h.call("GET", "/me/app-passwords", undefined, a.access_token)).body.items).toHaveLength(0);
+
+    const res = await h.app.inject({ method: "GET", url: `/api/v1${path}` });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["content-type"]).toContain("application/x-apple-aspen-config");
+    expect(res.headers["cache-control"]).toBe("no-store");
+    const body = res.body;
+    expect(body).toContain("<string>com.apple.caldav.account</string>");
+    const pw = /<key>CalDAVPassword<\/key><string>([^<]+)<\/string>/.exec(body)![1]!;
+    const user = /<key>CalDAVUsername<\/key><string>([^<]+)<\/string>/.exec(body)![1]!;
+    expect(body).toContain(`/dav/principals/${await meId(a)}/`);
+    // the profile's password works and is listed under the link's name
+    expect((await dav({ user, password: pw, home: "" }, "PROPFIND", "/dav/", undefined, { depth: "0" })).statusCode).toBe(207);
+    expect((await h.call("GET", "/me/app-passwords", undefined, a.access_token)).body.items.map((x: any) => x.name)).toEqual(["iPhone"]);
+
+    // spent: a second download gets nothing, and no second password is made
+    expect((await h.app.inject({ method: "GET", url: `/api/v1${path}` })).statusCode).toBe(410);
+    expect((await h.call("GET", "/me/app-passwords", undefined, a.access_token)).body.items).toHaveLength(1);
+    // a link that ran out or was never made
+    const late = await h.call("POST", "/me/app-passwords/profile", { name: "Mac" }, a.access_token);
+    await h.pool.query("update dav_profile_links set expires_at = now() - interval '1 second'");
+    expect((await h.app.inject({ method: "GET", url: new URL(late.body.url).pathname })).statusCode).toBe(410);
+    expect((await h.app.inject({ method: "GET", url: `/api/v1/app-passwords/profile/${"x".repeat(43)}` })).statusCode).toBe(410);
+    expect((await h.app.inject({ method: "GET", url: "/api/v1/app-passwords/profile/short" })).statusCode).toBe(410);
+
+    // a password change spends open links
+    const m = await h.login("mia:mia@example.test");
+    const open = await h.call("POST", "/me/app-passwords/profile", { name: "iPad" }, m.access_token);
+    expect((await h.call("POST", "/me/password", { new_password: "a new password 1" }, m.access_token)).status).toBe(204);
+    expect((await h.app.inject({ method: "GET", url: new URL(open.body.url).pathname })).statusCode).toBe(410);
+
+    // off with the switch, at making the link and at the download
+    const off = await h.call("POST", "/me/app-passwords/profile", { name: "Watch" }, a.access_token);
+    await h.call("PATCH", "/admin/calendar", { caldav_server: false }, root.access_token);
+    expect((await h.call("POST", "/me/app-passwords/profile", { name: "x" }, a.access_token)).status).toBe(403);
+    expect((await h.app.inject({ method: "GET", url: new URL(off.body.url).pathname })).statusCode).toBe(410);
+    await h.call("PATCH", "/admin/calendar", { caldav_server: true }, root.access_token);
+  });
+
+  it("limits open profile links and keeps to the password limit", async () => {
+    const a = await h.login("alice");
+    for (let i = 0; i < 5; i++) expect((await h.call("POST", "/me/app-passwords/profile", { name: `p${i}` }, a.access_token)).status).toBe(201);
+    expect((await h.call("POST", "/me/app-passwords/profile", { name: "p6" }, a.access_token)).status).toBe(429);
+    await h.pool.query("delete from dav_profile_links");
+    const link = await h.call("POST", "/me/app-passwords/profile", { name: "late" }, a.access_token);
+    for (let i = 0; i < 20; i++) await h.call("POST", "/me/app-passwords", { name: `n${i}` }, a.access_token);
+    expect((await h.call("POST", "/me/app-passwords/profile", { name: "x" }, a.access_token)).status).toBe(409);
+    expect((await h.app.inject({ method: "GET", url: new URL(link.body.url).pathname })).statusCode).toBe(409);
+    expect((await h.call("GET", "/me/app-passwords", undefined, a.access_token)).body.items).toHaveLength(20);
+  });
+
   it("is off with the admin switch", async () => {
     const root = await h.login("root");
     const a = await h.login("alice");
