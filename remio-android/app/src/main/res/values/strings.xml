@@ -671,4 +671,26 @@
     <string name="cal_err_connected">The calendar is connected already.</string>
     <plurals name="cal_every_hours"><item quantity="one">every hour</item><item quantity="other">every %d hours</item></plurals>
     <string name="cal_alarm_add">Add alert</string>
+    <string name="app_passwords">Calendar apps</string>
+    <string name="app_passwords_sub">App passwords for CalDAV</string>
+    <string name="app_passwords_hint">Apple Calendar, Thunderbird, DAVx⁵ and other apps connect over CalDAV. Each gets its own app password, which you can revoke at any time. They see your calendars and task lists.</string>
+    <string name="app_passwords_off">The CalDAV server is turned off on this server.</string>
+    <string name="app_passwords_connect">Connection details</string>
+    <string name="app_passwords_server">Server</string>
+    <string name="app_passwords_user">User name</string>
+    <string name="app_passwords_new">New password</string>
+    <string name="app_passwords_name">App name</string>
+    <string name="app_passwords_name_ph">e.g. Calendar on my Mac</string>
+    <string name="app_passwords_create">Create password</string>
+    <string name="app_passwords_list">Connected apps</string>
+    <string name="app_passwords_empty">None yet.</string>
+    <string name="app_passwords_used">Last used: %1$s</string>
+    <string name="app_passwords_never">never</string>
+    <string name="app_passwords_revoke">Revoke</string>
+    <string name="app_passwords_revoke_title">Revoke the password for “%1$s”?</string>
+    <string name="app_passwords_revoke_text">The app stops syncing right away. To connect it again, create a new password.</string>
+    <string name="app_passwords_fresh">Password for “%1$s”</string>
+    <string name="app_passwords_fresh_hint">You can see the password only now, remio does not keep it. Enter it in the app instead of your account password.</string>
+    <string name="app_passwords_limit">You cannot have more app passwords, revoke one first.</string>
+    <string name="copy">Copy</string>
 </resources>

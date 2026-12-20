@@ -671,4 +671,26 @@
     <string name="cal_err_connected">Kalendář už je připojený.</string>
     <plurals name="cal_every_hours"><item quantity="one">každou hodinu</item><item quantity="few">každé %d hodiny</item><item quantity="many">každých %d hodin</item><item quantity="other">každých %d hodin</item></plurals>
     <string name="cal_alarm_add">Přidat upozornění</string>
+    <string name="app_passwords">Aplikace kalendáře</string>
+    <string name="app_passwords_sub">Hesla pro aplikace CalDAV</string>
+    <string name="app_passwords_hint">Apple Kalendář, Thunderbird, DAVx⁵ a další aplikace se připojí přes CalDAV. Každá dostane vlastní heslo pro aplikace, které jde kdykoli zrušit. Uvidí tvé kalendáře i seznamy úkolů.</string>
+    <string name="app_passwords_off">CalDAV server je na tomto serveru vypnutý.</string>
+    <string name="app_passwords_connect">Údaje pro připojení</string>
+    <string name="app_passwords_server">Server</string>
+    <string name="app_passwords_user">Uživatel</string>
+    <string name="app_passwords_new">Nové heslo</string>
+    <string name="app_passwords_name">Název aplikace</string>
+    <string name="app_passwords_name_ph">např. Kalendář na Macu</string>
+    <string name="app_passwords_create">Vytvořit heslo</string>
+    <string name="app_passwords_list">Připojené aplikace</string>
+    <string name="app_passwords_empty">Zatím žádné.</string>
+    <string name="app_passwords_used">Naposledy použito: %1$s</string>
+    <string name="app_passwords_never">zatím nikdy</string>
+    <string name="app_passwords_revoke">Zrušit</string>
+    <string name="app_passwords_revoke_title">Zrušit heslo „%1$s“?</string>
+    <string name="app_passwords_revoke_text">Aplikace hned přestane synchronizovat. Pro nové připojení vytvoř nové heslo.</string>
+    <string name="app_passwords_fresh">Heslo pro aplikaci „%1$s“</string>
+    <string name="app_passwords_fresh_hint">Heslo vidíš jen teď, remio si ho neukládá. Zadej ho v aplikaci místo hesla k účtu.</string>
+    <string name="app_passwords_limit">Víc hesel pro aplikace mít nejde, nejdřív nějaké zruš.</string>
+    <string name="copy">Kopírovat</string>
 </resources>

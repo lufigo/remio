@@ -35,11 +35,12 @@ import cz.remio.android.auth.Auth
 
 /** The account behind the name in Settings (artifact boards AndroidUcet and AndroidSmazatUcet), with deleting the account (D-069). */
 @Composable
-fun AccountScreen(vm: MainViewModel, onBack: () -> Unit) {
+fun AccountScreen(vm: MainViewModel, cvm: cz.remio.android.CalendarViewModel, onBack: () -> Unit) {
     val auth by vm.auth.collectAsStateWithLifecycle()
     val a = auth as? Auth.LoggedIn ?: return
     var passwordDialog by rememberSaveable { mutableStateOf(false) }
     var deleteDialog by rememberSaveable { mutableStateOf(false) }
+    var appsDialog by rememberSaveable { mutableStateOf(false) }
     val onSv = MaterialTheme.colorScheme.onSurfaceVariant
     LaunchedEffect(Unit) { vm.refreshAccount() }
 
@@ -63,6 +64,9 @@ fun AccountScreen(vm: MainViewModel, onBack: () -> Unit) {
             Fr(ic.logout, stringResource(R.string.account_sign_out), onClick = { vm.signOut() })
         }
         Grp(Modifier.padding(top = 16.dp)) {
+            Fr(ic.cal, stringResource(R.string.app_passwords), sub = stringResource(R.string.app_passwords_sub), subColor = onSv, onClick = { appsDialog = true }) { Value("") }
+        }
+        Grp(Modifier.padding(top = 16.dp)) {
             Fr(ic.trash, stringResource(R.string.delete_account), sub = stringResource(R.string.delete_account_sub), subColor = onSv,
                 titleColor = MaterialTheme.colorScheme.error, onClick = { deleteDialog = true })
         }
@@ -73,6 +77,7 @@ fun AccountScreen(vm: MainViewModel, onBack: () -> Unit) {
 
     if (passwordDialog) PasswordDialog(vm, a.hasPassword) { passwordDialog = false }
     if (deleteDialog) DeleteDialog(vm, a) { deleteDialog = false }
+    if (appsDialog) AppPasswordsScreen(cvm) { appsDialog = false }
 }
 
 @Composable

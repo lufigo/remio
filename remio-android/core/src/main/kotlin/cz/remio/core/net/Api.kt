@@ -135,6 +135,11 @@ import java.util.concurrent.TimeUnit
 @Serializable data class RefreshBody(@SerialName("refresh_min") val refreshMin: Int)
 @Serializable data class Region(val code: String, val name: String)
 @Serializable data class RegionBody(val region: String)
+/** App passwords for calendar apps (CalDAV server, D-105). The password itself comes only in [NewAppPassword]. */
+@Serializable data class AppPassword(val id: String, val name: String, @SerialName("created_at") val createdAt: String, @SerialName("last_used_at") val lastUsedAt: String? = null)
+@Serializable data class AppPasswords(val enabled: Boolean, val username: String, @SerialName("server_url") val serverUrl: String, val items: List<AppPassword> = emptyList())
+@Serializable data class AppPasswordName(val name: String)
+@Serializable data class NewAppPassword(val id: String, val name: String, val password: String, val username: String, @SerialName("server_url") val serverUrl: String)
 @Serializable data class CalDavSignIn(val url: String, val username: String, val password: String)
 @Serializable data class CalDavRemote(val url: String, val name: String = "", val color: String? = null, @SerialName("read_only") val readOnly: Boolean = false, val connected: Boolean = false)
 @Serializable data class CalDavAccount(
@@ -168,6 +173,9 @@ interface RemioApi {
     @POST("me/password") suspend fun changePassword(@Body b: PasswordChange)
     /** Deletes the account (D-069). `{"password": …}` for an account with a password, `{}` without one: the server takes no null. */
     @HTTP(method = "DELETE", path = "me", hasBody = true) suspend fun deleteAccount(@Body b: Map<String, String>)
+    @GET("me/app-passwords") suspend fun appPasswords(): AppPasswords
+    @POST("me/app-passwords") suspend fun createAppPassword(@Body b: AppPasswordName): NewAppPassword
+    @DELETE("me/app-passwords/{id}") suspend fun revokeAppPassword(@Path("id") id: String)
     @GET("me") suspend fun me(): Me
     @PUT("me/devices/{id}/push-token") suspend fun pushToken(@Path("id") deviceId: String, @Body b: PushToken)
     @GET("me/push/vapid") suspend fun vapid(): VapidKey

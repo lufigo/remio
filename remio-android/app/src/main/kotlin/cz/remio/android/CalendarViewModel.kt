@@ -415,6 +415,10 @@ class CalendarViewModel @Inject constructor(
     suspend fun subscribe(url: String, name: String?) = attempt { it.subscribe(cz.remio.core.net.SubscribeBody(url, name)) }.also { if (it is Result.Ok) synced() }
     suspend fun holidayRegions() = attempt { it.holidayRegions() }
     suspend fun addHolidays(region: String) = attempt { it.addHolidays(cz.remio.core.net.RegionBody(region)) }.also { if (it is Result.Ok) synced() }
+    /** App passwords for calendar apps (CalDAV server, D-105): the new password lives only in the dialog that shows it. */
+    suspend fun appPasswords() = attempt { it.appPasswords() }
+    suspend fun createAppPassword(name: String) = attempt { it.createAppPassword(cz.remio.core.net.AppPasswordName(name)) }
+    suspend fun revokeAppPassword(id: String) = attempt { it.revokeAppPassword(id) }
     suspend fun caldavAccounts() = attempt { it.caldavAccounts() }
     /** The password goes only into this request, it is not kept (D-100). */
     suspend fun caldavSignIn(url: String, user: String, password: String) = attempt { it.caldavSignIn(cz.remio.core.net.CalDavSignIn(url, user, password)) }

@@ -29,6 +29,13 @@ struct AccountView: View {
                     if me.role == "admin" { LabeledContent("Role", value: String(localized: "Administrator")) }
                 }
                 SettingsSection(me: model.me ?? me)
+                Section {
+                    NavigationLink { AppPasswordsView() } label: {
+                        Label("Calendar Apps", systemImage: "calendar.badge.checkmark")
+                    }
+                } footer: {
+                    Text("App passwords for Apple Calendar, Reminders and other CalDAV apps.")
+                }
                 Section("Sync") {
                     LabeledContent("Status") { SyncStatusLabel(state: model.syncState, pending: model.summary.pending) }
                     LabeledContent("Lists") { Text(model.summary.lists, format: .number) }

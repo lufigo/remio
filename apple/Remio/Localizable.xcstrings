@@ -42,6 +42,36 @@
         }
       }
     },
+    "App Name" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Název aplikace"
+          }
+        }
+      }
+    },
+    "App passwords for Apple Calendar, Reminders and other CalDAV apps." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hesla pro aplikace pro Apple Kalendář, Připomínky a další aplikace CalDAV."
+          }
+        }
+      }
+    },
+    "Apple Calendar, Reminders, Thunderbird and other apps connect over CalDAV. Each gets its own app password, which you can revoke at any time. They see your calendars and task lists." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Kalendář, Připomínky, Thunderbird a další aplikace se připojí přes CalDAV. Každá dostane vlastní heslo pro aplikace, které jde kdykoli zrušit. Uvidí tvé kalendáře i seznamy úkolů."
+          }
+        }
+      }
+    },
     "Attendees" : {
       "localizations" : {
         "cs" : {
@@ -78,6 +108,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Účet CalDAV"
+          }
+        }
+      }
+    },
+    "Calendar Apps" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplikace kalendáře"
           }
         }
       }
@@ -132,12 +172,42 @@
         }
       }
     },
+    "Connected Apps" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Připojené aplikace"
+          }
+        }
+      }
+    },
+    "Connection Details" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Údaje pro připojení"
+          }
+        }
+      }
+    },
     "Copied to %@" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zkopírováno do kalendáře %@"
+          }
+        }
+      }
+    },
+    "Copy" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopírovat"
           }
         }
       }
@@ -158,6 +228,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Země"
+          }
+        }
+      }
+    },
+    "Create Password" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vytvořit heslo"
           }
         }
       }
@@ -218,6 +298,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Odpojit účet na %@?"
+          }
+        }
+      }
+    },
+    "e.g. Calendar on my Mac" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "např. Kalendář na Macu"
           }
         }
       }
@@ -544,6 +634,16 @@
         }
       }
     },
+    "Last used: %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naposledy použito: %@"
+          }
+        }
+      }
+    },
     "Made by remio, they update on their own and cannot be edited." : {
       "localizations" : {
         "cs" : {
@@ -564,12 +664,32 @@
         }
       }
     },
+    "never" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "zatím nikdy"
+          }
+        }
+      }
+    },
     "New App Password" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nové heslo aplikace"
+          }
+        }
+      }
+    },
+    "New Password" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nové heslo"
           }
         }
       }
@@ -590,6 +710,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bez odpovědi"
+          }
+        }
+      }
+    },
+    "None yet." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zatím žádné."
           }
         }
       }
@@ -634,6 +764,16 @@
         }
       }
     },
+    "Password for “%@”" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heslo pro aplikaci „%@“"
+          }
+        }
+      }
+    },
     "Public holidays as a read-only calendar. Later years are added on their own." : {
       "localizations" : {
         "cs" : {
@@ -670,6 +810,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Obnovit hned"
+          }
+        }
+      }
+    },
+    "Revoke the password for “%@”?" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zrušit heslo „%@“?"
           }
         }
       }
@@ -820,6 +970,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Administrátor externí kalendáře vypnul."
+          }
+        }
+      }
+    },
+    "The app stops syncing right away. To connect it again, create a new password." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplikace hned přestane synchronizovat. Pro nové připojení vytvoř nové heslo."
+          }
+        }
+      }
+    },
+    "The CalDAV server is turned off on this server." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CalDAV server je na tomto serveru vypnutý."
           }
         }
       }
@@ -995,6 +1165,16 @@
       }
     },
     "User" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uživatel"
+          }
+        }
+      }
+    },
+    "User Name" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
@@ -6441,12 +6621,32 @@
         }
       }
     },
+    "You can see the password only now, remio does not keep it. Enter it in the app instead of your account password." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heslo vidíš jen teď, remio si ho neukládá. Zadej ho v aplikaci místo hesla k účtu."
+          }
+        }
+      }
+    },
     "You cannot connect more CalDAV accounts." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Víc účtů CalDAV připojit nejde."
+          }
+        }
+      }
+    },
+    "You cannot have more app passwords, revoke one first." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Víc hesel pro aplikace mít nejde, nejdřív nějaké zruš."
           }
         }
       }

@@ -14,6 +14,7 @@ struct MacSettingsView: View {
                 Tab("Account", systemImage: "person.crop.circle") { AccountSettings(me: me) }
                 Tab("Reminders", systemImage: "bell") { ReminderSettings(me: me) }
                 Tab("Sync", systemImage: "arrow.triangle.2.circlepath") { SyncSettings() }
+                Tab("Calendar Apps", systemImage: "calendar.badge.checkmark") { AppPasswordsView().frame(height: 560) }
             }
         }
         .frame(width: 560)

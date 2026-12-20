@@ -70,7 +70,7 @@ Třetí modul remia vedle úkolů a poznámek. Rozhodnutí: D-089 až D-103 v [d
    - Úkoly jako VTODO: SUMMARY, DESCRIPTION, DUE a DTSTART (floating; čas v UTC se převede do pásma Europe/Prague u češtiny, jinak UTC), PRIORITY (1, 5, 9), STATUS a COMPLETED, RRULE (jen pravidla, která remio umí, jiné nechá původní), RELATED-TO jako podúkol, CATEGORIES jen ke čtení (značky), VALARM jako čas a předstih, `X-REMIO-FLAGGED`, `X-REMIO-URGENT`, `X-REMIO-REPEAT-FROM`. Dokončení opakovaného úkolu zapíše dokončení výskytu a posune datum jako aplikace. Přiřazení a přílohy VTODO nenese.
    - Zatím mimo: pozvané události (D-091) se v CalDAV neukazují, jen v kalendáři organizátora. Vypínač pro admina `caldav_server` (výchozí zapnuto).
    - Web: Nastavení › Aplikace kalendáře (adresa serveru, uživatel, nové heslo zobrazené jednou, seznam a zrušení), přepínač v administraci.
-   - [ ] Android a Apple: správa hesel pro aplikace v Nastavení.
+   - [x] Android a Apple: správa hesel pro aplikace v Nastavení (Android Účet › Aplikace kalendáře, Apple Účet › Aplikace kalendáře, na Macu karta v Nastavení).
    - [ ] Ověřit s Apple Kalendářem, Připomínkami, Thunderbirdem a DAVx⁵ za NPM; `security-audit` nové plochy před nasazením (D-105).
 2. [ ] Pozvánky e-mailem (iMIP).
 3. [ ] Volný čas a rezervační stránka.
