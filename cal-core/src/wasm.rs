@@ -38,3 +38,15 @@ pub fn validate(input: &str) -> String {
 pub fn describe(input: &str) -> String {
     api::envelope(api::parse_json::<DescribeIn>(input).and_then(|i| api::describe(&i.rule, &i.start, i.start_tz.as_deref(), &i.lang)))
 }
+
+/// `.ics` to events: `{"ics"}` in, `ical::Parsed` out.
+#[wasm_bindgen]
+pub fn ics_parse(input: &str) -> String {
+    api::envelope(api::parse_json(input).and_then(|i| api::ics_parse(&i)))
+}
+
+/// Events to `.ics`: `ical::WriteIn` in, the file text out.
+#[wasm_bindgen]
+pub fn ics_write(input: &str) -> String {
+    api::envelope(api::parse_json(input).and_then(|i| api::ics_write(&i)))
+}

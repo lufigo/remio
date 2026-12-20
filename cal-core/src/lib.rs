@@ -4,6 +4,7 @@
 
 pub mod api;
 pub mod describe;
+pub mod ical;
 pub mod recur;
 pub mod time;
 

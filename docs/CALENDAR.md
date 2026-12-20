@@ -10,7 +10,8 @@ Třetí modul remia vedle úkolů a poznámek. Rozhodnutí: D-089 až D-103 v [d
 ## Postup etapy 1
 1. [x] `cal-core`: čas s pásmem (DST mezera a překryv podle RFC 5545), rozvinutí série s výjimkami, RDATE a EXDATE, rozsah série v UTC, popis pravidla česky a anglicky, sdílené vektory v `cal-core/tests/vectors/`, WASM pro Node a web.
 2. [x] Server, sync: entity `calendar`, `calendar_member`, `event`, `event_alarm` v pull/push s `calendar_id`, `modules` v pullu, projekce `busy`, role, `raw_ical` jen zápis, UTC rozsah z `cal-core`, kontrola výjimek proti sérii, výchozí kalendář Osobní, sdílení `/calendars/:id/members`, smazání účtu, čištění po 30 dnech, migrace 0021, testy `server/test/calendar.test.ts`.
-3. [ ] `cal-core`: čtení a zápis iCal (VEVENT, VTIMEZONE, VALARM), korpus `.ics`; menší WASM (teď asi 2,3 MB).
+3. [x] `cal-core`: čtení a zápis iCal (VEVENT, VTIMEZONE, VALARM), korpus `.ics` v `cal-core/tests/ics/` (Google, Outlook, Apple, rozbitý soubor) s kontrolou zápisu a zpětného čtení.
+3a. [ ] Menší WASM (teď asi 2,5 MB, většinu tvoří data pásem).
 4. [ ] Server: ICS export s tokenem (hash, ETag, limit), import `.ics` s aktualizací podle UID, upozornění na změny ve sdílených kalendářích, vypínače a limity pro admina, `links` (D-101), hledání.
 5. [ ] UniFFI vazby pro Kotlin a Swift (skripty jako u `yrs-bridge`).
 6. [ ] Klienty: web, Android a Apple současně.
@@ -55,7 +56,9 @@ Třetí modul remia vedle úkolů a poznámek. Rozhodnutí: D-089 až D-103 v [d
 - Testy: vektory v Rustu, korpus `.ics`, CalDAV proti Radicale a Nextcloudu.
 
 ### Jak to je v kódu
-- `cal-core/`: Rust, toolchain v `cal-core/rust-toolchain.toml`. Testy `cd cal-core && cargo test --locked`, WASM `cal-core/tools/build-wasm.sh` (potřebuje `wasm-bindgen-cli` 0.2.130), výstup v `cal-core/pkg/node` a `pkg/web` mimo git. Rozhraní je JSON dovnitř i ven (`expand`, `bounds`, `validate`, `describe`), chyba jako `{"error":{"code","message"}}`.
+- `cal-core/`: Rust, toolchain v `cal-core/rust-toolchain.toml`. Testy `cd cal-core && cargo test --locked`, WASM `cal-core/tools/build-wasm.sh` (potřebuje `wasm-bindgen-cli` 0.2.130), výstup v `cal-core/pkg/node` a `pkg/web` mimo git. Rozhraní je JSON dovnitř i ven (`expand`, `bounds`, `validate`, `describe`, `ics_parse`, `ics_write`), chyba jako `{"error":{"code","message"}}`.
+- iCal (`cal-core/src/ical/`): čtení je benevolentní a každou opravu nebo vynechanou událost vrátí ve `warnings` pro náhled importu (chybějící UID dostane stabilní náhradní, konec před začátkem skončí v začátku, celodenní událost s časovým koncem dostane datum, MINUTELY a SECONDLY se přeskočí, duplicitní UID vyhraje vyšší SEQUENCE). Pásma: IANA, s předponou (`/mozilla.org/…/Europe/Prague`), jména z Windows (Outlook), jinak podle VTIMEZONE: shoda s pásmem IANA se stejnými posuny (přednost má město z TZID), bez shody převod na UTC, bez VTIMEZONE plovoucí čas. `recurrence_id`, RDATE a EXDATE se převádějí do pásma série. Připomínky: posun od začátku v minutách (RELATED=END se přepočte) nebo pevný čas; e-mailové, `ACTION:NONE` a Apple výchozí z roku 1976 se vynechají. Původní VEVENT jde do `raw` (do 100 kB).
+- Zápis: CRLF, zalomení po 75 bajtech, VTIMEZONE pro každé použité pásmo (přechody od prvního roku událostí a roční pravidlo do budoucna), UNTIL podle RFC 5545 (UTC u času s pásmem, datum u celodenních), NAME, COLOR a CONFERENCE z RFC 7986 vedle X- vlastností, `REFRESH-INTERVAL` pro odkaz k odběru.
 - Server načte WASM v `server/src/lib/cal-core.ts` (cesta `CAL_CORE_JS`, jinak z repa, v image `/app/cal-core/node`). Image staví `cal-core` ve vlastní fázi Dockerfile, `release.yml` pouští testy `cal-core` před testy serveru.
 - Časy události: `start` a `end` jako `YYYY-MM-DD` (celodenní, konec výlučný) nebo `YYYY-MM-DDTHH:MM[:SS]` s pásmem v `start_tz` a `end_tz` (bez pásma floating). `start_utc` a `end_utc` počítá server pro dotazy na rozsah, u nekonečné série je `end_utc` prázdné, u floating a celodenních je rozsah rozšířený o 14 h na obě strany.
 - Projekce `busy` (role Obsazeno a cizí soukromé události mimo vlastníka): jen `uid`, série, časy, pravidlo, stav a dostupnost, záznam má `busy: true` a push na něj server odmítne.

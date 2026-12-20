@@ -80,7 +80,7 @@ fn end_for(start: &EventTime, master_end: &EventTime, sp: Span, viewer: Tz) -> E
                 _ => master_end.with_naive(local_in(viewer, utc)),
             }
         }
-        _ => master_end.clone(),
+        _ => *master_end,
     }
 }
 
@@ -114,7 +114,7 @@ fn rule_dt(t: &EventTime) -> DateTime<rrule::Tz> {
 
 /// UNTIL as found in the wild: a date, a local time, or UTC. RFC 5545 wants UTC for a zoned start and the
 /// start's own form otherwise; imports often break that, so it is rewritten here instead of rejected.
-fn normalize_until(rule: &str, start: &EventTime) -> Result<String, Error> {
+pub(crate) fn normalize_until(rule: &str, start: &EventTime) -> Result<String, Error> {
     let mut parts: Vec<String> = Vec::new();
     for p in rule.trim().trim_start_matches("RRULE:").split(';').filter(|p| !p.is_empty()) {
         let Some(v) = p.strip_prefix("UNTIL=") else {
@@ -178,7 +178,7 @@ fn starts(series: &Series, after: DateTime<rrule::Tz>, before: DateTime<rrule::T
         None => {
             let d = rule_dt(&series.start);
             if d >= after && d <= before {
-                out.push(series.start.clone());
+                out.push(series.start);
             }
         }
     }
@@ -189,7 +189,7 @@ fn starts(series: &Series, after: DateTime<rrule::Tz>, before: DateTime<rrule::T
         }
     }
     out.retain(|s| !series.exdates.iter().any(|x| same_slot(s, x)));
-    out.sort_by_key(|t| rule_dt(t));
+    out.sort_by_key(rule_dt);
     out.dedup_by(|a, b| same_slot(a, b));
     Ok((out, truncated))
 }

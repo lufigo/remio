@@ -165,3 +165,20 @@ pub fn envelope<T: Serialize>(r: Result<T, Error>) -> String {
 pub fn parse_json<'a, T: Deserialize<'a>>(s: &'a str) -> Result<T, Error> {
     serde_json::from_str(s).map_err(|e| Error::InvalidInput(e.to_string()))
 }
+
+// ---- iCalendar (D-093) -------------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct IcsParseIn {
+    pub ics: String,
+}
+
+/// `.ics` text to events and warnings, for import and its preview.
+pub fn ics_parse(input: &IcsParseIn) -> Result<crate::ical::Parsed, Error> {
+    crate::ical::parse(&input.ics)
+}
+
+/// Events to `.ics` text, for the export link and sharing a file.
+pub fn ics_write(input: &crate::ical::WriteIn) -> Result<String, Error> {
+    crate::ical::write(input)
+}

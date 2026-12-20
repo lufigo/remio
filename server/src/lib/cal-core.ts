@@ -6,7 +6,10 @@ import { fileURLToPath } from "node:url";
  * cal-core (D-098) as WebAssembly: the same recurrence and time-zone rules as the native clients.
  * Built by cal-core/tools/build-wasm.sh; the Docker image copies pkg/node next to the server.
  */
-type Raw = { expand(i: string): string; bounds(i: string): string; validate(i: string): string; describe(i: string): string };
+type Raw = {
+  expand(i: string): string; bounds(i: string): string; validate(i: string): string; describe(i: string): string;
+  ics_parse(i: string): string; ics_write(i: string): string;
+};
 
 export type SeriesIn = {
   start: string; start_tz?: string | null; end: string; end_tz?: string | null;
@@ -16,6 +19,24 @@ export type Bounds = { start_utc: string; end_utc: string | null };
 export type Occurrence = {
   recurrence_id: string; start: string; start_tz: string | null; end: string; end_tz: string | null;
   start_utc: string; end_utc: string; override_id: string | null;
+};
+
+/** One VEVENT as cal-core reads and writes it (cal-core/src/ical/mod.rs); names match the sync fields. */
+export type IcsEvent = {
+  uid: string; recurrence_id: string | null; title: string; location: string | null; notes: string;
+  url: string | null; conference_url: string | null;
+  start: string; start_tz: string | null; end: string; end_tz: string | null;
+  rrule: string | null; rdates: string[]; exdates: string[];
+  status: "confirmed" | "tentative" | "cancelled"; transparency: "busy" | "free";
+  color: string | null; private: boolean; sequence: number; last_modified: string | null;
+  alarms: { offset_min?: number; at?: string }[];
+  raw?: string;
+};
+export type IcsWarning = { uid?: string; code: string; message: string };
+export type IcsParsed = { name: string | null; color: string | null; timezone: string | null; events: IcsEvent[]; warnings: IcsWarning[] };
+export type IcsWriteIn = {
+  name?: string | null; color?: string | null; timezone?: string | null; refresh_min?: number | null;
+  now: string; events: Partial<IcsEvent>[];
 };
 
 export class CalCoreError extends Error {
@@ -50,4 +71,7 @@ export const calCore = {
   expand: (i: { series: SeriesIn; overrides?: unknown[]; from: string; to: string; viewer_tz: string; limit?: number }) =>
     call<{ occurrences: Occurrence[]; truncated: boolean }>("expand", i),
   describe: (i: { rule: string; start: string; start_tz?: string | null; lang: string }) => call<string>("describe", i),
+  /** `.ics` text to events and import warnings; invalid_input when it is not iCalendar at all. */
+  icsParse: (ics: string) => call<IcsParsed>("ics_parse", { ics }),
+  icsWrite: (i: IcsWriteIn) => call<string>("ics_write", i),
 };
