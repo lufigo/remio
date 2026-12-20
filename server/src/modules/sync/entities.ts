@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { attachments, calendarMembers, calendars, completions, eventAlarms, events, LINK_KINDS, LINK_TYPES, links, listMembers, lists, tags, taskTags, tasks } from "../../db/schema.js";
+import { attachments, calendarMembers, calendars, completions, eventAlarms, eventAttendees, events, LINK_KINDS, LINK_TYPES, links, listMembers, lists, tags, taskTags, tasks } from "../../db/schema.js";
 
 export type Field = {
   col: string; schema: z.ZodType; required?: boolean; immutable?: boolean; serverOnly?: boolean; out?: (v: any) => any;
@@ -15,7 +15,7 @@ export type Spec = {
   container: "list" | "calendar" | "none";
   listCol: "id" | "listId" | "calendarId";
   fields: Record<string, Field>;
-  ownerCol?: "ownerId" | "createdBy" | "uploadedBy" | "userId"; // set from the authenticated user on creation, never from the client
+  ownerCol?: "ownerId" | "createdBy" | "uploadedBy" | "userId" | "invitedBy"; // set from the authenticated user on creation, never from the client
   readOnly?: boolean; // not writable via push yet
   noDelete?: boolean; // append-only
   ownerOnlyDelete?: boolean;
@@ -160,6 +160,7 @@ export const ENTITIES: Record<string, Spec> = {
       color: f("color", str(32).nullable()),
       private: f("private", z.boolean()),
       travel_min: f("travelMin", z.number().int().min(0).max(1440).nullable()),
+      attendees_can_edit: f("attendeesEdit", z.boolean()),
       raw_ical: f("rawIcal", str(100_000).nullable(), { writeOnly: true }),
     },
   },
@@ -170,6 +171,17 @@ export const ENTITIES: Record<string, Spec> = {
       offset_min: f("offsetMin", z.number().int().min(-525600).max(525600).nullable()),
       at: f("at", instant.nullable(), { out: iso }),
       urgent: f("urgent", z.boolean()),
+    },
+  },
+  event_attendee: {
+    table: eventAttendees, module: "calendar", container: "calendar", listCol: "calendarId", ownerCol: "invitedBy",
+    fields: {
+      event_id: f("eventId", uuid, { required: true, immutable: true }),
+      user_id: f("userId", uuid, { required: true, immutable: true }),
+      // the attendee's own answer and where they see the event; nobody else sets them
+      response: f("response", z.enum(["needs_action", "accepted", "tentative", "declined"])),
+      display_calendar_id: f("displayCalendarId", uuid.nullable()),
+      invited_by: f("invitedBy", uuid, { serverOnly: true }),
     },
   },
   link: {
@@ -187,7 +199,7 @@ export const ENTITIES: Record<string, Spec> = {
 
 export const ENTITY_NAMES = [
   "list", "list_member", "tag", "task", "task_tag", "completion", "attachment",
-  "calendar", "calendar_member", "event", "event_alarm", "link",
+  "calendar", "calendar_member", "event", "event_alarm", "event_attendee", "link",
 ] as const;
 
 // What a member with the role Busy sees of an event, and everyone but its creator and the calendar owner of a

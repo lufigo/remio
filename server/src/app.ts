@@ -21,6 +21,7 @@ import { exportRoutes } from "./modules/export/routes.js";
 import { adminRoutes } from "./modules/admin/routes.js";
 import { attachmentRoutes } from "./modules/attachments/routes.js";
 import { listRoutes } from "./modules/lists/routes.js";
+import { attendeeRoutes } from "./modules/calendar/attendees.js";
 import { calendarRoutes } from "./modules/calendar/routes.js";
 import { feedRoutes } from "./modules/calendar/feeds.js";
 import { importRoutes } from "./modules/calendar/import.js";
@@ -126,6 +127,7 @@ export async function buildApp({ pool, config, oidc, mailer = noMail, pusher, qu
     noteSocketRoutes(v1, { db, config, notifier, authenticate: auth, live });
     listRoutes(v1, { db, notifier, authenticate: auth });
     calendarRoutes(v1, { db, notifier, authenticate: auth });
+    attendeeRoutes(v1, { db, authenticate: auth });
     feedRoutes(v1, { db, config, authenticate: auth });
     importRoutes(v1, { db, notifier, authenticate: auth });
     holidayRoutes(v1, { db, notifier, authenticate: auth });

@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Db } from "../../db/index.js";
-import { calendarMembers, devices, listMembers, users } from "../../db/schema.js";
+import { calendarMembers, devices, eventAttendees, listMembers, users } from "../../db/schema.js";
 import type { PushKind, PushProvider, Pusher } from "../../lib/push/index.js";
 
 type Sub = { deviceId: string; send(seq: number): void; notes?(): void; close(): void };
@@ -20,6 +20,10 @@ const CALENDAR = {
   changes: (n: number): Record<"cs" | "en", PushKind> => ({
     cs: { type: "calendar", title: "Změny v kalendáři", body: `Ve sdíleném kalendáři ${czCount(n)}.` },
     en: { type: "calendar", title: "Calendar changes", body: n === 1 ? "An event changed in a shared calendar." : `${n} events changed in shared calendars.` },
+  }),
+  invited: (): Record<"cs" | "en", PushKind> => ({
+    cs: { type: "calendar", title: "Pozvánka", body: "Někdo tě zve na událost." },
+    en: { type: "calendar", title: "Invitation", body: "You were invited to an event." },
   }),
   shared: (): Record<"cs" | "en", PushKind> => ({
     cs: { type: "calendar", title: "Sdílený kalendář", body: "Někdo s tebou sdílí kalendář." },
@@ -93,6 +97,10 @@ export class Notifier {
       const rows = await this.db.select({ u: calendarMembers.userId }).from(calendarMembers)
         .where(and(inArray(calendarMembers.calendarId, cals), isNull(calendarMembers.deletedAt)));
       for (const r of rows) ids.add(r.u);
+      // attendees (D-091) are not members, they sync the events they are invited to
+      const att = await this.db.select({ u: eventAttendees.userId }).from(eventAttendees)
+        .where(and(inArray(eventAttendees.calendarId, cals), isNull(eventAttendees.deletedAt)));
+      for (const r of att) ids.add(r.u);
     }
     if (!ids.size) return;
 
@@ -126,6 +134,11 @@ export class Notifier {
   /** Someone added the user to a calendar: always told (D-095), whatever the notice settings. */
   async calendarShared(userId: string) {
     await this.alert(userId, (locale) => CALENDAR.shared()[locale], { always: true });
+  }
+
+  /** Someone invited the user to an event (D-091): always told, like a shared calendar. */
+  async calendarInvited(userId: string) {
+    await this.alert(userId, (locale) => CALENDAR.invited()[locale], { always: true });
   }
 
   private async alert(userId: string, text: (locale: "cs" | "en") => PushKind, o: { always?: boolean } = {}) {

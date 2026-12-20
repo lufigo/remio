@@ -1,13 +1,14 @@
 import { and, desc, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import type { Db } from "../../db/index.js";
-import { attachments, calendarMembers, calendarRemovals, calendars, events, links, listMembers, listRemovals, lists, syncChanges, syncState, tags, tasks } from "../../db/schema.js";
+import { attachments, calendarMembers, calendarRemovals, calendars, eventAlarms, eventAttendees, events, links, listMembers, listRemovals, lists, syncChanges, syncState, tags, tasks } from "../../db/schema.js";
 import { CalCoreError, calCore } from "../../lib/cal-core.js";
 import { queueNotices } from "../calendar/notices.js";
 import { effectiveCreator, hiddenFrom } from "../calendar/privacy.js";
 import { bumpLinksOf, endContainers, endExists, endVisible, noteExists, seesNote, seesBoth, type LinkEnds } from "../links/access.js";
 import { ApiError } from "../../lib/errors.js";
 import { MAX_FUTURE_MS, cmpHlc, parseHlc, serverHlc } from "../../lib/hlc.js";
+import { attendeeOf, bumpInvitedEvent, inviteTarget } from "../calendar/attendees.js";
 import { ENTITIES, type Module, type Spec, toRecord } from "./entities.js";
 
 /** `list_id` is the id of the container: the list, or the calendar of a calendar entity (sent as calendar_id). */
@@ -20,9 +21,15 @@ export type Result = {
   lost_fields?: string[]; error?: { code: string; message: string };
 };
 type Auth = { userId: string; deviceId: string };
-export type Effects = { lists: Set<string>; calendars?: Set<string>; assigned: { userId: string; listId: string }[] };
+export type Effects = {
+  lists: Set<string>; calendars?: Set<string>; assigned: { userId: string; listId: string }[];
+  users?: Set<string>; invited?: string[]; // attendees (D-091): told to sync, and a new one is told about the invitation
+};
 export type Ctx = { maxAttachmentBytes: number; now?: number; effects?: Effects };
-type Fx = { changed?: boolean; assigned?: { userId: string; listId: string }; ends?: { lists: string[]; calendars: string[] } };
+type Fx = {
+  changed?: boolean; assigned?: { userId: string; listId: string }; ends?: { lists: string[]; calendars: string[] };
+  users?: string[]; invited?: string;
+};
 
 class Reject extends Error {
   constructor(public code: string, message = code) { super(message); }
@@ -73,6 +80,8 @@ export async function pushChange(db: Db, auth: Auth, ch: Change, ctx: Ctx): Prom
       for (const l of fx.ends?.lists ?? []) ctx.effects.lists.add(l);
       for (const c of fx.ends?.calendars ?? []) (ctx.effects.calendars ??= new Set()).add(c);
       if (fx.assigned) ctx.effects.assigned.push(fx.assigned);
+      for (const u of fx.users ?? []) (ctx.effects.users ??= new Set()).add(u);
+      if (fx.invited) (ctx.effects.invited ??= []).push(fx.invited);
     }
     return out;
   } catch (e: any) {
@@ -113,7 +122,15 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
 
   const [existing] = await tx.select().from(spec.table).where(eq(spec.table.id, ch.id)).for("update");
   if (existing && existing[spec.listCol] !== ch.list_id) throw new Reject("forbidden");
-  const role = isLink ? await linkRole(tx, ch, existing, parsed, auth.userId) : await roleIn(tx, spec, ch.list_id, auth.userId);
+  let role = isLink ? await linkRole(tx, ch, existing, parsed, auth.userId) : await roleIn(tx, spec, ch.list_id, auth.userId);
+  // an attendee (D-091) reaches the event through their invitation, not through the calendar
+  let invite: { canEdit: boolean } | undefined;
+  if (ch.entity === "event_attendee" && existing && existing.userId === auth.userId) role = "attendee";
+  else if (role !== "owner" && role !== "write" && ["event", "event_alarm"].includes(ch.entity)) {
+    const target = await inviteTarget(tx, ch.entity, existing, parsed);
+    invite = target ? await attendeeOf(tx, target, auth.userId, ch.list_id) : undefined;
+    if (invite) role = "attendee";
+  }
   if (!role && !(isContainer && !existing)) throw new Reject("forbidden");
   if (spec.selfRow) {
     // only the member themself, only their own row, only personal fields (membership changes use the members API)
@@ -123,7 +140,12 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
   if (spec.container === "calendar") {
     const seriesId = existing?.seriesId ?? (ch.entity === "event" ? parsed.series_id : null);
     const master = seriesId ? (await tx.select().from(events).where(eq(events.id, seriesId)))[0] : undefined;
-    checkCalendarRole(ch, existing, parsed, master, role, auth);
+    checkCalendarRole(ch, existing, parsed, master, role, auth, invite);
+  }
+  if (ch.entity === "event_attendee" && role !== "attendee") {
+    // inviting to someone else's private event would show it: only those who see its content may invite
+    const [e] = await tx.select().from(events).where(eq(events.id, existing?.eventId ?? parsed.event_id));
+    if (e && hiddenFrom(e, null, auth.userId, role)) throw new Reject("forbidden");
   }
   if (ch.entity === "attachment" && parsed.size_bytes > ctx.maxAttachmentBytes) throw new Reject("too_large");
   if (!isContainer && !isLink) {
@@ -131,8 +153,8 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
     const [l] = await tx.select({ d: parent.deletedAt, ...(spec.container === "calendar" ? { kind: calendars.kind } : {}) })
       .from(parent).where(eq(parent.id, ch.list_id));
     if (!l || l.d) throw new Reject(spec.container === "calendar" ? "calendar_deleted" : "list_deleted");
-    // the events of a subscription come only from its file (D-093); personal alarms on them are fine
-    if (ch.entity === "event" && (l as { kind?: string }).kind !== "local") throw new Reject("read_only_calendar");
+    // the events of a subscription come only from its file (D-093), and nobody is invited to them; personal alarms are fine
+    if ((ch.entity === "event" || ch.entity === "event_attendee") && (l as { kind?: string }).kind !== "local") throw new Reject("read_only_calendar");
   }
   if (!existing) {
     if ((ch.deleted || ch.restored) && !names.length) throw new Reject("not_found"); // e.g. already purged
@@ -183,6 +205,7 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
       hlc.status = serverHlc(now);
     }
     if (isLink) hlc.created_by = serverHlc(now);
+    if (ch.entity === "event_attendee") { hlc.invited_by = serverHlc(now); hlc.response = serverHlc(now); }
     await tx.insert(spec.table).values({
       id: ch.id, ...set, ...extra, hlc,
       ...(spec.listCol !== "id" ? { [spec.listCol]: ch.list_id } : {}),
@@ -213,6 +236,27 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
     await bumpLinksOf(tx, sql`select id from events where id = ${ch.id} or series_id = ${ch.id}`);
   }
   if (isLink && fx.changed) fx.ends = await endContainers(tx, existing ?? linkEnds(parsed));
+  if (ch.entity === "event_attendee" && fx.changed) {
+    const row = { ...existing, ...set, userId: existing?.userId ?? parsed.user_id, eventId: existing?.eventId ?? parsed.event_id };
+    const gone = "deletedAt" in set && set.deletedAt;
+    const back = !existing || ("deletedAt" in set && set.deletedAt === null);
+    if (back) {
+      // the event and its overrides were written before the invitation: send them again, now to the attendee too
+      await bumpInvitedEvent(tx, row.eventId);
+      if (row.userId !== auth.userId) fx.invited = row.userId;
+    }
+    if (gone) {
+      // the attendee's own reminders go with the invitation
+      await tx.execute(sql`delete from event_alarms where user_id = ${row.userId}
+        and event_id in (select id from events where id = ${row.eventId} or series_id = ${row.eventId})`);
+    }
+    fx.users = [row.userId];
+  }
+  if (ch.entity === "calendar" && existing && "deletedAt" in set) {
+    // attendees who see an event only through their invitation learn from it that the calendar went (or came back)
+    await tx.execute(sql`update events set seq = nextval('change_seq') where calendar_id = ${ch.id} and (id in (select event_id from event_attendees
+      where calendar_id = ${ch.id} and deleted_at is null) or series_id in (select event_id from event_attendees where calendar_id = ${ch.id} and deleted_at is null))`);
+  }
   if (ch.entity === "event" && fx.changed) {
     await queueNotices(tx, { calendarId: ch.list_id, actorId: auth.userId, now, events: [{ id: ch.id, before: existing, after: { ...existing, ...set } }] });
   }
@@ -255,8 +299,28 @@ async function checkRestorable(tx: any, ch: Change, row: any) {
  * read and busy change nothing but their own membership row and reminders. A private event of someone else
  * reaches a member only as busy time, so it cannot be pushed back either.
  */
-function checkCalendarRole(ch: Change, existing: any, parsed: Record<string, any>, master: any, role: string | undefined, auth: Auth) {
+function checkCalendarRole(ch: Change, existing: any, parsed: Record<string, any>, master: any, role: string | undefined, auth: Auth, invite?: { canEdit: boolean }) {
   if (ch.entity === "calendar" && existing && role !== "owner") throw new Reject("forbidden");
+  if (ch.entity === "event" && role === "attendee") {
+    // an attendee answers; changing the event needs the organizer's "attendees can edit", and never its privacy,
+    // that switch itself, or deleting it (an attendee declines instead)
+    if (!invite?.canEdit) throw new Reject("attendee_read_only");
+    if ("private" in parsed || "attendees_can_edit" in parsed || ch.deleted || ch.restored) throw new Reject("forbidden");
+    return;
+  }
+  if (ch.entity === "event_attendee") {
+    const names = Object.keys(parsed);
+    if (role === "attendee") {
+      // their own row: the answer and where they see the event, nothing else
+      if (ch.deleted || ch.restored || names.some((n) => n !== "response" && n !== "display_calendar_id")) throw new Reject("forbidden");
+      return;
+    }
+    if (role !== "owner" && role !== "write") throw new Reject("forbidden");
+    // the organizer's side invites and removes; the answer belongs to the attendee
+    if (names.some((n) => n !== "event_id" && n !== "user_id")) throw new Reject("forbidden");
+    if (existing && names.length) throw new Reject("forbidden");
+    return;
+  }
   if (ch.entity === "event") {
     if (role !== "owner" && role !== "write") throw new Reject("forbidden");
     // an override of someone else's private series is as private as the series, new or existing (D-101)
@@ -324,6 +388,23 @@ async function checkRefs(tx: any, ch: Change, p: Record<string, any>, auth: Auth
     }
     if (p.split_from && !(await inCal(p.split_from))) throw bad("split_from is not an event in this calendar");
   }
+  if (ch.entity === "event_attendee") {
+    if (p.event_id) {
+      const [e] = await tx.select({ seriesId: events.seriesId }).from(events)
+        .where(and(eq(events.id, p.event_id), eq(events.calendarId, ch.list_id), isNull(events.deletedAt)));
+      if (!e || e.seriesId) throw bad("event_id must be a single event or a series master in this calendar");
+    }
+    if (p.user_id) {
+      if (p.user_id === auth.userId) throw bad("the organizer does not invite themself");
+      const [u] = await tx.execute(sql`select 1 from users where id = ${p.user_id} and status = 'active'`).then((r: any) => r.rows);
+      if (!u) throw bad("no such user");
+    }
+    if (p.display_calendar_id && !(await calendarRole(tx, p.display_calendar_id, auth.userId))) throw bad("display_calendar_id must be one of your calendars");
+    if (p.event_id && p.user_id) { // a new invitation
+      const [n] = (await tx.execute(sql`select count(*)::int as n from event_attendees where event_id = ${p.event_id} and deleted_at is null`)).rows;
+      if (n.n >= MAX_ATTENDEES) throw new Reject("too_many_attendees");
+    }
+  }
   if (ch.entity === "event_alarm" && p.event_id) {
     const [e] = await tx.select({ id: events.id }).from(events)
       .where(and(eq(events.id, p.event_id), eq(events.calendarId, ch.list_id), isNull(events.deletedAt)));
@@ -335,6 +416,7 @@ async function checkRefs(tx: any, ch: Change, p: Record<string, any>, auth: Auth
   }
 }
 
+const MAX_ATTENDEES = 100;
 const ARCHIVE_DAYS = 90; // D-024: older completed tasks are fetched via /archive, not synced
 
 /** Completed tasks older than the sync window, newest first, for on-demand viewing (D-024). Read-only, not part of the cursor. */
@@ -364,16 +446,29 @@ export async function pull(db: Db, userId: string, cursor: number, limit: number
     ? (await db.select({ c: calendarMembers.calendarId, r: calendarMembers.role }).from(calendarMembers)
       .where(and(eq(calendarMembers.userId, userId), isNull(calendarMembers.deletedAt)))).map((r) => [r.c, r.r])
     : []);
+  // events the user is invited to (D-091): seen in full through the invitation, whatever their role in that calendar
+  const invitedTo = sql`select ${eventAttendees.eventId} from ${eventAttendees} where ${eventAttendees.userId} = ${userId} and ${eventAttendees.deletedAt} is null`;
+  const invites = new Set(withCalendar ? (await db.select({ e: eventAttendees.eventId }).from(eventAttendees)
+    .where(and(eq(eventAttendees.userId, userId), isNull(eventAttendees.deletedAt)))).map((r) => r.e) : []);
+  const invitedRow = (r: any) => invites.has(r.id) || (!!r.seriesId && invites.has(r.seriesId));
   // busy-only view (D-091): the role Busy, or a private event of someone else in a calendar the user does not own
-  const busy = (row: any, master?: any) => roles.get(row.calendarId) === "busy" || hiddenFrom(row, master, userId, roles.get(row.calendarId));
+  const busy = (row: any, master?: any) => !invitedRow(row) &&
+    (roles.get(row.calendarId) === "busy" || hiddenFrom(row, master, userId, roles.get(row.calendarId)));
 
   const items: { seq: bigint; record?: any; removed?: any; calRemoved?: any }[] = [];
   for (const [entity, spec] of Object.entries(ENTITIES)) {
     if (!modules.includes(spec.module) || spec.container === "none") continue;
     const t = spec.table;
+    const inMine = inArray(t[spec.listCol], spec.container === "calendar" ? myCalendars : myLists);
+    // attendees (D-091) reach an event, its overrides and its attendee rows through the invitation; their own
+    // reminders and their own attendee row (also when it went) wherever they are
+    const scope = entity === "event" ? or(inMine, sql`${events.id} in (${invitedTo})`, sql`${events.seriesId} in (${invitedTo})`)
+      : entity === "event_alarm" ? undefined
+      : entity === "event_attendee" ? or(inMine, sql`${eventAttendees.eventId} in (${invitedTo})`, eq(eventAttendees.userId, userId))
+      : inMine;
     const rows = await db.select().from(t)
       .where(and(
-        gt(t.seq, c), inArray(t[spec.listCol], spec.container === "calendar" ? myCalendars : myLists),
+        gt(t.seq, c), scope,
         entity === "task" ? or(isNull(tasks.completedAt), gt(tasks.completedAt, cutoff)) : undefined,
         spec.personal ? eq(t[spec.ownerCol!], userId) : undefined,
       ))
@@ -383,7 +478,28 @@ export async function pull(db: Db, userId: string, cursor: number, limit: number
     const masters = new Map((seriesIds.length
       ? await db.select({ id: events.id, private: events.private, createdBy: events.createdBy }).from(events).where(inArray(events.id, seriesIds))
       : []).map((m) => [m.id, m]));
-    for (const r of rows as any[]) items.push({ seq: r.seq, record: toRecord(entity, r, { busy: entity === "event" && busy(r, masters.get(r.seriesId)) }) });
+    if (entity === "event_attendee") {
+      // who else is invited is for those who see the event's content: members (not busy, not someone's private event) and attendees
+      const evs = new Map((rows.length ? await db.select().from(events).where(inArray(events.id, (rows as any[]).map((r) => r.eventId))) : [])
+        .map((e) => [e.id, e]));
+      for (const r of rows as any[]) {
+        const e = evs.get(r.eventId);
+        const role = roles.get(r.calendarId);
+        const ok = r.userId === userId || invites.has(r.eventId) || (!!role && role !== "busy" && !!e && !hiddenFrom(e, null, userId, role));
+        items.push({ seq: r.seq, record: ok ? toRecord(entity, r) : undefined });
+      }
+      continue;
+    }
+    // an invited event whose calendar went to the trash is gone for an attendee who is not a member there
+    const goneCals = entity === "event" ? new Map((await (async () => {
+      const ids = [...new Set((rows as any[]).filter((r) => !roles.has(r.calendarId)).map((r) => r.calendarId as string))];
+      return ids.length ? db.select({ id: calendars.id, d: calendars.deletedHlc }).from(calendars).where(and(inArray(calendars.id, ids), sql`${calendars.deletedAt} is not null`)) : [];
+    })()).map((x) => [x.id, x.d])) : new Map();
+    for (const r of rows as any[]) {
+      const rec: any = toRecord(entity, r, { busy: entity === "event" && busy(r, masters.get(r.seriesId)) });
+      if (goneCals.has(r.calendarId) && !rec.deleted) rec.deleted = goneCals.get(r.calendarId);
+      items.push({ seq: r.seq, record: rec });
+    }
   }
   if (modules.includes("links")) {
     // both ends must be visible (D-101); a link the user cannot see only moves the cursor on

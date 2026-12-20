@@ -169,6 +169,13 @@
       "when": 1797783548995,
       "tag": "0023_calendar_holidays",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797784086552,
+      "tag": "0024_calendar_attendees",
+      "breakpoints": true
     }
   ]
 }

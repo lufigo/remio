@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { Db } from "../../db/index.js";
-import { calendarMembers, calendarNotices, events } from "../../db/schema.js";
+import { calendarMembers, calendarNotices, eventAttendees, events } from "../../db/schema.js";
 import { calCore } from "../../lib/cal-core.js";
 import type { Notifier } from "../sync/notifier.js";
 
@@ -42,10 +42,18 @@ export async function queueNotices(tx: Pick<Db, "select" | "insert">, o: { calen
     eq(calendarMembers.calendarId, o.calendarId), isNull(calendarMembers.deletedAt),
     eq(calendarMembers.notifyChanges, true), ne(calendarMembers.userId, o.actorId),
   ));
-  if (!members.length) return;
+  // attendees (D-091) who have not declined are always told about changes of the event they are invited to
+  const masters = [...new Set(o.events.map((e) => (e.after?.seriesId ?? e.before?.seriesId) || e.id))];
+  const attendees = await tx.select({ u: eventAttendees.userId, e: eventAttendees.eventId }).from(eventAttendees).where(and(
+    inArray(eventAttendees.eventId, masters), isNull(eventAttendees.deletedAt),
+    ne(eventAttendees.response, "declined"), ne(eventAttendees.userId, o.actorId),
+  ));
+  if (!members.length && !attendees.length) return;
   const rows = o.events.flatMap((e) => {
     const dueAt = new Date(now + (isSoon(e.before, now) || isSoon(e.after, now) ? SOON_DELAY_MS : DIGEST_DELAY_MS));
-    return members.map((m) => ({ userId: m.u, eventId: e.id, calendarId: o.calendarId, dueAt }));
+    const master = (e.after?.seriesId ?? e.before?.seriesId) || e.id;
+    const who = new Set([...members.map((m) => m.u), ...attendees.filter((a) => a.e === master).map((a) => a.u)]);
+    return [...who].map((u) => ({ userId: u, eventId: e.id, calendarId: o.calendarId, dueAt }));
   });
   for (let i = 0; i < rows.length; i += 1000) {
     await tx.insert(calendarNotices).values(rows.slice(i, i + 1000))
@@ -72,7 +80,14 @@ export async function takeDueNotices(db: Db, now = Date.now()): Promise<Map<stri
     inArray(calendarMembers.userId, [...new Set(taken.map((t) => t.user_id))]), isNull(calendarMembers.deletedAt), eq(calendarMembers.notifyChanges, true),
   ));
   const keep = new Set(on.map((m) => `${m.u}/${m.c}`));
-  for (const t of taken) if (keep.has(`${t.user_id}/${t.calendar_id}`)) out.set(t.user_id, (out.get(t.user_id) ?? 0) + 1);
+  // attendees still invited to the event (or its series), and not declined
+  const att = (await db.execute(sql`select a.user_id, e.id as event_id from event_attendees a join events e on e.id = a.event_id or e.series_id = a.event_id
+    where a.deleted_at is null and a.response <> 'declined' and e.id in (${sql.join(taken.map((t) => sql`${t.event_id}::uuid`), sql`, `)})`)).rows as
+    { user_id: string; event_id: string }[];
+  for (const a of att) keep.add(`${a.user_id}/e/${a.event_id}`);
+  for (const t of taken) {
+    if (keep.has(`${t.user_id}/${t.calendar_id}`) || keep.has(`${t.user_id}/e/${t.event_id}`)) out.set(t.user_id, (out.get(t.user_id) ?? 0) + 1);
+  }
   return out;
 }
 

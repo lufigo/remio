@@ -450,6 +450,8 @@ export const events = pgTable("events", {
   color: text("color"),
   private: boolean("private").notNull().default(false), // CLASS:PRIVATE, others see only busy time (D-091)
   travelMin: integer("travel_min"),
+  // attendees from remia (D-091): may they change the event as well, not only answer
+  attendeesEdit: boolean("attendees_edit").notNull().default(false),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   // the original VEVENT of an import, for a lossless export; never sent to devices (D-098)
   rawIcal: text("raw_ical"),
@@ -512,6 +514,22 @@ export const icsFeeds = pgTable("ics_feeds", {
 }, (c) => [
   uniqueIndex("ics_feeds_calendar_uniq").on(c.calendarId).where(sql`calendar_id is not null`),
   uniqueIndex("ics_feeds_personal_uniq").on(c.userId).where(sql`calendar_id is null`),
+]);
+
+// Attendees from remio (D-091, stage 2): one event, seen by every attendee in a calendar of their choice.
+// The row lives in the organizer's calendar; the attendee changes only the answer and where they see the event.
+export const eventAttendees = pgTable("event_attendees", {
+  ...sync(),
+  calendarId: uuid("calendar_id").notNull().references(() => calendars.id),
+  eventId: uuid("event_id").notNull().references(() => events.id), // a master or a single event, never an override
+  userId: uuid("user_id").notNull().references(() => users.id),
+  response: text("response", { enum: ["needs_action", "accepted", "tentative", "declined"] }).notNull().default("needs_action"),
+  displayCalendarId: uuid("display_calendar_id"), // one of the attendee's calendars, only for colour and hiding
+  invitedBy: uuid("invited_by").notNull().references(() => users.id),
+}, (c) => [
+  index("event_attendees_seq_idx").on(c.seq),
+  index("event_attendees_user_idx").on(c.userId),
+  uniqueIndex("event_attendees_event_user_uniq").on(c.eventId, c.userId).where(sql`deleted_at is null`),
 ]);
 
 export const eventAlarms = pgTable("event_alarms", {

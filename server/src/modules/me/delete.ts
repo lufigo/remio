@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { copyForAttendees } from "../calendar/attendees.js";
 import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import path from "node:path";
@@ -71,6 +72,10 @@ export async function deleteAccount(db: Db, userId: string, dataDir: string): Pr
     // ---- calendars (D-096): like lists, a shared one passes to the member with the strongest role ----
     const calTouched = new Set<string>();
     const calGone: string[] = [];
+    // the user's own invitations end (D-091): organizers see them go, their reminders on those events go too
+    for (const r of await q(sql`update event_attendees set deleted_at = now(), deleted_hlc = ${s}, seq = nextval('change_seq'), updated_at = now()
+        where user_id = ${userId} and deleted_at is null returning calendar_id`)) calTouched.add(r.calendar_id);
+    await tx.execute(sql`delete from event_alarms where user_id = ${userId}`);
     for (const m of await q(sql`select m.id, m.calendar_id, m.role, c.kind from calendar_members m join calendars c on c.id = m.calendar_id
         where m.user_id = ${userId} and m.deleted_at is null`)) {
       // a subscription (and later a CalDAV connection) goes with its owner, shared or not (D-096): members get its
@@ -100,9 +105,13 @@ export async function deleteAccount(db: Db, userId: string, dataDir: string): Pr
     const deadCalIds = (await q(deadCal)).map((r) => r.id as string);
     if (deadCalIds.length) {
       const ids = sql.join(deadCalIds.map((g) => sql`${g}::uuid`), sql`, `);
-      for (const t of ["calendar_notices", "ics_feeds", "event_alarms", "events", "calendar_members", "calendar_removals"]) {
+      // events with attendees stay with each attendee as their own copy (D-096)
+      for (const c of await copyForAttendees(tx, deadCalIds)) calTouched.add(c);
+      for (const t of ["calendar_notices", "ics_feeds", "event_alarms", "event_attendees", "events", "calendar_members"]) {
         await tx.execute(sql`delete from ${sql.identifier(t)} where calendar_id in (${ids})`);
       }
+      // removals for attendees (from the copy above) stay: their clients still have to forget the calendar
+      await tx.execute(sql`delete from calendar_removals where calendar_id in (${ids}) and user_id = ${userId}`);
       await tx.execute(sql`delete from calendars where id in (${ids})`);
       await tx.execute(sql`delete from calendar_sources s where not exists (select 1 from calendars c where c.source_id = s.id)`);
       for (const g of deadCalIds) calTouched.delete(g);

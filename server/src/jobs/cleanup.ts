@@ -30,7 +30,7 @@ export async function runCleanup(db: Db, dataDir: string, now = new Date()): Pro
   let noteKeys: string[] = [];
   const { keys, rows } = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(2)`); // same lock as every seq-assigning write
-    const tombstones = ["lists", "list_members", "tags", "tasks", "task_tags", "attachments", "calendars", "calendar_members", "events", "event_alarms", "links"]
+    const tombstones = ["lists", "list_members", "tags", "tasks", "task_tags", "attachments", "calendars", "calendar_members", "events", "event_alarms", "event_attendees", "links"]
       .map((t) => `select seq from ${t} where deleted_at < `).map((q) => sql`${sql.raw(q)}${cut}`);
     const [m] = (await tx.execute(sql`select max(seq)::text as m from (
       ${sql.join(tombstones, sql` union all `)} union all select seq from list_removals where created_at < ${cut}
@@ -58,6 +58,7 @@ export async function runCleanup(db: Db, dataDir: string, now = new Date()): Pro
     await del(sql`delete from lists where id in (${dueLists})`);
     await del(sql`delete from list_removals where created_at < ${cut}`);
     await del(sql`delete from event_alarms where deleted_at < ${cut} or calendar_id in (${dueCals}) or event_id in (${dueEvents})`);
+    await del(sql`delete from event_attendees where deleted_at < ${cut} or calendar_id in (${dueCals}) or event_id in (${dueEvents})`);
     await del(sql`delete from events where id in (${dueEvents})`);
     await del(sql`delete from ics_feeds where calendar_id in (${dueCals})`);
     await del(sql`delete from calendar_notices where calendar_id in (${dueCals})`);

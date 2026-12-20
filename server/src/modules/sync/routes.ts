@@ -57,8 +57,11 @@ export function syncRoutes(app: FastifyInstance, o: { db: Db; config: Config; no
       }
       results.push(await pushChange(db, req.auth, { ...ch, list_id: container } as any, ctx)); // in order: create before update
     }
-    void o.notifier.afterWrite({ listIds: effects.lists, calendarIds: effects.calendars, assigned: effects.assigned, origin: req.auth.deviceId })
+    void o.notifier.afterWrite({ listIds: effects.lists, calendarIds: effects.calendars, users: [...effects.users ?? []], assigned: effects.assigned, origin: req.auth.deviceId })
       .catch((e) => req.log.warn({ err: e.message }, "notify failed")); // never blocks or fails the push
+    for (const u of new Set(effects.invited ?? [])) {
+      void o.notifier.calendarInvited(u).catch((e) => req.log.warn({ err: e.message }, "notify failed"));
+    }
     await db.update(devices).set({ lastSyncAt: new Date() }).where(eq(devices.id, req.auth.deviceId));
     return { results, server_hlc: serverHlc() };
   });
