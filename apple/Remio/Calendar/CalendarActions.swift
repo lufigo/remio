@@ -131,4 +131,103 @@ extension AppModel {
         commit(edits)
         return nid
     }
+
+    // MARK: tasks as a layer (D-094)
+
+    func toggleTaskLayer(_ listId: String) {
+        if calTasksOff.contains(listId) { calTasksOff.remove(listId) } else { calTasksOff.insert(listId) }
+    }
+
+    /// Dated tasks of the lists turned on, between two dates (`to` exclusive).
+    func taskLayer(from: String, to: String) -> [TaskOcc] {
+        taskItems(library.allTasks, lists: library.lists, off: calTasksOff, from: from, to: to)
+    }
+
+    /// A task dropped in the calendar: its date, and in the time grid its time (floating, D-009).
+    func moveTask(_ t: TaskItem, date: String, time: String?, keepTime: Bool) {
+        if let f = taskMoveFields(t, date: date, time: time, keepTime: keepTime) { update(t, f) }
+    }
+
+    // MARK: personal settings of a calendar (D-091, D-092)
+
+    func setNotifyChanges(_ c: CalendarT, _ on: Bool) {
+        guard let m = c.memberId else { return }
+        commit([Edit(entity: Entities.calendarMember, id: m, listId: c.id, fields: ["notify_changes": .bool(on)])])
+    }
+
+    /// The member's default alarms: one choice each for timed and all-day events, or none.
+    func setDefaultAlarms(_ c: CalendarT, timed: Int?, allDay: Int?) {
+        guard let m = c.memberId else { return }
+        let v: JSONValue = .object(["timed": .array(timed.map { [.number(Double($0))] } ?? []),
+                                    "all_day": .array(allDay.map { [.number(Double($0))] } ?? [])])
+        commit([Edit(entity: Entities.calendarMember, id: m, listId: c.id, fields: ["default_alarms": v])])
+    }
+
+    // MARK: sharing and the ICS link (D-091, D-093): over REST, like the web
+
+    func calendarMembers(_ id: String) async throws(APIError) -> [CalMember] {
+        guard let api else { throw .signedOut }
+        return try await api.calendarMembers(id)
+    }
+
+    func addCalendarMember(_ person: Person, role: CalRole, to id: String) async throws(APIError) {
+        guard let api else { throw .signedOut }
+        try await api.addCalendarMember(person.id, role: role.rawValue, to: id)
+        syncNow()
+    }
+
+    func setCalendarRole(_ userId: String, role: CalRole, in id: String) async throws(APIError) {
+        guard let api else { throw .signedOut }
+        try await api.setCalendarRole(userId, role: role.rawValue, in: id)
+    }
+
+    /// Removes a member, or leaves the calendar when it is the user.
+    func removeCalendarMember(_ userId: String, from id: String) async throws(APIError) {
+        guard let api else { throw .signedOut }
+        try await api.removeCalendarMember(userId, from: id)
+        syncNow()
+    }
+
+    func icsFeed(_ id: String) async throws(APIError) -> IcsFeed {
+        guard let api else { throw .signedOut }
+        return try await api.icsFeed(id)
+    }
+
+    func issueIcs(_ id: String, detail: String) async throws(APIError) -> IcsFeed {
+        guard let api else { throw .signedOut }
+        return try await api.issueIcs(id, detail: detail)
+    }
+
+    func setIcsDetail(_ id: String, detail: String) async throws(APIError) -> IcsFeed {
+        guard let api else { throw .signedOut }
+        return try await api.setIcsDetail(id, detail: detail)
+    }
+
+    func stopIcs(_ id: String) async throws(APIError) {
+        guard let api else { throw .signedOut }
+        try await api.stopIcs(id)
+    }
+
+    // MARK: import (D-093)
+
+    func importPreview(_ calendarId: String, ics: String) async throws(APIError) -> ImportPreview {
+        guard let api else { throw .signedOut }
+        return try await api.importPreview(calendarId, ics: ics)
+    }
+
+    /// Imports, syncs, then offers Undo: what the import created goes to the trash.
+    func importIcs(_ calendarId: String, ics: String) async throws(APIError) {
+        guard let api else { throw .signedOut }
+        let r = try await api.importIcs(calendarId, ics: ics)
+        syncNow()
+        let n = r.counts.new + r.counts.changed
+        if let importId = r.importId {
+            offerUndo(String(localized: "Imported \(n) events")) { [weak self] in
+                Task {
+                    try? await self?.api?.undoImport(calendarId, importId: importId)
+                    self?.syncNow()
+                }
+            }
+        }
+    }
 }

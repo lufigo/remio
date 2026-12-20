@@ -49,6 +49,12 @@ final class AppModel {
     var taskToOpen: String?
     /// A list or smart list to show in the tasks module (Search Everywhere); the tasks screen opens it and clears this.
     var placeToOpen: Destination?
+    /// Lists whose tasks are left out of the calendar (D-094); every list is in by default. Kept on this device only.
+    var calTasksOff: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "cal.tasksOff") ?? []) {
+        didSet { defaults.set(Array(calTasksOff).sorted(), forKey: "cal.tasksOff") }
+    }
+    /// An event to show in the calendar (a search hit, an alarm opened); the calendar screen opens it and clears this.
+    var eventToOpen: EventTarget?
     /// A note or folder to show in the notes module (Search Everywhere); the notes screen opens it and clears this.
     var noteToOpen: String?
     /// Search Everywhere shown as a sheet (iPad, ⌘K).
@@ -308,7 +314,9 @@ final class AppModel {
 
     func replanNow() async {
         guard let userId, engine != nil else { return } // an expired session keeps what was planned
-        let planned = Reminders.plan(library.allTasks, userId: userId, now: Date(), allDayTime: allDayTime)
+        let now = Date()
+        let planned = Reminders.merge(Reminders.plan(library.allTasks, userId: userId, now: now, allDayTime: allDayTime),
+                                      Reminders.planEvents(cal, now: now))
         await reminders.apply(planned)
         #if os(macOS)
         AlarmClock.shared.plan(planned) // the window with a sound while remio runs (D-082)
@@ -335,6 +343,15 @@ final class AppModel {
         }
         if !edits.isEmpty { try? await engine.commit(edits) }
         await engine.sync()
+    }
+
+    /// An event's alarm opened: its repeats stop and the calendar shows the occurrence.
+    func answerEventReminder(eventId: String, rid: String?, key: String, at: Int) async {
+        reminders.acknowledge(key: key, at: at)
+        await start()
+        guard AppModel.notesEnabled else { return }
+        module = .calendar
+        eventToOpen = EventTarget(id: eventId, rid: rid)
     }
 
     /// A silent push or a background refresh: pull, then re-plan with what came.

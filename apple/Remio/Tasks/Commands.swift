@@ -43,10 +43,15 @@ struct RemioCommands: Commands {
     @FocusedValue(\.notesSearch) private var notesSearch
     @FocusedValue(\.newNote) private var newNote
     @FocusedValue(\.searchEverywhere) private var searchEverywhere
+    @FocusedValue(\.calActions) private var cal
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            if actions == nil, let newNote {
+            if let cal {
+                Button("New Event") { cal.newEvent?() }
+                    .keyboardShortcut("n")
+                    .disabled(cal.newEvent == nil)
+            } else if actions == nil, let newNote {
                 Button("New Note") { newNote() }
                     .keyboardShortcut("n")
             } else {
@@ -65,10 +70,18 @@ struct RemioCommands: Commands {
                 .disabled(searchEverywhere == nil)
             Divider()
             #endif
-            ForEach(Array(Smart.allCases.enumerated()), id: \.element) { i, smart in
-                Button { actions?.show(smart) } label: { Text(smart.title) }
-                    .keyboardShortcut(KeyEquivalent(Character(String(i + 1))))
-                    .disabled(actions == nil)
+            if let cal {
+                // Day, Week, Month and Agenda as in Apple Calendar (D-094)
+                ForEach(Array([CalTab.day, .week, .month, .agenda].enumerated()), id: \.element) { i, tab in
+                    Toggle(isOn: Binding(get: { cal.tab == tab }, set: { _ in cal.show(tab) })) { Text(tab.title) }
+                        .keyboardShortcut(KeyEquivalent(Character(String(i + 1))))
+                }
+            } else {
+                ForEach(Array(Smart.allCases.enumerated()), id: \.element) { i, smart in
+                    Button { actions?.show(smart) } label: { Text(smart.title) }
+                        .keyboardShortcut(KeyEquivalent(Character(String(i + 1))))
+                        .disabled(actions == nil)
+                }
             }
             Divider()
             Button("Sync Now") { actions?.sync() }
@@ -82,6 +95,21 @@ struct RemioCommands: Commands {
             Button("Find") { if let actions { actions.search() } else { notesSearch?() } }
                 .keyboardShortcut("f")
                 .disabled(actions == nil && notesSearch == nil)
+        }
+        CommandMenu("Calendar") {
+            Button("Go to Today") { cal?.today() }
+                .keyboardShortcut("t")
+                .disabled(cal == nil)
+            Button("Previous") { cal?.step(-1) }
+                .keyboardShortcut(.leftArrow)
+                .disabled(cal == nil)
+            Button("Next") { cal?.step(1) }
+                .keyboardShortcut(.rightArrow)
+                .disabled(cal == nil)
+            Divider()
+            Button("Import a .ics File…") { cal?.importIcs() }
+                .keyboardShortcut("i", modifiers: [.command, .shift])
+                .disabled(cal == nil)
         }
         CommandMenu("Task") {
             Button(actions?.selectedIsDone == true ? "Mark as Not Completed" : "Complete Task") { actions?.toggleDone?() }

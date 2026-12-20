@@ -31,8 +31,8 @@ private enum SearchScope: String, CaseIterable {
 
 /// A row of the results.
 private struct Hit: Identifiable, Equatable {
-    enum Kind: Equatable { case note, task, list, folder, newTask, newNote, today }
-    enum Group: Int { case recent, best, tasks, notes, places, create, actions }
+    enum Kind: Equatable { case note, task, list, folder, event, newTask, newNote, today }
+    enum Group: Int { case recent, best, tasks, notes, events, places, create, actions }
     let id: String
     let kind: Kind
     let group: Group
@@ -361,7 +361,14 @@ struct SearchEverywhereView: View {
                     symbol: b.symbol, target: b.target, listId: b.listId, done: b.done, shared: b.shared)
             return b
         }
-        return (bestRow.map { [$0] } ?? []) + tasks + noteHits + places + createRows()
+        // events of the calendar, upcoming first (D-095)
+        let events: [Hit] = AppModel.notesEnabled ? searchEvents(model.cal, query: trimmed, today: CalDay.today(), limit: 6).map { h in
+            Hit(id: "e:" + h.id, kind: .event, group: .events, title: h.title.isEmpty ? String(localized: "New Event") : h.title,
+                meta: [String(localized: "Event"), CalSearchResults.when(h), h.calendarName].joined(separator: " · "),
+                snippet: h.location, when: CalSearchResults.when(h), color: model.cal.calMap[h.calendarId]?.tint ?? .gray,
+                symbol: "calendar", target: h.id)
+        } : []
+        return (bestRow.map { [$0] } ?? []) + tasks + noteHits + events + places + createRows()
     }
 
     private func taskHit(_ t: TaskItem, group: Hit.Group) -> Hit {
@@ -475,6 +482,8 @@ struct SearchEverywhereView: View {
             host.returnToWindow(); model.module = .tasks; model.placeToOpen = .list(hit.target)
         case .today:
             host.returnToWindow(); model.module = .tasks; model.placeToOpen = .smart(.today)
+        case .event:
+            host.returnToWindow(); model.module = .calendar; model.eventToOpen = EventTarget(id: hit.target, rid: nil)
         case .note, .folder:
             host.returnToWindow(); model.module = .notes; model.noteToOpen = hit.target
         case .newTask:
@@ -511,6 +520,7 @@ private extension Hit.Group {
         case .best: "Top Hit"
         case .tasks: "Tasks"
         case .notes: "Notes"
+        case .events: "Events"
         case .places: "Lists and Folders"
         case .create: "Create"
         case .actions: "Quick Actions"
@@ -625,6 +635,7 @@ private struct SearchPreview: View {
         case .task: "Task"
         case .list: "List"
         case .folder: "Folder"
+        case .event: "Event"
         case .newTask, .newNote, .today: "Action"
         }
     }
@@ -635,6 +646,7 @@ private struct SearchPreview: View {
         case .task: "Open in Tasks"
         case .list: "Open List"
         case .folder: "Open Folder"
+        case .event: "Open in Calendar"
         case .newTask: "Create Task"
         case .newNote: "Create Note"
         case .today: "Go to Today"

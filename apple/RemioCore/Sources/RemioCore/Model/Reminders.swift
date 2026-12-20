@@ -1,6 +1,6 @@
 import Foundation
 
-public enum ReminderKind: String, Sendable { case due, early }
+public enum ReminderKind: String, Sendable { case due, early, event }
 
 /// One reminder to schedule. `key` is stable per task and kind, so re-planning replaces rather than duplicates.
 public struct Reminder: Hashable, Sendable {
@@ -10,6 +10,13 @@ public struct Reminder: Hashable, Sendable {
     public var at: Date
     public var urgent: Bool
     public var title: String
+    /// An event's alarm (D-092): the event (master) id and the occurrence; `taskId` is empty then.
+    public var eventId: String?
+    public var recurrenceId: String?
+    public var startsAt: Date?
+    public var allDay = false
+    /// Rings as an alarm (AlarmKit) or with repeats: an urgent task due, or an urgent event alarm (D-070, D-092).
+    public var rings: Bool { urgent && kind != .early }
 }
 
 public enum Reminders {

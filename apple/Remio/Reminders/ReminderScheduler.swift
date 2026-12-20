@@ -13,6 +13,8 @@ import AlarmKit
 final class ReminderScheduler {
     static let category = "remio.reminder"
     static let urgentCategory = "remio.reminder.urgent"
+    /// An event's alarm: opening it shows the event, there is nothing to complete (D-092).
+    static let eventCategory = "remio.event"
     static let completeAction = "remio.complete"
     static let snoozeAction = "remio.snooze"
     private static let prefix = "remio."
@@ -32,6 +34,7 @@ final class ReminderScheduler {
         center.setNotificationCategories([
             UNNotificationCategory(identifier: Self.category, actions: [complete, snooze], intentIdentifiers: []),
             UNNotificationCategory(identifier: Self.urgentCategory, actions: [complete, snooze], intentIdentifiers: []),
+            UNNotificationCategory(identifier: Self.eventCategory, actions: [], intentIdentifiers: []),
         ])
     }
 
@@ -53,18 +56,18 @@ final class ReminderScheduler {
         let canNotify = await authorized(asking: !planned.isEmpty)
         let acknowledged = pruneAcknowledged(now)
         let kept = Reminders.fit(planned) { r in
-            if r.urgent && r.kind == .due && useAlarms { return 0 }
-            return r.urgent && r.kind == .due ? 1 + Reminders.urgentRepeats : 1
+            if r.rings && useAlarms { return 0 }
+            return r.rings ? 1 + Reminders.urgentRepeats : 1
         }
 
         // Desired notification requests by id, with a signature that changes when the content or time changes.
         var desired: [String: (sig: String, request: () -> UNNotificationRequest)] = [:]
         var alarms: [Reminder] = []
         for r in kept {
-            if r.urgent && r.kind == .due && useAlarms { alarms.append(r); continue }
-            let sig = "\(Int(r.at.timeIntervalSince1970))|\(r.urgent)|\(r.title)"
+            if r.rings && useAlarms { alarms.append(r); continue }
+            let sig = "\(Int(r.at.timeIntervalSince1970))|\(r.urgent)|\(r.title)|\(Int(r.startsAt?.timeIntervalSince1970 ?? 0))"
             if r.at > now { desired[Self.prefix + r.key] = (sig, { self.request(r, id: Self.prefix + r.key, at: r.at, sig: sig) }) }
-            guard r.urgent && r.kind == .due, acknowledged[r.key] != Int(r.at.timeIntervalSince1970) else { continue }
+            guard r.rings, acknowledged[r.key] != Int(r.at.timeIntervalSince1970) else { continue }
             for i in 1...Reminders.urgentRepeats {
                 let at = r.at.addingTimeInterval(Double(i) * Reminders.urgentRepeatInterval)
                 let id = "\(Self.prefix)\(r.key).\(i)"
@@ -86,16 +89,35 @@ final class ReminderScheduler {
 
     private func request(_ r: Reminder, id: String, at: Date, sig: String) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
-        content.title = r.title.isEmpty ? String(localized: "Reminder") : r.title
-        content.body = r.kind == .early ? String(localized: "Early reminder") : (r.urgent ? String(localized: "Urgent reminder") : String(localized: "Reminder"))
         content.sound = .default
-        content.categoryIdentifier = r.urgent ? Self.urgentCategory : Self.category
-        content.threadIdentifier = r.taskId
         content.interruptionLevel = r.urgent ? .timeSensitive : .active
-        content.userInfo = ["task": r.taskId, "key": r.key, "kind": r.kind.rawValue, "at": Int(r.at.timeIntervalSince1970), "sig": sig]
+        if let eventId = r.eventId {
+            content.title = r.title.isEmpty ? String(localized: "New Event") : r.title
+            content.body = Self.eventBody(r)
+            content.categoryIdentifier = Self.eventCategory
+            content.threadIdentifier = eventId
+            content.userInfo = ["event": eventId, "rid": r.recurrenceId ?? "", "key": r.key, "kind": r.kind.rawValue,
+                                "at": Int(r.at.timeIntervalSince1970), "sig": sig]
+        } else {
+            content.title = r.title.isEmpty ? String(localized: "Reminder") : r.title
+            content.body = r.kind == .early ? String(localized: "Early reminder") : (r.urgent ? String(localized: "Urgent reminder") : String(localized: "Reminder"))
+            content.categoryIdentifier = r.urgent ? Self.urgentCategory : Self.category
+            content.threadIdentifier = r.taskId
+            content.userInfo = ["task": r.taskId, "key": r.key, "kind": r.kind.rawValue, "at": Int(r.at.timeIntervalSince1970), "sig": sig]
+        }
         // Components without a time zone: the trigger follows the device's zone, like the floating time it came from (D-009).
         let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: at)
         return UNNotificationRequest(identifier: id, content: content, trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false))
+    }
+
+    /// "Today, 9:00" or "Tomorrow, all-day": when the event starts, as the region writes it.
+    static func eventBody(_ r: Reminder) -> String {
+        guard let start = r.startsAt else { return String(localized: "Event") }
+        let cal = Calendar.current
+        let day = cal.isDateInToday(start) ? String(localized: "Today") : cal.isDateInTomorrow(start) ? String(localized: "Tomorrow")
+            : start.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        if r.allDay { return String(localized: "\(day), all-day") }
+        return "\(day), \(start.formatted(date: .omitted, time: .shortened))"
     }
 
     /// The user answered a reminder (opened it, completed or snoozed it): the rest of its repeats stop.

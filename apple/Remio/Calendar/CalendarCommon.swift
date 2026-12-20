@@ -166,3 +166,6 @@ func byDay(_ occs: [Occ], days: [String]) -> [String: [Occ]] {
     }
     return out
 }
+
+/// An event another screen asks the calendar to show: a search hit or an alarm opened.
+typealias EventTarget = OccRef

@@ -7,6 +7,7 @@ struct CalendarsList: View {
     @Environment(AppModel.self) private var model
     @State private var editing: CalendarT?
     @State private var creating = false
+    @State private var sharing: CalendarT?
 
     var body: some View {
         Section {
@@ -32,6 +33,7 @@ struct CalendarsList: View {
                     if c.shared { Image(systemName: "person.2").foregroundStyle(.secondary).accessibilityLabel(Text("Shared")) }
                 }
                 .contextMenu {
+                    Button(c.role == .owner ? "Sharing and Settings…" : "Calendar Settings…", systemImage: c.role == .owner ? "person.badge.plus" : "gearshape") { sharing = c }
                     if c.role == .owner {
                         Button("Edit Calendar…", systemImage: "pencil") { editing = c }
                         Button("Delete Calendar", systemImage: "trash", role: .destructive) { model.deleteCalendar(c) }
@@ -42,6 +44,7 @@ struct CalendarsList: View {
                         Button("Delete", systemImage: "trash", role: .destructive) { model.deleteCalendar(c) }
                         Button("Edit", systemImage: "pencil") { editing = c }.tint(.gray)
                     }
+                    Button(c.role == .owner ? "Share" : "Settings", systemImage: c.role == .owner ? "person.badge.plus" : "gearshape") { sharing = c }.tint(.blue)
                 }
             }
             Button { creating = true } label: { Label("Add Calendar", systemImage: "plus") }
@@ -49,6 +52,7 @@ struct CalendarsList: View {
             Text("Calendars")
         }
         .sheet(item: $editing) { c in CalendarEditSheet(calendar: c).macSheet(width: 380, height: 360) }
+        .sheet(item: $sharing) { c in CalendarShareView(calendarId: c.id).macSheet(width: 460, height: 600) }
         .sheet(isPresented: $creating) { CalendarEditSheet(calendar: nil).macSheet(width: 380, height: 360) }
     }
 

@@ -7826,6 +7826,836 @@
           }
         }
       }
+    },
+    "Imported %lld events" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importováno událostí: %lld"
+          }
+        }
+      }
+    },
+    "Upcoming" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nadcházející"
+          }
+        }
+      }
+    },
+    "Past" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minulé"
+          }
+        }
+      }
+    },
+    "Tasks of the list %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Úkoly ze seznamu %@"
+          }
+        }
+      }
+    },
+    "Tasks in the Calendar" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Úkoly v kalendáři"
+          }
+        }
+      }
+    },
+    "Sharing and Settings" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sdílení a nastavení"
+          }
+        }
+      }
+    },
+    "Calendar Settings" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nastavení kalendáře"
+          }
+        }
+      }
+    },
+    "Calendar Not Found" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalendář nenalezen"
+          }
+        }
+      }
+    },
+    "Leave “%@”?" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opustit kalendář „%@“?"
+          }
+        }
+      }
+    },
+    "Replace the link?" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vyměnit odkaz?"
+          }
+        }
+      }
+    },
+    "Leave Calendar" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opustit kalendář"
+          }
+        }
+      }
+    },
+    "Only the owner can invite you back." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zpět se dostaneš jen pozváním od vlastníka."
+          }
+        }
+      }
+    },
+    "Replace Link" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vyměnit odkaz"
+          }
+        }
+      }
+    },
+    "The old one stops working and subscriptions in other apps need setting up again." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starý přestane fungovat a odběry v jiných aplikacích bude potřeba nastavit znovu."
+          }
+        }
+      }
+    },
+    "No one found" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nikdo nenalezen"
+          }
+        }
+      }
+    },
+    "Role for New Members" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Role pro nové členy"
+          }
+        }
+      }
+    },
+    "Find People" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Najít lidi"
+          }
+        }
+      }
+    },
+    "Invite" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozvat"
+          }
+        }
+      }
+    },
+    "Can edit changes events, Can view sees details, Busy sees times without titles. Others see private events as Busy." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upravuje mění události, Čte vidí podrobnosti, Obsazeno vidí jen časy bez názvů. Soukromé události ostatní vidí jako Obsazeno."
+          }
+        }
+      }
+    },
+    "Remove %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odebrat: %@"
+          }
+        }
+      }
+    },
+    "Role: %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Role: %@"
+          }
+        }
+      }
+    },
+    "Can view" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Čte"
+          }
+        }
+      }
+    },
+    "Sees busy times only" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vidí jen obsazenost"
+          }
+        }
+      }
+    },
+    "Alert for Events" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Připomínka u události"
+          }
+        }
+      }
+    },
+    "Alert for All-Day Events" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Připomínka u celodenní"
+          }
+        }
+      }
+    },
+    "Notify Me About Changes" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upozornit na změny"
+          }
+        }
+      }
+    },
+    "When others add, change or delete an event." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Když ostatní přidají, změní nebo smažou událost."
+          }
+        }
+      }
+    },
+    "Just for Me" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jen pro mě"
+          }
+        }
+      }
+    },
+    "For new events in this calendar; others have their own." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Platí pro nové události v tomto kalendáři, ostatní mají vlastní."
+          }
+        }
+      }
+    },
+    "You can see the address only now, the server does not keep it. Copy it." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresu vidíš jen teď, server ji neuchovává. Zkopíruj si ji."
+          }
+        }
+      }
+    },
+    "Detail" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podrobnost"
+          }
+        }
+      }
+    },
+    "Last Fetched" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naposledy staženo"
+          }
+        }
+      }
+    },
+    "Replace Link…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vyměnit odkaz…"
+          }
+        }
+      }
+    },
+    "Turn Link Off" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vypnout odkaz"
+          }
+        }
+      }
+    },
+    "Create Link" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vytvořit odkaz"
+          }
+        }
+      }
+    },
+    "Subscribe in a Calendar App" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odebírat v kalendáři"
+          }
+        }
+      }
+    },
+    "Full events" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Celé události"
+          }
+        }
+      }
+    },
+    "never yet" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "zatím nikdy"
+          }
+        }
+      }
+    },
+    "ICS Link" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odkaz ICS"
+          }
+        }
+      }
+    },
+    "A secret link to subscribe to the calendar in another app. Anyone who has it can see the calendar." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tajný odkaz, přes který jde kalendář odebírat v jiné aplikaci. Kdo ho má, kalendář uvidí."
+          }
+        }
+      }
+    },
+    "Something went wrong. Try again." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Něco se pokazilo. Zkus to znovu."
+          }
+        }
+      }
+    },
+    "No connection. Try again when you are online." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bez připojení. Zkus to znovu, až budeš online."
+          }
+        }
+      }
+    },
+    "You are signed out." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jsi odhlášený."
+          }
+        }
+      }
+    },
+    "The file is not a valid calendar (.ics)." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soubor není platný kalendář (.ics)."
+          }
+        }
+      }
+    },
+    "The file is larger than the server allows." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soubor je větší, než server dovolí."
+          }
+        }
+      }
+    },
+    "You cannot do this in this calendar." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "V tomto kalendáři to udělat nemůžeš."
+          }
+        }
+      }
+    },
+    "Not found. It may have been deleted." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenalezeno. Možná bylo smazáno."
+          }
+        }
+      }
+    },
+    "Already a member." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Už je členem."
+          }
+        }
+      }
+    },
+    "The server refused it (%@)." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server to odmítl (%@)."
+          }
+        }
+      }
+    },
+    "The file could not be read." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soubor se nepodařilo načíst."
+          }
+        }
+      }
+    },
+    "The event is no longer in the calendar." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Událost už v kalendáři není."
+          }
+        }
+      }
+    },
+    "Search Events" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hledat události"
+          }
+        }
+      }
+    },
+    "Drop to Import Events" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pustit a importovat události"
+          }
+        }
+      }
+    },
+    "You can’t change events in this calendar." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Události v tomto kalendáři měnit nemůžeš."
+          }
+        }
+      }
+    },
+    "Task %@, %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Úkol %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "Task %@, %@, %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Úkol %1$@, %2$@, %3$@"
+          }
+        }
+      }
+    },
+    "Move 15 Minutes Later" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posunout o 15 minut později"
+          }
+        }
+      }
+    },
+    "Move 15 Minutes Earlier" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posunout o 15 minut dříve"
+          }
+        }
+      }
+    },
+    "The event could not be moved." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Událost se nepodařilo přesunout."
+          }
+        }
+      }
+    },
+    "Open Task" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otevřít úkol"
+          }
+        }
+      }
+    },
+    "%@, %lld events, %lld tasks" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, událostí: %2$lld, úkolů: %3$lld"
+          }
+        }
+      }
+    },
+    "Show Details" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zobrazit podrobnosti"
+          }
+        }
+      }
+    },
+    "Sharing and Settings…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sdílení a nastavení…"
+          }
+        }
+      }
+    },
+    "Calendar Settings…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nastavení kalendáře…"
+          }
+        }
+      }
+    },
+    "Edit Calendar" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upravit kalendář"
+          }
+        }
+      }
+    },
+    "Import a .ics File…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importovat soubor .ics…"
+          }
+        }
+      }
+    },
+    "Import Events" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import událostí"
+          }
+        }
+      }
+    },
+    "File" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soubor"
+          }
+        }
+      }
+    },
+    "Into Calendar" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do kalendáře"
+          }
+        }
+      }
+    },
+    "Reading the file…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Čtu soubor…"
+          }
+        }
+      }
+    },
+    "Warnings (%lld)" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upozornění (%lld)"
+          }
+        }
+      }
+    },
+    "Import (%lld)" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importovat (%lld)"
+          }
+        }
+      }
+    },
+    "Import" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importovat"
+          }
+        }
+      }
+    },
+    "New: %lld · Changed: %lld · Unchanged: %lld" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nové: %1$lld · Změněné: %2$lld · Beze změny: %3$lld"
+          }
+        }
+      }
+    },
+    "new" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nová"
+          }
+        }
+      }
+    },
+    "change" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "změna"
+          }
+        }
+      }
+    },
+    "%@, repeats" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, opakuje se"
+          }
+        }
+      }
+    },
+    "Events with the same UID are updated. You can undo the import." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Události se stejným UID se aktualizují. Import půjde vrátit."
+          }
+        }
+      }
+    },
+    "%@, all-day" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, celý den"
+          }
+        }
+      }
+    },
+    "Event" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Událost"
+          }
+        }
+      }
+    },
+    "Events" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Události"
+          }
+        }
+      }
+    },
+    "Open in Calendar" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otevřít v Kalendáři"
+          }
+        }
+      }
+    },
+    "%@ (you)" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (ty)"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

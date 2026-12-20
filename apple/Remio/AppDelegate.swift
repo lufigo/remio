@@ -33,6 +33,11 @@ final class AppDelegate: NSObject, UNUserNotificationCenterDelegate {
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let info = response.notification.request.content.userInfo
+        if let eventId = info["event"] as? String, let key = info["key"] as? String {
+            let rid = (info["rid"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            await model.answerEventReminder(eventId: eventId, rid: rid, key: key, at: info["at"] as? Int ?? 0)
+            return
+        }
         guard let taskId = info["task"] as? String, let key = info["key"] as? String else { return }
         let kind = ReminderKind(rawValue: info["kind"] as? String ?? "") ?? .due
         let at = info["at"] as? Int ?? 0

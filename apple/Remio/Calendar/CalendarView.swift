@@ -1,5 +1,6 @@
 import RemioCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The calendar module (D-089, D-099). iPhone: agenda, day and month in one stack, the event pushed over it
 /// (IphoneKalAgenda, IphoneKalDen). iPad and Mac: the mini month and calendars beside week, day, month or agenda, the
@@ -14,6 +15,14 @@ struct CalendarView: View {
     @State private var newEvent: NewEvent?
     @State private var calendars = false
     @State private var columns = NavigationSplitViewVisibility.all
+    @State private var query = ""
+    /// The Mac's popover of a clicked event (MacKalPopover).
+    @State private var popover: OccRef?
+    @State private var notice: String?
+    @State private var noticeTask: Task<Void, Never>?
+    @State private var picking = false
+    @State private var icsFile: IcsFile?
+    @State private var dropTargeted = false
 
     struct NewEvent: Identifiable { let id = UUID(); let day: String; let minute: Int? }
 
@@ -26,20 +35,106 @@ struct CalendarView: View {
             if compact { stack } else { split }
         }
         .overlay(alignment: .bottom) { UndoBar() }
+        .overlay(alignment: .top) { noticeView }
         .sheet(item: $newEvent) { n in
             EventEditView(mode: .new(day: n.day, minute: n.minute, calendarId: nil)).macSheet(width: 480, height: 640)
+        }
+        .sheet(item: $icsFile) { f in ImportIcsView(file: f).macSheet(width: 480, height: 560) }
+        .fileImporter(isPresented: $picking, allowedContentTypes: IcsFile.types) { result in
+            guard case .success(let url) = result else { return }
+            open(url)
         }
         .onChange(of: model.cal.events.count) {
             // a deleted or moved event closes its detail
             if let s = selection, findOcc(model.cal.events, cals: model.cal.calMap, id: s.id, rid: s.rid) == nil { selection = nil }
+            if let p = popover, findOcc(model.cal.events, cals: model.cal.calMap, id: p.id, rid: p.rid) == nil { popover = nil }
         }
+        .onChange(of: model.eventToOpen) { openRequested() }
+        .onAppear { openRequested() }
+        .focusedSceneValue(\.calActions, actions)
+    }
+
+    // MARK: what the views do
+
+    private var handlers: CalHandlers {
+        CalHandlers(
+            pick: { o in
+                #if os(macOS)
+                popover = OccRef(o)
+                #else
+                selection = OccRef(o)
+                #endif
+            },
+            details: { o in popover = nil; selection = OccRef(o) },
+            openTask: { t in model.module = .tasks; model.taskToOpen = t.id },
+            notice: { show($0) },
+            selected: selection,
+            popover: $popover)
+    }
+
+    private var actions: CalActions {
+        CalActions(
+            newEvent: model.cal.defaultCalendar == nil ? nil : { newEvent = NewEvent(day: day, minute: nil) },
+            today: { day = CalDay.today() },
+            step: { step(by: $0) },
+            show: { t in tab = t },
+            tab: shownTab,
+            importIcs: { picking = true })
+    }
+
+    /// A short message at the top that goes by itself: a refused move, a file that is not a calendar.
+    @ViewBuilder private var noticeView: some View {
+        if let notice {
+            Label(notice, systemImage: "exclamationmark.circle")
+                .font(.callout)
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .background(.regularMaterial, in: .capsule)
+                .padding(.top, 8)
+                .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+                .accessibilityAddTraits(.isStaticText)
+        }
+    }
+
+    private func show(_ text: String) {
+        noticeTask?.cancel()
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { notice = text }
+        AccessibilityNotification.Announcement(text).post()
+        noticeTask = Task {
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            withAnimation(reduceMotion ? nil : .easeIn(duration: 0.2)) { notice = nil }
+        }
+    }
+
+    /// A reminder tapped or a search result: the occurrence's day and its detail. A series without a recurrence
+    /// opens its next occurrence from today.
+    private func openRequested() {
+        guard let target = model.eventToOpen else { return }
+        model.eventToOpen = nil
+        query = ""
+        var o = target.rid == nil ? nil : findOcc(model.cal.events, cals: model.cal.calMap, id: target.id, rid: target.rid)
+        if o == nil {
+            let today = CalDay.today()
+            let ahead = occurrences(model.cal, days: (0..<366).map { addDays(today, $0) }).filter { $0.master.id == target.id }
+            o = ahead.first ?? findOcc(model.cal.events, cals: model.cal.calMap, id: target.id, rid: nil)
+        }
+        guard let o else { show(String(localized: "The event is no longer in the calendar.")); return }
+        day = daysOf(o).0
+        if tab == .agenda && compact { tab = .day }
+        popover = nil
+        selection = OccRef(o)
+    }
+
+    private func open(_ url: URL) {
+        guard let f = IcsFile.read(url) else { show(String(localized: "The file could not be read.")); return }
+        icsFile = f
     }
 
     // MARK: iPhone
 
     private var stack: some View {
         NavigationStack {
-            content
+            searchOr(content)
                 .safeAreaInset(edge: .top, spacing: 0) {
                     Picker("View", selection: $tab) {
                         ForEach([CalTab.agenda, .day, .month]) { Text($0.title).tag($0) }
@@ -52,10 +147,11 @@ struct CalendarView: View {
                 .navigationTitle(Text(title))
                 .titleMode(.inline)
                 .toolbar { toolbar }
+                .searchable(text: $query, placement: .toolbar, prompt: Text("Search Events"))
                 .navigationDestination(item: $selection) { EventDetailView(ref: $0) }
                 .sheet(isPresented: $calendars) {
                     NavigationStack {
-                        List { CalendarsList() }
+                        List { CalendarsList(); TaskLayerSection() }
                             .groupedList()
                             .navigationTitle(Text("Calendars"))
                             .titleMode(.inline)
@@ -73,13 +169,27 @@ struct CalendarView: View {
             List {
                 Section { MiniMonth(day: $day).padding(.vertical, 4) }
                 CalendarsList()
+                TaskLayerSection()
             }
             .appSwitcher(title: nil)
             .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 340)
         } detail: {
-            content
+            searchOr(content)
+                .dropDestination(for: URL.self) { urls, _ in
+                    guard let url = urls.first(where: { $0.pathExtension.lowercased() == "ics" }) else { return false }
+                    open(url)
+                    return true
+                } isTargeted: { dropTargeted = $0 }
+                .overlay {
+                    if dropTargeted {
+                        RoundedRectangle(cornerRadius: 12).strokeBorder(calendarColor, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+                            .overlay { Label("Drop to Import Events", systemImage: "square.and.arrow.down").padding(12).background(.regularMaterial, in: .capsule) }
+                            .padding(8).allowsHitTesting(false)
+                    }
+                }
                 .navigationTitle(Text(title))
                 .toolbar { toolbar }
+                .searchable(text: $query, placement: .toolbar, prompt: Text("Search Events"))
                 .inspector(isPresented: Binding(get: { selection != nil }, set: { if !$0 { selection = nil } })) {
                     if let s = selection {
                         NavigationStack { EventDetailView(ref: s) { selection = nil } }
@@ -98,25 +208,31 @@ struct CalendarView: View {
         } else {
             switch shownTab {
             case .agenda:
-                CalAgendaView(day: day, selection: $selection)
+                CalAgendaView(day: day, selection: $selection, handlers: handlers)
             case .day:
                 VStack(spacing: 0) {
                     if compact { weekStrip }
-                    TimeGridView(days: [day], selection: $selection, onNew: { newEvent = NewEvent(day: $0, minute: $1) })
+                    TimeGridView(days: [day], handlers: handlers, onNew: { newEvent = NewEvent(day: $0, minute: $1) })
                         .gesture(swipe { step(by: $0) })
                 }
             case .week:
-                TimeGridView(days: CalDay.week(day), selection: $selection, onNew: { newEvent = NewEvent(day: $0, minute: $1) },
+                TimeGridView(days: CalDay.week(day), handlers: handlers, onNew: { newEvent = NewEvent(day: $0, minute: $1) },
                              onDay: { day = $0; tab = .day })
                     .gesture(swipe { step(by: $0) })
             case .month:
-                MonthGridView(month: day, selection: $selection, onDay: { d in
+                MonthGridView(month: day, handlers: handlers, onDay: { d in
                     day = d
                     if compact { tab = .day }
                 }, compact: compact)
                 .gesture(swipe { step(by: $0) })
             }
         }
+    }
+
+    /// The search results in place of the view while there is a query (D-095): upcoming first.
+    @ViewBuilder private func searchOr(_ view: some View) -> some View {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        if q.isEmpty { view } else { CalSearchResults(query: q) { hit in model.eventToOpen = EventTarget(id: hit.id, rid: nil) } }
     }
 
     /// iPhone's week above the day (IphoneKalDen): a tap picks the day.
@@ -162,10 +278,10 @@ struct CalendarView: View {
             }
             ToolbarItemGroup(placement: .trailingBar) {
                 Button { step(by: -1) } label: { Image(systemName: "chevron.left") }
-                    .accessibilityLabel(Text("Previous")).keyboardShortcut(.leftArrow, modifiers: .command)
-                Button("Today") { day = CalDay.today() }.keyboardShortcut("t", modifiers: .command)
+                    .accessibilityLabel(Text("Previous"))
+                Button("Today") { day = CalDay.today() }
                 Button { step(by: 1) } label: { Image(systemName: "chevron.right") }
-                    .accessibilityLabel(Text("Next")).keyboardShortcut(.rightArrow, modifiers: .command)
+                    .accessibilityLabel(Text("Next"))
             }
         } else {
             ToolbarItem(placement: .trailingBar) {
@@ -178,8 +294,13 @@ struct CalendarView: View {
         ToolbarItem(placement: .trailingBar) {
             Button { newEvent = NewEvent(day: day, minute: nil) } label: { Image(systemName: "plus") }
                 .accessibilityLabel(Text("New Event"))
-                .keyboardShortcut("n", modifiers: .command)
                 .disabled(model.cal.defaultCalendar == nil)
+        }
+        ToolbarItem(placement: .trailingBar) {
+            Menu {
+                Button("Import a .ics File…", systemImage: "square.and.arrow.down") { picking = true }
+            } label: { Image(systemName: "ellipsis.circle") }
+            .accessibilityLabel(Text("More"))
         }
     }
 
