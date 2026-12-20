@@ -31,6 +31,7 @@
 5. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-12-20 – Kalendář na webu, krok 2: vrstva úkolů s přetažením, sdílení a role, odkaz ICS, import .ics i přetažením, události v ⌘K, tisk, převod úkol a událost (větev `calendar`)
 - 2026-12-20 – Kalendář na webu, krok 1 (větev `calendar`): pohledy Den, Týden, Měsíc, Rok a Agenda, kalendáře, nová událost tažením, detail, série (Jen tato, Tato a další, Celá série), koš s Vrátit, `cal-core` jako WASM v prohlížeči (CSP `'wasm-unsafe-eval'`), ověřeno v prohlížeči proti image z větve
 - 2026-12-20 – Místní účty (D-075) a Apple klient (iPad, iPhone, Mac) hotové, zbývá vydání v App Store
 - 2026-12-19 – Kalendář: kontrola detailů webu a Androidu, opravy v artefaktu (popover od události, dotaz u série, výměna odkazu s potvrzením, přetažení .ics, navigace a predictive back na Androidu, tmavá agenda), pravidla v D-103

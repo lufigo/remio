@@ -1,13 +1,15 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import { addDays, daysBetween, instantOf, layoutDay, localDate, localMs, wallIn, type Occ } from "../../lib/calendar";
+  import { addDays, daysBetween, instantOf, layoutDay, localDate, localMs, wallIn, type Occ, type TaskOcc } from "../../lib/calendar";
   import { fmtHour, fmtRange, fmtTime, fmtWeekdayShort } from "../../lib/calfmt";
   import { t } from "../../lib/i18n.svelte";
   import { store } from "../../lib/store.svelte";
   import Icon from "../Icon.svelte";
   import { evLabel } from "./label";
+  import { grab, hasTask, hhmm, TASK_MIME } from "./dnd";
+  import TaskChip from "./TaskChip.svelte";
 
-  let { days, occ }: { days: string[]; occ: Occ[] } = $props();
+  let { days, occ, tasks = [] }: { days: string[]; occ: Occ[]; tasks?: TaskOcc[] } = $props();
 
   const SNAP = 15 * 60000;
   let scroller = $state<HTMLElement>();
@@ -28,13 +30,29 @@
 
   const timed = $derived(occ.filter((o) => !o.allDay));
   const allDay = $derived(occ.filter((o) => o.allDay));
-  /** Per day: the timed segments that fall in it, side by side where they overlap. */
+  type Seg = { key: string; o?: Occ; tk?: TaskOcc; startMs: number; endMs: number; cut: boolean };
+  /** Per day: the timed segments that fall in it, events and timed tasks side by side where they overlap. */
   const perDay = $derived(days.map((d) => {
     const a = localMs(d), b = localMs(addDays(d, 1));
-    const seg = timed.filter((o) => o.startMs < b && Math.max(o.endMs, o.startMs + 1) > a)
-      .map((o) => ({ o, startMs: Math.max(o.startMs, a), endMs: Math.min(Math.max(o.endMs, o.startMs + SNAP), b), cut: o.startMs < a }));
+    const seg: Seg[] = timed.filter((o) => o.startMs < b && Math.max(o.endMs, o.startMs + 1) > a)
+      .map((o) => ({ key: o.key, o, startMs: Math.max(o.startMs, a), endMs: Math.min(Math.max(o.endMs, o.startMs + SNAP), b), cut: o.startMs < a }));
+    for (const tk of tasks) if (tk.time && tk.date === d) seg.push({ key: tk.key, tk, startMs: tk.startMs, endMs: Math.min(tk.endMs, b), cut: false });
     return layoutDay(seg);
   }));
+  /** Tasks without a time go under the all-day events, one row each (D-094). */
+  const dayTasks = $derived(days.map((d) => tasks.filter((tk) => !tk.time && tk.date === d)));
+  const taskRows = $derived(Math.max(0, ...dayTasks.map((l) => l.length)));
+  /** A task dropped on the grid gets that day and the time under the pointer, snapped like events; in the all-day lane it loses its time. */
+  function dropTask(e: DragEvent, timed: boolean) {
+    const id = e.dataTransfer?.getData(TASK_MIME);
+    const x = id ? store.tasks.find((q) => q.id === id) : null;
+    if (!x) return;
+    e.preventDefault();
+    if (timed) { const p = at({ clientX: e.clientX, clientY: e.clientY - grab.y }); store.moveTask(x, days[p.day]!, hhmm(p.t)); return; }
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const day = Math.max(0, Math.min(days.length - 1, Math.floor(((e.clientX - r.left) / r.width) * days.length)));
+    store.moveTask(x, days[day]!, null);
+  }
   /** All-day events in lanes across the visible days. */
   const lanes = $derived.by(() => {
     const out: { o: Occ; from: number; to: number; lane: number }[] = [], ends: number[] = [];
@@ -51,7 +69,7 @@
   // ---- drawing a new event and moving one: pointer, snapped to 15 minutes, the step shows at once (D-102) ----
   type Drag = { kind: "new" | "move" | "resize"; o?: Occ; day0: number; t0: number; day: number; t: number; moved: boolean; px: number; py: number };
   let drag = $state<Drag | null>(null);
-  function at(e: PointerEvent) {
+  function at(e: { clientX: number; clientY: number }) {
     const r = cols!.getBoundingClientRect();
     const day = Math.max(0, Math.min(days.length - 1, Math.floor(((e.clientX - r.left) / r.width) * days.length)));
     const h = Math.max(0, Math.min(24, ((e.clientY - r.top) / r.height) * 24));
@@ -135,7 +153,8 @@
       </button>
     {/each}
     <div class="g0 adl">{t("calAllDay")}</div>
-    <div class="ad" style:--lanes={Math.max(1, lanes.count)}>
+    <div class="ad" style:--lanes={Math.max(1, lanes.count + taskRows)} role="presentation"
+      ondragover={(e) => { if (hasTask(e)) { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = "move"; } }} ondrop={(e) => dropTask(e, false)}>
       {#each days as d, i (d)}<div class="adc" style:grid-column={i + 1} role="presentation" ondblclick={() => {
         if (store.defaultCalendar) { store.calSel = null; store.calDraft = { start: d, end: addDays(d, 1), allDay: true, calendarId: store.defaultCalendar.id, title: "" }; }
       }}></div>{/each}
@@ -145,16 +164,23 @@
           {l.o.ev.busy ? t("calBusy") : l.o.ev.title || t("untitled")}
         </button>
       {/each}
+      {#each dayTasks as list, i (days[i])}
+        {#each list as tk, k (tk.key)}<div class="kat" style:grid-column={i + 1} style:grid-row={lanes.count + k + 1}><TaskChip item={tk} /></div>{/each}
+      {/each}
     </div>
   </div>
   <div class="scroll" bind:this={scroller}>
     <div class="body">
       <div class="kt" aria-hidden="true">{#each hours as h (h)}<span style:top="{(h / 24) * 100}%">{h ? fmtHour(h) : ""}</span>{/each}</div>
-      <div class="cols" bind:this={cols} role="presentation" onpointerdown={(e) => down(e)} onpointermove={move} onpointerup={up}>
+      <div class="cols" bind:this={cols} role="presentation" onpointerdown={(e) => down(e)} onpointermove={move} onpointerup={up}
+        ondragover={(e) => { if (hasTask(e)) { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = "move"; } }} ondrop={(e) => dropTask(e, true)}>
         {#each days as d, i (d)}
           <div class="kd" class:today={d === store.today}>
-            {#each perDay[i]! as s (s.item.o.key)}
-              {@const o = s.item.o}
+            {#each perDay[i]! as s (s.item.key)}
+              {#if s.item.tk}
+                <div class="ktk" style:top="{(hoursOf(s.item.startMs) / 24) * 100}%" style:left="calc({(s.col / s.cols) * 100}% + 1px)" style:width="calc({(1 / s.cols) * 100}% - 4px)"><TaskChip item={s.item.tk} time={s.cols === 1} /></div>
+              {:else}
+              {@const o = s.item.o!}
               {@const top = hoursOf(s.item.startMs)}
               {@const bottom = s.item.endMs >= localMs(addDays(d, 1)) ? 24 : hoursOf(s.item.endMs)}
               {@const short = bottom - top < 0.75}
@@ -170,10 +196,11 @@
                 onpointerdown={(e) => down(e, o, "move")} onpointermove={move} onpointerup={up}
                 onkeydown={(e) => { if (e.key === "Enter") { store.calDraft = null; store.calSel = { id: o.master.id, rid: o.recurrenceId }; } }}>
                 <b>{o.ev.busy ? t("calBusy") : o.ev.title || t("untitled")}</b>
-                {#if !short || s.cols === 1}<span class="km">{fmtTime(o.startMs)}{#if !short && o.ev.location} · {o.ev.location}{/if}</span>{/if}
+                {#if !short || s.cols === 1}<span class="km">{fmtTime(o.startMs)}{#if !short && o.ev.location}{` · ${o.ev.location}`}{/if}</span>{/if}
                 <span class="kic">{#if o.recurring}<Icon name="repeat" size={11} />{/if}{#if o.ev.conferenceUrl}<Icon name="video" size={11} />{/if}{#if o.ev.private}<Icon name="lock" size={11} />{/if}</span>
                 {#if !o.ev.busy && store.canEdit(o.cal.id)}<span class="grip" role="presentation" onpointerdown={(e) => down(e, o, "resize")}></span>{/if}
               </button>
+              {/if}
             {/each}
             {#if ghost && ghost.o && localDate(ghost.startMs) === d}
               <div class="ke ghost" style:--ec={ghost.o.ev.color ?? ghost.o.cal.color} style:top="{(hoursOf(ghost.startMs) / 24) * 100}%"
@@ -222,6 +249,8 @@
   .ad{grid-column:2 / -1;display:grid;grid-template-columns:repeat(var(--nd),minmax(0,1fr));grid-template-rows:repeat(var(--lanes),1.5rem);gap:2px 0;border-bottom:1px solid var(--gl);padding:0.25rem 0;min-height:2.125rem;position:relative}
   .adc{grid-row:1 / -1;border-left:1px solid var(--gl);margin:-0.25rem 0}
   .kad{position:relative;z-index:1;margin:0 3px;display:flex;align-items:center;height:1.375rem;padding:0 0.4375rem;border-radius:5px;background:color-mix(in srgb,var(--ec) 20%,var(--bg));color:color-mix(in srgb,var(--ec) 70%,var(--evk));font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:0.71875rem;min-width:0}
+  .kat{position:relative;z-index:1;margin:0 3px;height:1.375rem;min-width:0;container-type:inline-size}
+  .ktk{position:absolute;height:1.25rem;z-index:2;container-type:inline-size}
   .scroll{overflow-y:auto;flex:1;min-height:0;scrollbar-gutter:stable}
   .body{display:grid;grid-template-columns:var(--gut) 1fr;position:relative}
   .kt{position:relative;height:calc(24 * 3.25rem)}
@@ -251,5 +280,13 @@
   .kn{position:absolute;left:-1px;right:0;height:2px;background:var(--today);z-index:4;pointer-events:none}
   .kn::before{content:"";position:absolute;left:-5px;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--today)}
   @media (prefers-reduced-motion:reduce){.ke.lift{transform:none}}
-  @media print{.scroll{overflow:visible}.ke{break-inside:avoid}}
+  /* print (D-099): the whole day on one page, hours closer together; positions are in percent, so only the height changes */
+  @media print{
+    .scroll{overflow:visible}
+    .ke{break-inside:avoid}
+    .kt,.cols{height:calc(24 * 1.625rem)}
+    .kd{background:repeating-linear-gradient(to bottom,var(--gl) 0 1px,transparent 1px 1.625rem)}
+    .kn{display:none}
+    .kg{break-inside:avoid}
+  }
 </style>

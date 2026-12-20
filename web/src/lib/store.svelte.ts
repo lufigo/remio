@@ -6,7 +6,7 @@ import { Clock, parse as parseHlc } from "./hlc";
 import { i18n, t } from "./i18n.svelte";
 import { advance } from "./recurrence";
 import { isDeleted, mergeRec, type Entity, type Rec } from "./merge";
-import { DEFAULT_ALARMS, shiftWall, toCalendar, wallDiff, type CalendarT, type Occ } from "./calendar";
+import { DEFAULT_ALARMS, eventFromTask, shiftWall, taskFromEvent, taskItems, toCalendar, wallDiff, type CalendarT, type Occ } from "./calendar";
 import { loadCalCore } from "./calcore";
 import { deleteOccurrence, editOccurrence, type CalChange, type Patch, type Scope } from "./series";
 import { byPosition, inSmart, MAX_UPLOAD, SMART, toAttachment, toList, toTag, toTask, type AttachmentT, type ListT, type Member, type Smart, type TagT, type Task } from "./model";
@@ -34,6 +34,15 @@ type Pull = {
 const ENTITIES: Entity[] = ["list", "list_member", "tag", "task", "task_tag", "completion", "attachment", "calendar", "calendar_member", "event", "event_alarm", "link"];
 /** Entities whose container is a calendar: sent as calendar_id, kept locally as list_id like the rest (D-098). */
 const CAL_ENTITIES = new Set<Entity>(["calendar", "calendar_member", "event", "event_alarm"]);
+export type CalRole = "write" | "read" | "busy";
+export type CalMember = { user_id: string; display_name: string; role: CalRole | "owner" };
+export type IcsFeed = { available: boolean; enabled: boolean; detail: "full" | "busy" | null; include_tasks: boolean; created_at: string | null; fetched_at: string | null };
+export type ImportPreview = {
+  calendar: { name: string | null; color: string | null }; counts: { new: number; changed: number; same: number };
+  items: { uid: string; recurrence_id: string | null; title: string; start: string; start_tz: string | null; rrule: string | null; status: "new" | "changed" | "same"; changed?: string[] }[];
+  truncated: boolean; warnings: { code: string; message: string; uid?: string }[];
+};
+const readJson = <T,>(key: string, fallback: T): T => { try { return (JSON.parse(localStorage.getItem(key) ?? "null") as T) ?? fallback; } catch { return fallback; } };
 const emptyRecs = () => Object.fromEntries(ENTITIES.map((e) => [e, {}])) as Record<Entity, Record<string, Rec>>;
 
 export function parseHash(h: string): View {
@@ -277,16 +286,23 @@ class Store {
   private onHash = () => {
     this.view = parseHash(location.hash);
     if (this.view.kind !== "admin" && this.view.kind !== "auth" && location.hash) this.lastHash[this.module] = location.hash;
-    if (!this.inCalendar) { this.calSel = null; this.calDraft = null; }
-    this.selectedId = null;
+    if (!this.inCalendar) { this.calSel = null; this.calDraft = null; this.calShareId = null; this.calImport = null; }
+    this.selectedId = this.selectNext;
+    this.selectNext = null;
     this.query = "";
   };
   private onVisible = () => { if (document.visibilityState === "visible" && this.me) void this.sync(); };
 
-  go(v: View) {
+  /** A task to select once the new view is on screen (the hash change clears the selection). */
+  private selectNext: string | null = null;
+  go(v: View, select: string | null = null) {
     this.query = "";
     this.navOpen = false;
+    const before = location.hash;
+    this.selectNext = select;
     location.hash = v.kind === "calendar" ? `#/calendar/${v.mode}/${v.date}` : v.kind === "notes" ? (v.id ? `#/notes/${v.id}` : "#/notes") : v.kind === "notes-trash" ? "#/notes/trash" : v.kind === "notes-mentions" ? "#/notes/mentions" : v.kind === "smart" ? `#/smart/${v.smart}` : v.kind === "trash" ? "#/trash" : v.kind === "admin" ? `#/admin/${v.page}` : v.kind === "tag" ? `#/tag/${encodeURIComponent(v.key)}` : v.kind === "auth" ? `#/${v.mode}` : `#/list/${v.id}`;
+    // the same view fires no hashchange
+    if (select && location.hash === before) { this.selectedId = select; this.selectNext = null; }
   }
 
   toastAction = $state<{ label: string; run: () => void } | null>(null);
@@ -398,7 +414,8 @@ class Store {
     return ch;
   }
 
-  private container(entity: Entity, id: string) { return CAL_ENTITIES.has(entity) ? { calendar_id: id } : { list_id: id }; }
+  /** A link (D-101) has no container: the server checks the two records it joins. */
+  private container(entity: Entity, id: string) { return entity === "link" ? {} : CAL_ENTITIES.has(entity) ? { calendar_id: id } : { list_id: id }; }
 
   private async send(changes: Change[]) {
     try {
@@ -547,7 +564,10 @@ class Store {
   calReady = $state(false);
   calError = $state(false);
   /** The occurrence open in the detail pane: the master's id, and for a series the recurrence id. */
-  calSel = $state<{ id: string; rid: string | null } | null>(null);
+  #calSel = $state<{ id: string; rid: string | null } | null>(null);
+  get calSel() { return this.#calSel; }
+  /** One pane at a time on the right: opening an event closes the calendar settings and a task. */
+  set calSel(v) { this.#calSel = v; if (v) { this.calShareId = null; this.selectedId = null; } }
   /** A new event being drawn or typed: shown in the grid and in the quick popover. */
   calDraft = $state<{ start: string; end: string; allDay: boolean; calendarId: string; title: string; x?: number; xl?: number; y?: number } | null>(null);
   /** A pending change of a series that waits for the scope question (D-103: "Just this one" by default). */
@@ -668,6 +688,110 @@ class Store {
     for (const id of [...ids].reverse()) changes.push(this.change("event", id, r.list_id, {}, true));
     void this.send(changes);
     if (this.calSel?.id === r.id) this.calSel = { id: map.get(r.id)!, rid: this.calSel.rid };
+  }
+
+  // ---- tasks as a layer (D-094) ----
+  /** Lists whose tasks are left out of the calendar; every list is in by default. Kept on this device. */
+  calTasksOff = $state<Set<string>>(new Set(readJson<string[]>("remio.cal.tasksOff", [])));
+  toggleTaskLayer(listId: string) {
+    const next = new Set(this.calTasksOff);
+    if (!next.delete(listId)) next.add(listId);
+    this.calTasksOff = next;
+    localStorage.setItem("remio.cal.tasksOff", JSON.stringify([...next]));
+  }
+  taskLayer(from: string, to: string) { return taskItems(this.tasks, this.lists, this.calTasksOff, from, to); }
+  /** Dragging a task in the calendar changes its date and time; floating time like everywhere else (D-009). */
+  moveTask(x: Task, date: string, time: string | null) {
+    if (x.remindDate === date && (x.remindTime?.slice(0, 5) ?? null) === time) return;
+    this.setFields(x, { remind_date: date, remind_time: time });
+  }
+
+  // ---- sharing a calendar, its ICS link and import (D-091, D-093) ----
+  /** The calendar whose sharing and settings pane is open. */
+  calShareId = $state<string | null>(null);
+  calMembers(id: string) { return api<CalMember[]>(`/calendars/${id}/members`); }
+  async addCalMember(id: string, userId: string, role: CalRole) {
+    try { await api(`/calendars/${id}/members`, { method: "POST", body: { user_id: userId, role } }); await this.sync(); return true; } catch (e) { this.fail(e); return false; }
+  }
+  async setCalRole(id: string, userId: string, role: CalRole) {
+    try { await api(`/calendars/${id}/members/${userId}`, { method: "PATCH", body: { role } }); return true; } catch (e) { this.fail(e); return false; }
+  }
+  /** Removes a member, or leaves the calendar when it is the user. */
+  async removeCalMember(id: string, userId: string) {
+    try {
+      await api(`/calendars/${id}/members/${userId}`, { method: "DELETE" });
+      if (userId === this.me?.id) { this.calShareId = null; this.calSel = null; }
+      await this.sync();
+      return true;
+    } catch (e) { this.fail(e); return false; }
+  }
+  /** The secret ICS link of a calendar, or the personal one with `null` (D-093): the address only comes back when issued. */
+  icsFeed(id: string | null) { return api<IcsFeed>(id ? `/calendars/${id}/ics` : "/me/ics"); }
+  async issueIcs(id: string | null, body: { detail: "full" | "busy"; include_tasks?: boolean }) {
+    try { return await api<IcsFeed & { url: string; webcal_url: string }>(id ? `/calendars/${id}/ics` : "/me/ics", { method: "POST", body: id ? { detail: body.detail } : body }); }
+    catch (e) { this.fail(e); return null; }
+  }
+  async patchIcs(id: string | null, body: { detail?: "full" | "busy"; include_tasks?: boolean }) {
+    try { return await api<IcsFeed>(id ? `/calendars/${id}/ics` : "/me/ics", { method: "PATCH", body }); } catch (e) { this.fail(e); return null; }
+  }
+  async deleteIcs(id: string | null) {
+    try { await api(id ? `/calendars/${id}/ics` : "/me/ics", { method: "DELETE" }); return true; } catch (e) { this.fail(e); return false; }
+  }
+  /** A file dropped on the calendar or picked in the menu, waiting for the import preview. */
+  calImport = $state<{ name: string; ics: string; calendarId: string } | null>(null);
+  importPreview(id: string, ics: string) { return api<ImportPreview>(`/calendars/${id}/import/preview`, { method: "POST", body: { ics } }); }
+  /** Imports, then offers Undo: what the import created goes to the trash, updated events stay (D-093). */
+  async importIcs(id: string, ics: string) {
+    try {
+      const r = await api<{ import_id: string | null; counts: ImportPreview["counts"] }>(`/calendars/${id}/import`, { method: "POST", body: { ics } });
+      await this.sync();
+      const n = r.counts.new + r.counts.changed;
+      this.flash(t("calImported", String(n)), r.import_id ? { label: t("undo"), run: () => void api(`/calendars/${id}/import/${r.import_id}/undo`, { method: "POST" }).then(() => this.sync(), (e) => this.fail(e)) } : null);
+      return true;
+    } catch (e) { this.fail(e); return false; }
+  }
+
+  // ---- links between modules and converting (D-095, D-101) ----
+  /** Live records joined to this one, either way round; a link to a record the user cannot see stays hidden. */
+  linksOf(type: "task" | "event" | "note", id: string) {
+    const out: { linkId: string; type: string; id: string; kind: string }[] = [];
+    for (const r of Object.values(this.recs.link)) {
+      if (isDeleted(r)) continue;
+      const f = (n: string) => String(r.fields[n]?.v ?? "");
+      if (f("source_type") === type && f("source_id") === id) out.push({ linkId: r.id, type: f("target_type"), id: f("target_id"), kind: f("kind") });
+      else if (f("target_type") === type && f("target_id") === id) out.push({ linkId: r.id, type: f("source_type"), id: f("source_id"), kind: f("kind") });
+    }
+    return out.filter((l) => (l.type === "task" ? !!this.tasks.find((x) => x.id === l.id) : l.type === "event" ? !!this.recs.event[l.id] && !isDeleted(this.recs.event[l.id]!) : true));
+  }
+  private linkChange(a: ["task" | "event", string], b: ["task" | "event", string]) {
+    const id = uuid7();
+    return this.change("link", id, id, { source_type: a[0], source_id: a[1], target_type: b[0], target_id: b[1], kind: "converted" });
+  }
+  /** A task becomes an event too (D-095): the task stays, the event is linked to it and opens in the calendar. */
+  convertTaskToEvent(x: Task) {
+    const cal = this.defaultCalendar;
+    if (!cal) { this.flash(t("calNoWritable")); return; }
+    const id = uuid7();
+    const fields = eventFromTask(x, this.today);
+    const allDay = String(fields.start).length === 10;
+    const offsets = allDay ? cal.defaultAlarms.all_day : cal.defaultAlarms.timed;
+    void this.send([
+      this.change("event", id, cal.id, fields),
+      ...offsets.map((o) => this.change("event_alarm", uuid7(), cal.id, { event_id: id, offset_min: o, urgent: false })),
+      this.linkChange(["task", x.id], ["event", id]),
+    ]);
+    this.selectedId = null;
+    this.go({ kind: "calendar", mode: "week", date: String(fields.start).slice(0, 10) });
+    this.calSel = { id, rid: null };
+  }
+  /** An occurrence becomes a task too, in the given list; the event stays and the two are linked. */
+  convertEventToTask(o: Occ, listId: string) {
+    const id = uuid7();
+    void this.send([
+      this.change("task", id, listId, { ...taskFromEvent(o), position: this.after(listId, null) }),
+      this.linkChange(["event", o.master.id], ["task", id]),
+    ]);
+    this.flash(t("calTaskCreated", this.lists.find((l) => l.id === listId)?.name ?? ""), { label: t("open"), run: () => { this.calSel = null; this.go({ kind: "list", id: listId }, id); } });
   }
 
   // ---- attachments: metadata through sync, the file through PUT (SYNC.md) ----

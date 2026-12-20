@@ -10,6 +10,8 @@
   import CalTimeGrid from "./CalTimeGrid.svelte";
   import CalYear from "./CalYear.svelte";
   import EventQuick from "./EventQuick.svelte";
+  import ImportIcs from "./ImportIcs.svelte";
+  import { hasFiles, icsFile } from "./dnd";
   import SeriesAsk from "./SeriesAsk.svelte";
 
   onMount(() => { void store.openCalendar(); });
@@ -29,6 +31,18 @@
     return { days: [], from: d, to: addDays(d, 60) };
   });
   const occ = $derived(store.calReady ? occurrences(store.recs.event, store.calMap, localMs(range.from), localMs(range.to)) : []);
+  const tasks = $derived(v.mode === "year" ? [] : store.taskLayer(range.from, range.to));
+
+  // a .ics file dropped anywhere on the calendar opens the import preview (D-093, D-103)
+  let dropping = $state(false);
+  const target = $derived(store.calendars.find((c) => !c.hidden && c.kind === "local" && (c.role === "owner" || c.role === "write")) ?? null);
+  async function dropIcs(e: DragEvent) {
+    dropping = false;
+    const f = icsFile(e);
+    if (!f) return;
+    e.preventDefault();
+    if (target) store.calImport = { name: f.name, ics: await f.text(), calendarId: target.id };
+  }
 
   const title = $derived(v.mode === "year" ? v.date.slice(0, 4) : v.mode === "day" ? fmtDayLong(v.date) : fmtMonthYear(v.mode === "week" ? addDays(weekStart(v.date, first), 3) : v.date));
   const sub = $derived(v.mode === "week" ? t("calWeekN", String(isoWeek(v.date))) : v.mode === "day" ? fmtMonthYear(v.date) : v.mode === "month" ? t("calWeeksN", String(isoWeek(range.from)), String(isoWeek(addDays(range.to, -1)))) : "");
@@ -59,7 +73,7 @@
   const KEYS: Record<string, CalMode> = { d: "day", w: "week", m: "month", y: "year", a: "agenda" };
   function keys(e: KeyboardEvent) {
     const el = e.target as HTMLElement | null;
-    if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(el?.tagName ?? "") || el?.isContentEditable || store.globalSearch || store.calAsk) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(el?.tagName ?? "") || el?.isContentEditable || store.globalSearch || store.calAsk || store.calImport) return;
     const k = e.key.toLowerCase();
     if (KEYS[k]) { e.preventDefault(); go(KEYS[k]!, v.date, "none"); }
     else if (k === "t") { e.preventDefault(); go(v.mode, store.today, "none"); }
@@ -72,7 +86,10 @@
 
 <svelte:window onkeydown={keys} />
 
-<main class="main kmain" aria-label={t("modCalendar")}>
+<main class="main kmain" class:dropping aria-label={t("modCalendar")}
+  ondragover={(e) => { if (hasFiles(e) && target) { e.preventDefault(); dropping = true; } }}
+  ondragleave={(e) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) dropping = false; }}
+  ondrop={(e) => void dropIcs(e)}>
   <div class="ktb">
     <div class="ktt"><h1>{title}</h1>{#if sub}<span>{sub}</span>{/if}</div>
     <div class="knav">
@@ -85,9 +102,11 @@
         <button role="radio" aria-checked={v.mode === m} class:on={v.mode === m} title={m.charAt(0).toUpperCase()} onclick={() => { if (v.mode !== m) go(m, v.date, "fade"); }}>{t(LABEL[m])}</button>
       {/each}
     </div>
-    <button class="kbtn icon" class:narrow={!!store.calSel} aria-label={t("globalSearch")} title="⌘K" onclick={() => (store.globalSearch = true)}><Icon name="search" size={18} /><span>{t("search")}</span></button>
-    <button class="btn primary new" class:narrow={!!store.calSel} title="N" disabled={!store.defaultCalendar} onclick={newEvent}><Icon name="plus" size={18} /><span>{t("calNewEvent")}</span></button>
+    <button class="kbtn icon" class:narrow={!!(store.calSel || store.calShareId || store.selected)} aria-label={t("globalSearch")} title="⌘K" onclick={() => (store.globalSearch = true)}><Icon name="search" size={18} /><span>{t("search")}</span></button>
+    {#if v.mode !== "year"}<button class="kbtn icon pr" aria-label={t("calPrint")} title={t("calPrint")} onclick={() => window.print()}><Icon name="printer" size={18} /></button>{/if}
+    <button class="btn primary new" class:narrow={!!(store.calSel || store.calShareId || store.selected)} title="N" disabled={!store.defaultCalendar} onclick={newEvent}><Icon name="plus" size={18} /><span>{t("calNewEvent")}</span></button>
   </div>
+  {#if dropping}<div class="drophint" aria-live="polite">{t("calDropIcs", target?.name ?? "")}</div>{/if}
   {#if store.calError}
     <p class="err">{t("calLoadErr")} <button class="btn" onclick={() => void store.openCalendar()}>{t("retry")}</button></p>
   {:else if !store.calReady}
@@ -95,10 +114,10 @@
   {:else}
     {#key `${gen}`}
       <div class="kbody {anim}">
-        {#if v.mode === "day" || v.mode === "week"}<CalTimeGrid days={range.days} {occ} />
-        {:else if v.mode === "month"}<CalMonth days={range.days} month={v.date} {occ} />
+        {#if v.mode === "day" || v.mode === "week"}<CalTimeGrid days={range.days} {occ} {tasks} />
+        {:else if v.mode === "month"}<CalMonth days={range.days} month={v.date} {occ} {tasks} />
         {:else if v.mode === "year"}<CalYear year={v.date.slice(0, 4)} {occ} />
-        {:else}<CalAgenda from={v.date} {occ} />{/if}
+        {:else}<CalAgenda from={v.date} {occ} {tasks} />{/if}
       </div>
     {/key}
   {/if}
@@ -106,9 +125,10 @@
 
 {#if store.calDraft}<EventQuick />{/if}
 {#if store.calAsk}<SeriesAsk />{/if}
+{#if store.calImport}<ImportIcs />{/if}
 
 <style>
-  .kmain{display:flex;flex-direction:column;min-width:0;min-height:0;padding:1.125rem 1.5rem 0;overflow:hidden}
+  .kmain{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;padding:1.125rem 1.5rem 0;overflow:hidden}
   .ktb{display:flex;align-items:center;gap:0.75rem;padding-bottom:0.875rem;flex-wrap:wrap}
   .ktt{display:flex;flex-direction:column;margin-right:auto;line-height:1.15;min-width:0}
   h1{font-size:1.75rem;font-weight:800;letter-spacing:-.03em;white-space:nowrap}
@@ -136,5 +156,13 @@
   .err{color:var(--muted);display:flex;gap:0.75rem;align-items:center;padding:2rem 0}
   .loading{flex:1}
   @media (max-width:760px){.kmain{padding:0.75rem 0.75rem 0}.kseg button{padding:0.375rem 0.5rem}h1{font-size:1.375rem}}
-  @media print{.ktb .knav,.ktb .kseg,.ktb .kbtn,.ktb .new{display:none}.kmain{overflow:visible;padding:0}}
+  .pr{padding:0;width:2rem;justify-content:center}
+  .kmain.dropping{box-shadow:inset 0 0 0 2px var(--accent);border-radius:12px}
+  .drophint{position:absolute;inset:auto 0 1.5rem;margin:auto;width:fit-content;background:var(--accent);color:#fff;font-weight:600;font-size:0.875rem;padding:0.5rem 1rem;border-radius:99px;pointer-events:none;z-index:6}
+  /* print (D-099): the week, month and agenda on paper, without the controls */
+  @media print{
+    .ktb .knav,.ktb .kseg,.ktb .kbtn,.ktb .new{display:none}
+    .kmain{overflow:visible;padding:0;display:block}
+    .kbody{display:block}
+  }
 </style>

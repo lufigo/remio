@@ -36,8 +36,20 @@
     if (c) store.updateCalendar(c, { name, color: ed.color }); else store.createCalendar(name, ed.color);
     editing = null;
   }
+  /** Picks a .ics file for the import preview (D-093), the same as dropping one on the calendar. */
+  function pickIcs(calendarId: string) {
+    const input = Object.assign(document.createElement("input"), { type: "file", accept: ".ics,text/calendar" });
+    input.onchange = async () => {
+      const f = input.files?.[0];
+      if (f) store.calImport = { name: f.name, ics: await f.text(), calendarId };
+    };
+    input.click();
+  }
   function menu(e: MouseEvent, c: CalendarT) {
+    const canWrite = c.role === "owner" || c.role === "write";
     store.openMenu(e, [
+      { label: c.role === "owner" ? t("calShareSettings") : t("calSettings"), icon: c.role === "owner" ? "share" : "settings", run: () => { store.calSel = null; store.selectedId = null; store.calShareId = c.id; } },
+      ...(canWrite && c.kind === "local" ? [{ label: t("calImportIcs"), icon: "upload", run: () => pickIcs(c.id) }] : []),
       ...(c.role === "owner" ? [{ label: t("calEdit"), icon: "edit", run: () => (editing = { id: c.id, name: c.name, color: c.color }) }] : []),
       { label: c.hidden ? t("calShow") : t("calHide"), icon: c.hidden ? "eye" : "eyeoff", run: () => store.setCalendarPersonal(c, { hidden: !c.hidden }) },
       ...(c.role === "owner" && mine.length > 1 ? ["sep" as const, { label: t("calDelete"), icon: "trash", danger: true, run: () => store.deleteCalendar(c) }] : []),
@@ -103,6 +115,21 @@
   <button class="add" onclick={() => (editing = { id: null, name: "", color: CAL_COLORS[(mine.length + 1) % CAL_COLORS.length]! })}>+ {t("calNew")}</button>
 {/if}
 
+
+{#if store.lists.length}
+  <h2>{t("calTasksLayer")}</h2>
+  <ul>
+    {#each store.lists as l (l.id)}
+      {@const on = !store.calTasksOff.has(l.id)}
+      <li><div class="kcr">
+        <button class="kcb round" class:off={!on} style:--cc={l.color ?? "#8e8e93"} role="checkbox" aria-checked={on} aria-label={`${t("calTasksOf")}: ${l.name}`}
+          onclick={() => store.toggleTaskLayer(l.id)}>{#if on}<Icon name="check" size={12} />{/if}</button>
+        <span class="kcn">{l.name}</span>
+      </div></li>
+    {/each}
+  </ul>
+{/if}
+
 <style>
   .mm{margin:0 0.125rem 0.375rem}
   .mmh{display:flex;align-items:center;justify-content:space-between;margin:0 0.25rem 0.375rem;font-size:0.875rem}
@@ -125,6 +152,7 @@
   .kcb{width:18px;height:18px;border-radius:5px;background:var(--cc);color:#fff;display:grid;place-items:center;flex:none;transition:transform 120ms var(--ease-out)}
   .kcb:active{transform:scale(.9)}
   .kcb :global(.i){stroke-width:3.2}
+  .kcb.round{border-radius:50%}
   .kcb.off{background:transparent;box-shadow:inset 0 0 0 2px var(--cc)}
   .kcn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .kr{color:var(--muted);display:flex}

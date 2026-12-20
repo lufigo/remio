@@ -1,6 +1,7 @@
 import type { Rec } from "./merge";
 import { isDeleted } from "./merge";
 import { expand, type Occurrence } from "./calcore";
+import type { ListT, Task } from "./model";
 
 /** The calendar module (D-089 to D-103): records to view models, time arithmetic, layout. No Svelte state here, so it tests in Node. */
 export type Role = "owner" | "write" | "read" | "busy";
@@ -260,3 +261,43 @@ export function findOcc(recs: Record<string, Rec>, cals: Map<string, CalendarT>,
 }
 /** Instant of a wall time: in its zone, or in the browser's for floating times. */
 export const instantOf = (wall: string, tz: string | null) => (tz ? zonedMs(wall.length === 10 ? `${wall}T00:00` : wall, tz) : localMs(wall));
+
+// ---- tasks as a layer (D-094): on for every list by default, switched off per list ----
+
+/** A dated task in the calendar: in the all-day lane without a time, as a narrow row with one (D-094). */
+export type TaskOcc = { key: string; task: Task; date: string; time: string | null; startMs: number; endMs: number; color: string; listName: string };
+export const TASK_ROW_MS = 30 * 60000;
+
+/** Dated tasks of the visible lists between two dates (`to` exclusive), completed ones too: they stay struck through. */
+export function taskItems(tasks: Task[], lists: ListT[], off: ReadonlySet<string>, from: string, to: string): TaskOcc[] {
+  const byId = new Map(lists.map((l) => [l.id, l]));
+  const out: TaskOcc[] = [];
+  for (const x of tasks) {
+    const d = x.remindDate;
+    const l = byId.get(x.listId);
+    if (!d || !l || off.has(x.listId) || d < from || d >= to) continue;
+    const time = x.remindTime ? x.remindTime.slice(0, 5) : null;
+    const startMs = localMs(time ? `${d}T${time}` : d);
+    out.push({ key: `t:${x.id}`, task: x, date: d, time, startMs, endMs: startMs + (time ? TASK_ROW_MS : 86400000), color: l.color ?? "#8e8e93", listName: l.name });
+  }
+  return out.sort((a, b) => a.startMs - b.startMs || Number(!!a.task.completedAt) - Number(!!b.task.completedAt) || (a.task.title < b.task.title ? -1 : 1));
+}
+
+// ---- converting between a task and an event (D-095): the original stays, a `converted` link joins them ----
+
+/** An event from a task: its time for an hour, its date as an all-day event, no date as today. Floating task time is read in the viewer's zone. */
+export function eventFromTask(x: Task, today: string, tz = viewerTz()) {
+  const date = x.remindDate ?? today;
+  if (!x.remindTime) return { ...newEventFields({ title: x.title, start: date, end: addDays(date, 1), allDay: true }), notes: x.notes };
+  const start = `${date}T${x.remindTime.slice(0, 5)}`;
+  return { ...newEventFields({ title: x.title, start, end: shiftWall(start, 60), allDay: false, tz }), notes: x.notes };
+}
+
+/** A task from an occurrence: dated on its day, with its start time unless it is all-day (in the viewer's wall time, task time floats). */
+export function taskFromEvent(o: Occ, tz = viewerTz()) {
+  const wall = o.allDay ? o.start.slice(0, 10) : wallIn(o.startMs, tz);
+  return {
+    title: o.ev.title, notes: [o.ev.notes, o.ev.location].filter(Boolean).join("\n"),
+    remind_date: wall.slice(0, 10), remind_time: o.allDay ? null : wall.slice(11, 16),
+  };
+}

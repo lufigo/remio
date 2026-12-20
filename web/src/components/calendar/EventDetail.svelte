@@ -18,6 +18,7 @@
   const end = $derived<RuleEnd>(o ? ruleEnd(o.master.rrule) : { kind: "never" });
   const ruleText = $derived.by(() => { try { return o?.master.rrule ? describeRule(o.master.rrule, o.master.start, o.master.startTz, i18n.lang) : ""; } catch { return o?.master.rrule ?? ""; } });
   const zone = $derived(o && !o.allDay && o.startTz && o.startTz !== viewerTz() ? o.startTz : null);
+  const linked = $derived(o ? store.linksOf("event", o.master.id).filter((l) => l.type === "task").map((l) => store.tasks.find((x) => x.id === l.id)!).filter(Boolean) : []);
   const writable = $derived(store.calendars.filter((c) => c.role === "owner" || c.role === "write"));
 
   const edit = (patch: Record<string, unknown>) => { if (o && !ro) store.editOcc(o, patch); };
@@ -189,6 +190,23 @@
       </section>
     {/if}
 
+    {#if !ev.busy}
+      <section>
+        <h3>{t("calTasksSection")}</h3>
+        {#each linked as x (x.id)}
+          <button class="lt" onclick={() => { store.calSel = null; store.selectedId = x.id; }}>
+            <span class="ck" class:done={!!x.completedAt} aria-hidden="true"></span><span>{x.title || t("untitled")}</span><small>{store.lists.find((l) => l.id === x.listId)?.name}</small></button>
+        {/each}
+        {#if store.lists.length}
+          <label class="fld"><span><Icon name="checkbox" size={16} />{t("calToTask")}</span>
+            <select value="" onchange={(e) => { const v = e.currentTarget.value; e.currentTarget.value = ""; if (v) store.convertEventToTask(o, v); }}>
+              <option value="">{t("calChooseList")}</option>
+              {#each store.lists as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
+            </select></label>
+        {/if}
+      </section>
+    {/if}
+
     {#if !ro}<button class="btn danger del" onclick={() => store.deleteOcc(o)}><Icon name="trash" size={16} />{t("calDeleteEvent")}</button>{/if}
   </aside>
 {/if}
@@ -225,6 +243,11 @@
   .swatch.none{background:transparent;box-shadow:inset 0 0 0 2px var(--c)}
   .swatch[aria-checked=true]{box-shadow:0 0 0 2px var(--side),0 0 0 4px var(--c)}
   textarea{resize:vertical;font-size:0.875rem}
+  .lt{display:flex;align-items:center;gap:0.5rem;font-size:0.875rem;text-align:left;padding:0.25rem 0;min-width:0}
+  .lt span:not(.ck){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lt small{color:var(--muted);font-size:0.75rem}
+  .lt .ck{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--muted);flex:none}
+  .lt .ck.done{background:var(--muted)}
   .del{display:inline-flex;align-items:center;gap:0.375rem;margin-top:0.75rem;width:fit-content}
   @media (max-width:760px){.detail{position:fixed;inset:0;z-index:5}}
   @media print{.detail{display:none}}

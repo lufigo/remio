@@ -322,3 +322,49 @@ describe("calendar in the store (D-098)", () => {
     expect(batch[1].fields.offset_min.v).toBe(-10);
   });
 });
+
+describe("calendar step 2: tasks layer, links and conversion (D-094, D-095)", () => {
+  it("toggles a list off the layer and remembers it", () => {
+    const s = mod.store;
+    s.recs.task.T9 = rec("task", "T9", "L2", { title: "Call", position: "c", remind_date: "2026-12-17", remind_time: "10:30" });
+    expect(s.taskLayer("2026-12-14", "2026-12-21").map((x) => x.task.id)).toContain("T9");
+    s.toggleTaskLayer("L2");
+    expect(s.taskLayer("2026-12-14", "2026-12-21").map((x) => x.task.id)).not.toContain("T9");
+    expect(JSON.parse(localStorage.getItem("remio.cal.tasksOff")!)).toEqual(["L2"]);
+    s.toggleTaskLayer("L2");
+    expect(s.calTasksOff.size).toBe(0);
+  });
+  it("moving a task pushes its new date and time, and nothing when it stays", () => {
+    const s = mod.store;
+    const x = s.tasks.find((q) => q.id === "T9")!;
+    pushed.length = 0;
+    s.moveTask(x, "2026-12-17", "10:30");
+    expect(pushed).toHaveLength(0);
+    s.moveTask(x, "2026-12-18", null);
+    const c = pushed.at(-1)![0];
+    expect([c.entity, c.id, c.fields.remind_date.v, c.fields.remind_time.v]).toEqual(["task", "T9", "2026-12-18", null]);
+  });
+  it("a task becomes an event in the default calendar, joined by a link without a container", () => {
+    const s = mod.store;
+    pushed.length = 0;
+    const x = s.tasks.find((q) => q.id === "T9")!;
+    s.convertTaskToEvent(x);
+    const batch = pushed.at(-1)!;
+    // all-day now (moved above), and the member has no default alarm for all-day events
+    expect(batch.map((c: any) => c.entity)).toEqual(["event", "link"]);
+    const [ev, link] = batch;
+    expect([ev.calendar_id, ev.fields.start.v, ev.fields.end.v]).toEqual(["C1", "2026-12-18", "2026-12-19"]);
+    expect(ev.fields.title.v).toBe("Call");
+    expect(link.list_id).toBeUndefined();
+    expect(link.calendar_id).toBeUndefined();
+    expect(link.fields).toMatchObject({ source_type: { v: "task" }, source_id: { v: "T9" }, target_type: { v: "event" }, target_id: { v: ev.id }, kind: { v: "converted" } });
+    expect(s.linksOf("task", "T9")).toEqual([{ linkId: link.id, type: "event", id: ev.id, kind: "converted" }]);
+    expect(s.linksOf("event", ev.id).map((l) => l.id)).toEqual(["T9"]);
+    expect(s.calSel).toEqual({ id: ev.id, rid: null });
+  });
+  it("links to records that are gone are left out", () => {
+    const s = mod.store;
+    s.recs.link.K9 = rec("link", "K9", "K9", { source_type: "task", source_id: "T9", target_type: "event", target_id: "nope", kind: "related" });
+    expect(s.linksOf("task", "T9").map((l) => l.id)).not.toContain("nope");
+  });
+});

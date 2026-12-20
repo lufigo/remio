@@ -79,3 +79,11 @@ body{font-optical-sizing:auto}
   .check{position:relative}
   .check::after{content:"";position:absolute;inset:-10px}
 }
+/* print (D-099): only the main pane, on white, without navigation, detail and toasts */
+@media print{
+  :root{--bg:#fff;--ink:#000;--muted:#555;--line:#ccc;--fill:#f2f2f2;--side:#fff}
+  html,body,#app{height:auto}
+  .app,.app.withDetail{display:block;height:auto}
+  .side,.detail,.toast,.banner,.menu,.navback{display:none!important}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}

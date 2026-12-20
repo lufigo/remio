@@ -1,11 +1,26 @@
 <script lang="ts">
-  import { addDays, daysOf, isoWeek, type Occ } from "../../lib/calendar";
+  import { addDays, daysOf, isoWeek, type Occ, type TaskOcc } from "../../lib/calendar";
   import { fmtTime, fmtWeekdayShort } from "../../lib/calfmt";
   import { t } from "../../lib/i18n.svelte";
   import { store } from "../../lib/store.svelte";
   import { evLabel } from "./label";
+  import { hasTask, TASK_MIME } from "./dnd";
+  import TaskChip from "./TaskChip.svelte";
 
-  let { days, month, occ }: { days: string[]; month: string; occ: Occ[] } = $props();
+  let { days, month, occ, tasks = [] }: { days: string[]; month: string; occ: Occ[]; tasks?: TaskOcc[] } = $props();
+  const tasksOn = $derived.by(() => {
+    const m = new Map<string, TaskOcc[]>();
+    for (const tk of tasks) m.set(tk.date, [...(m.get(tk.date) ?? []), tk]);
+    return m;
+  });
+  /** A task dropped on another day keeps its time (D-094). */
+  function drop(e: DragEvent, d: string) {
+    const id = e.dataTransfer?.getData(TASK_MIME);
+    const x = id ? store.tasks.find((q) => q.id === id) : null;
+    if (!x) return;
+    e.preventDefault();
+    store.moveTask(x, d, x.remindTime?.slice(0, 5) ?? null);
+  }
 
   const weeks = $derived(Array.from({ length: days.length / 7 }, (_, w) => days.slice(w * 7, w * 7 + 7)));
   const byDay = $derived.by(() => {
@@ -32,7 +47,11 @@
   {#each weeks as w (w[0])}
     {#each w as d, i (d)}
       {@const list = byDay.get(d) ?? []}
-      <div class="kmc" class:out={d.slice(0, 7) !== month.slice(0, 7)} class:today={d === store.today} role="gridcell" tabindex="-1" ondblclick={() => newOn(d)}>
+      {@const tl = tasksOn.get(d) ?? []}
+      {@const room = Math.max(0, MAX - list.length)}
+      {@const hidden = list.length > MAX ? list.length - MAX + 1 + tl.length : tl.length > room ? tl.length - Math.max(0, room - 1) : 0}
+      <div class="kmc" class:out={d.slice(0, 7) !== month.slice(0, 7)} class:today={d === store.today} role="gridcell" tabindex="-1" ondblclick={() => newOn(d)}
+        ondragover={(e) => { if (hasTask(e)) e.preventDefault(); }} ondrop={(e) => drop(e, d)}>
         <div class="kmn">
           <button class="dn" aria-label={d} aria-current={d === store.today ? "date" : undefined} onclick={() => store.go({ kind: "calendar", mode: "day", date: d })}>{+d.slice(8)}</button>
           {#if i === 0}<span class="wk">{isoWeek(d)}</span>{/if}
@@ -43,7 +62,10 @@
             {#if !o.allDay}<i></i>{/if}<span>{o.ev.busy ? t("calBusy") : o.ev.title || t("untitled")}</span>{#if !o.allDay}<small>{fmtTime(o.startMs)}</small>{/if}
           </button>
         {/each}
-        {#if list.length > MAX}<button class="more" onclick={() => store.go({ kind: "calendar", mode: "day", date: d })}>{t("calMore", String(list.length - MAX + 1))}</button>{/if}
+        {#if list.length <= MAX}
+          {#each tl.slice(0, tl.length > room ? Math.max(0, room - 1) : room) as tk (tk.key)}<div class="kmt"><TaskChip item={tk} /></div>{/each}
+        {/if}
+        {#if hidden}<button class="more" onclick={() => store.go({ kind: "calendar", mode: "day", date: d })}>{t("calMore", String(hidden))}</button>{/if}
       </div>
     {/each}
   {/each}
@@ -66,5 +88,8 @@
   .kme.ad{background:color-mix(in srgb,var(--ec) 20%,var(--bg));color:color-mix(in srgb,var(--ec) 70%,var(--evk));font-weight:600}
   .kme.sel{background:var(--ec);color:#fff}.kme.sel small{color:#fff}.kme.sel i{background:#fff}
   @media (hover:hover) and (pointer:fine){.kme:not(.sel):hover{background:color-mix(in srgb,var(--ec) 12%,transparent)}}
+  .kmt{height:1.125rem;flex:none}
   .more{font-size:0.6875rem;color:var(--muted);text-align:left;padding:0 0.25rem;font-weight:600}
+  /* print (D-099): taller cells, room to write in */
+  @media print{.kmg{flex:none}.kmc{min-height:7rem;overflow:visible}.kmc.today .dn{background:none;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}}
 </style>

@@ -27,6 +27,12 @@
   const dayLabel = $derived(task.remindDate === store.today ? t("today") : (task.remindDate ?? ""));
 
   const del = () => store.deleteTask(task);
+  /** Events made from this task or linked to it (D-095, D-101). */
+  const events = $derived(store.linksOf("task", task.id).filter((l) => l.type === "event").map((l) => store.recs.event[l.id]!).filter(Boolean));
+  function openEvent(id: string, start: string) {
+    store.go({ kind: "calendar", mode: "week", date: start.slice(0, 10) });
+    store.calSel = { id, rid: null };
+  }
 </script>
 
 <aside class="detail" aria-label={t("detail")}>
@@ -131,6 +137,15 @@
     {/each}
     <input type="file" hidden bind:this={picker} onchange={(e) => { const f = e.currentTarget.files?.[0]; if (f) void store.upload(task, f); e.currentTarget.value = ""; }} />
     <button class="fld addfile" onclick={() => picker?.click()}><Icon name="image" />{t("addAttachment")}</button>
+  </div>
+
+  <div class="gl">{t("modCalendar")}</div>
+  <div class="grp">
+    {#each events as e (e.id)}
+      {@const start = String(e.fields.start?.v ?? "")}
+      <button class="fld" onclick={() => openEvent(e.id, start)}><Icon name="cal" /><span class="l">{String(e.fields.title?.v ?? "") || t("untitled")}<span class="s2">{start.length === 10 ? start : start.replace("T", " ").slice(0, 16)}</span></span></button>
+    {/each}
+    <button class="fld addfile" onclick={() => store.convertTaskToEvent(task)}><Icon name="calplus" />{t("calToEvent")}</button>
   </div>
 
   <button class="btn danger del" onclick={del}>{t("delete")}</button>

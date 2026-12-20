@@ -175,3 +175,33 @@ describe("series edits (D-101)", () => {
     expect(series.deleteOccurrence(recs, occOf(recs, "2026-12-17"), "all").map((c) => [c.id, c.deleted])).toEqual([["S", true], ["O1", true]]);
   });
 });
+
+describe("tasks as a layer and conversion (D-094, D-095)", () => {
+  const task = (o: Partial<import("../src/lib/model").Task>) => ({ id: "T", listId: "L", title: "Úkol", notes: "", remindDate: null, remindTime: null, completedAt: null, ...o }) as import("../src/lib/model").Task;
+  const lists = [{ id: "L", name: "Doma", color: "#ff9500" }, { id: "M", name: "Práce", color: null }] as unknown as import("../src/lib/model").ListT[];
+  it("lists dated tasks of visible lists in the range, timed as a short row, undated left out", () => {
+    const items = cal.taskItems([
+      task({ id: "a", remindDate: "2026-12-17", remindTime: "14:00:00" }),
+      task({ id: "b", remindDate: "2026-12-17", completedAt: "2026-12-17T08:00:00Z", title: "Hotovo" }),
+      task({ id: "c", remindDate: "2026-12-17", title: "Ahoj" }),
+      task({ id: "d" }),
+      task({ id: "e", listId: "M", remindDate: "2026-12-18" }),
+      task({ id: "f", remindDate: "2026-12-21" }),
+    ], lists, new Set(["M"]), "2026-12-14", "2026-12-21");
+    expect(items.map((i) => i.task.id)).toEqual(["c", "b", "a"]);
+    const a = items.find((i) => i.task.id === "a")!;
+    expect([a.time, a.endMs - a.startMs, a.color, a.listName]).toEqual(["14:00", cal.TASK_ROW_MS, "#ff9500", "Doma"]);
+    expect(items[0]!.endMs - items[0]!.startMs).toBe(86400000);
+  });
+  it("an untimed task becomes an all-day event, a timed one an hour in the viewer's zone", () => {
+    const ad = cal.eventFromTask(task({ remindDate: "2026-12-17", notes: "n" }), "2026-12-01", PRG);
+    expect([ad.start, ad.end, ad.title, ad.notes]).toEqual(["2026-12-17", "2026-12-18", "Úkol", "n"]);
+    const tm = cal.eventFromTask(task({ remindDate: "2026-12-17", remindTime: "23:30:00" }), "2026-12-01", PRG);
+    expect([tm.start, tm.start_tz, tm.end]).toEqual(["2026-12-17T23:30", PRG, "2026-12-18T00:30"]);
+    expect(cal.eventFromTask(task({}), "2026-12-01", PRG).start).toBe("2026-12-01");
+  });
+  it("an event becomes a task with its local date and time, the place in the notes", () => {
+    const [o] = cal.occurrences({ S: standup() }, new Map([["C1", calT()]]), utc("2026-12-16T00:00:00Z"), utc("2026-12-17T00:00:00Z"));
+    expect(cal.taskFromEvent(o!, PRG)).toEqual({ title: "Stand-up", notes: "Zasedačka", remind_date: "2026-12-16", remind_time: "09:00" });
+  });
+});

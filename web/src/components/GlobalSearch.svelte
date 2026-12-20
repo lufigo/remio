@@ -1,6 +1,8 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { api } from "../lib/api";
+  import { fmtDayLong } from "../lib/calfmt";
+  import { isDeleted } from "../lib/merge";
   import { highlight, matches } from "../lib/highlight";
   import { t } from "../lib/i18n.svelte";
   import { notes } from "../lib/notes.svelte";
@@ -8,7 +10,7 @@
   import Icon from "./Icon.svelte";
 
   // A command palette: opened from the keyboard many times a day, so it appears and goes away instantly (no enter or exit motion).
-  type Hit = { key: string; kind: "task" | "note"; title: string; text: string; path: string[]; done?: boolean; go: () => void };
+  type Hit = { key: string; kind: "task" | "note" | "event"; title: string; text: string; path: string[]; done?: boolean; go: () => void };
   type NoteHit = { id: string; title: string; snippet?: string; collection_id: string };
 
   let q = $state("");
@@ -23,6 +25,7 @@
     const v = store.view;
     if (v.kind === "notes" && v.id) { const n = notes.node(v.id); return n ? { kind: "notes" as const, id: n.collection_id, label: t("scopeCollection") } : null; }
     if (v.kind === "list") return { kind: "tasks" as const, id: v.id, label: t("scopeList") };
+    if (v.kind === "calendar") return { kind: "calendar" as const, id: "", label: t("scopeCalendar") };
     return null;
   });
   const close = () => { store.globalSearch = false; };
@@ -36,14 +39,34 @@
     return [...out, ...chain].filter(Boolean);
   };
   const taskHits = $derived.by((): Hit[] => {
-    if (!q.trim() || (scope === "here" && here?.kind === "notes")) return [];
+    if (!q.trim() || (scope === "here" && here?.kind !== "tasks")) return [];
     const list = (id: string) => store.lists.find((l) => l.id === id)?.name ?? "";
     return store.tasks.filter((x) => (scope === "all" || x.listId === here?.id) && (matches(x.title, q) || matches(x.notes, q)))
       .sort((a, b) => Number(!!a.completedAt) - Number(!!b.completedAt)).slice(0, 6)
       .map((x) => ({ key: `t${x.id}`, kind: "task", title: x.title, text: "", path: [list(x.listId)], done: !!x.completedAt, go: () => { store.go({ kind: "list", id: x.listId }); store.selectedId = x.id; } }));
   });
   const noteRows = $derived<Hit[]>(noteHits.filter((n) => scope === "all" || n.collection_id === here?.id).map((n) => ({ key: `n${n.id}`, kind: "note", title: n.title || t("untitled"), text: n.snippet ?? "", path: pathOf(n), go: () => store.go({ kind: "notes", id: n.id }) })));
-  const hits = $derived(scope === "here" && here?.kind === "tasks" ? taskHits : [...noteRows, ...taskHits]);
+  /** Events the user sees with content (not busy time), every series once, upcoming first (D-095); the web holds them all. */
+  const eventHits = $derived.by((): Hit[] => {
+    if (!q.trim() || (scope === "here" && here?.kind !== "calendar")) return [];
+    const now = store.today;
+    const out: { h: Hit; start: string }[] = [];
+    for (const r of Object.values(store.recs.event)) {
+      if (isDeleted(r) || r.busy || r.fields.series_id?.v) continue;
+      const cal = store.calMap.get(r.list_id);
+      const title = String(r.fields.title?.v ?? ""), place = String(r.fields.location?.v ?? ""), notes = String(r.fields.notes?.v ?? "");
+      if (!cal || !(matches(title, q) || matches(place, q) || matches(notes, q))) continue;
+      const start = String(r.fields.start?.v ?? "");
+      const when = `${fmtDayLong(start.slice(0, 10))}${start.length > 10 ? ` ${start.slice(11, 16)}` : ""}${r.fields.rrule?.v ? ` · ${t("calRepeats")}` : ""}`;
+      out.push({ start, h: { key: `e${r.id}`, kind: "event", title: title || t("untitled"), text: place, path: [cal.name, when],
+        go: () => { store.go({ kind: "calendar", mode: "week", date: start.slice(0, 10) }); store.calSel = { id: r.id, rid: null }; } } });
+    }
+    // upcoming from the nearest, then the past from the latest
+    out.sort((a, b) => { const fa = a.start >= now, fb = b.start >= now; return fa !== fb ? (fa ? -1 : 1) : fa ? (a.start < b.start ? -1 : 1) : (a.start < b.start ? 1 : -1); });
+    return out.slice(0, 6).map((x) => x.h);
+  });
+  const hits = $derived(scope === "here" && here?.kind === "tasks" ? taskHits : scope === "here" && here?.kind === "calendar" ? eventHits
+    : store.inCalendar ? [...eventHits, ...noteRows, ...taskHits] : [...noteRows, ...taskHits, ...eventHits]);
 
   function type(v: string) {
     q = v; at = 0;
@@ -82,7 +105,7 @@
     <ul id="gs-list" role="listbox">
       {#each hits as h, n (h.key)}
         <li role="option" aria-selected={n === at} class:sel={n === at} onpointermove={() => (at = n)} onpointerdown={(e) => { e.preventDefault(); open(h); }}>
-          <Icon name={h.kind === "task" ? (h.done ? "done" : "check") : "file"} size={18} />
+          <Icon name={h.kind === "task" ? (h.done ? "done" : "check") : h.kind === "event" ? "cal" : "file"} size={18} />
           <span class="tx">
             <b class:done={h.done}>{@render marked(h.title)}</b>
             {#if h.text}<small>{@render marked(h.text)}</small>{/if}
