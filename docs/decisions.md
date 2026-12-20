@@ -905,3 +905,14 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
     - Odezva na stisk je ripple, bez zmenšení. Kroužek úkolu má cíl 48 dp. Datum a čas v Nové události jsou tonální tlačítka.
 - **Alternativy:** Tabler ikony i na Apple, Kopírovat odkaz kdykoli (odkaz uložený na serveru), předvybraná volba „Tato a další“, Nastavení jako položka navigace na Androidu, nápovědy přímo v rozhraní.
 - **Důsledky:** Klienty kalendáře se staví podle obrazovek po kontrolách. Sdílené pravidlo pro dotaz u série a výměnu odkazu je potřeba držet stejné na všech platformách.
+
+## D-104 – Kalendář: svátky z vestavěného generátoru v `cal-core`
+- **Datum:** 2026-12-20
+- **Stav:** Platné, server hotový (migrace 0023), klienty zatím jen přes sync
+- **Kontext:** Etapa 2 (D-093) slibuje české a další svátky. Šlo vybrat mezi vlastním generátorem a odběrem veřejných ICS adres.
+- **Rozhodnutí:**
+  - Svátky počítá `cal-core` podle pravidel každé země (pevná data, Velikonoce, n-tý den v měsíci, náhradní volno ve Spojeném království a USA), bez stahování a bez cizí služby. Zatím Česko, Slovensko, Polsko, Německo, Rakousko, Spojené království (Anglie a Wales) a USA, jen celostátní svátky.
+  - Svátek, který není dnem volna (Slovensko: 1. 9., 28. 10., 17. 11., v roce 2026 i 8. 5. a 15. 9.), zůstává v kalendáři s poznámkou „Není dnem pracovního volna“.
+  - Server založí kalendář druhu `holidays` (`POST /calendars/holidays`, jeden na zemi a uživatele) a vyplní ho jako odběr: celodenní události, dostupnost Volno, jen ke čtení. Rozsah je od roku před založením do dvou let dopředu, denní úloha ho posouvá a bere jazyk vlastníka i nová pravidla z nového `cal-core`.
+- **Alternativy:** odběr veřejných ICS adres (závislost na cizím webu a síti), generování jen v klientech (každý klient by potřeboval vlastní virtuální kalendář).
+- **Důsledky:** Klienty svátky dostanou syncem jako běžný kalendář jen ke čtení, potřebují jen nabídku „Přidat svátky“. Změnu zákona je nutné promítnout do `cal-core/src/holidays.rs` a vydat server.

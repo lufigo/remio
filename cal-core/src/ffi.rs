@@ -92,3 +92,15 @@ mod tests {
         assert!(!is_known_zone("Mars/Base".into()));
     }
 }
+
+/// Public holidays of a region for the years `from..=to` (at most 50), in Czech or English.
+#[uniffi::export]
+pub fn holidays(region: String, from: i32, to: i32, lang: String) -> Result<Vec<crate::holidays::Holiday>, CalCoreError> {
+    Ok(crate::holidays::holidays(&region, from, to, crate::describe::Lang::from_tag(&lang))?)
+}
+
+/// Regions `holidays` knows, with names in the given language.
+#[uniffi::export]
+pub fn holiday_regions(lang: String) -> Vec<crate::holidays::Region> {
+    crate::holidays::regions(crate::describe::Lang::from_tag(&lang))
+}

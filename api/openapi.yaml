@@ -384,6 +384,22 @@ paths:
         "400": { description: "Neplatná adresa (invalid_url) nebo interval", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "409": { description: "Admin odběry vypnul (external_disabled) nebo limit (subscription_limit)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "422": { description: "Stažení selhalo: feed_not_public, feed_http, feed_timeout, feed_too_large, feed_not_ics, feed_network", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /calendars/holidays/regions:
+    get:
+      tags: [calendars]
+      summary: Země se svátky, jména v jazyce uživatele (D-104)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { type: object, properties: { code: { type: string }, name: { type: string } } } } } } }
+  /calendars/holidays:
+    post:
+      tags: [calendars]
+      summary: Přidat kalendář svátků země (jen ke čtení, obnovuje se denně, D-104)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [region], properties: { region: { type: string, example: CZ }, name: { type: string, maxLength: 200 }, color: { type: string } } } } }
+      responses:
+        "201": { description: Založený kalendář, content: { application/json: { schema: { type: object, properties: { calendar_id: { type: string, format: uuid }, counts: { type: object, properties: { new: { type: integer } } } } } } } }
+        "409": { description: "Země už je mezi kalendáři (holidays_exists) nebo limit 10 (holidays_limit)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /calendars/{calendarId}/subscription:
     get:
       tags: [calendars]
@@ -1236,7 +1252,7 @@ components:
       type: string
       enum: [list, list_member, tag, task, task_tag, completion, attachment, calendar, calendar_member, event, event_alarm, link]
       description: >-
-        Entity kalendáře (D-098) mají místo list_id calendar_id. calendar: name, color, icon, position, kind, refresh_min, synced_at, sync_error (poslední čtyři jen server; události kalendáře s kind jiným než local server odmítne s read_only_calendar).
+        Entity kalendáře (D-098) mají místo list_id calendar_id. calendar: name, color, icon, position, kind, refresh_min, synced_at, sync_error, holiday_region (posledních pět jen server, kind je local, subscription, caldav nebo holidays; události kalendáře s kind jiným než local server odmítne s read_only_calendar).
         calendar_member: osobní pole position, color, hidden, notify_changes (push o změnách ostatních, výchozí false), default_alarms ({timed, all_day} v minutách), mění jen sám člen.
         event: uid, series_id a recurrence_id (výjimka série), split_from, title, location, notes, url, conference_url,
         start, start_tz, end, end_tz (místní čas nebo datum a pásmo IANA, D-090), rrule, rdates, exdates, status, transparency,

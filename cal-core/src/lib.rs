@@ -4,6 +4,7 @@
 
 pub mod api;
 pub mod describe;
+pub mod holidays;
 pub mod ical;
 pub mod recur;
 pub(crate) mod rule;

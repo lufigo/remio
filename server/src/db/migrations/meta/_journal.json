@@ -162,6 +162,13 @@
       "when": 1797782826012,
       "tag": "0022_calendar_subscriptions",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797783548995,
+      "tag": "0023_calendar_holidays",
+      "breakpoints": true
     }
   ]
 }

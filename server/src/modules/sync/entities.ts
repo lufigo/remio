@@ -121,6 +121,7 @@ export const ENTITIES: Record<string, Spec> = {
       refresh_min: f("refreshMin", z.number().int().nullable(), { serverOnly: true }),
       synced_at: f("syncedAt", instant.nullable(), { serverOnly: true, out: iso }),
       sync_error: f("syncError", str(64).nullable(), { serverOnly: true }),
+      holiday_region: f("holidayRegion", str(8).nullable(), { serverOnly: true }),
     },
   },
   calendar_member: {

@@ -202,3 +202,17 @@ pub fn ics_parse(input: &IcsParseIn) -> Result<crate::ical::Parsed, Error> {
 pub fn ics_write(input: &crate::ical::WriteIn) -> Result<String, Error> {
     crate::ical::write(input)
 }
+
+// ---- public holidays (D-093) ----------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize)]
+pub struct HolidaysIn {
+    pub region: String,
+    pub from: i32,
+    pub to: i32,
+    pub lang: String,
+}
+
+pub fn holidays(input: &HolidaysIn) -> Result<Vec<crate::holidays::Holiday>, Error> {
+    crate::holidays::holidays(&input.region, input.from, input.to, Lang::from_tag(&input.lang))
+}

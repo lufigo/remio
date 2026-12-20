@@ -50,3 +50,20 @@ pub fn ics_parse(input: &str) -> String {
 pub fn ics_write(input: &str) -> String {
     api::envelope(api::parse_json(input).and_then(|i| api::ics_write(&i)))
 }
+
+/// Public holidays of a region: `{"region", "from", "to", "lang"}` in, `[{"date", "key", "name", "day_off"}]` out.
+#[wasm_bindgen]
+pub fn holidays(input: &str) -> String {
+    api::envelope(api::parse_json(input).and_then(|i| api::holidays(&i)))
+}
+
+#[derive(serde::Deserialize)]
+struct RegionsIn {
+    lang: String,
+}
+
+/// Regions with holidays: `{"lang"}` in, `[{"code", "name"}]` out.
+#[wasm_bindgen]
+pub fn holiday_regions(input: &str) -> String {
+    api::envelope(api::parse_json::<RegionsIn>(input).map(|i| crate::holidays::regions(crate::describe::Lang::from_tag(&i.lang))))
+}

@@ -8,8 +8,9 @@ import { fileURLToPath } from "node:url";
  */
 type Raw = {
   expand(i: string): string; bounds(i: string): string; validate(i: string): string; describe(i: string): string;
-  ics_parse(i: string): string; ics_write(i: string): string;
+  ics_parse(i: string): string; ics_write(i: string): string; holidays(i: string): string; holiday_regions(i: string): string;
 };
+export type Holiday = { date: string; key: string; name: string; day_off: boolean };
 
 export type SeriesIn = {
   start: string; start_tz?: string | null; end: string; end_tz?: string | null;
@@ -89,4 +90,7 @@ export const calCore = {
   /** `.ics` text to events and import warnings; invalid_input when it is not iCalendar at all. */
   icsParse: (ics: string) => call<IcsParsed>("ics_parse", { ics }),
   icsWrite: (i: IcsWriteIn) => call<string>("ics_write", i),
+  /** Public holidays of a region (D-093), at most 50 years at once. */
+  holidays: (i: { region: string; from: number; to: number; lang: string }) => call<Holiday[]>("holidays", i),
+  holidayRegions: (lang: string) => call<{ code: string; name: string }[]>("holiday_regions", { lang }),
 };

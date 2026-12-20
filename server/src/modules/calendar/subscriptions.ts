@@ -268,7 +268,7 @@ export function subscriptionRoutes(app: FastifyInstance, o: { db: Db; notifier: 
       const position = `${last ?? "a0"}V`; // after the last one, as a fractional index
       const s = serverHlc();
       await tx.insert(calendars).values({
-        id: calendarId, ownerId: userId, name: b.name ?? parsed.name?.slice(0, 200) ?? hostOf(url), color: b.color ?? parsed.color ?? "gray",
+        id: calendarId, ownerId: userId, name: b.name ?? parsed.name?.slice(0, 200) ?? hostOf(url), color: b.color ?? parsed.color ?? "#6b7785",
         icon: "calendar-event", position, kind: "subscription", sourceId: src!.id, refreshMin: b.refresh_min ?? null, syncedAt: now,
         hlc: { name: s, color: s, icon: s, position: s, kind: s, refresh_min: s, synced_at: s, sync_error: s },
       });
