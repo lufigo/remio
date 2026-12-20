@@ -793,6 +793,48 @@
     "start_utc": "2020-04-30T10:00:00Z",
     "end_utc": "2023-05-02T14:00:00Z"
    }
+  },
+  {
+   "name": "a sparse finite rule past 100 years counts as endless",
+   "input": {
+    "start": "2026-01-05T00:00:00",
+    "start_tz": "Europe/Prague",
+    "end": "2026-01-05T01:00:00",
+    "end_tz": "Europe/Prague",
+    "rrule": "FREQ=HOURLY;BYMONTH=2;BYMONTHDAY=29;BYDAY=MO;BYHOUR=0;COUNT=20000"
+   },
+   "output": {
+    "start_utc": "2026-01-04T23:00:00Z",
+    "end_utc": null
+   }
+  },
+  {
+   "name": "UNTIL past 100 years counts as endless",
+   "input": {
+    "start": "2026-01-05T09:00:00",
+    "start_tz": "Europe/Prague",
+    "end": "2026-01-05T10:00:00",
+    "end_tz": "Europe/Prague",
+    "rrule": "FREQ=YEARLY;UNTIL=22000101T000000Z"
+   },
+   "output": {
+    "start_utc": "2026-01-05T08:00:00Z",
+    "end_utc": null
+   }
+  },
+  {
+   "name": "a finite rule inside 100 years keeps its end",
+   "input": {
+    "start": "2026-01-05T09:00:00",
+    "start_tz": "Europe/Prague",
+    "end": "2026-01-05T10:00:00",
+    "end_tz": "Europe/Prague",
+    "rrule": "FREQ=YEARLY;COUNT=50"
+   },
+   "output": {
+    "start_utc": "2026-01-05T08:00:00Z",
+    "end_utc": "2075-01-05T09:00:00Z"
+   }
   }
  ]
 }

@@ -64,7 +64,11 @@
   }
   const PRESETS: Preset[] = ["none", "daily", "weekdays", "weekly", "biweekly", "monthly", "yearly"];
   const TRAVEL = [0, 15, 30, 45, 60, 90, 120];
-  const safeUrl = (u: string | null) => (u && /^https:\/\//i.test(u) ? u : null);
+  // only https links, and none with a user name in them (https://bank.cz@evil.example looks like the bank)
+  const safeUrl = (u: string | null) => {
+    if (!u || !/^https:\/\//i.test(u)) return null;
+    try { const x = new URL(u); return x.username || x.password ? null : u; } catch { return null; }
+  };
   const mapUrl = (q: string) => `https://www.openstreetmap.org/search?query=${encodeURIComponent(q)}`;
 </script>
 
@@ -168,7 +172,7 @@
             <option value="confirmed">{t("calConfirmed")}</option><option value="tentative">{t("calTentative")}</option>
           </select>
         </label>
-        <label class="chk"><input type="checkbox" checked={ev.private} disabled={ro} onchange={(e) => edit({ private: e.currentTarget.checked })} /><Icon name="lock" size={14} />{t("calPrivate")}</label>
+        <label class="chk"><input type="checkbox" checked={ev.private} disabled={ro || (o.cal.role !== "owner" && ev.createdBy !== store.me?.id)} onchange={(e) => edit({ private: e.currentTarget.checked })} /><Icon name="lock" size={14} />{t("calPrivate")}</label>
         {#if !ro}
           <div class="sw" role="radiogroup" aria-label={t("calColor")}>
             <button class="swatch none" role="radio" aria-checked={!ev.color} aria-label={t("calColorOfCal")} style:--c={o.cal.color} onclick={() => edit({ color: null })}></button>

@@ -54,12 +54,27 @@ function load(): Raw {
   ].filter((p): p is string => !!p);
   const found = candidates.find((p) => existsSync(p));
   if (!found) throw new Error(`cal-core WASM not found (run cal-core/tools/build-wasm.sh), looked in ${candidates.join(", ")}`);
-  raw = createRequire(import.meta.url)(found) as Raw;
+  const req = createRequire(import.meta.url);
+  loaded = req.resolve(found);
+  raw = req(found) as Raw;
   return raw;
 }
+let loaded: string | undefined;
 
 function call<T>(fn: keyof Raw, input: unknown): T {
-  const r = JSON.parse(load()[fn](JSON.stringify(input))) as { ok?: T; error?: { code: string; message: string } };
+  let out: string;
+  try {
+    out = load()[fn](JSON.stringify(input));
+  } catch (e) {
+    // a trap (a panic in Rust) leaves the instance with whatever it had allocated: drop it, the next call loads a fresh one
+    if (e instanceof WebAssembly.RuntimeError) {
+      if (loaded) delete createRequire(import.meta.url).cache[loaded];
+      raw = loaded = undefined;
+      throw new CalCoreError("internal", "cal-core failed on this input");
+    }
+    throw e;
+  }
+  const r = JSON.parse(out) as { ok?: T; error?: { code: string; message: string } };
   if (r.error) throw new CalCoreError(r.error.code, r.error.message);
   return r.ok as T;
 }

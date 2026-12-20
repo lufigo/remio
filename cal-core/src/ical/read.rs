@@ -2,13 +2,13 @@
 //! DTEND as a date-time on an all-day event, Windows zone names), so the reader repairs what it can and
 //! lists every repair and every skipped event in `warnings` for the import preview.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use chrono::{Duration, NaiveDate, NaiveDateTime, NaiveTime};
 use chrono_tz::Tz;
 
 use super::lines::{components, unescape, unfold, Comp, Prop};
-use super::zones::{resolve_tzid, Zone};
+use super::zones::{resolve_tzid, Zone, ONSETS_PER_FILE};
 use super::{IcsAlarm, IcsEvent, Parsed, Warning, MAX_EVENTS, MAX_INPUT_BYTES, MAX_RAW_BYTES};
 use crate::api::instant;
 use crate::recur::{self, Series};
@@ -16,6 +16,10 @@ use crate::time::{local_in, resolve, EventTime};
 use crate::Error;
 
 const MAX_ALARMS: usize = 10;
+/// RDATE and EXDATE values of one series together.
+const MAX_DATES: usize = 2000;
+/// Distinct TZIDs of one file read with their VTIMEZONE; any further one is read as floating.
+const MAX_ZONES: usize = 64;
 
 struct Pending {
     ev: IcsEvent,
@@ -27,6 +31,8 @@ struct Reader<'a> {
     vtimezones: HashMap<String, &'a Comp>,
     zones: HashMap<String, Zone>,
     warnings: Vec<Warning>,
+    /// Onsets the file's own VTIMEZONEs may still expand to.
+    onsets_left: usize,
 }
 
 pub fn parse(input: &str) -> Result<Parsed, Error> {
@@ -42,7 +48,7 @@ pub fn parse(input: &str) -> Result<Parsed, Error> {
     }
 
     let mut out = Parsed::default();
-    let mut r = Reader { vtimezones: HashMap::new(), zones: HashMap::new(), warnings: Vec::new() };
+    let mut r = Reader { vtimezones: HashMap::new(), zones: HashMap::new(), warnings: Vec::new(), onsets_left: ONSETS_PER_FILE };
     for cal in &cals {
         for c in cal.comps.iter().filter(|c| c.name == "VTIMEZONE") {
             if let Some(id) = c.value("TZID") {
@@ -134,7 +140,7 @@ pub fn parse_duration(v: &str) -> Option<i64> {
                 let n: i64 = num.parse().ok()?;
                 num.clear();
                 any = true;
-                total += n * match (c, time) {
+                let unit = match (c, time) {
                     ('W', false) => 604_800,
                     ('D', false) => 86_400,
                     ('H', true) => 3_600,
@@ -142,12 +148,16 @@ pub fn parse_duration(v: &str) -> Option<i64> {
                     ('S', true) => 1,
                     _ => return None,
                 };
+                total = total.checked_add(n.checked_mul(unit)?)?;
             }
             _ => return None,
         }
     }
-    (any && num.is_empty()).then_some(if neg { -total } else { total })
+    (any && num.is_empty() && total <= MAX_DURATION_SECS).then_some(if neg { -total } else { total })
 }
+
+/// A longer DURATION is not a real event or alarm, and would overflow the date arithmetic.
+const MAX_DURATION_SECS: i64 = 100 * 366 * 86_400;
 
 /// A time moved into the form of `target`: its zone, or its kind (date or floating).
 fn to_kind(t: EventTime, target: &EventTime) -> EventTime {
@@ -163,12 +173,14 @@ fn to_kind(t: EventTime, target: &EventTime) -> EventTime {
     }
 }
 
-fn add_seconds(start: &EventTime, secs: i64) -> EventTime {
-    match start {
-        EventTime::Date(d) => EventTime::Date(*d + Duration::days((secs / 86_400).max(1))),
-        EventTime::Floating(dt) => EventTime::Floating(*dt + Duration::seconds(secs)),
-        EventTime::Zoned(dt, tz) => EventTime::Zoned(local_in(*tz, resolve(*tz, *dt) + Duration::seconds(secs)), *tz),
-    }
+/// `None` past the range of dates (never a panic: the server runs this on untrusted files).
+fn add_seconds(start: &EventTime, secs: i64) -> Option<EventTime> {
+    let d = Duration::try_seconds(secs)?;
+    Some(match start {
+        EventTime::Date(day) => EventTime::Date(day.checked_add_signed(Duration::try_days((secs / 86_400).max(1))?)?),
+        EventTime::Floating(dt) => EventTime::Floating(dt.checked_add_signed(d)?),
+        EventTime::Zoned(dt, tz) => EventTime::Zoned(local_in(*tz, resolve(*tz, *dt).checked_add_signed(d)?), *tz),
+    })
 }
 
 /// The end in the start's kind: an all-day event ends on a later date, a timed one keeps its own zone.
@@ -200,7 +212,9 @@ impl Reader<'_> {
         if let Some(z) = self.zones.get(tzid) {
             return z.clone();
         }
-        let (z, note) = resolve_tzid(tzid, self.vtimezones.get(tzid).copied());
+        // each zone with its own VTIMEZONE costs a match against every IANA zone: a file gets a few of them
+        let vtz = self.vtimezones.get(tzid).copied().filter(|_| self.zones.len() < MAX_ZONES);
+        let (z, note) = resolve_tzid(tzid, vtz, &mut self.onsets_left);
         if let Some(n) = note {
             self.warn(None, "time_zone", n);
         }
@@ -234,20 +248,25 @@ impl Reader<'_> {
     }
 
     /// Every value of RDATE or EXDATE (comma lists; a PERIOD counts by its start), in the start's form.
-    fn time_list(&mut self, c: &Comp, name: &str, start: &EventTime) -> Vec<EventTime> {
+    /// `None` as soon as there are more than `budget` distinct values: such a series is skipped anyway.
+    fn time_list(&mut self, c: &Comp, name: &str, start: &EventTime, budget: usize) -> Option<Vec<EventTime>> {
         let mut out: Vec<EventTime> = Vec::new();
+        let mut seen = HashSet::new();
         for p in c.props(name) {
             let date = p.param("VALUE").is_some_and(|v| v.eq_ignore_ascii_case("DATE"));
             for v in p.value.split(',') {
                 if let Some(t) = self.time(v.split('/').next().unwrap_or(""), p.param("TZID"), date) {
                     let t = to_kind(t, start);
-                    if !out.contains(&t) {
+                    if seen.insert(t) {
                         out.push(t);
+                        if out.len() > budget {
+                            return None;
+                        }
                     }
                 }
             }
         }
-        out
+        Some(out)
     }
 
     fn event(&mut self, c: &Comp) -> Option<Pending> {
@@ -267,7 +286,7 @@ impl Reader<'_> {
         };
         let end = match (c.prop("DTEND"), c.value("DURATION").and_then(parse_duration)) {
             (Some(p), _) => self.prop_time(p),
-            (None, Some(secs)) => Some(add_seconds(&start, secs)),
+            (None, Some(secs)) => add_seconds(&start, secs),
             _ => None,
         };
         let mut end = coerce_end(&start, end);
@@ -289,12 +308,12 @@ impl Reader<'_> {
         if rid.is_some() && rrule.is_some() {
             rrule = None; // a changed occurrence is one occurrence
         }
-        let rdates = self.time_list(c, "RDATE", &start);
-        let exdates = self.time_list(c, "EXDATE", &start);
-        if rdates.len() + exdates.len() > 2000 {
-            self.warn(Some(&uid), "too_many_dates", "the series has more than 2000 RDATE and EXDATE values and was skipped");
+        let lists = self.time_list(c, "RDATE", &start, MAX_DATES)
+            .and_then(|r| Some((self.time_list(c, "EXDATE", &start, MAX_DATES - r.len())?, r)));
+        let Some((exdates, rdates)) = lists else {
+            self.warn(Some(&uid), "too_many_dates", format!("the series has more than {MAX_DATES} RDATE and EXDATE values and was skipped"));
             return None;
-        }
+        };
         let series = Series { start, end, rrule: rrule.clone(), rdates: rdates.clone(), exdates: exdates.clone() };
         if let Err(e) = recur::validate(&series) {
             self.warn(Some(&uid), "unsupported_event", format!("skipped: {e}"));
@@ -377,6 +396,33 @@ impl Reader<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn huge_durations_are_refused_not_panicking() {
+        assert_eq!(parse_duration("P9999999999999D"), None);
+        assert_eq!(parse_duration("P99999999999999999999D"), None);
+        assert_eq!(parse_duration("P36600D"), Some(36_600 * 86_400));
+        let ics = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTART:20261220T100000Z\r\nDURATION:P9999999999999D\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        let p = parse(ics).unwrap();
+        assert_eq!(p.events.len(), 1);
+        assert_eq!(p.events[0].end, p.events[0].start);
+        let late = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:b\r\nDTSTART;VALUE=DATE:99991230\r\nDURATION:P36000D\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        assert!(parse(late).is_ok());
+    }
+
+    #[test]
+    fn many_exdates_stop_at_the_limit_quickly() {
+        let dates: Vec<String> = (0..60_000).map(|i| (chrono::NaiveDate::from_ymd_opt(1000, 1, 1).unwrap() + chrono::Duration::days(i)).format("%Y%m%d").to_string()).collect();
+        let ics = format!("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTART;VALUE=DATE:20261220\r\nRRULE:FREQ=DAILY\r\nEXDATE;VALUE=DATE:{}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n", dates.join(","));
+        let t = std::time::Instant::now();
+        let p = parse(&ics).unwrap();
+        assert!(t.elapsed() < std::time::Duration::from_millis(500), "{:?}", t.elapsed());
+        assert!(p.events.is_empty());
+        assert!(p.warnings.iter().any(|w| w.code == "too_many_dates"));
+        // exactly at the limit is still read, duplicates count once
+        let ok = format!("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTART;VALUE=DATE:20261220\r\nRRULE:FREQ=DAILY\r\nEXDATE;VALUE=DATE:{},{}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n", dates[..2000].join(","), dates[0]);
+        assert_eq!(parse(&ok).unwrap().events[0].exdates.len(), 2000);
+    }
 
     #[test]
     fn durations() {

@@ -4,7 +4,8 @@ import type { Db } from "../../db/index.js";
 import { attachments, calendarMembers, calendarRemovals, calendars, events, links, listMembers, listRemovals, lists, syncChanges, syncState, tags, tasks } from "../../db/schema.js";
 import { CalCoreError, calCore } from "../../lib/cal-core.js";
 import { queueNotices } from "../calendar/notices.js";
-import { endContainers, endExists, endVisible, noteExists, seesNote, seesBoth, type LinkEnds } from "../links/access.js";
+import { effectiveCreator, hiddenFrom } from "../calendar/privacy.js";
+import { bumpLinksOf, endContainers, endExists, endVisible, noteExists, seesNote, seesBoth, type LinkEnds } from "../links/access.js";
 import { ApiError } from "../../lib/errors.js";
 import { MAX_FUTURE_MS, cmpHlc, parseHlc, serverHlc } from "../../lib/hlc.js";
 import { ENTITIES, type Module, type Spec, toRecord } from "./entities.js";
@@ -119,7 +120,11 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
     if (!existing || existing.userId !== auth.userId || ch.deleted || ch.restored) throw new Reject("forbidden");
   }
   if (spec.personal && existing && existing[spec.ownerCol!] !== auth.userId) throw new Reject("forbidden");
-  if (spec.container === "calendar") checkCalendarRole(ch, existing, role, auth);
+  if (spec.container === "calendar") {
+    const seriesId = existing?.seriesId ?? (ch.entity === "event" ? parsed.series_id : null);
+    const master = seriesId ? (await tx.select().from(events).where(eq(events.id, seriesId)))[0] : undefined;
+    checkCalendarRole(ch, existing, parsed, master, role, auth);
+  }
   if (ch.entity === "attachment" && parsed.size_bytes > ctx.maxAttachmentBytes) throw new Reject("too_large");
   if (!isContainer && !isLink) {
     const parent = spec.container === "calendar" ? calendars : lists;
@@ -199,6 +204,11 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
       .set({ ...set, hlc, seq: sql`nextval('change_seq')`, updatedAt: new Date(now) })
       .where(eq(spec.table.id, ch.id));
   }
+  if (ch.entity === "event" && existing && "private" in set && !existing.seriesId) {
+    // the overrides inherit the series' privacy: re-send them, and links to the series, in the new projection
+    await tx.execute(sql`update events set seq = nextval('change_seq') where series_id = ${ch.id} and deleted_at is null`);
+    await bumpLinksOf(tx, sql`select id from events where id = ${ch.id} or series_id = ${ch.id}`);
+  }
   if (isLink && fx.changed) fx.ends = await endContainers(tx, existing ?? linkEnds(parsed));
   if (ch.entity === "event" && fx.changed) {
     await queueNotices(tx, { calendarId: ch.list_id, actorId: auth.userId, now, events: [{ id: ch.id, before: existing, after: { ...existing, ...set } }] });
@@ -242,11 +252,15 @@ async function checkRestorable(tx: any, ch: Change, row: any) {
  * read and busy change nothing but their own membership row and reminders. A private event of someone else
  * reaches a member only as busy time, so it cannot be pushed back either.
  */
-function checkCalendarRole(ch: Change, existing: any, role: string | undefined, auth: Auth) {
+function checkCalendarRole(ch: Change, existing: any, parsed: Record<string, any>, master: any, role: string | undefined, auth: Auth) {
   if (ch.entity === "calendar" && existing && role !== "owner") throw new Reject("forbidden");
   if (ch.entity === "event") {
     if (role !== "owner" && role !== "write") throw new Reject("forbidden");
-    if (existing?.private && existing.createdBy !== auth.userId && role !== "owner") throw new Reject("forbidden");
+    // an override of someone else's private series is as private as the series, new or existing (D-101)
+    if (existing && hiddenFrom(existing, master, auth.userId, role)) throw new Reject("forbidden");
+    if (!existing && master && hiddenFrom(master, null, auth.userId, role)) throw new Reject("forbidden");
+    // only the creator (or the owner) decides whether an event is private
+    if ("private" in parsed && existing && role !== "owner" && effectiveCreator(existing, master) !== auth.userId) throw new Reject("forbidden");
   }
   if (ch.entity === "event_alarm" && role === "busy") throw new Reject("forbidden");
 }
@@ -348,7 +362,7 @@ export async function pull(db: Db, userId: string, cursor: number, limit: number
       .where(and(eq(calendarMembers.userId, userId), isNull(calendarMembers.deletedAt)))).map((r) => [r.c, r.r])
     : []);
   // busy-only view (D-091): the role Busy, or a private event of someone else in a calendar the user does not own
-  const busy = (row: any) => roles.get(row.calendarId) === "busy" || (row.private && row.createdBy !== userId && roles.get(row.calendarId) !== "owner");
+  const busy = (row: any, master?: any) => roles.get(row.calendarId) === "busy" || hiddenFrom(row, master, userId, roles.get(row.calendarId));
 
   const items: { seq: bigint; record?: any; removed?: any; calRemoved?: any }[] = [];
   for (const [entity, spec] of Object.entries(ENTITIES)) {
@@ -361,7 +375,12 @@ export async function pull(db: Db, userId: string, cursor: number, limit: number
         spec.personal ? eq(t[spec.ownerCol!], userId) : undefined,
       ))
       .orderBy(t.seq).limit(limit + 1);
-    for (const r of rows as any[]) items.push({ seq: r.seq, record: toRecord(entity, r, { busy: entity === "event" && busy(r) }) });
+    // overrides take their privacy from the series (D-101)
+    const seriesIds = entity === "event" ? [...new Set((rows as any[]).map((r) => r.seriesId).filter(Boolean))] : [];
+    const masters = new Map((seriesIds.length
+      ? await db.select({ id: events.id, private: events.private, createdBy: events.createdBy }).from(events).where(inArray(events.id, seriesIds))
+      : []).map((m) => [m.id, m]));
+    for (const r of rows as any[]) items.push({ seq: r.seq, record: toRecord(entity, r, { busy: entity === "event" && busy(r, masters.get(r.seriesId)) }) });
   }
   if (modules.includes("links")) {
     // both ends must be visible (D-101); a link the user cannot see only moves the cursor on

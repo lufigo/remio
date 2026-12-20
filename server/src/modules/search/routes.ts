@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { Db } from "../../db/index.js";
+import { eventContentVisible } from "../calendar/privacy.js";
 import { searchNotes, searchWords, snippet } from "../notes/routes.js";
 
 const MODULES = ["tasks", "calendar", "notes"] as const;
@@ -59,7 +60,7 @@ export function searchRoutes(app: FastifyInstance, o: { db: Db; authenticate: an
         from events e
         join calendar_members m on m.calendar_id = e.calendar_id and m.user_id = ${userId} and m.deleted_at is null
         join calendars c on c.id = e.calendar_id and c.deleted_at is null, q
-        where e.deleted_at is null and m.role <> 'busy' and (not e.private or e.created_by = ${userId} or m.role = 'owner')
+        where e.deleted_at is null and ${eventContentVisible(userId)}
           and to_tsvector('simple', unaccent(e.title || ' ' || coalesce(e.location, '') || ' ' || e.notes)) @@ q.q
         order by in_title desc, (coalesce(e.end_utc, 'infinity') >= now()) desc,
           case when coalesce(e.end_utc, 'infinity') >= now() then e.start_utc end asc, e.start_utc desc

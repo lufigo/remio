@@ -17,6 +17,8 @@ export type EventT = {
   rrule: string | null; rdates: string[]; exdates: string[];
   status: "confirmed" | "tentative" | "cancelled"; transparency: "busy" | "free"; color: string | null; private: boolean;
   travelMin: number | null; busy: boolean;
+  /** Who made the event; an override counts as its series' (D-101). */
+  createdBy: string | null;
 };
 /** One occurrence on screen: times as instants in ms, all-day ones as local dates. */
 export type Occ = {
@@ -29,6 +31,8 @@ export const DEFAULT_ALARMS: Alarms = { timed: [-15], all_day: [-900] };
 export const CAL_COLORS = ["#0071e3", "#1b8a3d", "#c46f00", "#8e3fc8", "#0e7c86", "#c0204a", "#5e5ce6", "#6b7785"];
 
 const v = (r: Rec, n: string) => r.fields[n]?.v;
+/** A colour from someone else's calendar or an .ics goes into CSS: only #hex or a colour name, never `url(…)`. */
+const colorOf = (c: string | null) => (c && /^(#[0-9a-f]{3,8}|[a-z]{1,30})$/i.test(c) ? c : null);
 const str = (r: Rec, n: string) => (typeof v(r, n) === "string" ? (v(r, n) as string) : null);
 const arr = (r: Rec, n: string) => (Array.isArray(v(r, n)) ? (v(r, n) as string[]) : []);
 
@@ -36,7 +40,7 @@ export function toCalendar(r: Rec, mine: Rec | undefined, members: number): Cale
   const da = mine && v(mine, "default_alarms");
   return {
     id: r.id, name: str(r, "name") ?? "", icon: str(r, "icon"), position: str(r, "position") ?? "", kind: str(r, "kind") ?? "local",
-    color: (mine && str(mine, "color")) || str(r, "color") || CAL_COLORS[0]!,
+    color: colorOf((mine && str(mine, "color")) || str(r, "color")) || CAL_COLORS[0]!,
     role: ((mine && str(mine, "role")) ?? "read") as Role, hidden: !!mine && v(mine, "hidden") === true,
     notifyChanges: !!mine && v(mine, "notify_changes") === true,
     defaultAlarms: da && typeof da === "object" ? (da as Alarms) : DEFAULT_ALARMS, memberId: mine?.id ?? null, shared: members > 1,
@@ -56,8 +60,9 @@ export function toEvent(r: Rec, master?: Rec): EventT {
     start: str(m, "start") ?? "", startTz: str(m, "start_tz"), end: str(m, "end") ?? "", endTz: str(m, "end_tz"),
     rrule: str(m, "rrule"), rdates: arr(m, "rdates"), exdates: arr(m, "exdates"),
     status: status === "tentative" || status === "cancelled" ? status : "confirmed",
-    transparency: str(m, "transparency") === "free" ? "free" : "busy", color: str(m, "color"), private: v(m, "private") === true,
+    transparency: str(m, "transparency") === "free" ? "free" : "busy", color: colorOf(str(m, "color")), private: v(m, "private") === true,
     travelMin: typeof v(m, "travel_min") === "number" ? (v(m, "travel_min") as number) : null, busy: !!r.busy || !!master?.busy,
+    createdBy: str(master ?? r, "created_by"),
   };
 }
 

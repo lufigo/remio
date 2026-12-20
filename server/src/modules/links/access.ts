@@ -1,18 +1,19 @@
 import { inArray, sql, type SQL } from "drizzle-orm";
 import { events, tasks } from "../../db/schema.js";
 import { noteAccess, type Exec } from "../notes/access.js";
+import { eventContentVisible } from "../calendar/privacy.js";
 
 export type LinkType = "task" | "event" | "note";
 export type LinkEnds = { sourceType: LinkType; sourceId: string; targetType: LinkType; targetId: string };
 
 /**
  * SQL: the user sees this end of a link with its content (D-101). A task through its list, an event through its
- * calendar but not as busy time (role Busy, or someone else's private event, D-091). Notes are left to seesNote.
+ * calendar but not as busy time (role Busy, or someone else's private event or an override of one, D-091). Notes are left to seesNote.
  */
 export const endVisible = (type: SQL | any, id: SQL | any, userId: string) => sql`(case ${type}
   when 'task' then exists (select 1 from tasks t join list_members m on m.list_id = t.list_id and m.user_id = ${userId} and m.deleted_at is null where t.id = ${id})
   when 'event' then exists (select 1 from events e join calendar_members m on m.calendar_id = e.calendar_id and m.user_id = ${userId} and m.deleted_at is null
-    where e.id = ${id} and m.role <> 'busy' and (not e.private or e.created_by = ${userId} or m.role = 'owner'))
+    where e.id = ${id} and ${eventContentVisible(userId)})
   else true end)`;
 
 export const endExists = (type: SQL | any, id: SQL | any) => sql`(case ${type}

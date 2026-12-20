@@ -7,10 +7,12 @@ import { calendars, eventAlarms, events } from "../../db/schema.js";
 import { calCore, CalCoreError, type IcsEvent, type IcsParsed, type IcsWarning } from "../../lib/cal-core.js";
 import { ApiError } from "../../lib/errors.js";
 import { serverHlc } from "../../lib/hlc.js";
+import { bumpLinksOf } from "../links/access.js";
 import { calendarRole } from "../sync/engine.js";
 import type { Notifier } from "../sync/notifier.js";
 import { changedFields, columnsOf, ICS_FIELD_NAMES, ICS_FIELDS, type IcsField } from "./fields.js";
 import { queueNotices } from "./notices.js";
+import { effectiveCreator, hiddenFrom } from "./privacy.js";
 import { calendarSettings, IMPORT_HARD_MAX_MB } from "./settings.js";
 
 type Row = typeof events.$inferSelect;
@@ -25,7 +27,7 @@ const keyOf = (uid: string, rid: string | null | undefined) => `${uid}\u0000${ri
  * Matches a parsed file against the calendar by UID and recurrence id (D-093). A changed occurrence whose series
  * is neither in the file nor in the calendar comes in as an event of its own.
  */
-async function plan(tx: Pick<Db, "select">, calendarId: string, parsed: IcsParsed) {
+async function plan(tx: Pick<Db, "select">, calendarId: string, parsed: IcsParsed, userId: string, role: string) {
   const warnings: IcsWarning[] = [...parsed.warnings];
   const uids = [...new Set(parsed.events.map((e) => e.uid))];
   const existing = new Map<string, Row>();
@@ -43,13 +45,23 @@ async function plan(tx: Pick<Db, "select">, calendarId: string, parsed: IcsParse
       ev = { ...ev, recurrence_id: null };
     }
     const key = keyOf(ev.uid, ev.recurrence_id);
+    // someone else's private event (or an occurrence of their private series) is neither compared nor changed (D-091)
+    const master = ev.recurrence_id ? existing.get(keyOf(ev.uid, null)) : undefined;
+    const row0 = existing.get(key);
+    if ((row0 && hiddenFrom(row0, master, userId, role)) || (!row0 && master && hiddenFrom(master, null, userId, role))) {
+      if (!seen.has(key)) warnings.push({ uid: ev.uid, code: "protected", message: "a private event of someone else is left as it is" });
+      seen.add(key);
+      continue;
+    }
     if (seen.has(key)) {
       warnings.push({ uid: ev.uid, code: "duplicate", message: "the event is in the file twice, the first copy is kept" });
       continue;
     }
     seen.add(key);
-    const row = existing.get(key);
-    const changed = row ? changedFields(row, columnsOf(ev)) : [];
+    const row = row0;
+    // only the creator or the owner decides whether an event is private
+    const changed = row ? changedFields(row, columnsOf(ev))
+      .filter((n) => n !== "private" || role === "owner" || effectiveCreator(row, master) === userId) : [];
     items.push({ ev, key, existing: row, changed, status: !row ? "new" : changed.length ? "changed" : "same" });
   }
   return { items, warnings, existing };
@@ -84,6 +96,7 @@ export function importRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifi
     if (!role || !c || c.d) throw new ApiError(404, "not_found");
     if (role !== "owner" && role !== "write") throw new ApiError(403, "forbidden");
     if (c.kind !== "local") throw new ApiError(409, "read_only_calendar");
+    return role;
   };
   const read = async (raw: unknown) => {
     const { ics } = body.parse(raw);
@@ -99,9 +112,9 @@ export function importRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifi
 
   app.post("/calendars/:calendarId/import/preview", opts, async (req) => {
     const { calendarId } = params.parse(req.params);
-    await writable(db, calendarId, req.auth.userId);
+    const role = await writable(db, calendarId, req.auth.userId);
     const parsed = await read(req.body);
-    const { items, warnings } = await plan(db, calendarId, parsed);
+    const { items, warnings } = await plan(db, calendarId, parsed, req.auth.userId, role);
     return {
       calendar: { name: parsed.name, color: parsed.color },
       counts: count(items),
@@ -117,12 +130,13 @@ export function importRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifi
   app.post("/calendars/:calendarId/import", opts, async (req) => {
     const { calendarId } = params.parse(req.params);
     const userId = req.auth.userId;
+    await writable(db, calendarId, userId); // before parsing: a stranger's file is not worth reading
     const parsed = await read(req.body);
     const importId = randomUUID();
     const result = await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(2)`); // assigns seq like every sync write
-      await writable(tx, calendarId, userId);
-      const { items, warnings, existing } = await plan(tx, calendarId, parsed);
+      const role = await writable(tx, calendarId, userId);
+      const { items, warnings, existing } = await plan(tx, calendarId, parsed, userId, role);
       const s = serverHlc();
       const hlcOf = (names: string[]) => Object.fromEntries(names.map((n) => [n, s]));
       const now = new Date();
@@ -161,6 +175,12 @@ export function importRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifi
           ...set, ...bounds(i.ev), rawIcal: i.ev.raw ?? null, updatedAt: now, seq: sql`nextval('change_seq')`,
           hlc: sql`${events.hlc} || ${JSON.stringify(hlcOf([...i.changed, "raw_ical"]))}::jsonb`,
         }).where(eq(events.id, i.existing!.id));
+        // the occurrences and links of a series that became (or stopped being) private reach clients again
+        if (i.changed.includes("private") && !i.existing!.seriesId) {
+          const id = i.existing!.id;
+          await tx.execute(sql`update events set seq = nextval('change_seq') where series_id = ${id} and deleted_at is null`);
+          await bumpLinksOf(tx, sql`select id from events where id = ${id} or series_id = ${id}`);
+        }
       }
       await queueNotices(tx, {
         calendarId, actorId: userId,
@@ -185,7 +205,7 @@ export function importRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifi
       await writable(tx, calendarId, req.auth.userId);
       const rows = await tx.update(events)
         .set({ deletedAt: new Date(), deletedHlc: serverHlc(), updatedAt: new Date(), seq: sql`nextval('change_seq')` })
-        .where(and(eq(events.calendarId, calendarId), eq(events.importId, importId), isNull(events.deletedAt)))
+        .where(and(eq(events.calendarId, calendarId), eq(events.importId, importId), eq(events.createdBy, req.auth.userId), isNull(events.deletedAt)))
         .returning();
       await queueNotices(tx, { calendarId, actorId: req.auth.userId, events: rows.map((r) => ({ id: r.id, before: { ...r, deletedAt: null } })) });
       return rows.length;

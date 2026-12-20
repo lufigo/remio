@@ -5,6 +5,7 @@
 
 use chrono::{DateTime, Datelike, Duration, NaiveDate, NaiveDateTime, Offset, TimeZone, Utc, Weekday};
 use chrono_tz::{OffsetComponents, OffsetName, Tz};
+use std::rc::Rc;
 
 use super::lines::Comp;
 use crate::time::{resolve, EventTime};
@@ -116,7 +117,7 @@ const PREFERRED: &[&str] = &[
 pub enum Zone {
     Iana(Tz),
     /// A VTIMEZONE no IANA zone matched: times are converted to UTC with its own offsets.
-    Custom(Custom),
+    Custom(Rc<Custom>),
     /// No VTIMEZONE and an unknown name: times are read as floating.
     Unknown,
 }
@@ -135,7 +136,8 @@ pub fn iana(name: &str) -> Option<Tz> {
 }
 
 /// Resolves a TZID with its VTIMEZONE (if the file has one).
-pub fn resolve_tzid(tzid: &str, vtz: Option<&Comp>) -> (Zone, Option<String>) {
+/// `budget` is the number of onsets the file's own VTIMEZONEs may still have together (see `ONSETS_PER_FILE`).
+pub fn resolve_tzid(tzid: &str, vtz: Option<&Comp>, budget: &mut usize) -> (Zone, Option<String>) {
     if let Some(tz) = iana(tzid) {
         return (Zone::Iana(tz), None);
     }
@@ -145,24 +147,35 @@ pub fn resolve_tzid(tzid: &str, vtz: Option<&Comp>) -> (Zone, Option<String>) {
     if let Some(tz) = c.value("X-LIC-LOCATION").and_then(iana) {
         return (Zone::Iana(tz), None);
     }
-    let custom = Custom::from(c);
+    let Some(custom) = Custom::from(c, budget) else {
+        return (Zone::Unknown, Some(format!("time zone {tzid} is too complex, times read as floating")));
+    };
     if custom.obs.is_empty() {
         return (Zone::Unknown, Some(format!("time zone {tzid} has no observances, times read as floating")));
     }
     match custom.matching_iana(tzid) {
         Some(tz) => (Zone::Iana(tz), Some(format!("time zone {tzid} read as {}", tz.name()))),
-        None => (Zone::Custom(custom), Some(format!("time zone {tzid} matches no IANA zone, times converted to UTC"))),
+        None => (Zone::Custom(Rc::new(custom)), Some(format!("time zone {tzid} matches no IANA zone, times converted to UTC"))),
     }
 }
 
 #[derive(Debug, Clone)]
 struct Observance {
-    start: NaiveDateTime,
     from: i32,
     to: i32,
-    rule: Option<String>,
-    rdates: Vec<NaiveDateTime>,
+    /// Every time it takes effect, sorted: its start, the first instances of its rule and its RDATEs.
+    onsets: Vec<NaiveDateTime>,
 }
+
+/// Limits for a VTIMEZONE from a file: real ones have a few observances, each with a yearly rule or a few dates.
+const MAX_OBSERVANCES: usize = 32;
+/// Onsets of all VTIMEZONEs of one file together: expanding a rule is the costly part (Outlook writes two
+/// yearly rules from 1601 per zone, about 1200 onsets), and the server parses files on its event loop.
+pub const ONSETS_PER_FILE: usize = 20_000;
+const MAX_ZONE_RDATES: usize = 1000;
+const MAX_RULE_ONSETS: usize = 600;
+/// Onsets of a rule are listed up to this year; real files care about the years around now.
+const RULE_UNTIL_YEAR: i32 = 2200;
 
 #[derive(Debug, Clone)]
 pub struct Custom {
@@ -190,41 +203,58 @@ fn local(v: &str) -> Option<NaiveDateTime> {
 }
 
 impl Custom {
-    fn from(c: &Comp) -> Self {
-        let obs = c
-            .comps
-            .iter()
-            .filter(|o| o.name == "STANDARD" || o.name == "DAYLIGHT")
-            .filter_map(|o| {
-                Some(Observance {
-                    start: local(o.value("DTSTART")?)?,
-                    from: parse_offset(o.value("TZOFFSETFROM")?)?,
-                    to: parse_offset(o.value("TZOFFSETTO")?)?,
-                    rule: o.value("RRULE").map(str::to_string),
-                    rdates: o.props("RDATE").flat_map(|p| p.value.split(',').filter_map(local).collect::<Vec<_>>()).collect(),
-                })
-            })
-            .collect();
-        Custom { obs }
+    /// The zone's observances with their onsets worked out once; `None` when it is beyond the limits above.
+    fn from(c: &Comp, budget: &mut usize) -> Option<Self> {
+        let comps: Vec<&Comp> = c.comps.iter().filter(|o| o.name == "STANDARD" || o.name == "DAYLIGHT").collect();
+        if comps.len() > MAX_OBSERVANCES {
+            return None;
+        }
+        let mut rdates_left = MAX_ZONE_RDATES;
+        let mut obs = Vec::new();
+        for o in comps {
+            let (Some(start), Some(from), Some(to)) = (
+                o.value("DTSTART").and_then(local),
+                o.value("TZOFFSETFROM").and_then(parse_offset),
+                o.value("TZOFFSETTO").and_then(parse_offset),
+            ) else {
+                continue;
+            };
+            let mut onsets = vec![start];
+            if let Some(rule) = o.value("RRULE") {
+                // a zone changes at most a few times a year: only yearly rules, so a sparse rule cannot spin
+                let start_t = EventTime::Floating(start);
+                if let Ok(r) = crate::recur::parse_rule(rule, &start_t) {
+                    if r.get_freq() != rrule::Frequency::Yearly {
+                        return None;
+                    }
+                    let z = rrule::Tz::UTC;
+                    let until = NaiveDate::from_ymd_opt(RULE_UNTIL_YEAR, 1, 1).unwrap().and_hms_opt(0, 0, 0).unwrap();
+                    let set = rrule::RRuleSet::new(z.from_utc_datetime(&start)).rrule(r).before(z.from_utc_datetime(&until));
+                    if *budget < MAX_RULE_ONSETS {
+                        return None;
+                    }
+                    let found = set.all(MAX_RULE_ONSETS as u16).dates;
+                    *budget -= found.len();
+                    onsets.extend(found.iter().map(|d| d.naive_utc()));
+                }
+            }
+            for p in o.props("RDATE") {
+                for v in p.value.split(',').filter_map(local) {
+                    rdates_left = rdates_left.checked_sub(1)?;
+                    *budget = budget.checked_sub(1)?;
+                    onsets.push(v);
+                }
+            }
+            onsets.sort();
+            obs.push(Observance { from, to, onsets });
+        }
+        Some(Custom { obs })
     }
 
     /// The last onset of an observance at or before a local time.
     fn onset(o: &Observance, at: NaiveDateTime) -> Option<NaiveDateTime> {
-        let mut best = (o.start <= at).then_some(o.start);
-        if let (Some(rule), true) = (&o.rule, o.start <= at) {
-            let start = EventTime::Floating(o.start);
-            if let Ok(r) = crate::recur::parse_rule(rule, &start) {
-                let z = rrule::Tz::UTC;
-                let set = rrule::RRuleSet::new(z.from_utc_datetime(&o.start)).rrule(r).before(z.from_utc_datetime(&at));
-                if let Some(d) = set.all(2000).dates.last() {
-                    best = best.max(Some(d.naive_utc()));
-                }
-            }
-        }
-        for d in o.rdates.iter().filter(|d| **d <= at) {
-            best = best.max(Some(*d));
-        }
-        best
+        let n = o.onsets.partition_point(|d| *d <= at);
+        n.checked_sub(1).map(|i| o.onsets[i])
     }
 
     /// UTC offset in seconds of a local time.
@@ -232,7 +262,7 @@ impl Custom {
         let latest = self.obs.iter().filter_map(|o| Self::onset(o, at).map(|t| (t, o.to))).max_by_key(|(t, _)| *t);
         match latest {
             Some((_, to)) => to,
-            None => self.obs.iter().min_by_key(|o| o.start).map(|o| o.from).unwrap_or(0),
+            None => self.obs.iter().min_by_key(|o| o.onsets[0]).map(|o| o.from).unwrap_or(0),
         }
     }
 
@@ -242,7 +272,7 @@ impl Custom {
 
     /// An IANA zone with the same offsets at noon on the 1st and the 15th of every month of two years.
     fn matching_iana(&self, tzid: &str) -> Option<Tz> {
-        let year = self.obs.iter().map(|o| o.start.year()).max()?.max(2000);
+        let year = self.obs.iter().map(|o| o.onsets[0].year()).max()?.max(2000);
         let samples: Vec<(NaiveDateTime, i32)> = (year..=year + 1)
             .flat_map(|y| (1..=12).flat_map(move |m| [1, 15].map(|d| NaiveDate::from_ymd_opt(y, m, d).unwrap().and_hms_opt(12, 0, 0).unwrap())))
             .map(|t| (t, self.offset_at(t)))
@@ -361,8 +391,14 @@ fn yearly_rule(t: &Transition, later: &[&Transition]) -> Option<String> {
     None
 }
 
+/// The last year with explicit transitions in the tz data (zic writes rules up to 2037).
+const TZ_DATA_YEARS: i32 = 2037;
+
 /// VTIMEZONE lines for an IANA zone covering `from_year` and every year after it.
 pub fn vtimezone(tz: Tz, from_year: i32, to_year: i32) -> Vec<String> {
+    // the tz data lists changes only up to TZ_DATA_YEARS; the last year that still has three listed years after it
+    // gives the yearly rules for everything later, and the scan below costs the same whatever year an event has
+    let to_year = to_year.clamp(1970, TZ_DATA_YEARS - 3);
     let from_year = from_year.clamp(1970, to_year);
     let all = transitions(tz, from_year, to_year + 3);
     let mut lines = vec!["BEGIN:VTIMEZONE".to_string(), format!("TZID:{}", tz.name()), format!("X-LIC-LOCATION:{}", tz.name())];
@@ -448,13 +484,42 @@ mod tests {
         // a reader with only this VTIMEZONE (renamed) gets the same offsets, also long after the listed years
         let renamed = text.replace("TZID:Europe/Prague", "TZID:Our zone").replace("X-LIC-LOCATION:Europe/Prague\n", "");
         let c = &components(&unfold(&renamed))[0];
-        let custom = Custom::from(c);
+        let custom = Custom::from(c, &mut ONSETS_PER_FILE.clone()).unwrap();
         for s in ["2024-03-31T01:59:00", "2024-03-31T03:00:00", "2026-07-01T12:00:00", "2026-10-25T03:30:00", "2040-08-01T12:00:00", "2040-12-01T12:00:00"] {
             let t = NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%S").unwrap();
             let want = (t - resolve(chrono_tz::Europe::Prague, t).naive_utc()).num_seconds();
             assert_eq!(custom.offset_at(t) as i64, want, "{s}");
         }
         assert_eq!(custom.matching_iana("Our zone"), Some(chrono_tz::Europe::Prague));
+    }
+
+    #[test]
+    fn a_far_future_year_does_not_widen_the_scan() {
+        // the scan is clamped: year 9999 costs what 2200 does, and the output still ends in yearly rules
+        let t = std::time::Instant::now();
+        let text = vtimezone(chrono_tz::Europe::Prague, 1970, 9999).join("\n");
+        assert!(t.elapsed() < std::time::Duration::from_secs(2), "{:?}", t.elapsed());
+        assert!(text.contains("RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU"));
+    }
+
+    #[test]
+    fn oversized_or_non_yearly_vtimezones_are_refused() {
+        let obs = |k: usize, rule: &str| {
+            let mut v = String::from("BEGIN:VTIMEZONE\r\nTZID:Nowhere\r\n");
+            for i in 0..k {
+                v += &format!("BEGIN:STANDARD\r\nDTSTART:{}0101T000000\r\nRRULE:{rule}\r\nTZOFFSETFROM:+0{}17\r\nTZOFFSETTO:+0{}17\r\nEND:STANDARD\r\n", 1601 + i, i % 9 + 1, i % 9 + 1);
+            }
+            v + "END:VTIMEZONE\r\n"
+        };
+        let parse = |v: String| Custom::from(&components(&unfold(&v))[0], &mut ONSETS_PER_FILE.clone());
+        assert!(parse(obs(MAX_OBSERVANCES + 1, "FREQ=YEARLY")).is_none());
+        assert!(parse(obs(1, "FREQ=DAILY")).is_none());
+        let t = std::time::Instant::now();
+        let c = parse(obs(MAX_OBSERVANCES, "FREQ=YEARLY")).unwrap();
+        for _ in 0..1000 {
+            c.offset_at(NaiveDate::from_ymd_opt(2026, 12, 20).unwrap().and_hms_opt(10, 0, 0).unwrap());
+        }
+        assert!(t.elapsed() < std::time::Duration::from_secs(2), "{:?}", t.elapsed());
     }
 
     #[test]

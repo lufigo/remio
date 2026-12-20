@@ -7,7 +7,7 @@ use chrono_tz::Tz;
 
 use crate::Error;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum EventTime {
     /// All-day: a calendar date, shown on that date in every zone.
     Date(NaiveDate),

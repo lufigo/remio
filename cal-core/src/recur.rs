@@ -11,6 +11,8 @@ use crate::Error;
 
 /// Hard cap of generated instances per call, whatever the caller asks for (a broken rule cannot hang a client).
 pub const MAX_INSTANCES: usize = 5000;
+/// Years from its start that `bounds` walks a finite series; a longer one counts as endless.
+const BOUNDS_YEARS: i64 = 100;
 /// Floating and all-day times have no zone: the server bounds them as if any zone on Earth (±14 h).
 pub const FLOATING_MARGIN_H: i64 = 14;
 
@@ -269,19 +271,27 @@ pub fn bounds(series: &Series) -> Result<Bounds, Error> {
     let z = rule_zone(&series.start);
     let lo = z.from_utc_datetime(&NaiveDate::from_ymd_opt(1, 1, 1).unwrap().and_time(NaiveTime::MIN));
     let hi = z.from_utc_datetime(&NaiveDate::from_ymd_opt(9999, 12, 31).unwrap().and_time(NaiveTime::MIN));
-    let infinite = match &series.rrule {
-        Some(r) => {
-            let rule = parse_rule(r, &series.start)?;
-            rule.get_count().is_none() && rule.get_until().is_none()
-        }
-        None => false,
-    };
-    // a finite series is walked to its end; one too long to walk counts as endless (only widens the query)
+    let rule = series.rrule.as_deref().map(|r| parse_rule(r, &series.start)).transpose()?;
+    let infinite = rule.as_ref().is_some_and(|r| r.get_count().is_none() && r.get_until().is_none());
+    // a finite series is walked to its end, but at most BOUNDS_YEARS: a sparse rule could otherwise make the
+    // walk scan thousands of years. One that may go on after that counts as endless (only widens the query).
+    let first = rule_dt(&series.start);
     let (all, truncated) = if infinite {
-        let first = rule_dt(&series.start);
         (starts(series, first, first + Duration::days(366 * 5), 1)?.0, true)
     } else {
-        starts(series, lo, hi, MAX_INSTANCES * 4)?
+        let until = (first + Duration::days(366 * BOUNDS_YEARS)).min(hi);
+        let (all, limited) = starts(series, lo, until, MAX_INSTANCES * 4)?;
+        let beyond = until < hi
+            && (series.rdates.iter().any(|d| rule_dt(d) > until)
+                || rule.as_ref().is_some_and(|r| match (r.get_until(), r.get_count()) {
+                    (Some(u), _) => *u > until,
+                    (None, Some(c)) => {
+                        let walked = rrule::RRuleSet::new(first).rrule(r.clone()).before(until).all(u16::MAX).dates.len();
+                        walked < c as usize
+                    }
+                    _ => false,
+                }));
+        (all, limited || beyond)
     };
     let first = all.iter().map(|s| s.to_utc(Tz::UTC)).min().unwrap_or_else(|| series.start.to_utc(Tz::UTC));
     let first = first.min(series.start.to_utc(Tz::UTC));

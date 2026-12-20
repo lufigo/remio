@@ -83,6 +83,11 @@ fn in_form(v: &str, master: &EventTime) -> Result<EventTime, Error> {
     EventTime::parse(v, zone.as_deref())
 }
 
+/// Years after `now` that a VTIMEZONE lists change by change; later years follow its yearly rules.
+const ZONE_YEARS_AHEAD: i32 = 5;
+/// Zones written out as VTIMEZONE; any further zone is left to the client by its IANA TZID.
+const MAX_VTIMEZONES: usize = 50;
+
 pub fn write(w: &WriteIn) -> Result<String, Error> {
     let now: DateTime<Utc> = DateTime::parse_from_rfc3339(&w.now)
         .map_err(|_| Error::InvalidInput(format!("now {}", w.now)))?
@@ -91,15 +96,17 @@ pub fn write(w: &WriteIn) -> Result<String, Error> {
     let masters: HashMap<&str, EventTime> =
         w.events.iter().zip(&parsed).filter(|(e, _)| e.recurrence_id.is_none()).map(|(e, t)| (e.uid.as_str(), t.start)).collect();
 
-    // zones and the years they must cover
+    // zones and the years they must cover: from the earliest event, up to a few years ahead; the yearly rules
+    // of the last year cover everything later, so a far-future event costs nothing more (D-100)
+    let horizon = now.year() + ZONE_YEARS_AHEAD;
     let mut zones: BTreeMap<String, (Tz, i32, i32)> = BTreeMap::new();
     for t in &parsed {
         for x in [&t.start, &t.end] {
             if let EventTime::Zoned(dt, tz) = x {
-                if !is_utc(tz) {
+                if !is_utc(tz) && (zones.len() < MAX_VTIMEZONES || zones.contains_key(tz.name())) {
                     let e = zones.entry(tz.name().to_string()).or_insert((*tz, dt.year(), now.year()));
                     e.1 = e.1.min(dt.year());
-                    e.2 = e.2.max(dt.year());
+                    e.2 = e.2.max(dt.year().min(horizon));
                 }
             }
         }
