@@ -235,7 +235,7 @@ struct CalendarShareView: View {
     private func memberRow(_ m: CalMember) -> some View {
         HStack(spacing: 10) {
             Avatar(name: m.displayName, color: m.role == "owner" ? .accentColor : .pink)
-            Text(m.userId == model.userId ? "\(m.displayName) (you)" : m.displayName).lineLimit(1)
+            Group { if m.userId == model.userId { Text("\(m.displayName) (you)") } else { Text(verbatim: m.displayName) } }.lineLimit(1)
             Spacer(minLength: 8)
             if m.role == "owner" {
                 Text("Owner").foregroundStyle(.secondary)

@@ -58,15 +58,21 @@ struct EventDetailView: View {
             if !o.ev.busy { links(o) }
             if let inv = o.invite { InviteAnswerSection(occ: o, invite: inv, organizer: attendees?.organizer?.displayName) }
             Section {
-                LabeledContent {
-                    HStack(spacing: 6) { CalDot(color: o.cal.tint); Text(o.cal.name) }
-                } label: { Text("Calendar") }
+                // an invited guest sees the calendar of theirs in Show In above
+                if o.invite == nil {
+                    LabeledContent {
+                        HStack(spacing: 6) { CalDot(color: o.cal.tint); Text(o.cal.name) }
+                    } label: { Text("Calendar") }
+                }
                 if !o.ev.busy && !model.cal.canEditOcc(o) && o.invite == nil {
                     Label(model.cal.calMap[o.master.calendarId]?.readOnly == true ? LocalizedStringKey("Read-only calendar") : LocalizedStringKey("View only"), systemImage: "eye")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 let alarms = model.cal.alarmsOf(o.master.id)
-                if !alarms.isEmpty {
+                if !o.ev.busy && !model.cal.canEditOcc(o) {
+                    // alarms are personal: who cannot edit the event still sets their own here
+                    OwnAlarmsRows(occ: o, alarms: alarms)
+                } else if !alarms.isEmpty {
                     LabeledContent {
                         VStack(alignment: .trailing) {
                             ForEach(alarms) { a in Text(a.offsetMin.map { CalFormat.alarm($0, allDay: o.allDay) } ?? a.at ?? "") }
@@ -166,6 +172,41 @@ struct EventDetailView: View {
     private func delete(_ o: Occ, _ scope: SeriesScope?) {
         model.deleteOcc(o, scope: scope ?? .this)
         if let onClose { onClose() } else { dismiss() }
+    }
+}
+
+/// My own alerts on an event I cannot edit (a read-only member, an invited guest): remove one, add one of the usual
+/// offsets, at most five (D-092).
+private struct OwnAlarmsRows: View {
+    @Environment(AppModel.self) private var model
+    let occ: Occ
+    let alarms: [EventAlarm]
+
+    var body: some View {
+        let offsets = alarms.compactMap(\.offsetMin)
+        let choices = (occ.allDay ? allDayAlarms : timedAlarms).filter { !offsets.contains($0) }
+        ForEach(alarms) { a in
+            HStack {
+                Label(a.offsetMin.map { CalFormat.alarm($0, allDay: occ.allDay) } ?? a.at ?? "", systemImage: "bell")
+                Spacer()
+                Button {
+                    model.setAlarms(eventId: occ.master.id, calendarId: occ.master.calendarId, offsets: offsets.filter { $0 != a.offsetMin })
+                } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                    .buttonStyle(.borderless).frame(minWidth: 44, minHeight: 44)
+                    .accessibilityLabel(Text("Remove Alert"))
+            }
+        }
+        if alarms.count < 5, !choices.isEmpty {
+            Menu {
+                ForEach(choices, id: \.self) { m in
+                    Button(CalFormat.alarm(m, allDay: occ.allDay)) {
+                        model.setAlarms(eventId: occ.master.id, calendarId: occ.master.calendarId, offsets: offsets + [m])
+                    }
+                }
+            } label: {
+                Label("Add Alert", systemImage: "bell.badge").frame(minHeight: 44, alignment: .leading).contentShape(.rect)
+            }
+        }
     }
 }
 

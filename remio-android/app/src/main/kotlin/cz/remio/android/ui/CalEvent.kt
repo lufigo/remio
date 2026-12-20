@@ -163,10 +163,29 @@ fun EventDetailScreen(arg: String, onBack: () -> Unit, onOpen: (String) -> Unit,
                 if (url != null) EvRow(ic.link, url.toString(), onClick = { openUri(ctx, url) })
             }
             val alarms = d.alarmsOf(o.master.id)
-            if (alarms.isNotEmpty()) Grp {
+            // alarms are personal (D-092): who cannot edit the event (an invitee, a reader) sets them here
+            val ownAlarms = !d.canEditOcc(o)
+            var alarmPick by remember { mutableStateOf(false) }
+            if (alarms.isNotEmpty() || ownAlarms) Grp {
                 alarms.forEachIndexed { i, a ->
                     if (i > 0) GrpDivider()
-                    EvRow(ic.bell, alarmLabel(ctx, a.offsetMin, o.allDay), sub = if (a.urgent) stringResource(R.string.cal_urgent_alarm) else null)
+                    EvRow(ic.bell, alarmLabel(ctx, a.offsetMin, o.allDay), sub = if (a.urgent) stringResource(R.string.cal_urgent_alarm) else null, trailing = {
+                        if (ownAlarms) IconButton({ cvm.setAlarm(o.master.id, o.master.calendarId, a.id, null, false, remove = true) }) {
+                            Ic(ic.x, description = stringResource(R.string.remove))
+                        }
+                    })
+                }
+                if (ownAlarms && alarms.size < 5) {
+                    if (alarms.isNotEmpty()) GrpDivider()
+                    Box {
+                        EvRow(ic.plus, stringResource(R.string.cal_alarm_add), onClick = { alarmPick = true })
+                        DropdownMenu(alarmPick, { alarmPick = false }) {
+                            for (m in (if (o.allDay) ALL_DAY_ALARMS else TIMED_ALARMS).filter { m -> alarms.none { it.offsetMin == m } }) DropdownMenuItem({ Text(alarmLabel(ctx, m, o.allDay)) }, {
+                                alarmPick = false
+                                cvm.setAlarm(o.master.id, o.master.calendarId, null, m, false)
+                            })
+                        }
+                    }
                 }
             }
             val invited = o.invite != null && o.master.calendarId !in d.calMap

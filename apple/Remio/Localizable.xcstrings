@@ -9612,6 +9612,26 @@
           }
         }
       }
+    },
+    "Add Alert" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přidat upozornění"
+          }
+        }
+      }
+    },
+    "Remove Alert" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odebrat upozornění"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

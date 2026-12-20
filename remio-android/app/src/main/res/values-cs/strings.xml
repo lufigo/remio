@@ -670,4 +670,5 @@
     <string name="cal_err_exists">Tenhle účet už je připojený.</string>
     <string name="cal_err_connected">Kalendář už je připojený.</string>
     <plurals name="cal_every_hours"><item quantity="one">každou hodinu</item><item quantity="few">každé %d hodiny</item><item quantity="many">každých %d hodin</item><item quantity="other">každých %d hodin</item></plurals>
+    <string name="cal_alarm_add">Přidat upozornění</string>
 </resources>

@@ -183,6 +183,7 @@ struct TimeGridView: View {
     private let gutter: CGFloat = 52
     @State private var drag: GridDrag?
     @State private var lifted = 0
+    @State private var scroll = ScrollPosition(edge: .top)
 
     var body: some View {
         let occs = occurrences(model.cal, days: days)
@@ -192,15 +193,15 @@ struct TimeGridView: View {
             if days.count > 1 { header }
             allDayStrip(map, tasks: tasks)
             Divider()
-            ScrollViewReader { proxy in
-                ScrollView {
-                    grid(map, tasks: tasks)
-                        .frame(height: hour * 24)
-                }
-                .scrollDisabled(drag != nil)
-                .onAppear { proxy.scrollTo(startHour, anchor: .top) }
-                .onChange(of: days) { proxy.scrollTo(startHour, anchor: .top) }
+            // by offset: the hour rows are placed with offsets inside a GeometryReader, where scrollTo(id) found nothing
+            ScrollView {
+                grid(map, tasks: tasks)
+                    .frame(height: hour * 24)
             }
+            .scrollPosition($scroll)
+            .scrollDisabled(drag != nil)
+            .onAppear { scroll.scrollTo(y: CGFloat(startHour) * hour) }
+            .onChange(of: days) { scroll.scrollTo(y: CGFloat(startHour) * hour) }
         }
         #if os(iOS)
         .sensoryFeedback(.impact(weight: .medium), trigger: lifted)
@@ -214,7 +215,8 @@ struct TimeGridView: View {
 
     private var header: some View {
         HStack(spacing: 0) {
-            Color.clear.frame(width: gutter)
+            // a colour fills all the height it is offered: without a height the header took half the screen
+            Color.clear.frame(width: gutter, height: 0)
             ForEach(days, id: \.self) { d in
                 let today = d == CalDay.today()
                 Button { onDay?(d) } label: {
@@ -284,7 +286,6 @@ struct TimeGridView: View {
                     }
                     .frame(height: hour, alignment: .top)
                     .offset(y: CGFloat(h) * hour)
-                    .id(h)
                 }
                 // day separators
                 ForEach(1..<max(1, days.count), id: \.self) { i in

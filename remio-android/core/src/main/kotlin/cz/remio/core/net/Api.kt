@@ -125,7 +125,9 @@ import java.util.concurrent.TimeUnit
 
 // calendars from outside (D-093, D-104) and attendees (D-091)
 @Serializable data class NewCalendar(@SerialName("calendar_id") val calendarId: String)
-@Serializable data class SubscribeBody(val url: String, val name: String? = null)
+// the server takes a missing name, not null: left out when there is none
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+@Serializable data class SubscribeBody(val url: String, @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER) val name: String? = null)
 @Serializable data class Subscription(
     val url: String? = null, @SerialName("refresh_min") val refreshMin: Int = 60, @SerialName("refresh_min_min") val refreshMinMin: Int = 15,
     @SerialName("fetched_at") val fetchedAt: String? = null, val error: String? = null,
@@ -138,7 +140,12 @@ import java.util.concurrent.TimeUnit
 @Serializable data class CalDavAccount(
     val id: String, val host: String = "", val username: String = "", val error: String? = null, val remote: List<CalDavRemote> = emptyList(),
 )
-@Serializable data class CalDavConnect(val url: String, val name: String? = null, val color: String? = null)
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+@Serializable data class CalDavConnect(
+    val url: String,
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER) val name: String? = null,
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER) val color: String? = null,
+)
 @Serializable data class CalDavPassword(val password: String)
 @Serializable data class CalDavState(
     val host: String = "", @SerialName("account_id") val accountId: String? = null, val pending: Int = 0, val error: String? = null,

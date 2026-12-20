@@ -399,6 +399,9 @@ class CalendarViewModel @Inject constructor(
         ))
     }
 
+    /** Undo of a copy: the copy goes to the trash. */
+    fun trashCopy(id: String, calendarId: String) = send(listOf(Edit(Entities.EVENT, id, calendarId, delete = true)))
+
     // ---- calendars from outside: subscriptions, holidays, CalDAV (D-093, D-104) ----
     /** A call whose error code goes back to the screen instead of a toast ("offline" without a network). */
     sealed interface Result<out T> { data class Ok<T>(val v: T) : Result<T>; data class Err(val code: String) : Result<Nothing> }

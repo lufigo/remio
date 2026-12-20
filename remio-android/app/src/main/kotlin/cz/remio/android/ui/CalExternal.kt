@@ -393,7 +393,9 @@ fun AttendeesSection(o: Occ, d: CalData, cvm: CalendarViewModel, att: Attendees?
                 Avatar(a.displayName.ifBlank { "?" }, 32)
                 Column(Modifier.weight(1f).padding(start = 16.dp)) {
                     Text(if (a.userId == d.userId) "${a.displayName} (${stringResource(R.string.you)})" else a.displayName.ifBlank { "?" }, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(stringResource(responseLabel(a.response)), style = MaterialTheme.typography.bodySmall, color = if (a.response == "declined") scheme.error else scheme.onSurfaceVariant)
+                    // my own answer is known here before the list is fetched again
+                    val resp = if (a.userId == d.userId) o.invite?.response?.wire ?: a.response else a.response
+                    Text(stringResource(responseLabel(resp)), style = MaterialTheme.typography.bodySmall, color = if (resp == "declined") scheme.error else scheme.onSurfaceVariant)
                 }
                 if (canInvite) IconButton({ cvm.uninvite(o, a.userId); onChanged() }) { Ic(ic.x, description = stringResource(R.string.remove) + ": " + a.displayName) }
             }
@@ -446,7 +448,7 @@ fun CopyToSection(o: Occ, d: CalData, cvm: CalendarViewModel, onOpen: (String) -
                 for (c in targets) DropdownMenuItem({ Text(c.name) }, {
                     pick = false
                     val id = cvm.copyOcc(o, c.id)
-                    notify(ctx.getString(R.string.cal_copied, c.name)) { onOpen("event:$id@") }
+                    notify(ctx.getString(R.string.cal_copied, c.name)) { cvm.trashCopy(id, c.id) }
                 }, leadingIcon = { Box(Modifier.size(12.dp).clip(CircleShape).background(calColor(c.color))) })
             }
         }

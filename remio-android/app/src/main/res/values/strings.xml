@@ -670,4 +670,5 @@
     <string name="cal_err_exists">This account is connected already.</string>
     <string name="cal_err_connected">The calendar is connected already.</string>
     <plurals name="cal_every_hours"><item quantity="one">every hour</item><item quantity="other">every %d hours</item></plurals>
+    <string name="cal_alarm_add">Add alert</string>
 </resources>

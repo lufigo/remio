@@ -31,6 +31,7 @@
 5. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-12-20 – Kalendář, etapa 2 ověřená na Android emulátoru a v simulátoru iPadu proti testovacímu serveru (pozvánky a odpovědi, svátky, odběr, chyby adres, kopie, osobní připomínky pozvaného); opravy: odběr bez názvu na Androidu, Vrátit u kopie, vlastní upozornění bez práva upravit, záhlaví a posun týdne na Apple
 - 2026-12-20 – Kalendář, etapa 2 na Androidu a Apple: přidání odběru, svátků a účtu CalDAV, sekce Zdroj, kalendáře jen ke čtení s kopií, účastníci a pozvánky (ověřeno testy a buildy, ne proti serveru)
 - 2026-12-20 – Kalendář, etapa 2 na webu: přidání odběru, svátků a účtu CalDAV, stav zdroje v nastavení kalendáře, kalendáře jen ke čtení s kopií, účastníci a pozvánky, stránka Kalendář v administraci
 - 2026-12-20 – Kalendář, etapa 2: CalDAV klient na serveru (účet s šifrovaným heslem, obousměrný sync, třícestné slučování po polích, If-Match a 412, řádky mimo model remia se zachovají), ověřený proti Radicale
@@ -83,6 +84,7 @@
 - 2026-12-11 – Návrh iPad a iPhone: poznámky a přepínač aplikací v artefaktu (D-065)
 
 ### Důležité věci
+- Android a `cal-core`: po změně `cal-core` dal inkrementální build jednou do APK starou `libcal_core.so` (pád `UnsatisfiedLinkError` při otevření kalendáře), přestože `core/build/calcore/jniLibs` byla nová. Po změně `cal-core` ověř symboly v APK nebo stav s `--rerun-tasks`. Na emulátoru jednou chyběl kalendář svátků (události ano, záznam kalendáře a členství ne, kurzor za nimi); po čistém přihlášení se ukázal a znovu se to zopakovat nepovedlo, příčina neznámá (možná chyba syncu).
 - Google Play: zásady ochrany soukromí aplikací jsou zveřejněné v `PRIVACY.md` na GitHubu (při přidání smazání účtu do klientů upravit odstavec o smazání). Před odesláním chybí smazání účtu v Android aplikaci i webový odkaz (povinné u aplikací s registrací), anglický návod k instalaci serveru a schválení `USE_FULL_SCREEN_INTENT` (detaily v `docs/GOOGLE-PLAY.md`). Ikona v obchodě se generuje z `design/store/`.
 - Android offline poznámky: strom a trash jsou v tabulce `meta` (klíče `notes.*`), stav Yjs každé otevřené poznámky v `note_docs` (limit 200, mažou se nejdéle neotevřené bez neodeslaných změn). Vytvoření, přesun a smazání uzlů i změna titulku zůstávají jen online. Odhlášení smaže i neodeslané offline změny poznámek.
 - Android poznámky: server odmítne přístupový token s platností delší než asi 24 dní (přetečení časovače, WebSocket se hned zavře). Id z textu poznámky se do cest požadavků pouští jen v tvaru bez `..` (`NotesApi`, `bad_id`). Rust se pinuje v `yrs-bridge/rust-toolchain.toml` (most je od D-076 v kořeni repa), build běží s `--locked`.
