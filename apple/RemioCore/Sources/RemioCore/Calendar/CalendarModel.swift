@@ -410,18 +410,21 @@ public struct CalData: Sendable, Equatable {
     /// Event records of live calendars, trashed ones too (an override needs its master's state).
     public var events: [Rec]
     public var alarms: [EventAlarm]
+    /// Live links (D-101): `converted` between a task and an event, shown in both details.
+    public var links: [Rec]
     public var calMap: [String: CalendarT]
 
     public static let empty = CalData(userId: "", calendars: [], events: [], alarms: [])
 
-    public init(userId: String, calendars: [CalendarT], events: [Rec], alarms: [EventAlarm]) {
-        self.userId = userId; self.calendars = calendars; self.events = events; self.alarms = alarms
+    public init(userId: String, calendars: [CalendarT], events: [Rec], alarms: [EventAlarm], links: [Rec] = []) {
+        self.userId = userId; self.calendars = calendars; self.events = events; self.alarms = alarms; self.links = links
         calMap = Dictionary(calendars.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     }
 
     /// Where a new event goes: the first visible calendar the user may write to.
     public var defaultCalendar: CalendarT? { calendars.first { !$0.hidden && $0.role.canEdit } ?? calendars.first { $0.role.canEdit } }
     public func canEdit(_ calendarId: String) -> Bool { calMap[calendarId]?.role.canEdit == true }
+    public func linked(_ type: String, _ id: String) -> [LinkEnd] { linksOf(links, type: type, id: id) }
     public func alarmsOf(_ eventId: String) -> [EventAlarm] { alarms.filter { $0.eventId == eventId }.sorted { ($0.offsetMin ?? 0) < ($1.offsetMin ?? 0) } }
 
     public init(records recs: [Rec], userId: String) {
@@ -441,7 +444,8 @@ public struct CalData: Sendable, Equatable {
         let live = Set(sorted.map(\.id))
         self.init(userId: userId, calendars: sorted,
                   events: recs.filter { $0.entity == Entities.event && live.contains($0.listId) },
-                  alarms: recs.filter { $0.entity == Entities.eventAlarm && !$0.isDeleted && live.contains($0.listId) }.map(toAlarm))
+                  alarms: recs.filter { $0.entity == Entities.eventAlarm && !$0.isDeleted && live.contains($0.listId) }.map(toAlarm),
+                  links: recs.filter { $0.entity == Entities.link && !$0.isDeleted })
     }
 }
 

@@ -74,6 +74,7 @@ struct EventDetailView: View {
             if !o.ev.notes.isEmpty, !o.ev.busy {
                 Section("Notes") { Text(o.ev.notes).textSelection(.enabled) }
             }
+            if !o.ev.busy { EventTasksSection(occ: o) }
             if model.cal.canEdit(o.cal.id), !o.ev.busy {
                 Section {
                     Button(role: .destructive) {

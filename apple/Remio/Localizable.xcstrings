@@ -1155,6 +1155,16 @@
         }
       }
     },
+    "Create a calendar first, or ask for edit access to a shared one." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nejdřív vytvořte kalendář, nebo si řekněte o právo upravovat ve sdíleném."
+          }
+        }
+      }
+    },
     "Create a list in the sidebar, then add tasks to it." : {
       "localizations" : {
         "cs" : {
@@ -1171,6 +1181,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vytvořit účet"
+          }
+        }
+      }
+    },
+    "Create Event" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vytvořit událost"
           }
         }
       }
@@ -2816,6 +2836,16 @@
         }
       }
     },
+    "No Calendar to Write To" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Žádný kalendář pro zápis"
+          }
+        }
+      }
+    },
     "No comments yet" : {
       "localizations" : {
         "cs" : {
@@ -3338,12 +3368,32 @@
         }
       }
     },
+    "Opens the event in the calendar" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otevře událost v kalendáři"
+          }
+        }
+      }
+    },
     "Opens the note's information" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Otevře informace o poznámce"
+          }
+        }
+      }
+    },
+    "Opens the task" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otevře úkol"
           }
         }
       }
@@ -4054,6 +4104,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Synchronizovat se serverem"
+          }
+        }
+      }
+    },
+    "Task created in %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Úkol vytvořen v seznamu %@"
           }
         }
       }

@@ -177,3 +177,58 @@ extension Reminders {
     /// Tasks and events in one plan, nearest first, for the shared notification slots.
     public static func merge(_ a: [Reminder], _ b: [Reminder]) -> [Reminder] { (a + b).sorted { ($0.at, $0.key) < ($1.at, $1.key) } }
 }
+
+// MARK: converting between a task and an event (D-095): the original stays, a `converted` link joins them
+
+/// An event from a task: its time for an hour, its date as an all-day event, no date as today. The task's floating
+/// time is read in `tz` (the device's zone).
+public func eventFromTask(_ t: TaskItem, today: String, tz: String = TimeZone.current.identifier) -> Patch {
+    let date = t.remindDate ?? today
+    var p: Patch
+    if let time = t.remindTime.map({ String($0.prefix(5)) }) {
+        let s = "\(date)T\(time)"
+        p = newEventFields(title: t.title, start: s, end: shiftWall(s, 60), allDay: false, tz: tz)
+    } else {
+        p = newEventFields(title: t.title, start: date, end: addDays(date, 1), allDay: true, tz: tz)
+    }
+    p["notes"] = .string(t.notes)
+    return p
+}
+
+/// A task from an occurrence: dated on its day, with its start time unless it is all-day, in the viewer's wall time
+/// (task time floats, D-009); the place goes to the notes.
+public func taskFromEvent(_ o: Occ, device: TimeZone = .current) -> [String: JSONValue] {
+    let wall = o.allDay ? String(o.start.prefix(10)) : wallIn(o.startAt, device.identifier, device: device)
+    let notes = [o.ev.notes, o.ev.location ?? ""].filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.joined(separator: "\n")
+    return [
+        "notes": .string(notes),
+        "remind_date": .string(String(wall.prefix(10))),
+        "remind_time": o.allDay ? .null : .string(String(wall.dropFirst(11).prefix(5))),
+    ]
+}
+
+/// One end of a link seen from the other: what it points at and why.
+public struct LinkEnd: Sendable, Hashable, Identifiable {
+    public var linkId: String
+    public var type: String
+    public var id: String
+    public var kind: String
+    public init(linkId: String, type: String, id: String, kind: String) { self.linkId = linkId; self.type = type; self.id = id; self.kind = kind }
+}
+
+/// Live links that join this record to another one, either way round.
+public func linksOf(_ recs: [Rec], type: String, id: String) -> [LinkEnd] {
+    recs.compactMap { r in
+        guard r.entity == Entities.link, !r.isDeleted else { return nil }
+        let f = { (n: String) in r.str(n) ?? "" }
+        if f("source_type") == type && f("source_id") == id { return LinkEnd(linkId: r.id, type: f("target_type"), id: f("target_id"), kind: f("kind")) }
+        if f("target_type") == type && f("target_id") == id { return LinkEnd(linkId: r.id, type: f("source_type"), id: f("source_id"), kind: f("kind")) }
+        return nil
+    }
+}
+
+/// The fields of a `converted` link; a link has no container, its own id stands in (D-101).
+public func convertedLink(from: (type: String, id: String), to: (type: String, id: String)) -> [String: JSONValue] {
+    ["source_type": .string(from.type), "source_id": .string(from.id), "target_type": .string(to.type), "target_id": .string(to.id),
+     "kind": .string("converted")]
+}

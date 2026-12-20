@@ -167,4 +167,43 @@ struct CalendarLayerTests {
         #expect(parseInstant("2026-12-18T21:00:00+01:00") == utc("2026-12-18T20:00:00Z"))
         #expect(parseInstant("nonsense") == nil)
     }
+
+    // MARK: converting (D-095)
+
+    @Test func eventFromTaskTakesTheTimeForAnHourOrTheDateAsAllDay() {
+        var t = task("T", date: "2026-12-21", time: "14:30:00", title: "Zavolat")
+        t.notes = "číslo v kontaktech"
+        let timed = eventFromTask(t, today: "2026-12-20", tz: "Europe/Prague")
+        #expect(timed["start"] == .string("2026-12-21T14:30") && timed["end"] == .string("2026-12-21T15:30"))
+        #expect(timed["start_tz"] == .string("Europe/Prague") && timed["title"] == .string("Zavolat") && timed["notes"] == .string("číslo v kontaktech"))
+        let day = eventFromTask(task("D", date: "2026-12-21"), today: "2026-12-20", tz: "Europe/Prague")
+        #expect(day["start"] == .string("2026-12-21") && day["end"] == .string("2026-12-22") && day["start_tz"] == .null)
+        let undated = eventFromTask(task("U", date: nil), today: "2026-12-20", tz: "Europe/Prague")
+        #expect(undated["start"] == .string("2026-12-20") && undated["end"] == .string("2026-12-21"))
+    }
+
+    @Test func taskFromEventUsesTheViewersWallTimeAndKeepsThePlace() {
+        let o = base.occOf([base.standup(["notes": "agenda"])], "2026-12-16")
+        #expect(taskFromEvent(o, device: prg) == ["notes": .string("agenda\nZasedačka"), "remind_date": .string("2026-12-16"), "remind_time": .string("09:00")])
+        // seen from London the same instant is an hour earlier: task time floats, so it takes the viewer's wall time
+        #expect(taskFromEvent(o, device: TimeZone(identifier: "Europe/London")!)["remind_time"] == .string("08:00"))
+        let allDay = base.occOf([base.rec("A", ["title": "Výlet", "notes": "", "start": "2026-12-16", "end": "2026-12-17"])], "2026-12-16")
+        #expect(taskFromEvent(allDay, device: prg) == ["notes": .string(""), "remind_date": .string("2026-12-16"), "remind_time": .null])
+    }
+
+    @Test func linksAreFoundFromEitherEndAndTrashedOnesAreNot() {
+        func link(_ id: String, _ f: [String: JSONValue], deleted: String? = nil) -> Rec {
+            Rec(entity: Entities.link, id: id, listId: id, seq: 1, fields: f.mapValues { Field(v: $0, hlc: "h") }, deleted: deleted)
+        }
+        let recs = [
+            link("K1", convertedLink(from: (type: "task", id: "T"), to: (type: "event", id: "E"))),
+            link("K2", convertedLink(from: (type: "event", id: "E"), to: (type: "task", id: "T2"))),
+            link("K3", convertedLink(from: (type: "event", id: "E"), to: (type: "task", id: "T3")), deleted: "x"),
+            base.rec("E", ["title": "x"]),
+        ]
+        #expect(linksOf(recs, type: "event", id: "E") == [LinkEnd(linkId: "K1", type: "task", id: "T", kind: "converted"),
+                                                          LinkEnd(linkId: "K2", type: "task", id: "T2", kind: "converted")])
+        #expect(linksOf(recs, type: "task", id: "T") == [LinkEnd(linkId: "K1", type: "event", id: "E", kind: "converted")])
+        #expect(linksOf(recs, type: "task", id: "T3").isEmpty)
+    }
 }

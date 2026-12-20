@@ -148,6 +148,32 @@ extension AppModel {
         if let f = taskMoveFields(t, date: date, time: time, keepTime: keepTime) { update(t, f) }
     }
 
+    // MARK: converting between a task and an event (D-095)
+
+    /// A task becomes an event too: the task stays, the event is linked to it and gets the calendar's default alarms.
+    /// Returns the event's id, nil without a calendar the user may write to.
+    func convertTaskToEvent(_ t: TaskItem) -> String? {
+        guard let c = cal.defaultCalendar, c.role.canEdit else { return nil }
+        let id = createEvent(calendarId: c.id, fields: eventFromTask(t, today: library.today))
+        let lid = Uuid7.generate()
+        commit([Edit(entity: Entities.link, id: lid, listId: lid, fields: convertedLink(from: (type: "task", id: t.id), to: (type: "event", id: id)))])
+        return id
+    }
+
+    /// An occurrence becomes a task too, at the end of the list; the event stays and the two are linked. Offers Undo.
+    func convertEventToTask(_ o: Occ, listId: String) {
+        let tid = Uuid7.generate(), lid = Uuid7.generate()
+        commit([
+            Edits.newTask(id: tid, listId: listId, title: o.ev.title, position: library.nextTaskPosition(in: listId), fields: taskFromEvent(o)),
+            Edit(entity: Entities.link, id: lid, listId: lid, fields: convertedLink(from: (type: "event", id: o.master.id), to: (type: "task", id: tid))),
+        ])
+        let name = library.list(listId)?.name ?? ""
+        offerUndo(String(localized: "Task created in \(name)"), edits: [
+            Edit(entity: Entities.link, id: lid, listId: lid, delete: true),
+            Edit(entity: Entities.task, id: tid, listId: listId, delete: true),
+        ])
+    }
+
     // MARK: personal settings of a calendar (D-091, D-092)
 
     func setNotifyChanges(_ c: CalendarT, _ on: Bool) {

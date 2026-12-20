@@ -88,6 +88,7 @@ struct TaskDetailView: View {
             }
             if task.parentId == nil { SubtasksSection(task: task) }
             AttachmentsSection(task: task)
+            if task.parentId == nil { TaskEventsSection(task: task) }
         }
         .formStyle(.grouped)
         .labelStyle(MacFormLabelStyle())
@@ -220,6 +221,7 @@ struct TaskDetailView: View {
             }
             TagsSection(task: task)
             AttachmentsSection(task: task)
+            if task.parentId == nil { TaskEventsSection(task: task) }
             Section {
                 Button(task.isDone ? "Mark as Not Completed" : "Mark as Completed") { model.toggleDone(task) }
                 Button("Delete Task", role: .destructive) { model.delete(task) }
