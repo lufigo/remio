@@ -224,7 +224,8 @@ private fun MainNav(vm: MainViewModel) {
                             "tags" -> TagsScreen(vm, onBack = ::back, notify = notify)
                             "share" -> ShareScreen(vm, arg, onBack = ::back)
                             "reminders" -> RemindersScreen(vm, arg == "onboarding") { ui.edit().putBoolean("onboarded", true).apply(); back() }
-                            "task" -> DetailScreen(vm, arg, onBack = ::back, notify = notify)
+                            "task", "caltask" -> DetailScreen(vm, arg, onBack = ::back, notify = notify, onOpen = ::go)
+                            "calshare" -> CalShareScreen(arg, onBack = ::back)
                             else -> TasksScreen(vm, kind, arg, onBack = ::back, onOpen = ::go, notify = notify)
                         } }
                     }
@@ -326,7 +327,7 @@ private fun WidePanes(vm: MainViewModel, layout: Layout, panes: Nav.Panes, onOpe
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp),
                 ) {
                     // while sliding out the detail of a deleted task asks to close again, which must not pop the view too
-                    shown?.let { id -> DetailScreen(vm, id, onBack = { if (panes.task != null) onCloseTask() }, notify = notify) }
+                    shown?.let { id -> DetailScreen(vm, id, onBack = { if (panes.task != null) onCloseTask() }, notify = notify, onOpen = onOpen) }
                 }
             }
         }
@@ -341,7 +342,7 @@ private fun WidePanes(vm: MainViewModel, layout: Layout, panes: Nav.Panes, onOpe
         Box(Modifier.width(400.dp)) { tasks() }
         line()
         Box(Modifier.weight(1f)) {
-            if (panes.task != null) DetailScreen(vm, panes.task, onBack = onCloseTask, notify = notify)
+            if (panes.task != null) DetailScreen(vm, panes.task, onBack = onCloseTask, notify = notify, onOpen = onOpen)
             else Box(Modifier.fillMaxSize(), Alignment.Center) { Text(stringResource(R.string.select_task), color = scheme.onSurfaceVariant) }
         }
     }

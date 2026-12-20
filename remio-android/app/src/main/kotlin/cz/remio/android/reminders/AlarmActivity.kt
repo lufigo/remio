@@ -55,12 +55,11 @@ class AlarmActivity : ComponentActivity() {
         setShowWhenLocked(true)
         setTurnScreenOn(true)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        reminder = Reminder(
-            intent.getStringExtra(ReminderReceiver.KEY) ?: "", intent.getStringExtra(ReminderReceiver.TASK_ID) ?: "", ReminderKind.DUE,
-            intent.getLongExtra(ReminderReceiver.AT, System.currentTimeMillis()), true, intent.getStringExtra(ReminderReceiver.TITLE).orEmpty(),
-        )
+        reminder = (ReminderReceiver.read(intent) ?: Reminder("", "", ReminderKind.DUE, System.currentTimeMillis(), true, "")).copy(urgent = true)
         ring()
+        val event = reminder.kind == ReminderKind.EVENT
         val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(reminder.atMillis))
+        val sub = if (event) ReminderReceiver.eventText(this, reminder) else null
         setContent {
             RemioTheme {
                 Column(Modifier.fillMaxSize().background(Color(0xFF2A0A14)).systemBarsPadding().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -69,10 +68,11 @@ class AlarmActivity : ComponentActivity() {
                     Text(time, fontSize = 72.sp, color = Color(0xFFFFE9EE), modifier = Modifier.padding(top = 32.dp))
                     Text(stringResource(R.string.urgent).uppercase(), color = Color(0xFFFFB3C6), letterSpacing = 1.sp, modifier = Modifier.padding(top = 8.dp))
                     Text(reminder.title, fontSize = 32.sp, color = Color(0xFFFFE9EE), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 24.dp))
+                    if (sub != null) Text(sub, fontSize = 18.sp, color = Color(0xFFFFB3C6), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
                     Spacer(Modifier.weight(1f))
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button({ send(ReminderReceiver.DONE) }, Modifier.fillMaxWidth().height(64.dp), colors = ButtonDefaults.buttonColors(Color(0xFFFFD9E2), Color(0xFF3E001D))) {
-                            Text(stringResource(R.string.complete), fontSize = 18.sp)
+                            Text(stringResource(if (event) R.string.cal_alarm_ok else R.string.complete), fontSize = 18.sp)
                         }
                         Button({ send(ReminderReceiver.SNOOZE) }, Modifier.fillMaxWidth().height(56.dp), colors = ButtonDefaults.buttonColors(Color(0x1FFFFFFF), Color(0xFFFFE9EE))) {
                             Text(stringResource(R.string.snooze_10))
@@ -108,7 +108,6 @@ class AlarmActivity : ComponentActivity() {
     }
 
     companion object {
-        fun intent(ctx: Context, r: Reminder) = Intent(ctx, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            .putExtra(ReminderReceiver.KEY, r.key).putExtra(ReminderReceiver.TASK_ID, r.taskId).putExtra(ReminderReceiver.TITLE, r.title).putExtra(ReminderReceiver.AT, r.atMillis)
+        fun intent(ctx: Context, r: Reminder) = ReminderReceiver.fill(Intent(ctx, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP), r)
     }
 }

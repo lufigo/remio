@@ -10,10 +10,16 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 
-enum class ReminderKind { DUE, EARLY }
+enum class ReminderKind { DUE, EARLY, EVENT }
 
-/** One local notification to schedule. `key` is stable per task and kind, so re-planning replaces rather than duplicates. */
-data class Reminder(val key: String, val taskId: String, val kind: ReminderKind, val atMillis: Long, val urgent: Boolean, val title: String)
+/**
+ * One local notification to schedule. `key` is stable per task and kind, so re-planning replaces rather than duplicates.
+ * For an event (D-092) `taskId` is the destination of the occurrence and [startMs] its start.
+ */
+data class Reminder(
+    val key: String, val taskId: String, val kind: ReminderKind, val atMillis: Long, val urgent: Boolean, val title: String,
+    val startMs: Long = 0, val allDay: Boolean = false,
+)
 
 /**
  * Plans the nearest reminders from local data (D-006). Reminder time is floating (D-009): the stored local date and time

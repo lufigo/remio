@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -29,7 +30,10 @@ import javax.inject.Singleton
 @Singleton
 class ReminderEngine @Inject constructor(private val session: SessionManager, private val scheduler: ReminderScheduler, private val settings: cz.remio.android.auth.SettingsStore) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    @Volatile private var last: Pair<List<Task>, String>? = null
+    /** What the plan is made of: live tasks of live lists, and the calendar's events and the user's own alarms (D-092). */
+    private class Inputs(val tasks: List<Task>, val user: String, val cal: cz.remio.android.CalData)
+    @Volatile private var last: Inputs? = null
+    private val planning = kotlinx.coroutines.sync.Mutex()
 
     private var started = false
 
@@ -42,16 +46,21 @@ class ReminderEngine @Inject constructor(private val session: SessionManager, pr
                 if (a !is Auth.LoggedIn) {
                     if (a is Auth.LoggedOut && !a.expired) { last = null; scheduler.apply(emptyList()) } // signed out on purpose: no alarms of that account
                     emptyFlow()
-                } else a.repo.records.debounce(1_000).map { recs -> buildData(recs, a.userId, a.name).tasks to a.userId } // live tasks of live lists only
-            }.collect { last = it; replan() }
+                } else a.repo.records.debounce(1_000).map { recs -> Inputs(buildData(recs, a.userId, a.name).tasks, a.userId, cz.remio.android.buildCalData(recs, a.userId)) }
+            }.collect { last = it; plan() }
         }
-        scope.launch { settings.allDayTime.collect { replan() } }
+        scope.launch { settings.allDayTime.collect { plan() } }
     }
 
-    fun replan() {
-        val (tasks, user) = last ?: return
+    /** Re-plans off the main thread: the events expand in cal-core. */
+    fun replan() { scope.launch { plan() } }
+
+    private suspend fun plan() = planning.withLock {
+        val x = last ?: return@withLock
         val allDay = runCatching { java.time.LocalTime.parse(settings.allDayTime.value) }.getOrDefault(java.time.LocalTime.of(9, 0))
-        scheduler.apply(planReminders(tasks, user, ZoneId.systemDefault(), System.currentTimeMillis(), allDayTime = allDay))
+        val zone = ZoneId.systemDefault(); val now = System.currentTimeMillis()
+        val events = runCatching { cz.remio.core.calendar.planEventReminders(x.cal.events, x.cal.calMap, x.cal.alarms, now, zone) }.getOrDefault(emptyList())
+        scheduler.apply(planReminders(x.tasks, x.user, zone, now, allDayTime = allDay) + events)
     }
 }
 

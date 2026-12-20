@@ -19,10 +19,7 @@ class ReminderScheduler @Inject constructor(@ApplicationContext private val ctx:
 
     val scheduledCount get() = prefs.getStringSet(KEYS, emptySet())!!.size
 
-    private fun intent(r: Reminder, action: String = ReminderReceiver.FIRE) = Intent(ctx, ReminderReceiver::class.java).setAction(action)
-        .setData(android.net.Uri.parse("remio://reminder/${r.key}"))
-        .putExtra(ReminderReceiver.KEY, r.key).putExtra(ReminderReceiver.TASK_ID, r.taskId).putExtra(ReminderReceiver.TITLE, r.title)
-        .putExtra(ReminderReceiver.URGENT, r.urgent).putExtra(ReminderReceiver.EARLY, r.kind == ReminderKind.EARLY).putExtra(ReminderReceiver.AT, r.atMillis)
+    private fun intent(r: Reminder, action: String = ReminderReceiver.FIRE) = ReminderReceiver.copy(ctx, r, action)
 
     /** The repeat of an urgent alarm is a different PendingIntent from the first fire, so cancelling one never touches the other. */
     private fun pending(r: Reminder, action: String = ReminderReceiver.FIRE) = PendingIntent.getBroadcast(

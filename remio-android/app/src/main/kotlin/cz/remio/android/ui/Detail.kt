@@ -75,7 +75,7 @@ private fun PlainField(value: String, placeholder: String, style: androidx.compo
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun DetailScreen(vm: MainViewModel, taskId: String, onBack: () -> Unit, notify: (String, () -> Unit) -> Unit) {
+fun DetailScreen(vm: MainViewModel, taskId: String, onBack: () -> Unit, notify: (String, () -> Unit) -> Unit, onOpen: ((String) -> Unit)? = null) {
     val data by vm.data.collectAsStateWithLifecycle()
     val names by vm.memberNames.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
@@ -203,6 +203,9 @@ fun DetailScreen(vm: MainViewModel, taskId: String, onBack: () -> Unit, notify: 
                 }
                 Fr(ic.clip, stringResource(R.string.add_attachment), onClick = { pick.launch(arrayOf("*/*")) }, leading = { Ic(ic.clip, tint = MaterialTheme.colorScheme.primary) }, sub = null)
             }
+
+            // linked events and making one from the task (D-095)
+            if (onOpen != null && t.parentId == null) TaskCalendarLinks(t, onOpen)
 
             Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp).fillMaxWidth()) {
                 OutlinedButton(

@@ -49,4 +49,18 @@ class NavTest {
         val p = Nav.panes("home|settings")
         assertEquals("settings", p.overlay); assertEquals("smart:today", p.view)
     }
+
+    @Test fun calendarPaneHoldsOneThingAtATimeAndOpensUnderALinkedEvent() {
+        val wide = Layout.EXPANDED
+        var s = Nav.open("home", "calendar:", wide)
+        s = Nav.open(s, "event:e1@", wide)
+        s = Nav.open(s, "caltask:t1", wide)
+        assertEquals("home|calendar:|caltask:t1", s)
+        assertEquals("caltask:t1", Nav.calTop(s))
+        s = Nav.open(s, "calshare:c1", wide)
+        assertEquals("calshare:c1", Nav.calTop(s))
+        // a task's linked event, opened from the tasks module, brings the calendar along
+        assertEquals("home|calendar:|event:e2@", Nav.open("home|list:a|task:t1", "event:e2@", wide))
+        assertEquals("home|list:a|task:t1|caltask:t1", Nav.open("home|list:a|task:t1", "caltask:t1", Layout.COMPACT))
+    }
 }

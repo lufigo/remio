@@ -96,6 +96,13 @@ fun CalendarScreen(
     var panel by rememberSaveable { mutableStateOf(false) }
     val name = (vm.auth.collectAsState().value as? cz.remio.android.auth.Auth.LoggedIn)?.name.orEmpty()
     val motion = LocalMotionOn.current
+    val ctx = LocalContext.current
+    val hooks = remember(cvm) { TaskHooks(open = { onOpen("caltask:${it.id}") }, toggle = { cvm.toggleTask(it) }) }
+    // a move the user may not make slides back with a message (D-102)
+    val move: (Occ, Long) -> Boolean = { o, by ->
+        if (d != null && d.canEdit(o.cal.id) && !o.ev.busy) { cvm.moveBy(o, by); true }
+        else { android.widget.Toast.makeText(ctx, R.string.cal_move_refused, android.widget.Toast.LENGTH_SHORT).show(); false }
+    }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             Column(Modifier.weight(1f).statusBarsPadding()) {
@@ -104,8 +111,8 @@ fun CalendarScreen(
                 // switching views only cross-fades so the content does not jump (D-102)
                 Crossfade(tab, Modifier.weight(1f), animationSpec = tween(if (motion) 160 else 0), label = "calTab") { t ->
                     when (t) {
-                        CalTab.AGENDA -> CalAgenda(d, day, { cvm.day.value = it.toString() }, { onOpen(eventDest(it)) })
-                        CalTab.DAY -> CalDay(d, day, { cvm.day.value = it.toString() }, { onOpen(eventDest(it)) }) { dd, min -> onOpen("eventnew:${dd}T${"%02d:%02d".format(min / 60, min % 60)}") }
+                        CalTab.AGENDA -> CalAgenda(d, day, { cvm.day.value = it.toString() }, { onOpen(eventDest(it)) }, hooks)
+                        CalTab.DAY -> CalDay(d, day, { cvm.day.value = it.toString() }, { onOpen(eventDest(it)) }, { dd, min -> onOpen("eventnew:${dd}T${"%02d:%02d".format(min / 60, min % 60)}") }, hooks, move)
                         CalTab.MONTH -> CalMonth(d, day, { cvm.day.value = it.toString() }) { dd -> cvm.day.value = dd.toString(); cvm.tab.value = CalTab.DAY }
                     }
                 }
@@ -120,8 +127,9 @@ fun CalendarScreen(
             { onOpen("eventnew:${if (day == LocalDate.now()) "" else day.toString()}") },
             Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 96.dp).navigationBarsPadding(), containerColor = CalendarColor, contentColor = Color.White,
         ) { Ic(ic.plus); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.cal_event)) }
-        if (d != null) CalendarsPanel(d, cvm, panel, { panel = false }, notify)
+        if (d != null && !rail) CalendarsPanel(d, cvm, panel, { panel = false }, notify, onOpen)
     }
+    ImportSheet(cvm, notify)
 }
 
 /** Opens the calendars panel from outside (the rail's fourth item). */
@@ -129,12 +137,14 @@ object CalPanel { val open = mutableStateOf(false) }
 
 /** Calendars (D-099): mine and shared with me, the checkbox shows or hides, a calendar's menu edits or deletes it. */
 @Composable
-fun CalendarsPanel(d: CalData, cvm: CalendarViewModel, open: Boolean, onClose: () -> Unit, notify: (String, () -> Unit) -> Unit) {
+fun CalendarsPanel(d: CalData, cvm: CalendarViewModel, open: Boolean, onClose: () -> Unit, notify: (String, () -> Unit) -> Unit, onOpen: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     BackHandler(open, onClose)
     val deletedMsg = stringResource(R.string.cal_deleted)
     var edit by remember { mutableStateOf<CalendarT?>(null) }
     var creating by remember { mutableStateOf(false) }
+    val importIcs = rememberIcsPicker(cvm)
+    val share: (CalendarT) -> Unit = { onClose(); onOpen("calshare:${it.id}") }
     AnimatedVisibility(open, enter = fadeIn(), exit = fadeOut()) {
         Box(Modifier.fillMaxSize().background(scheme.scrim.copy(alpha = .32f)).clickable(onClickLabel = stringResource(R.string.close), onClick = onClose))
     }
@@ -147,12 +157,28 @@ fun CalendarsPanel(d: CalData, cvm: CalendarViewModel, open: Boolean, onClose: (
                 Text(stringResource(R.string.cal_calendars), Modifier.padding(start = 28.dp, top = 12.dp, bottom = 12.dp), style = MaterialTheme.typography.titleLarge)
                 val (mine, shared) = d.calendars.partition { it.role == Role.OWNER }
                 if (mine.isNotEmpty()) PanelLabel(stringResource(R.string.cal_my))
-                for (c in mine) CalRow(c, cvm, { edit = c }) { cvm.deleteCalendar(c); notify(deletedMsg.replace("%s", c.name)) { cvm.restoreCalendar(c) } }
+                for (c in mine) CalRow(c, cvm, { share(c) }, { edit = c }) { cvm.deleteCalendar(c); notify(deletedMsg.replace("%s", c.name)) { cvm.restoreCalendar(c) } }
                 if (shared.isNotEmpty()) PanelLabel(stringResource(R.string.cal_shared))
-                for (c in shared) CalRow(c, cvm, null, null)
+                for (c in shared) CalRow(c, cvm, { share(c) }, null, null)
+                // tasks as a layer (D-094): per list, on this device only
+                if (d.lists.isNotEmpty()) {
+                    PanelLabel(stringResource(R.string.cal_tasks))
+                    for (l in d.lists) {
+                        val on = l.id !in d.tasksOff
+                        val color = parseColor(l.color, scheme.primary)
+                        Row(Modifier.fillMaxWidth().height(56.dp).clickable { cvm.setTaskLayer(l.id, !on) }.padding(start = 16.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(on, { cvm.setTaskLayer(l.id, it) }, colors = CheckboxDefaults.colors(checkedColor = color, uncheckedColor = color))
+                            Text(l.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    Text(stringResource(R.string.cal_tasks_note), Modifier.padding(start = 28.dp, end = 28.dp, bottom = 4.dp), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp, horizontal = 28.dp), color = scheme.outlineVariant)
                 Row(Modifier.fillMaxWidth().height(56.dp).clickable { creating = true }.padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically) {
                     Ic(ic.plus); Spacer(Modifier.width(16.dp)); Text(stringResource(R.string.cal_new_calendar))
+                }
+                Row(Modifier.fillMaxWidth().height(56.dp).clickable { onClose(); importIcs() }.padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Ic(ic.upload); Spacer(Modifier.width(16.dp)); Text(stringResource(R.string.cal_import))
                 }
             }
         }
@@ -165,7 +191,7 @@ fun CalendarsPanel(d: CalData, cvm: CalendarViewModel, open: Boolean, onClose: (
 private fun PanelLabel(text: String) = Text(text, Modifier.padding(start = 28.dp, top = 12.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-private fun CalRow(c: CalendarT, cvm: CalendarViewModel, onEdit: (() -> Unit)?, onDelete: (() -> Unit)?) {
+private fun CalRow(c: CalendarT, cvm: CalendarViewModel, onShare: () -> Unit, onEdit: (() -> Unit)?, onDelete: (() -> Unit)?) {
     val color = calColor(c.color)
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().height(56.dp).clickable { cvm.setHidden(c, !c.hidden) }.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -177,10 +203,11 @@ private fun CalRow(c: CalendarT, cvm: CalendarViewModel, onEdit: (() -> Unit)?, 
             Role.READ -> RolePill(stringResource(R.string.cal_role_read))
             else -> {}
         }
-        if (onEdit != null) Box {
+        Box {
             IconButton({ menu = true }) { Ic(ic.dots, description = stringResource(R.string.more)) }
             DropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem({ Text(stringResource(R.string.edit)) }, { menu = false; onEdit() }, leadingIcon = { Ic(ic.edit) })
+                DropdownMenuItem({ Text(stringResource(R.string.cal_sharing_settings)) }, { menu = false; onShare() }, leadingIcon = { Ic(ic.users) })
+                if (onEdit != null) DropdownMenuItem({ Text(stringResource(R.string.edit)) }, { menu = false; onEdit() }, leadingIcon = { Ic(ic.edit) })
                 if (onDelete != null && c.kind != "default") DropdownMenuItem({ Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }, { menu = false; onDelete() }, leadingIcon = { Ic(ic.trash, tint = MaterialTheme.colorScheme.error) })
             }
         }
@@ -240,7 +267,7 @@ fun CalendarWide(vm: MainViewModel, top: String, onOpen: (String) -> Unit, onClo
             CalendarScreen(vm, onOpen, onModule, onSearch, onSettings, notify, rail = true)
             val cvm: CalendarViewModel = hiltViewModel()
             val d = cvm.data.collectAsStateWithLifecycle().value
-            if (d != null) CalendarsPanel(d, cvm, CalPanel.open.value, { CalPanel.open.value = false }, notify)
+            if (d != null) CalendarsPanel(d, cvm, CalPanel.open.value, { CalPanel.open.value = false }, notify, onOpen)
         }
         Box(Modifier.width(1.dp).fillMaxHeight().background(scheme.outlineVariant))
         Box(Modifier.width(400.dp).fillMaxHeight()) {
@@ -249,6 +276,8 @@ fun CalendarWide(vm: MainViewModel, top: String, onOpen: (String) -> Unit, onClo
                 when (kindOf(t)) {
                     "event" -> EventDetailScreen(t.substringAfter(":"), onBack = onClose, onOpen = onOpen, notify = notify)
                     "eventedit", "eventnew" -> EventEditScreen(kindOf(t) == "eventnew", t.substringAfter(":"), onDone = onClose)
+                    "caltask" -> DetailScreen(vm, t.substringAfter(":"), onBack = onClose, notify = notify, onOpen = onOpen)
+                    "calshare" -> CalShareScreen(t.substringAfter(":"), onBack = onClose)
                     else -> Box(Modifier.fillMaxSize(), Alignment.Center) { Text(stringResource(R.string.cal_select_event), color = scheme.onSurfaceVariant) }
                 }
             }

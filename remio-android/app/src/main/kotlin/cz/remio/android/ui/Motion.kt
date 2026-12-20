@@ -40,6 +40,8 @@ import kotlinx.coroutines.launch
 /** Motion tokens: strong ease-out for things that enter or leave, quick durations (UI stays under 300 ms). */
 object Motion {
     val EaseOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
+    /** For something that moves back to where it was (a refused drag slides home). */
+    val EaseInOut = CubicBezierEasing(0.77f, 0f, 0.175f, 1f)
     const val FAST = 120
     const val BASE = 200
     const val SLOW = 260

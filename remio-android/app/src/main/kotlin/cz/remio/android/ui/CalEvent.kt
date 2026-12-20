@@ -178,6 +178,7 @@ fun EventDetailScreen(arg: String, onBack: () -> Unit, onOpen: (String) -> Unit,
                 }
             }
             if (o.ev.notes.isNotBlank()) Grp { Text(o.ev.notes, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium) }
+            EventTaskLinks(o, d, cvm, onOpen, notify)
             Spacer(Modifier.heightIn(min = 24.dp))
         }
     }

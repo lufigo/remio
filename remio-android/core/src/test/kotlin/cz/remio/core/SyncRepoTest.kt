@@ -83,6 +83,17 @@ class FakeApi : RemioApi {
     override suspend fun members(listId: String) = emptyList<cz.remio.core.net.MemberDto>()
     override suspend fun addMember(listId: String, b: cz.remio.core.net.AddMember) {}
     override suspend fun removeMember(listId: String, userId: String) {}
+    override suspend fun calMembers(id: String) = emptyList<cz.remio.core.net.CalMemberDto>()
+    override suspend fun addCalMember(id: String, b: cz.remio.core.net.AddCalMember) {}
+    override suspend fun setCalRole(id: String, userId: String, b: cz.remio.core.net.CalRoleBody) {}
+    override suspend fun removeCalMember(id: String, userId: String) {}
+    override suspend fun icsFeed(id: String) = cz.remio.core.net.IcsFeed()
+    override suspend fun issueIcs(id: String, b: cz.remio.core.net.IcsDetail) = cz.remio.core.net.IcsFeed()
+    override suspend fun patchIcs(id: String, b: cz.remio.core.net.IcsDetail) = cz.remio.core.net.IcsFeed()
+    override suspend fun deleteIcs(id: String) {}
+    override suspend fun importPreview(id: String, b: cz.remio.core.net.IcsBody) = cz.remio.core.net.ImportPreview()
+    override suspend fun importIcs(id: String, b: cz.remio.core.net.IcsBody) = cz.remio.core.net.ImportResult()
+    override suspend fun undoImport(id: String, importId: String) {}
     override suspend fun archive(before: String?, limit: Int) = cz.remio.core.net.ArchivePage()
     override suspend fun upload(id: String, body: okhttp3.RequestBody) {}
     override suspend fun download(id: String): okhttp3.ResponseBody = throw UnsupportedOperationException()

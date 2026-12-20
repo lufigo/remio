@@ -14,9 +14,9 @@ fun layoutFor(widthDp: Int) = when {
 }
 
 private val VIEW_KINDS = setOf("smart", "list", "tag")
-private val OVERLAY_KINDS = setOf("trash", "share", "reminders", "search", "settings", "tags", "notes", "account", "calendar", "event", "eventedit", "eventnew")
-/** The calendar module's own destinations above "calendar:" (D-089). */
-private val EVENT_KINDS = setOf("event", "eventedit", "eventnew")
+private val OVERLAY_KINDS = setOf("trash", "share", "reminders", "search", "settings", "tags", "notes", "account", "calendar", "event", "eventedit", "eventnew", "caltask", "calshare")
+/** The calendar module's own destinations above "calendar:" (D-089): events, a task of the layer, a calendar's sharing and settings. */
+private val EVENT_KINDS = setOf("event", "eventedit", "eventnew", "caltask", "calshare")
 fun kindOf(dest: String) = dest.substringBefore(":")
 
 /**
@@ -33,7 +33,9 @@ object Nav {
             "task" -> (parts.filter { kindOf(it) != "task" && kindOf(it) !in OVERLAY_KINDS } + dest).joinToString("|")
             "calendar" -> "home|$dest"
             // the calendar's pane shows one event at a time; edit stays on top of its detail so back returns to it
-            "event", "eventnew" -> (parts.filter { kindOf(it) !in EVENT_KINDS } + dest).joinToString("|")
+            // opened from elsewhere (a task's linked event) the calendar opens under it
+            "event", "eventnew", "caltask", "calshare" ->
+                if (parts.none { kindOf(it) == "calendar" }) "home|calendar:|$dest" else (parts.filter { kindOf(it) !in EVENT_KINDS } + dest).joinToString("|")
             else -> "$stack|$dest"
         }
     }

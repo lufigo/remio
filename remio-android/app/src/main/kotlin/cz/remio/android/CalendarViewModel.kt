@@ -21,6 +21,22 @@ import cz.remio.core.calendar.shiftWall
 import cz.remio.core.calendar.toAlarm
 import cz.remio.core.calendar.toCalendar
 import cz.remio.core.calendar.wallDiff
+import cz.remio.core.calendar.LinkEnd
+import cz.remio.core.calendar.convertedLink
+import cz.remio.core.calendar.eventFromTask
+import cz.remio.core.calendar.linksOf
+import cz.remio.core.calendar.taskFromEvent
+import cz.remio.core.calendar.taskItems
+import cz.remio.core.calendar.toPatch
+import cz.remio.core.model.Task
+import cz.remio.core.model.TaskList
+import cz.remio.core.model.toList
+import cz.remio.core.model.toTask
+import cz.remio.core.model.toggleDoneEdits
+import cz.remio.core.net.CalMemberDto
+import cz.remio.core.net.IcsFeed
+import cz.remio.core.net.ImportPreview
+import cz.remio.core.net.ImportResult
 import cz.remio.core.sync.Edit
 import cz.remio.core.sync.Entities
 import cz.remio.core.sync.Field
@@ -46,12 +62,26 @@ import javax.inject.Inject
 /** What the calendar screens read: calendars in their order, the event and alarm records, who I am. */
 data class CalData(
     val userId: String, val calendars: List<CalendarT>, val events: List<Rec>, val alarms: List<EventAlarm>,
+    val lists: List<TaskList> = emptyList(), val tasks: List<Task> = emptyList(), val links: List<Rec> = emptyList(),
+    /** Lists whose tasks the calendar leaves out (D-094), kept on this device only. */
+    val tasksOff: Set<String> = emptySet(),
 ) {
     val calMap: Map<String, CalendarT> = calendars.associateBy { it.id }
     /** Where a new event goes: the first visible calendar the user may write to. */
     val defaultCalendar: CalendarT? = calendars.firstOrNull { !it.hidden && it.role.canEdit } ?: calendars.firstOrNull { it.role.canEdit }
     fun canEdit(calendarId: String) = calMap[calendarId]?.role?.canEdit == true
     fun alarmsOf(eventId: String) = alarms.filter { it.eventId == eventId }.sortedBy { it.offsetMin ?: 0 }
+    /** Where a new task from an event goes: the first list. */
+    val defaultList: TaskList? get() = lists.firstOrNull()
+    fun taskLayer(from: java.time.LocalDate, toExclusive: java.time.LocalDate) = taskItems(tasks, lists, tasksOff, from.toString(), toExclusive.toString())
+    /** Live records joined to this one; a link to a record the user cannot see stays hidden. */
+    fun linked(type: String, id: String): List<LinkEnd> = linksOf(links, type, id).filter { l ->
+        when (l.type) {
+            "task" -> tasks.any { it.id == l.id }
+            "event" -> events.any { it.id == l.id && !it.isDeleted }
+            else -> false
+        }
+    }
 }
 
 fun buildCalData(recs: List<Rec>, userId: String): CalData {
@@ -62,10 +92,14 @@ fun buildCalData(recs: List<Rec>, userId: String): CalData {
     fun pos(c: CalendarT) = (mine[c.id]?.fields?.get("position")?.v as? JsonPrimitive)?.content ?: c.position
     val sorted = cals.sortedWith(compareBy<CalendarT> { it.role != cz.remio.core.calendar.Role.OWNER }.thenBy { pos(it) }.thenBy { it.id })
     val live = sorted.map { it.id }.toSet()
+    val lists = recs.filter { it.entity == Entities.LIST && !it.isDeleted }.map { it.toList() }.sortedWith(compareBy({ it.position }, { it.id }))
+    val liveLists = lists.map { it.id }.toSet()
     return CalData(
         userId, sorted,
         recs.filter { it.entity == Entities.EVENT && it.listId in live },
         recs.filter { it.entity == Entities.EVENT_ALARM && !it.isDeleted && it.listId in live }.map(::toAlarm),
+        lists, recs.filter { it.entity == Entities.TASK && !it.isDeleted && it.listId in liveLists }.map { it.toTask() },
+        recs.filter { it.entity == Entities.LINK && !it.isDeleted },
     )
 }
 
@@ -79,12 +113,24 @@ data class SeriesAsk(
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class CalendarViewModel @Inject constructor(private val session: SessionManager) : ViewModel() {
+class CalendarViewModel @Inject constructor(
+    private val session: SessionManager, @dagger.hilt.android.qualifiers.ApplicationContext ctx: android.content.Context,
+) : ViewModel() {
     private val loggedIn get() = session.auth.value as? Auth.LoggedIn
+    private val app = ctx.applicationContext
+    private val prefs = ctx.getSharedPreferences("calendar", android.content.Context.MODE_PRIVATE)
+    /** Lists switched off in the calendar's task layer; on this device only, nothing goes to the server (D-094). */
+    val tasksOff = MutableStateFlow(prefs.getStringSet("tasksOff", emptySet())!!.toSet())
+    fun setTaskLayer(listId: String, on: Boolean) {
+        val next = if (on) tasksOff.value - listId else tasksOff.value + listId
+        tasksOff.value = next
+        prefs.edit().putStringSet("tasksOff", next).apply()
+    }
 
     val data: StateFlow<CalData?> = session.auth.map { it as? Auth.LoggedIn }.flatMapLatest { a ->
-        if (a == null) flowOf(null) else a.repo.records.map { buildCalData(it, a.userId) }.flowOn(Dispatchers.Default)
+        if (a == null) flowOf(null) else kotlinx.coroutines.flow.combine(a.repo.records.map { buildCalData(it, a.userId) }, tasksOff) { d, off -> d.copy(tasksOff = off) }.flowOn(Dispatchers.Default)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
 
     val tab = MutableStateFlow(CalTab.AGENDA)
     /** The day the views look at; Today resets it. */
@@ -206,4 +252,92 @@ class CalendarViewModel @Inject constructor(private val session: SessionManager)
         apply(changes)
         return nid
     }
+
+    /** Moves an occurrence by whole minutes, keeping its length and zone (dragging in the day view, D-102). */
+    fun moveBy(o: Occ, minutes: Long) {
+        if (minutes == 0L) return
+        val patch = mutableMapOf<String, Any?>("start" to shiftWall(o.start, minutes), "end" to shiftWall(o.end, minutes))
+        if (!o.allDay) { patch["start_tz"] = o.startTz; patch["end_tz"] = o.endTz }
+        editOcc(o, patch.toPatch())
+    }
+
+    // ---- tasks in the calendar (D-094) ----
+    fun toggleTask(t: Task) {
+        val d = data.value ?: return
+        send(toggleDoneEdits(t, d.userId, java.time.LocalDate.now().toString()))
+    }
+
+    /** A task becomes an event too (D-095): the task stays, the event is linked to it. Returns the event's destination, or null without a writable calendar. */
+    fun convertTaskToEvent(t: Task): String? {
+        val d = data.value ?: return null
+        val cal = d.defaultCalendar?.takeIf { it.role.canEdit } ?: return null
+        val id = Uuid7.generate()
+        val fields = eventFromTask(t, java.time.LocalDate.now().toString())
+        val allDay = (fields["start"] as String).length == 10
+        val offsets = if (allDay) cal.defaultAlarms.allDay else cal.defaultAlarms.timed
+        val lid = Uuid7.generate()
+        send(listOf(Edit(Entities.EVENT, id, cal.id, fields.toPatch())) +
+            offsets.map { Edit(Entities.EVENT_ALARM, Uuid7.generate(), cal.id, patchOf("event_id" to id, "offset_min" to it, "urgent" to false)) } +
+            Edit(Entities.LINK, lid, lid, convertedLink("task" to t.id, "event" to id).toPatch()))
+        return "event:$id@"
+    }
+
+    /** An occurrence becomes a task too, in [list]; the event stays and the two are linked. Returns the Undo. */
+    fun convertEventToTask(o: Occ, list: TaskList): () -> Unit {
+        val d = data.value
+        val id = Uuid7.generate(); val lid = Uuid7.generate()
+        val last = d?.tasks?.filter { it.listId == list.id && it.parentId == null }?.maxOfOrNull { it.position }
+        send(listOf(
+            Edit(Entities.TASK, id, list.id, (taskFromEvent(o) + ("position" to FractionalIndex.between(last, null))).toPatch()),
+            Edit(Entities.LINK, lid, lid, convertedLink("event" to o.master.id, "task" to id).toPatch()),
+        ))
+        return { send(listOf(Edit(Entities.LINK, lid, lid, delete = true), Edit(Entities.TASK, id, list.id, delete = true))) }
+    }
+
+    // ---- personal settings of a calendar (D-091, D-092) ----
+    fun setNotify(c: CalendarT, on: Boolean) { c.memberId?.let { send(listOf(Edit(Entities.CALENDAR_MEMBER, it, c.id, patchOf("notify_changes" to on)))) } }
+    fun setDefaultAlarm(c: CalendarT, allDay: Boolean, offset: Int?) {
+        val m = c.memberId ?: return
+        val timed = if (allDay) c.defaultAlarms.timed else listOfNotNull(offset)
+        val day = if (allDay) listOfNotNull(offset) else c.defaultAlarms.allDay
+        val obj = kotlinx.serialization.json.buildJsonObject {
+            put("timed", kotlinx.serialization.json.JsonArray(timed.map { JsonPrimitive(it) }))
+            put("all_day", kotlinx.serialization.json.JsonArray(day.map { JsonPrimitive(it) }))
+        }
+        send(listOf(Edit(Entities.CALENDAR_MEMBER, m, c.id, mapOf("default_alarms" to obj))))
+    }
+
+    // ---- sharing, the ICS link and import: REST, the result comes back through sync (D-091, D-093) ----
+    private suspend fun <T> call(block: suspend (cz.remio.core.net.RemioApi) -> T): T? {
+        val a = loggedIn ?: return null
+        return runCatching { block(a.api) }.onFailure {
+            if (it is kotlinx.coroutines.CancellationException) throw it
+            val msg = when (cz.remio.core.net.apiErrorCode(it)) {
+                "ics_export_disabled" -> R.string.cal_ics_disabled
+                "rate" -> R.string.err_generic
+                else -> if (it is java.io.IOException) R.string.cal_offline_action else R.string.err_generic
+            }
+            android.widget.Toast.makeText(app, msg, android.widget.Toast.LENGTH_SHORT).show()
+        }.getOrNull()
+    }
+    private fun syncNow() { loggedIn?.let { a -> viewModelScope.launch { a.repo.sync() } } }
+
+    suspend fun members(c: CalendarT): List<CalMemberDto>? = call { it.calMembers(c.id) }
+    suspend fun searchUsers(q: String): List<cz.remio.core.net.UserRef> = loggedIn?.let { a -> runCatching { a.api.searchUsers(q) }.getOrNull() }.orEmpty()
+    suspend fun invite(c: CalendarT, userId: String, role: String): Boolean = call { it.addCalMember(c.id, cz.remio.core.net.AddCalMember(userId, role)) }?.also { syncNow() } != null
+    suspend fun setRole(c: CalendarT, userId: String, role: String): Boolean = call { it.setCalRole(c.id, userId, cz.remio.core.net.CalRoleBody(role)) } != null
+    /** Removes a member, or leaves the calendar when it is the user. */
+    suspend fun removeMember(c: CalendarT, userId: String): Boolean = call { it.removeCalMember(c.id, userId) }?.also { syncNow() } != null
+    suspend fun icsFeed(c: CalendarT): IcsFeed? = call { it.icsFeed(c.id) }
+    suspend fun issueIcs(c: CalendarT, detail: String): IcsFeed? = call { it.issueIcs(c.id, cz.remio.core.net.IcsDetail(detail)) }
+    suspend fun patchIcs(c: CalendarT, detail: String): IcsFeed? = call { it.patchIcs(c.id, cz.remio.core.net.IcsDetail(detail)) }
+    suspend fun deleteIcs(c: CalendarT): Boolean = call { it.deleteIcs(c.id) } != null
+
+    /** A picked .ics file waiting for its preview and the calendar to import into. */
+    data class Pending(val name: String, val ics: String)
+    val importing = MutableStateFlow<Pending?>(null)
+    suspend fun importPreview(calendarId: String, ics: String): ImportPreview? = call { it.importPreview(calendarId, cz.remio.core.net.IcsBody(ics)) }
+    suspend fun importIcs(calendarId: String, ics: String): ImportResult? = call { it.importIcs(calendarId, cz.remio.core.net.IcsBody(ics)) }?.also { loggedIn?.repo?.sync() }
+    /** What the import created goes to the trash, the events it only updated keep the new values (D-093). */
+    fun undoImport(calendarId: String, importId: String) { viewModelScope.launch { if (call { it.undoImport(calendarId, importId) } != null) loggedIn?.repo?.sync() } }
 }

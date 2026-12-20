@@ -100,6 +100,28 @@ import java.util.concurrent.TimeUnit
 )
 @Serializable data class NotesTree(val collections: List<NoteCollection> = emptyList(), val nodes: List<NoteNode> = emptyList())
 @Serializable data class Health(val version: String? = null)
+@Serializable data class CalMemberDto(@SerialName("user_id") val userId: String, @SerialName("display_name") val displayName: String? = null, val role: String = "read")
+@Serializable data class AddCalMember(@SerialName("user_id") val userId: String, val role: String)
+@Serializable data class CalRoleBody(val role: String)
+/** The secret ICS link of a calendar (D-093): the address itself only comes back when it is issued. */
+@Serializable data class IcsFeed(
+    val available: Boolean = false, val enabled: Boolean = false, val detail: String? = null,
+    @SerialName("created_at") val createdAt: String? = null, @SerialName("fetched_at") val fetchedAt: String? = null,
+    val url: String? = null, @SerialName("webcal_url") val webcalUrl: String? = null,
+)
+@Serializable data class IcsDetail(val detail: String)
+@Serializable data class IcsBody(val ics: String)
+@Serializable data class ImportCounts(val new: Int = 0, val changed: Int = 0, val same: Int = 0)
+@Serializable data class ImportItem(
+    val uid: String = "", @SerialName("recurrence_id") val recurrenceId: String? = null, val title: String = "", val start: String = "",
+    @SerialName("start_tz") val startTz: String? = null, val rrule: String? = null, val status: String = "new",
+)
+@Serializable data class ImportWarning(val code: String = "", val message: String = "")
+@Serializable data class ImportPreview(
+    val counts: ImportCounts = ImportCounts(), val items: List<ImportItem> = emptyList(), val truncated: Boolean = false,
+    val warnings: List<ImportWarning> = emptyList(),
+)
+@Serializable data class ImportResult(@SerialName("import_id") val importId: String? = null, val counts: ImportCounts = ImportCounts())
 
 interface RemioApi {
     @GET("health") suspend fun health(): Health
@@ -127,6 +149,19 @@ interface RemioApi {
     @Streaming @GET("attachments/{id}") suspend fun download(@Path("id") id: String): okhttp3.ResponseBody
     @GET("sync/pull") suspend fun pull(@Query("cursor") cursor: Long, @Query("limit") limit: Int = 500, @Query("modules") modules: String? = null): PullResponse
     @POST("sync/push") suspend fun push(@Body b: PushRequest): PushResponse
+
+    // calendars: sharing, the ICS link and import (D-091, D-093)
+    @GET("calendars/{id}/members") suspend fun calMembers(@Path("id") id: String): List<CalMemberDto>
+    @POST("calendars/{id}/members") suspend fun addCalMember(@Path("id") id: String, @Body b: AddCalMember)
+    @retrofit2.http.PATCH("calendars/{id}/members/{userId}") suspend fun setCalRole(@Path("id") id: String, @Path("userId") userId: String, @Body b: CalRoleBody)
+    @DELETE("calendars/{id}/members/{userId}") suspend fun removeCalMember(@Path("id") id: String, @Path("userId") userId: String)
+    @GET("calendars/{id}/ics") suspend fun icsFeed(@Path("id") id: String): IcsFeed
+    @POST("calendars/{id}/ics") suspend fun issueIcs(@Path("id") id: String, @Body b: IcsDetail): IcsFeed
+    @retrofit2.http.PATCH("calendars/{id}/ics") suspend fun patchIcs(@Path("id") id: String, @Body b: IcsDetail): IcsFeed
+    @DELETE("calendars/{id}/ics") suspend fun deleteIcs(@Path("id") id: String)
+    @POST("calendars/{id}/import/preview") suspend fun importPreview(@Path("id") id: String, @Body b: IcsBody): ImportPreview
+    @POST("calendars/{id}/import") suspend fun importIcs(@Path("id") id: String, @Body b: IcsBody): ImportResult
+    @POST("calendars/{id}/import/{importId}/undo") suspend fun undoImport(@Path("id") id: String, @Path("importId") importId: String)
 }
 
 /** The `code` of an API error response (`invalid_credentials`, `email_taken`...), or null for a network failure. */
