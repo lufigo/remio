@@ -30,6 +30,15 @@ const CALENDAR = {
     en: { type: "calendar", title: "Shared calendar", body: "A calendar was shared with you." },
   }),
 } as const;
+// D-108: booking pages, without names or times as well
+export type BookingPush = "new" | "request" | "cancelled" | "moved" | "host";
+const BOOKING: Record<BookingPush, Record<"cs" | "en", [string, string]>> = {
+  new: { cs: ["Nová rezervace", "Někdo si u tebe zarezervoval čas."], en: ["New booking", "Someone booked time with you."] },
+  request: { cs: ["Žádost o rezervaci", "Někdo žádá o schůzku, čeká na tvé schválení."], en: ["Booking request", "Someone asks for a meeting and waits for your approval."] },
+  cancelled: { cs: ["Rezervace zrušena", "Host zrušil rezervaci."], en: ["Booking cancelled", "A guest cancelled a booking."] },
+  moved: { cs: ["Rezervace přesunuta", "Host změnil čas rezervace."], en: ["Booking moved", "A guest changed the time of a booking."] },
+  host: { cs: ["Rezervační stránka", "Někdo tě zve jako hostitele schůzek."], en: ["Booking page", "Someone asks you to host meetings."] },
+};
 const MAX_STREAMS_PER_USER = 10;
 
 /**
@@ -139,6 +148,11 @@ export class Notifier {
   /** Someone invited the user to an event (D-091): always told, like a shared calendar. */
   async calendarInvited(userId: string) {
     await this.alert(userId, (locale) => CALENDAR.invited()[locale], { always: true });
+  }
+
+  /** Booking pages (D-108): always told, like an invitation. */
+  async booking(userId: string, kind: BookingPush) {
+    await this.alert(userId, (locale) => ({ type: "calendar", title: BOOKING[kind][locale][0], body: BOOKING[kind][locale][1] }), { always: true });
   }
 
   private async alert(userId: string, text: (locale: "cs" | "en") => PushKind, o: { always?: boolean } = {}) {

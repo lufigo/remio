@@ -643,3 +643,86 @@ export const davNames = pgTable("dav_names", {
   uniqueIndex("dav_names_uid_uniq").on(c.containerId, c.uid),
   index("dav_names_record_idx").on(c.recordId),
 ]);
+
+// Free time (D-097, D-108): opt-in per user. Which calendars count, who may see the busy blocks (never titles), and
+// the working hours that booking pages offer. Weekdays 1 (Monday) to 7, each with "HH:MM" ranges, in `timezone`.
+export type WeekHours = Record<string, [string, string][]>;
+export const availability = pgTable("availability", {
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  enabled: boolean("enabled").notNull().default(false),
+  visibility: text("visibility", { enum: ["nobody", "instance"] }).notNull().default("nobody"),
+  calendarIds: jsonb("calendar_ids").$type<string[]>().notNull().default([]),
+  hours: jsonb("hours").$type<WeekHours>().notNull(),
+  timezone: text("timezone").notNull(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+// Booking pages (D-097, D-108): a meeting type with a random, replaceable code behind /b/<code>.
+export type BookingQuestion = { id: string; label: string; required: boolean; long: boolean };
+export const bookingTypes = pgTable("booking_types", {
+  id: uuid("id").primaryKey(),
+  ownerId: uuid("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  code: text("code").notNull().unique(),
+  title: text("title").notNull(),
+  description: text("description").notNull().default(""),
+  durationMin: integer("duration_min").notNull(),
+  calendarId: uuid("calendar_id").notNull(), // where the owner's bookings land (no FK: the trash purges calendars)
+  locationKind: text("location_kind", { enum: ["none", "video", "place", "phone"] }).notNull().default("none"),
+  location: text("location"),
+  hostsMode: text("hosts_mode", { enum: ["solo", "collective", "round_robin"] }).notNull().default("solo"),
+  hours: jsonb("hours").$type<WeekHours>(), // null: the owner's working hours
+  bufferMin: integer("buffer_min").notNull().default(0),
+  noticeMin: integer("notice_min").notNull().default(240),
+  horizonDays: integer("horizon_days").notNull().default(60),
+  maxPerDay: integer("max_per_day"),
+  approval: boolean("approval").notNull().default(false),
+  guestChanges: boolean("guest_changes").notNull().default(true),
+  changeNoticeMin: integer("change_notice_min").notNull().default(1440),
+  questions: jsonb("questions").$type<BookingQuestion[]>().notNull().default([]),
+  enabled: boolean("enabled").notNull().default(true),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+  deletedAt: ts("deleted_at"),
+}, (c) => [index("booking_types_owner_idx").on(c.ownerId)]);
+
+// Other remio users who host a type; nobody hosts without consent. The owner is a host too, always accepted.
+export const bookingHosts = pgTable("booking_hosts", {
+  typeId: uuid("type_id").notNull().references(() => bookingTypes.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  status: text("status", { enum: ["pending", "accepted", "declined"] }).notNull().default("pending"),
+  calendarId: uuid("calendar_id"), // the host's calendar for their bookings
+}, (c) => [primaryKey({ columns: [c.typeId, c.userId] }), index("booking_hosts_user_idx").on(c.userId)]);
+
+// A booking is its own record (D-108), not an event guest: it has its own states and e-mails. Its event blocks the
+// time (tentative while it waits for approval); the event's own time wins when a host moves it later.
+export const bookings = pgTable("bookings", {
+  id: uuid("id").primaryKey(),
+  typeId: uuid("type_id").notNull().references(() => bookingTypes.id, { onDelete: "cascade" }),
+  hostId: uuid("host_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  eventId: uuid("event_id"), // no FK: the trash purges events after 30 days
+  status: text("status", { enum: ["pending", "confirmed", "declined", "cancelled"] }).notNull(),
+  startUtc: ts("start_utc").notNull(),
+  endUtc: ts("end_utc").notNull(),
+  guestName: text("guest_name").notNull(),
+  guestEmail: text("guest_email").notNull(), // lower case
+  guestTz: text("guest_tz").notNull(),
+  locale: text("locale", { enum: ["cs", "en"] }).notNull().default("cs"), // of the page the guest booked on, for the e-mails
+  answers: jsonb("answers").$type<{ label: string; answer: string }[]>().notNull().default([]),
+  cancelledBy: text("cancelled_by", { enum: ["guest", "host"] }),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  decidedAt: ts("decided_at"),
+}, (c) => [
+  index("bookings_type_idx").on(c.typeId, c.startUtc),
+  index("bookings_host_idx").on(c.hostId, c.status),
+  index("bookings_event_idx").on(c.eventId),
+  index("bookings_email_idx").on(c.guestEmail, c.createdAt),
+]);
+
+// E-mails to the guest of a booking, sent by the calendar-bookings job (the same daily limits as invitations).
+export const bookingMails = pgTable("booking_mails", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  bookingId: uuid("booking_id").notNull().references(() => bookings.id, { onDelete: "cascade" }),
+  kind: text("kind", { enum: ["requested", "confirmed", "declined", "proposed", "cancelled", "rescheduled"] }).notNull(),
+  dueAt: ts("due_at").notNull().defaultNow(),
+  attempts: integer("attempts").notNull().default(0),
+}, (c) => [index("booking_mails_due_idx").on(c.dueAt)]);

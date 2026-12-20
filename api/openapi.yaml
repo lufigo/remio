@@ -17,6 +17,7 @@ tags:
   - { name: sync }
   - { name: lists }
   - { name: calendars }
+  - { name: bookings, description: "Rezervační stránky (D-097, D-108); veřejné stránky /b/<kód> a /bm/<odkaz> jsou HTML mimo API" }
   - { name: attachments }
   - { name: notes }
   - { name: public }
@@ -704,6 +705,135 @@ paths:
       parameters: [{ $ref: "#/components/parameters/CalendarId" }, { name: importId, in: path, required: true, schema: { type: string, format: uuid } }]
       responses:
         "200": { description: OK, content: { application/json: { schema: { type: object, properties: { trashed: { type: integer } } } } } }
+  /calendar/availability:
+    get:
+      tags: [calendars]
+      summary: Vlastní volný čas (D-097, D-108) – pracovní doba, pásmo, které kalendáře se počítají a kdo obsazenost vidí
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Availability" } } } }
+    put:
+      tags: [calendars]
+      summary: Nastavit volný čas. Kalendáře, ve kterých uživatel není, se tiše vynechají.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, visibility, calendar_ids, hours, timezone]
+              additionalProperties: false
+              properties:
+                enabled: { type: boolean, description: "Zapnuto: počítají se jen vybrané kalendáře" }
+                visibility: { type: string, enum: [nobody, instance], description: "instance: ostatní uživatelé vidí obsazenost (jen bloky, bez názvů)" }
+                calendar_ids: { type: array, maxItems: 200, items: { type: string, format: uuid } }
+                hours: { $ref: "#/components/schemas/WeekHours" }
+                timezone: { type: string, example: Europe/Prague }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Availability" } } } }
+  /calendar/freebusy:
+    post:
+      tags: [calendars]
+      summary: Najít čas – obsazenost lidí v intervalu (nejvýš 42 dní, 20 lidí). Kdo ji nesdílí, má known false.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_ids, from, to]
+              properties:
+                user_ids: { type: array, minItems: 1, maxItems: 20, items: { type: string, format: uuid } }
+                from: { type: string, format: date-time }
+                to: { type: string, format: date-time }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  users:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        user_id: { type: string, format: uuid }
+                        known: { type: boolean, description: "false: obsazenost neznámá (nesdílí ji, nebo ji admin vypnul)" }
+                        busy: { type: array, items: { type: object, properties: { start: { type: string, format: date-time }, end: { type: string, format: date-time } } } }
+        "429": { $ref: "#/components/responses/Error" }
+  /booking:
+    get:
+      tags: [bookings]
+      summary: Jestli rezervační stránky jdou (SMTP a vypínač admina) a limity
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { available: { type: boolean }, types_max: { type: integer }, hosts_max: { type: integer } } } } } }
+  /booking/types:
+    get:
+      tags: [bookings]
+      summary: Typy schůzek, které uživatel vlastní nebo na kterých je pozvaný hostitel
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/BookingType" } } } } }
+    post:
+      tags: [bookings]
+      summary: Nový typ schůzky s náhodným odkazem /b/<kód>. Bez nastaveného volného času je potřeba timezone.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/BookingTypeInput" }, { type: object, required: [title, duration_min, calendar_id], properties: { timezone: { type: string } } }] } } }
+      responses:
+        "201": { description: Vytvořeno, content: { application/json: { schema: { $ref: "#/components/schemas/BookingType" } } } }
+        "400": { description: "bad_calendar (kalendář nejde upravovat) nebo timezone_required", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "too_many (nejvýš 50 typů)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /booking/types/{typeId}:
+    parameters: [{ name: typeId, in: path, required: true, schema: { type: string, format: uuid } }]
+    patch:
+      tags: [bookings]
+      summary: Změnit typ (jen vlastník). Noví hostitelé dostanou žádost o souhlas.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/BookingTypeInput" } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/BookingType" } } } }
+    delete:
+      tags: [bookings]
+      summary: Smazat typ. Stránka hned přestane fungovat, domluvené schůzky zůstanou v kalendářích.
+      responses:
+        "204": { description: Smazáno }
+  /booking/types/{typeId}/code:
+    post:
+      tags: [bookings]
+      summary: Vyměnit odkaz. Starý přestane fungovat, rezervace přes něj zůstanou.
+      parameters: [{ name: typeId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/BookingType" } } } }
+  /booking/types/{typeId}/answer:
+    post:
+      tags: [bookings]
+      summary: Pozvaný hostitel souhlasí (s kalendářem pro své schůzky) nebo odmítne
+      parameters: [{ name: typeId, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [accept], properties: { accept: { type: boolean }, calendar_id: { type: string, format: uuid } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/BookingType" } } } }
+        "400": { description: bad_calendar, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /bookings:
+    get:
+      tags: [bookings]
+      summary: Rezervace typů uživatele a těch, které hostí
+      parameters:
+        - { name: scope, in: query, schema: { type: string, enum: [pending, upcoming, past], default: upcoming }, description: "past: posledních 90 dní" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Booking" } } } } }
+  /bookings/{bookingId}/{action}:
+    post:
+      tags: [bookings]
+      summary: "Hostitel rozhodne: approve, decline, propose (odmítnout a poprosit o jiný čas) nebo cancel. Host dostane e-mail."
+      parameters:
+        - { name: bookingId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: action, in: path, required: true, schema: { type: string, enum: [approve, decline, propose, cancel] } }
+      responses:
+        "204": { description: Hotovo }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: "not_pending nebo not_active", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /admin/calendar:
     get:
       tags: [admin]
@@ -723,6 +853,8 @@ paths:
                 ics_export: { type: boolean }
                 caldav_server: { type: boolean, description: "remio jako CalDAV server s hesly pro aplikace (D-105)" }
                 imip: { type: boolean, description: "Pozvánky e-mailem (D-107), fungují jen s nastaveným SMTP" }
+                free_busy: { type: boolean, description: "Uživatelé vidí obsazenost těch, kdo ji sdílejí (D-108)" }
+                bookings: { type: boolean, description: "Rezervační stránky (D-108)" }
                 import_max_mb: { type: integer, minimum: 1, maximum: 25 }
                 external: { type: boolean, description: Odběry kalendářů z adresy (později i CalDAV) }
                 subscriptions_max: { type: integer, minimum: 0, maximum: 200, description: Nejvíc odběrů na uživatele }
@@ -1540,12 +1672,87 @@ components:
         uid: { type: string }
         code: { type: string, description: "missing_start, unsupported_event, missing_uid, end_before_start, time_zone, duplicate, orphan_override, range_ignored, extra_rule, too_many_dates, too_many_events" }
         message: { type: string }
+    WeekHours:
+      type: object
+      description: "Pracovní doba po dnech (1 = pondělí … 7 = neděle), nejvýš 4 úseky HH:MM–HH:MM na den; chybějící den je volno"
+      additionalProperties: { type: array, maxItems: 4, items: { type: array, minItems: 2, maxItems: 2, items: { type: string, example: "09:00" } } }
+    Availability:
+      type: object
+      properties:
+        enabled: { type: boolean }
+        visibility: { type: string, enum: [nobody, instance] }
+        calendar_ids: { type: array, items: { type: string, format: uuid } }
+        hours: { $ref: "#/components/schemas/WeekHours" }
+        timezone: { type: string }
+        free_busy_allowed: { type: boolean, description: Admin sdílení obsazenosti nevypnul }
+    BookingQuestion:
+      type: object
+      properties:
+        id: { type: string, description: Server ho přidělí novým otázkám }
+        label: { type: string, maxLength: 200 }
+        required: { type: boolean }
+        long: { type: boolean }
+    BookingTypeInput:
+      type: object
+      additionalProperties: false
+      properties:
+        title: { type: string, maxLength: 200 }
+        description: { type: string, maxLength: 2000 }
+        duration_min: { type: integer, minimum: 5, maximum: 480 }
+        calendar_id: { type: string, format: uuid, description: Kalendář vlastníka pro nové schůzky }
+        location_kind: { type: string, enum: [none, video, place, phone] }
+        location: { type: string, nullable: true, description: "Adresa, telefon nebo odkaz na videohovor (jen https)" }
+        hosts_mode: { type: string, enum: [solo, collective, round_robin] }
+        hosts: { type: array, maxItems: 20, items: { type: string, format: uuid }, description: Další hostitelé, potvrdí sami }
+        hours: { allOf: [{ $ref: "#/components/schemas/WeekHours" }], nullable: true, description: "null: pracovní doba z volného času" }
+        buffer_min: { type: integer, minimum: 0, maximum: 240 }
+        notice_min: { type: integer, minimum: 0, description: Nejkratší předstih }
+        horizon_days: { type: integer, minimum: 1, maximum: 365 }
+        max_per_day: { type: integer, nullable: true, minimum: 1, maximum: 50 }
+        approval: { type: boolean, description: Každou rezervaci schvaluje vlastník, čas je mezitím blokovaný }
+        guest_changes: { type: boolean, description: Host může sám přeplánovat a zrušit }
+        change_notice_min: { type: integer, minimum: 0, description: Do kdy před začátkem }
+        questions: { type: array, maxItems: 10, items: { $ref: "#/components/schemas/BookingQuestion" } }
+        enabled: { type: boolean }
+    BookingType:
+      allOf:
+        - { $ref: "#/components/schemas/BookingTypeInput" }
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            owner_id: { type: string, format: uuid }
+            owner_name: { type: string }
+            mine: { type: boolean }
+            code: { type: string, description: "Náhodný kód stránky /b/<kód>" }
+            url: { type: string }
+            usable: { type: boolean, description: "Stránka teď přijímá rezervace (vlastník aktivní, kalendář jde upravovat)" }
+            hosts:
+              type: array
+              items: { type: object, properties: { user_id: { type: string, format: uuid }, name: { type: string }, status: { type: string, enum: [pending, accepted, declined] }, calendar_id: { type: string, format: uuid, description: Jen u sebe } } }
+    Booking:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        type_id: { type: string, format: uuid }
+        type_title: { type: string }
+        host_id: { type: string, format: uuid }
+        event_id: { type: string, format: uuid, nullable: true }
+        status: { type: string, enum: [pending, confirmed, declined, cancelled], description: "Smazaná událost znamená cancelled" }
+        start: { type: string, format: date-time }
+        end: { type: string, format: date-time }
+        guest_name: { type: string }
+        guest_email: { type: string }
+        guest_tz: { type: string }
+        answers: { type: array, items: { type: object, properties: { label: { type: string }, answer: { type: string } } } }
+        created_at: { type: string, format: date-time }
     AdminCalendar:
       type: object
       properties:
         ics_export: { type: boolean }
         caldav_server: { type: boolean }
         imip: { type: boolean }
+        free_busy: { type: boolean, description: "Volný čas ostatních (Najít čas, D-108)" }
+        bookings: { type: boolean, description: "Rezervační stránky (D-108), fungují jen s nastaveným SMTP" }
         smtp: { type: boolean, description: SMTP je nastavené }
         import_max_mb: { type: integer }
         import_hard_max_mb: { type: integer }

@@ -100,11 +100,11 @@ describe.skipIf(!url)("event guests", () => {
     const m = mail.invites[0]!;
     expect(m.to).toBe("eva@example.org");
     expect(m.subject).toBe("Pozvánka: Porada");
-    expect(m.ics.method).toBe("REQUEST");
-    expect(m.ics.content).toContain("METHOD:REQUEST");
-    expect(m.ics.content).toContain(`UID:${e}@remio`);
-    expect(m.ics.content.replace(/\r\n /g, "")).toMatch(/ATTENDEE;CN="Eva";ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=FALSE:mailto:eva@example.org/);
-    expect(m.ics.content).toContain("ORGANIZER;CN=");
+    expect(m.ics!.method).toBe("REQUEST");
+    expect(m.ics!.content).toContain("METHOD:REQUEST");
+    expect(m.ics!.content).toContain(`UID:${e}@remio`);
+    expect(m.ics!.content.replace(/\r\n /g, "")).toMatch(/ATTENDEE;CN="Eva";ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=FALSE:mailto:eva@example.org/);
+    expect(m.ics!.content).toContain("ORGANIZER;CN=");
     expect(m.text).toContain("Kde: Zasedačka");
     const link = /Přijmout: (\S+)\?r=accepted/.exec(m.text)![1]!;
     const token = link.split("/i/")[1]!;
@@ -151,17 +151,17 @@ describe.skipIf(!url)("event guests", () => {
     expect(mail.invites).toHaveLength(2);
     const up = mail.invites[1]!;
     expect(up.subject).toBe("Změna: Porada týmu");
-    expect(up.ics.content).toContain("SEQUENCE:2");
-    expect(up.ics.content).toContain("LOCATION:Online");
+    expect(up.ics!.content).toContain("SEQUENCE:2");
+    expect(up.ics!.content).toContain("LOCATION:Online");
 
     await push(a, [mk("event", e, c, {}, { deleted: hl() })]);
     await sendImipDue(h.db, undefined, later());
     expect(mail.invites).toHaveLength(3);
     const off = mail.invites[2]!;
-    expect(off.ics.method).toBe("CANCEL");
-    expect(off.ics.content).toContain("METHOD:CANCEL");
-    expect(off.ics.content).toContain("STATUS:CANCELLED");
-    expect(off.ics.content).toContain("SEQUENCE:3");
+    expect(off.ics!.method).toBe("CANCEL");
+    expect(off.ics!.content).toContain("METHOD:CANCEL");
+    expect(off.ics!.content).toContain("STATUS:CANCELLED");
+    expect(off.ics!.content).toContain("SEQUENCE:3");
     expect(off.text).not.toContain("/i/");
     // the page says the invitation is over
     const token = /\/i\/(\S+)\?r=/.exec(mail.invites[0]!.text)![1]!;
@@ -231,7 +231,7 @@ describe.skipIf(!url)("event guests", () => {
     const m = mail.invites[0]!;
     expect(m.fromName).toMatch(/ \(remio\)$/);
     expect(m.replyTo).toBeUndefined();
-    expect(m.ics.content).not.toContain("alice@example.org");
+    expect(m.ics!.content).not.toContain("alice@example.org");
     expect(m.text).toMatch(/Odesláno serverem remio https?:\/\/\S+ za uživatele /);
 
     await h.pool.query("update users set email_verified_at = now() where id = $1", [aid]);

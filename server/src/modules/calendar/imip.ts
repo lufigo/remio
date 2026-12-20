@@ -34,6 +34,8 @@ export function configureImip(mailer: Mailer, signingKey: string, publicUrl: str
   };
 }
 const mailOn = () => !!state?.mailer.enabled && !!state.mailer.invite;
+/** The mailer, sender and public address, shared with booking e-mails (D-108); null until the app configured it. */
+export const mailState = () => (state && mailOn() ? state : null);
 
 /** Whether e-mail invitations can go out now: SMTP is set up and the admin left them on. */
 export async function imipAvailable(db: Pick<Db, "select">) {
@@ -112,7 +114,7 @@ export async function mailsOf(tx: any, organizerId: string): Promise<number> {
 }
 
 // ---------- the message ----------
-type Locale = "cs" | "en";
+export type Locale = "cs" | "en";
 const T = {
   cs: {
     invite: "Pozvánka", update: "Změna", cancel: "Zrušeno", untitled: "Bez názvu",
@@ -217,7 +219,7 @@ export function imipText(kind: "invite" | "update" | "cancel" | "removed", e: Ev
 }
 
 // ---------- sending ----------
-const localeOf = (prefs: unknown): Locale => ((prefs as { locale?: string } | null)?.locale === "en" ? "en" : "cs");
+export const localeOf = (prefs: unknown): Locale => ((prefs as { locale?: string } | null)?.locale === "en" ? "en" : "cs");
 
 /** Sends what is due. Each message is its own small step, so one bad address or a slow server holds up nothing else. */
 export async function sendImipDue(db: Db, log?: { warn: (o: object, m: string) => void }, now = new Date()) {
@@ -306,7 +308,7 @@ const PAGE = {
 } as const;
 const RESPONSES = ["accepted", "tentative", "declined"] as const;
 type Response = (typeof RESPONSES)[number];
-const h = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export const h = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 function page(reply: FastifyReply, status: number, locale: Locale, body: string) {
   return reply.code(status)

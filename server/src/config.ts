@@ -18,6 +18,7 @@ const schema = z.object({
   EXPORT_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5), // exports are heavy, per minute and address
   SYNC_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
   SUBSCRIBE_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10), // calendar subscriptions: each one downloads a file
+  BOOKING_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10), // bookings per address in 10 minutes: each one sends e-mail (D-108)
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
   DATABASE_URL: z.string().url(),
   PUBLIC_URL: httpsUrl,

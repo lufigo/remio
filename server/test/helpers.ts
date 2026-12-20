@@ -19,7 +19,7 @@ const config: any = {
   OIDC_ISSUER: "https://id.example", OIDC_CLIENT_ID: "remio", TOKEN_SIGNING_KEY: "k".repeat(32),
   WEB_DIR: fileURLToPath(new URL("../../web/public", import.meta.url)), PUBLIC_URL: "http://localhost:3000",
   DATA_DIR: mkdtempSync(path.join(tmpdir(), "remio-test-")), MAX_ATTACHMENT_BYTES: 1000,
-  TRUST_PROXY: false, PUSH_MIN_GAP_MS: 0, AUTH_RATE_LIMIT_MAX: 100000, SYNC_RATE_LIMIT_MAX: 100000, EXPORT_RATE_LIMIT_MAX: 100000, SUBSCRIBE_RATE_LIMIT_MAX: 100000,
+  TRUST_PROXY: false, PUSH_MIN_GAP_MS: 0, AUTH_RATE_LIMIT_MAX: 100000, SYNC_RATE_LIMIT_MAX: 100000, EXPORT_RATE_LIMIT_MAX: 100000, SUBSCRIBE_RATE_LIMIT_MAX: 100000, BOOKING_RATE_LIMIT_MAX: 100000,
 };
 // fake IdP: the code is the subject, "<sub>:<email>" also sets a verified email
 export const oidc: Oidc = {

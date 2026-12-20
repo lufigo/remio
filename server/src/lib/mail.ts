@@ -1,10 +1,13 @@
 import nodemailer from "nodemailer";
 import type { Config } from "../config.js";
 
-/** An iMIP message (D-107): plain text with a text/calendar part and the same .ics attached. */
+/**
+ * An iMIP message (D-107): plain text with a text/calendar part and the same .ics attached. Booking e-mails (D-108)
+ * go the same way, some without the .ics.
+ */
 export type InviteMail = {
   to: string; subject: string; text: string; fromName: string; replyTo?: string;
-  ics: { method: "REQUEST" | "CANCEL"; content: string };
+  ics?: { method: "REQUEST" | "CANCEL"; content: string };
 };
 
 export type Mailer = {
@@ -35,7 +38,7 @@ export function createMailer(c: Config): Mailer {
         from: { name: m.fromName, address: fromAddress(c.SMTP_FROM!) }, to: { name: "", address: m.to },
         replyTo: m.replyTo ? { name: m.fromName, address: m.replyTo } : undefined,
         subject: m.subject, text: m.text,
-        icalEvent: { method: m.ics.method.toLowerCase(), filename: "invite.ics", content: m.ics.content },
+        icalEvent: m.ics ? { method: m.ics.method.toLowerCase(), filename: "invite.ics", content: m.ics.content } : undefined,
       });
     },
   };

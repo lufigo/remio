@@ -100,7 +100,14 @@ Třetí modul remia vedle úkolů a poznámek. Rozhodnutí: D-089 až D-103 v [d
      - Stránka si drží vlastní CSP (globální ji přepisovala a blokovala styly). Zápis odpovědi znovu ověří, že událost žije a neskončila.
      - Ponecháno: odkaz po obnově hosta zase platí; u nekonečné série platí, dokud host nebo událost existuje; host dál vidí obsah, i když se událost později změní na soukromou; NPM zapisuje celé adresy do svého logu; smazání účtu zruší hosty bez CANCEL; vypnutá fronta po zapnutí dorazí; víc instancí serveru by mohlo poslat e-mail dvakrát (job běží v jednom procesu).
    - Zbývá: ověřit doručení a zobrazení v Apple Mailu, Gmailu a Outlooku se skutečným SMTP, hosty v exportu `.ics` a v CalDAV serveru (zatím jen v remiu).
-3. [ ] Volný čas a rezervační stránka.
+3. [ ] Volný čas a rezervační stránky (D-108), migrace 0030. Návrh: stránka Rezervace v artefaktu (27 obrazovek).
+   - [x] Server:
+     - `availability.ts`: převody místního času v pásmu (i přes změnu času), obsazenost z vybraných kalendářů a přijatých pozvánek (opakování přes `cal-core`), `GET/PUT /calendar/availability`, `POST /calendar/freebusy` (nejvýš 20 lidí a 42 dní, 60 dotazů za minutu, cizí obsazenost jen u sdílejících a se zapnutým vypínačem).
+     - `bookings.ts`: typy schůzek (`/booking/types`, nejvýš 50 na uživatele, hostitelé s potvrzením, výměna kódu), volné časy (pracovní doba, předstih, horizont, pauza, nejvýš za den, společně a střídavě), rezervace v transakci pod zámkem syncu (dva hosté nedostanou stejný čas), rozhodnutí hostitele (`/bookings/:id/approve|decline|propose|cancel`), přeplánování a zrušení hostem a fronta e-mailů `booking_mails` (úloha `calendar-bookings` každých 15 s, `.ics` u potvrzení, nového času a zrušení).
+     - `booking-page.ts`: veřejná stránka `/b/<kód>` (měsíc, časy v pásmu hosta s výběrem pásma, formulář, čeština a angličtina) a `/bm/<odkaz>` (stav, přeplánovat, zrušit s potvrzením). Bez skriptů, vlastní CSP, `noindex`, past na roboty.
+     - Push hostitelům (nová, žádost, zrušená, přesunutá, pozvánka hostitele) jen obecným textem. Vypínače `calendar_free_busy` a `calendar_bookings` v administraci. Smazání účtu typy vypne a smaže rezervace hostitele i volný čas.
+   - [ ] Klienty: web, Android a Apple (volný čas, Najít čas, typy, žádosti), administrace na webu.
+   - [ ] `security-audit` stránek `/b/` a `/bm/` před nasazením.
 
 ### Etapa 3
 - remio jako CalDAV server (postup výše).

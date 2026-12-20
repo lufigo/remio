@@ -955,3 +955,18 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
   - **Obsah e-mailu:** v jazyce organizátora, odesílatel `SMTP_FROM` se jménem organizátora, Reply-To na jeho e-mail (pokud ho má). V `.ics` je ORGANIZER a jen ATTENDEE adresáta, ostatní pozvaní ani původní VEVENT z importu (`raw_ical`) se nikomu neposílají.
 - **Alternativy:** e-mail i uživatelům remia, aktualizace při každé změně, odpověď rovnou odkazem, pozvánky jen s ověřeným e-mailem, IMAP pro odpovědi.
 - **Důsledky:** Nová veřejná stránka bez přihlášení a odesílání pošty na cizí adresy; před nasazením `security-audit`. Klienty potřebují v Účastnících pole pro e-mail a seznam hostů s odpovědí.
+
+## D-108 – Kalendář: volný čas a rezervační stránky
+- **Datum:** 2026-12-20
+- **Stav:** Platné, upřesňuje D-097
+- **Kontext:** Etapa 3 slibuje volný čas (opt-in) a plnou rezervační stránku. Rezervace dělají lidé mimo remio, takže stránka je veřejná, píše do cizích kalendářů a posílá poštu.
+- **Rozhodnutí:**
+  - **Návrh napřed:** obrazovky na stránce Rezervace v artefaktu (27 obrazovek: web, iPad, iPhone, Mac, Android, Fold a veřejná stránka), teprve pak kód.
+  - **Volný čas:** nastavení na uživatele (`availability`): zapnuto, které kalendáře se počítají, pracovní doba po dnech, pásmo a kdo obsazenost vidí (výchozí nikdo, jinak všichni na instanci). Obsazenost tvoří události vybraných kalendářů a přijaté pozvánky, bez zrušených a „volných“. Najít čas ukazuje jen ty, kdo obsazenost sdílejí; u ostatních „obsazenost neznámá“. Vždy jen bloky, nikdy názvy. Admin to vypne vypínačem `calendar_free_busy`.
+  - **Rezervace jako samostatná tabulka:** `bookings` se stavem (čeká, potvrzená, odmítnutá, zrušená) a odpověďmi hosta, ne host události. Čas blokuje událost v kalendáři hostitele (při schvalování nezávazná). Host do `event_guest` přibude až po potvrzení, takže další změny události mu chodí jako iMIP (D-107). Smazání události v kalendáři rezervaci zruší.
+  - **Odkaz:** každý typ schůzky má náhodný kód `/b/<kód>` (10 znaků bez zaměnitelných), který jde vyměnit; starý pak přestane fungovat, rezervace zůstanou. Host spravuje rezervaci přes podepsaný odkaz `/bm/<id>.<HMAC>` z e-mailu.
+  - **Typy:** délka, pauza mezi schůzkami, předstih, horizont, nejvýš za den, vlastní pracovní doba nebo z volného času, místo (videohovor jen https), až 10 otázek, schvalování, přeplánování a zrušení hostem do určité doby předem. Hostitelé: sám, společně (všichni volní, schůzka u vlastníka s ostatními jako účastníky) nebo střídavě (volný s nejméně rezervacemi za 30 dní); pozvaný hostitel musí souhlasit a vybrat svůj kalendář.
+  - **Ochrana:** jen s SMTP a vypínačem `calendar_bookings`. Stránka bez skriptů a bez cizí CAPTCHA, s past na roboty (skryté pole), limitem 10 odeslání za 10 minut na adresu (`BOOKING_RATE_LIMIT_MAX`), nejvýš 3 nadcházejícími rezervacemi na e-mail a typ a 20 čekajícími žádostmi na typ. E-maily rezervací sdílejí denní limity pozvánek (D-107). Kód a odkaz se nezapisují do logu. Bez plateb.
+- **Alternativy:** host rezervace jako `event_guest` (stav žádosti by se míchal s odpovědí na pozvánku), pevný odkaz podle jména uživatele (dá se uhádnout a nejde vyměnit), obsazenost všech uživatelů pro každého.
+- **Důsledky:** Další veřejná plocha, která píše do kalendářů a posílá poštu; před nasazením `security-audit`. Klienty potřebují nastavení volného času, Najít čas, správu typů a žádostí. Smazání účtu typy vypne a rezervace i s údaji hostů smaže.
+

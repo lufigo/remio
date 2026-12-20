@@ -124,6 +124,11 @@ export async function deleteAccount(db: Db, userId: string, dataDir: string): Pr
     // secret links stop working with the account, also those of calendars that passed to a member
     await tx.execute(sql`delete from ics_feeds where user_id = ${userId}`);
     await tx.execute(sql`delete from calendar_notices where user_id = ${userId}`);
+    // booking pages and free time (D-108) stop with the account; the guests' details of its bookings go too
+    await tx.execute(sql`update booking_types set deleted_at = now(), enabled = false where owner_id = ${userId} and deleted_at is null`);
+    await tx.execute(sql`delete from booking_hosts where user_id = ${userId}`);
+    await tx.execute(sql`delete from bookings where host_id = ${userId}`);
+    await tx.execute(sql`delete from availability where user_id = ${userId}`);
 
     // ---- notes ----
     const noteUsers = new Set<string>();
