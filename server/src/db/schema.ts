@@ -602,7 +602,9 @@ export const imipSent = pgTable("imip_sent", {
   id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
   organizerId: uuid("organizer_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   sentAt: ts("sent_at").notNull().defaultNow(),
-}, (c) => [index("imip_sent_org_idx").on(c.organizerId, c.sentAt)]);
+  // the address, for the per-recipient limit; deleted with the row after a day
+  recipient: text("recipient"),
+}, (c) => [index("imip_sent_org_idx").on(c.organizerId, c.sentAt), index("imip_sent_recipient_idx").on(c.recipient, c.sentAt)]);
 
 export const eventAlarms = pgTable("event_alarms", {
   ...sync(),

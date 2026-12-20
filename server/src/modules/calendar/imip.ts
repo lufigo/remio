@@ -17,6 +17,8 @@ import { calendarSettings } from "./settings.js";
  */
 export const GUESTS_MAX = 50; // per event
 export const DAILY_MAX = 100; // e-mails per organizer in 24 hours
+const SERVER_DAILY_MAX = 1000; // e-mails of the whole server in 24 hours, so many accounts cannot add up to a spam run
+const RECIPIENT_DAILY_MAX = 10; // e-mails to one address in 24 hours, from everyone together
 const QUIET_MS = 60_000;
 const ATTEMPTS_MAX = 8;
 /** Fields whose change is news for a guest; a new title or new notes are not worth an e-mail. */
@@ -55,12 +57,14 @@ export function guestOfToken(token: string): string | null {
 async function enqueue(tx: any, method: "REQUEST" | "CANCEL", where: ReturnType<typeof sql>, withGone = false) {
   await tx.execute(sql`insert into imip_outbox (guest_id, method, organizer_id, due_at)
     select g.id, ${method},
-      -- the one who invited, or the calendar's owner when that account is gone
+      -- the one who invited; a cancellation for an account that is gone or blocked goes out in the owner's name
       case when (select status from users where id = g.invited_by) = 'active' then g.invited_by
         else (select owner_id from calendars where id = g.calendar_id) end,
       date_trunc('milliseconds', now() + ${`${QUIET_MS} milliseconds`}::interval) from event_guests g
     where ${where} ${withGone ? sql`` : sql`and g.deleted_at is null`}
-    ${method === "CANCEL" ? sql`and g.response <> 'declined'` : sql``}
+    ${method === "CANCEL" ? sql`and g.response <> 'declined'`
+      // invitations and updates only in the name of the one who invited, never on someone else's behalf
+      : sql`and (select status from users where id = g.invited_by) = 'active'`}
     on conflict (guest_id) do update set method = excluded.method, due_at = excluded.due_at, attempts = 0`);
 }
 
@@ -116,6 +120,7 @@ const T = {
     cancelled: "Událost byla zrušena.", removed: (o: string) => `${o} vás z události odebral(a).`,
     when: "Kdy", where: "Kde", repeats: "opakuje se", answer: "Odpověď:", accept: "Přijmout", maybe: "Možná", decline: "Odmítnout",
     personal: "Odkazy jsou určené jen vám, nepřeposílejte je.",
+    sentBy: (who: string, url: string) => `Odesláno serverem remio ${url} za uživatele ${who}.`,
   },
   en: {
     invite: "Invitation", update: "Updated", cancel: "Cancelled", untitled: "Untitled",
@@ -123,6 +128,7 @@ const T = {
     cancelled: "The event was cancelled.", removed: (o: string) => `${o} removed you from the event.`,
     when: "When", where: "Where", repeats: "repeats", answer: "Your answer:", accept: "Accept", maybe: "Maybe", decline: "Decline",
     personal: "These links are only for you, please do not forward them.",
+    sentBy: (who: string, url: string) => `Sent by the remio server ${url} for ${who}.`,
   },
 } as const;
 
@@ -198,11 +204,14 @@ export function imipText(kind: "invite" | "update" | "cancel" | "removed", e: Ev
   const title = e.title.trim() || t.untitled;
   const lead = kind === "invite" ? t.invites(org.name) : kind === "update" ? t.updated(org.name) : kind === "removed" ? t.removed(org.name) : t.cancelled;
   const lines = [lead, "", title, `${t.when}: ${whenText(e, org.locale)}`];
+  const sender = org.email ? `${org.name} <${org.email}>` : org.name;
   if (e.location) lines.push(`${t.where}: ${e.location}`);
   if (kind === "invite" || kind === "update") {
     const link = guestLink(guest.id);
     lines.push("", t.answer, `${t.accept}: ${link}?r=accepted`, `${t.maybe}: ${link}?r=tentative`, `${t.decline}: ${link}?r=declined`, "", t.personal);
   }
+  // who is behind the e-mail: the name alone is free text, the server's address and the verified e-mail are not
+  lines.push("", "--", t.sentBy(sender, state?.publicUrl ?? ""));
   const head = kind === "invite" ? t.invite : kind === "update" ? t.update : t.cancel;
   return { subject: `${head}: ${title}`.slice(0, 250), text: lines.join("\n") };
 }
@@ -213,11 +222,17 @@ const localeOf = (prefs: unknown): Locale => ((prefs as { locale?: string } | nu
 /** Sends what is due. Each message is its own small step, so one bad address or a slow server holds up nothing else. */
 export async function sendImipDue(db: Db, log?: { warn: (o: object, m: string) => void }, now = new Date()) {
   if (!state || !mailOn()) return;
-  const due = await db.select().from(imipOutbox).where(lte(imipOutbox.dueAt, now)).orderBy(asc(imipOutbox.dueAt)).limit(50);
+  // organizers over their daily limit wait without taking the places of others
+  const full = sql`select organizer_id from imip_sent where sent_at > now() - interval '1 day' group by organizer_id having count(*) >= ${DAILY_MAX}`;
+  const due = await db.select().from(imipOutbox)
+    .where(and(lte(imipOutbox.dueAt, now), sql`${imipOutbox.organizerId} not in (${full})`))
+    .orderBy(asc(imipOutbox.dueAt)).limit(50);
   for (const job of due) {
     try { await sendOne(db, job, now); } catch (err) {
       const attempts = job.attempts + 1;
-      log?.warn({ guest: job.guestId, attempts, err: (err as Error).message }, "invitation e-mail failed");
+      // SMTP messages often name the recipient: only the codes go to the log
+      const e = err as { code?: string; responseCode?: number };
+      log?.warn({ guest: job.guestId, attempts, code: e.code, smtp: e.responseCode }, "invitation e-mail failed");
       if (attempts >= ATTEMPTS_MAX) await db.delete(imipOutbox).where(eq(imipOutbox.guestId, job.guestId));
       else await db.update(imipOutbox).set({ attempts, dueAt: new Date(now.getTime() + Math.min(2 ** attempts, 360) * 60_000) })
         .where(and(eq(imipOutbox.guestId, job.guestId), eq(imipOutbox.dueAt, job.dueAt)));
@@ -232,7 +247,8 @@ async function sendOne(db: Db, job: typeof imipOutbox.$inferSelect, now: Date) {
   if (!guest) return drop();
   const rows = await db.select().from(events).where(or(eq(events.id, guest.eventId), eq(events.seriesId, guest.eventId)));
   const master = rows.find((r) => r.id === guest.eventId);
-  const [u] = await db.select({ name: users.displayName, email: users.email, prefs: users.prefs, status: users.status }).from(users).where(eq(users.id, job.organizerId));
+  const [u] = await db.select({ name: users.displayName, email: users.email, verified: users.emailVerifiedAt, prefs: users.prefs, status: users.status })
+    .from(users).where(eq(users.id, job.organizerId));
   if (!master || !u || u.status !== "active") return drop();
   const [cal] = await db.select({ deletedAt: calendars.deletedAt }).from(calendars).where(eq(calendars.id, guest.calendarId));
   // a request to a guest who is gone, for an event in the trash or one that is over has nothing left to say
@@ -240,21 +256,29 @@ async function sendOne(db: Db, job: typeof imipOutbox.$inferSelect, now: Date) {
   const over = !!master.endUtc && master.endUtc.getTime() < now.getTime();
   if (job.method === "REQUEST" && (guest.deletedAt || !eventLive || over)) return drop();
   if (job.method === "CANCEL" && over) return drop();
-  if ((await db.select({ n: sql<number>`count(*)::int` }).from(imipSent)
-    .where(and(eq(imipSent.organizerId, job.organizerId), sql`${imipSent.sentAt} > now() - interval '1 day'`)))[0]!.n >= DAILY_MAX) {
-    // over the daily limit: try again in an hour
+  const [n] = (await db.execute(sql`select
+    count(*) filter (where organizer_id = ${job.organizerId})::int as org,
+    count(*) filter (where recipient = ${guest.email})::int as rcpt,
+    count(*)::int as all
+    from imip_sent where sent_at > now() - interval '1 day'`)).rows as { org: number; rcpt: number; all: number }[];
+  if (n!.org >= DAILY_MAX || n!.rcpt >= RECIPIENT_DAILY_MAX || n!.all >= SERVER_DAILY_MAX) {
+    // over a daily limit: try again in an hour
     await db.update(imipOutbox).set({ dueAt: new Date(now.getTime() + 3600_000) }).where(eq(imipOutbox.guestId, job.guestId));
     return;
   }
-  const org: Organizer = { name: (u.name || u.email || "remio").slice(0, 100), email: u.email, locale: localeOf(u.prefs) };
+  // the organizer's address goes out (Reply-To, ORGANIZER) only when it is known to be theirs
+  const email = u.verified ? u.email : null;
+  const org: Organizer = { name: (u.name || "remio").slice(0, 100), email, locale: localeOf(u.prefs) };
   const kind = job.method === "CANCEL" ? (guest.deletedAt && eventLive ? "removed" : "cancel")
     : master.imipSequence > 0 && (await sentBefore(db, guest.id)) ? "update" : "invite";
   const sequence = master.imipSequence + (kind === "removed" ? 1 : 0);
   const ics = await imipIcs(job.method, rows, guest, org, sequence, now);
   const { subject, text } = imipText(kind, master, guest, org);
-  await state!.mailer.invite!({ to: guest.email, subject, text, fromName: org.name, replyTo: u.email ?? undefined, ics: { method: job.method, content: ics } });
+  // counted before it goes: a timeout after the server took the message must not give free retries
+  await db.insert(imipSent).values({ organizerId: job.organizerId, sentAt: now, recipient: guest.email });
+  // the name is the organizer's own text: "(remio)" says the mail comes from the server, not from them
+  await state!.mailer.invite!({ to: guest.email, subject, text, fromName: `${org.name} (remio)`, replyTo: email ?? undefined, ics: { method: job.method, content: ics } });
   await db.transaction(async (tx) => {
-    await tx.insert(imipSent).values({ organizerId: job.organizerId, sentAt: now });
     await tx.delete(imipOutbox).where(and(eq(imipOutbox.guestId, job.guestId), eq(imipOutbox.dueAt, job.dueAt)));
     // remember that this guest has had the invitation, so the next one reads as a change
     await tx.execute(sql`update event_guests set hlc = hlc || jsonb_build_object('mailed', ${now.toISOString()}::text) where id = ${guest.id}`);
@@ -314,8 +338,9 @@ export function imipRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier
     const [e] = await db.select().from(events).where(eq(events.id, g.eventId));
     const [cal] = await db.select({ deletedAt: calendars.deletedAt }).from(calendars).where(eq(calendars.id, g.calendarId));
     if (!cal || cal.deletedAt) return null;
-    const [u] = await db.select({ name: users.displayName, prefs: users.prefs }).from(users).where(eq(users.id, g.invitedBy));
-    if (!e || !u) return null;
+    const [u] = await db.select({ name: users.displayName, prefs: users.prefs, status: users.status }).from(users).where(eq(users.id, g.invitedBy));
+    // a blocked account's invitations stop answering (a deleted one's stay with the calendar's new owner)
+    if (!e || !u || u.status === "blocked") return null;
     const locale = localeOf(u.prefs);
     // the link lasts while the guest is invited and the event (or its series) has not ended
     const over = !!e.endUtc && e.endUtc.getTime() < Date.now();
@@ -365,7 +390,10 @@ ${note ? `<p class="note">${h(note)}</p>` : ""}<form method="post">${buttons}</f
           await tx.update(eventGuests).set({
             response: r, updatedAt: new Date(), seq: sql`nextval('change_seq')`,
             hlc: sql`${eventGuests.hlc} || ${JSON.stringify({ response: serverHlc() })}::jsonb`,
-          }).where(and(eq(eventGuests.id, x.g.id), isNull(eventGuests.deletedAt)));
+          }).where(and(eq(eventGuests.id, x.g.id), isNull(eventGuests.deletedAt),
+            // the event may have gone, been cancelled or ended since the page was loaded
+            sql`exists (select 1 from events e join calendars c on c.id = e.calendar_id where e.id = ${eventGuests.eventId}
+              and e.deleted_at is null and c.deleted_at is null and e.status <> 'cancelled' and (e.end_utc is null or e.end_utc > now()))`));
         });
         void o.notifier.afterWrite({ calendarIds: [x.g.calendarId] }).catch((err) => req.log.warn({ err: err.message }, "notify failed"));
       }

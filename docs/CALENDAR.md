@@ -92,7 +92,14 @@ Třetí modul remia vedle úkolů a poznámek. Rozhodnutí: D-089 až D-103 v [d
    - Stránka `/i/<id>.<HMAC>` (klíč odvozený z `TOKEN_SIGNING_KEY`, nic se neukládá): odkaz z e-mailu jen označí volbu, zapíše až tlačítko (náhled odkazu v poště nic nezmění). Platí, dokud host existuje a událost neskončila, jinak 410. Bez skriptů, s CSP `default-src 'none'`, `noindex`, limit 60 za minutu, token se nezapisuje do logu.
    - Limit 100 e-mailů na organizátora za 24 hodin (`imip_sent` a čekající ve frontě), nový host nad limit dostane `mail_limit`. Vypínač `calendar_imip` v administraci, bez SMTP se host odmítne (`imip_disabled`). `GET /calendar/invitations` řekne klientům, jestli pozvánky jdou.
    - Klienty: web, Android a Apple v sekci Účastníci, adresa se píše do stejného pole jako hledání lidí z remia.
-   - Zbývá: ověřit doručení a zobrazení v Apple Mailu, Gmailu a Outlooku se skutečným SMTP, `security-audit` stránky `/i/` a odesílání, hosty v exportu `.ics` a v CalDAV serveru (zatím jen v remiu).
+   - `security-audit` stránky `/i/` a odesílání (2026-12-20), migrace 0029:
+     - Bez vysokých nálezů. Odesílání na libovolné adresy je hlavní riziko zneužití, proto přibyly limity 10 e-mailů na jednu adresu a 1000 na celý server za 24 hodin. Organizátor nad limitem čeká mimo frontu a nebere místo ostatním.
+     - Adresa organizátora (Reply-To, ORGANIZER) jde ven jen ověřená. Odesílatel má za jménem „(remio)“ a text končí řádkem se serverem a ověřenou adresou, protože jméno je volný text.
+     - Zablokovaný účet nic neposílá ani nesbírá odpovědi. Pozvánky a změny jdou jen jménem toho, kdo hosta pozval; po zrušení jeho účtu jde jen zrušení, jménem vlastníka. Obnova hosta počítá limit pozvávajícího.
+     - E-mail se započítá před odesláním (opakování po timeoutu nedá zdarma další). Do logu jdou jen kódy chyb SMTP, ne text s adresou.
+     - Stránka si drží vlastní CSP (globální ji přepisovala a blokovala styly). Zápis odpovědi znovu ověří, že událost žije a neskončila.
+     - Ponecháno: odkaz po obnově hosta zase platí; u nekonečné série platí, dokud host nebo událost existuje; host dál vidí obsah, i když se událost později změní na soukromou; NPM zapisuje celé adresy do svého logu; smazání účtu zruší hosty bez CANCEL; vypnutá fronta po zapnutí dorazí; víc instancí serveru by mohlo poslat e-mail dvakrát (job běží v jednom procesu).
+   - Zbývá: ověřit doručení a zobrazení v Apple Mailu, Gmailu a Outlooku se skutečným SMTP, hosty v exportu `.ics` a v CalDAV serveru (zatím jen v remiu).
 3. [ ] Volný čas a rezervační stránka.
 
 ### Etapa 3

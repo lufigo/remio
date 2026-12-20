@@ -309,7 +309,7 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
     const back = !existing || ("deletedAt" in set && set.deletedAt === null);
     if (back) {
       if (!(await imipAvailable(tx))) throw new Reject("imip_disabled", "invitations by e-mail are off on this server");
-      if ((await mailsOf(tx, auth.userId)) >= DAILY_MAX) throw new Reject("mail_limit", `at most ${DAILY_MAX} invitation e-mails a day`);
+      if ((await mailsOf(tx, existing?.invitedBy ?? auth.userId)) >= DAILY_MAX) throw new Reject("mail_limit", `at most ${DAILY_MAX} invitation e-mails a day`);
       await queueInvite(tx, ch.id);
     } else if ("deletedAt" in set && set.deletedAt) await queueRemoved(tx, ch.id);
   }

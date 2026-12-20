@@ -84,6 +84,12 @@ describe.skipIf(!url)("event guests", () => {
     return { a, c, e, g };
   }
 
+  async function withGuest2(a: Session) {
+    const c = uid(), e = uid(), g = uid();
+    await push(a, [mk("calendar", c, c, { name: f("Další", hl()), position: f("b", hl()) }), event(c, e), guest(c, g, e, "jan@example.org")]);
+    return { c, e, g };
+  }
+
   it("mails an invitation with the event, answers on the page and shows the answer to the organizer", async () => {
     const { a, c, e, g } = await withGuest();
     // the e-mail waits for a quiet minute
@@ -108,7 +114,10 @@ describe.skipIf(!url)("event guests", () => {
     // opening the link only marks the choice; a mail app's preview writes nothing
     const view = await page("GET", token, "?r=accepted");
     expect(view.statusCode).toBe(200);
-    expect(view.headers["content-security-policy"]).toContain("default-src 'none'");
+    // the page's own policy: inline styles only, not the web app's (which would block them)
+    expect(view.headers["content-security-policy"]).toContain("style-src 'unsafe-inline'");
+    expect(view.headers["content-security-policy"]).not.toContain("script-src");
+    expect(view.headers["x-frame-options"]).toBe("DENY");
     expect(view.body).toContain("Porada");
     expect(view.body).toContain("Potvrďte odpověď");
     expect((await h.pool.query("select response from event_guests where id = $1", [g])).rows[0].response).toBe("needs_action");
@@ -212,6 +221,55 @@ describe.skipIf(!url)("event guests", () => {
     await sendImipDue(h.db, undefined, later());
     expect(mail.invites).toHaveLength(0);
     expect((await h.call("GET", "/calendar/invitations", undefined, a.access_token)).body.enabled).toBe(false);
+  });
+
+  it("says who sent it, and gives out the organizer's address only when it is verified", async () => {
+    const { a } = await withGuest();
+    const aid = await meId(a);
+    await h.pool.query("update users set email = 'alice@example.org', email_verified_at = null where id = $1", [aid]);
+    await sendImipDue(h.db, undefined, later());
+    const m = mail.invites[0]!;
+    expect(m.fromName).toMatch(/ \(remio\)$/);
+    expect(m.replyTo).toBeUndefined();
+    expect(m.ics.content).not.toContain("alice@example.org");
+    expect(m.text).toMatch(/Odesláno serverem remio https?:\/\/\S+ za uživatele /);
+
+    await h.pool.query("update users set email_verified_at = now() where id = $1", [aid]);
+    await h.pool.query("update imip_outbox set due_at = now()");
+    const { c, e } = await withGuest2(a);
+    void c; void e;
+    await sendImipDue(h.db, undefined, later());
+    const m2 = mail.invites[1]!;
+    expect(m2.replyTo).toBe("alice@example.org");
+    expect(m2.text).toContain("<alice@example.org>");
+  });
+
+  it("keeps a blocked organizer from sending or collecting answers", async () => {
+    const { a, c, e, g } = await withGuest();
+    await h.pool.query("update users set status = 'blocked' where id = $1", [await meId(a)]);
+    await sendImipDue(h.db, undefined, later());
+    expect(mail.invites).toHaveLength(0);
+    expect((await page("GET", guestToken(g))).statusCode).toBe(410);
+    // a change by someone else queues nothing in the blocked account's name
+    await h.pool.query("delete from imip_outbox");
+    const w = await h.login("wendy");
+    await h.pool.query("insert into calendar_members (id, calendar_id, user_id, role, position) values (gen_random_uuid(), $1, $2, 'write', 'b')", [c, await meId(w)]);
+    expect(status(await push(w, [mk("event", e, c, { location: f("Jinde", hl()) })]))).toEqual(["applied"]);
+    expect((await h.pool.query("select count(*)::int as n from imip_outbox")).rows[0].n).toBe(0);
+  });
+
+  it("sends one address at most 10 e-mails a day and waits for organizers over their limit", async () => {
+    const { a } = await withGuest();
+    const aid = await meId(a);
+    await h.pool.query(`insert into imip_sent (organizer_id, recipient) select $1, 'eva@example.org' from generate_series(1, 10)`, [aid]);
+    await sendImipDue(h.db, undefined, later());
+    expect(mail.invites).toHaveLength(0);
+    expect((await h.pool.query("select count(*)::int as n from imip_outbox where due_at > now() + interval '50 minutes'")).rows[0].n).toBe(1);
+    // an organizer at the limit is not even picked: others go first
+    await h.pool.query("delete from imip_sent");
+    await h.pool.query(`insert into imip_sent (organizer_id) select $1 from generate_series(1, 100)`, [aid]);
+    await sendImipDue(h.db, undefined, later(120));
+    expect(mail.invites).toHaveLength(0);
   });
 
   it("retries a failed e-mail later", async () => {

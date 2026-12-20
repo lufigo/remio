@@ -92,7 +92,11 @@ export async function buildApp({ pool, config, oidc, mailer = noMail, pusher, qu
   const CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src https:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
   app.addHook("onSend", (req, reply, _payload, done) => {
     reply.header("x-content-type-options", "nosniff").header("referrer-policy", "no-referrer");
-    if (!req.url.startsWith("/api") && req.url !== "/health") reply.header("content-security-policy", CSP).header("x-frame-options", "DENY");
+    // a page that sets its own, stricter policy keeps it (the guest page of D-107 has inline styles and nothing else)
+    if (!req.url.startsWith("/api") && req.url !== "/health") {
+      if (!reply.hasHeader("content-security-policy")) reply.header("content-security-policy", CSP);
+      reply.header("x-frame-options", "DENY");
+    }
     done();
   });
 
