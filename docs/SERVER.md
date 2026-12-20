@@ -79,6 +79,7 @@ Server a web jsou hotové (2026-12-11), Android a Apple zatím ne.
 - Autorizace u každé entity podle členství v `list_members`, nikdy podle `list_id` z těla bez kontroly.
 - `storage_key` příloh se generuje na serveru, nikdy nejde z klienta. Download jen přes API.
 - Strukturované logy bez obsahu úkolů a tokenů.
+- CalDAV server `/dav/` (D-105): jediné místo s Basic auth, přijímá jen hesla pro aplikace (ne heslo účtu ani tokeny), server drží jejich SHA-256. Tělo WebDAV nejvýš 2 MB, rate limit 1200 požadavků za minutu, po 30 chybných přihlášeních z jedné IP 429 na 15 minut. Zápisy jdou přes sync engine se stejnými kontrolami rolí jako push. Detaily v `docs/CALENDAR.md` (Postup etapy 3).
 
 ## Provoz
 - `docker-compose.yml`: `server`, `postgres`, `caddy`. Volume pro `DATA_DIR` a pro databázi.

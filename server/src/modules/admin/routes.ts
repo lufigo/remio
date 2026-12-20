@@ -162,19 +162,20 @@ export function adminRoutes(app: FastifyInstance, o: {
     const c = await calendarSettings(db);
     return {
       ics_export: c.icsExport, import_max_mb: c.importMaxMb, import_hard_max_mb: IMPORT_HARD_MAX_MB,
-      external: c.external, subscriptions_max: c.subscriptionsMax, refresh_min_min: c.refreshMinMin,
+      external: c.external, subscriptions_max: c.subscriptionsMax, refresh_min_min: c.refreshMinMin, caldav_server: c.caldavServer,
     };
   };
   const calendarPatch = z.object({
     ics_export: z.boolean(), import_max_mb: z.number().int().min(1).max(IMPORT_HARD_MAX_MB),
     external: z.boolean(), subscriptions_max: z.number().int().min(0).max(SUBSCRIPTIONS_HARD_MAX),
-    refresh_min_min: z.number().int().min(REFRESH_RANGE.min).max(REFRESH_RANGE.max),
+    refresh_min_min: z.number().int().min(REFRESH_RANGE.min).max(REFRESH_RANGE.max), caldav_server: z.boolean(),
   }).partial().strict();
   app.get("/admin/calendar", guard, async () => calendarState());
   app.patch("/admin/calendar", guard, async (req) => {
     const b = calendarPatch.parse(req.body);
     await setCalendarSettings(db, {
       icsExport: b.ics_export, importMaxMb: b.import_max_mb, external: b.external, subscriptionsMax: b.subscriptions_max, refreshMinMin: b.refresh_min_min,
+      caldavServer: b.caldav_server,
     });
     req.log.info({ admin: req.auth.userId, change: b }, "admin changed calendar settings");
     return calendarState();

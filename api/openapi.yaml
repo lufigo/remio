@@ -212,6 +212,64 @@ paths:
         "403": { description: "wrong_password, nebo reauth_required: první heslo chce čerstvé přihlášení přes OIDC", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "409": { description: "no_email: účet bez e-mailu heslo mít nemůže", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
 
+  /me/app-passwords:
+    get:
+      tags: [me]
+      summary: Hesla pro aplikace kalendáře (CalDAV server, D-105)
+      description: Seznam bez hesel. `enabled` je stav přepínače `caldav_server` v administraci.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, username, server_url, items]
+                properties:
+                  enabled: { type: boolean }
+                  username: { type: string, description: E-mail účtu, jinak jeho id }
+                  server_url: { type: string, format: uri }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, created_at, last_used_at]
+                      properties:
+                        id: { type: string, format: uuid }
+                        name: { type: string }
+                        created_at: { type: string, format: date-time }
+                        last_used_at: { type: string, format: date-time, nullable: true }
+    post:
+      tags: [me]
+      summary: Nové heslo pro aplikaci
+      description: Heslo je v odpovědi jen jednou, server drží jen jeho hash. Nejvýš 20 na účet.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [name], additionalProperties: false, properties: { name: { type: string, minLength: 1, maxLength: 100 } } } } }
+      responses:
+        "201":
+          description: Vytvořeno
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, name, password, username, server_url]
+                properties:
+                  id: { type: string, format: uuid }
+                  name: { type: string }
+                  password: { type: string, description: "6 skupin po 4 znacích oddělených pomlčkou" }
+                  username: { type: string }
+                  server_url: { type: string, format: uri }
+        "403": { description: "caldav_disabled: CalDAV server je vypnutý", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "limit_reached: už 20 hesel", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /me/app-passwords/{id}:
+    delete:
+      tags: [me]
+      summary: Zrušit heslo pro aplikaci
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "204": { description: Zrušeno }
+        "404": { description: Není }
   /me/devices:
     get:
       tags: [me]
@@ -614,6 +672,7 @@ paths:
               type: object
               properties:
                 ics_export: { type: boolean }
+                caldav_server: { type: boolean, description: "remio jako CalDAV server s hesly pro aplikace (D-105)" }
                 import_max_mb: { type: integer, minimum: 1, maximum: 25 }
                 external: { type: boolean, description: Odběry kalendářů z adresy (později i CalDAV) }
                 subscriptions_max: { type: integer, minimum: 0, maximum: 200, description: Nejvíc odběrů na uživatele }
@@ -1428,6 +1487,7 @@ components:
       type: object
       properties:
         ics_export: { type: boolean }
+        caldav_server: { type: boolean }
         import_max_mb: { type: integer }
         import_hard_max_mb: { type: integer }
         external: { type: boolean }

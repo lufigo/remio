@@ -916,3 +916,15 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
   - Server založí kalendář druhu `holidays` (`POST /calendars/holidays`, jeden na zemi a uživatele) a vyplní ho jako odběr: celodenní události, dostupnost Volno, jen ke čtení. Rozsah je od roku před založením do dvou let dopředu, denní úloha ho posouvá a bere jazyk vlastníka i nová pravidla z nového `cal-core`.
 - **Alternativy:** odběr veřejných ICS adres (závislost na cizím webu a síti), generování jen v klientech (každý klient by potřeboval vlastní virtuální kalendář).
 - **Důsledky:** Klienty svátky dostanou syncem jako běžný kalendář jen ke čtení, potřebují jen nabídku „Přidat svátky“. Změnu zákona je nutné promítnout do `cal-core/src/holidays.rs` a vydat server.
+
+## D-105 – Kalendář etapa 3: remio jako CalDAV server, hesla pro aplikace, události i úkoly
+- **Datum:** 2026-12-20
+- **Stav:** Platné
+- **Kontext:** Etapa 3 (D-093) slibuje kalendáře remia v Apple Kalendáři, Thunderbirdu a DAVx⁵. Tyto aplikace se přihlašují jen jménem a heslem, účty z OIDC heslo nemají a hlavní heslo účtu do cizích aplikací patřit nemá.
+- **Rozhodnutí:**
+  - Etapa 3 začíná CalDAV serverem, pak pozvánky e-mailem (iMIP), nakonec volný čas a rezervační stránka.
+  - **Přihlášení:** jen hesla pro aplikace. Uživatel si je vytvoří ve webu a v aplikacích, heslo se ukáže jednou, na serveru je jen jeho hash, jde odvolat a ukazuje poslední použití. Funguje pro místní i OIDC účty. Hlavní heslo ani přístupový token CalDAV nepřijímá. Každé heslo je zařízení remia (odvolání ho odhlásí jako ostatní zařízení).
+  - **Obsah:** kalendáře, ve kterých je uživatel členem, jako kolekce událostí (VEVENT) a jeho seznamy úkolů jako kolekce úkolů (VTODO), takže se ukážou i v Apple Připomínkách a v Thunderbirdu. Zápis jde přes stejná pravidla jako sync (role, kalendáře jen ke čtení, soukromé události, koš), soukromá událost cizího člena a role Obsazeno jen jako obsazený čas.
+  - Admin může CalDAV server vypnout pro celou instanci.
+- **Alternativy:** hlavní heslo místních účtů (OIDC účty by CalDAV neměly, heslo v cizích aplikacích), jen události bez úkolů (úkoly mají jiný model, VTODO později).
+- **Důsledky:** Nová přihlašovací plocha s Basic auth, před nasazením projde `security-audit`. Úkoly přes VTODO ztrácejí, co VTODO neumí (přílohy, přiřazení, naléhavost), a server musí umět splnění opakovaného úkolu podle pravidel remia.

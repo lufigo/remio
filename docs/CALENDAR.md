@@ -7,6 +7,7 @@ Třetí modul remia vedle úkolů a poznámek. Rozhodnutí: D-089 až D-103 v [d
 - 2026-12-19: návrh obrazovek etapy 1 v artefaktu „remio – návrh“ na stránce Kalendář (46 obrazovek: web 10, iPad 10, iPhone 8, Mac 10, Android 8 včetně Z Fold). Apple obrazovky prošly kontrolou podle HIG, web a Android kontrolou detailů, opravy jsou v artefaktu a pravidla v D-103 a v části Rozhraní.
 - 2026-12-20: na větvi `calendar` začal `cal-core` a server (postup níže), pak web.
 - 2026-12-20: etapa 2 začala serverem, odběr kalendáře z adresy, svátky a účastníci hotové (postup níže).
+- 2026-12-20: etapa 3 začala CalDAV serverem s hesly pro aplikace (D-105, postup níže).
 
 ## Postup etapy 1
 1. [x] `cal-core`: čas s pásmem (DST mezera a překryv podle RFC 5545), rozvinutí série s výjimkami, RDATE a EXDATE, rozsah série v UTC, popis pravidla česky a anglicky, sdílené vektory v `cal-core/tests/vectors/`, WASM pro Node a web.
@@ -59,8 +60,23 @@ Třetí modul remia vedle úkolů a poznámek. Rozhodnutí: D-089 až D-103 v [d
 - Poznámka k události („Zápis ze schůzky“), události z textu poznámky.
 - Chytré zadání a společné rychlé zadání úkolů a událostí, lišta na Macu s nejbližší událostí.
 
+## Postup etapy 3
+1. [x] Server: remio jako CalDAV server (D-105). Kód v `server/src/modules/dav/`, migrace 0026, testy `server/test/dav.test.ts`.
+   - Přihlášení jen heslem pro aplikace (Basic, uživatel je e-mail nebo id účtu). Heslo má 6 skupin po 4 znacích, server drží jen jeho SHA-256, každé je řádek `devices` s platformou `caldav` (v `/me/devices` se neukazuje). Správa `GET/POST/DELETE /me/app-passwords`, nejvýš 20 na účet, zablokování po 30 chybách z jedné IP za 15 minut. Smazání účtu, zablokování uživatele a odhlášení všech zařízení hesla zruší.
+   - Cesty: `/.well-known/caldav` přesměruje na `/dav/`, `PROPFIND /` vrátí principal (Apple). `/dav/principals/<user>/`, domov `/dav/calendars/<user>/`, v něm kalendáře (VEVENT) a seznamy úkolů (VTODO) pod svým id, objekty `<jméno>.ics`. Jméno od aplikace se pamatuje v `dav_names`, jinak `<uid>.ics` (u úkolů `<id úkolu>.ics`).
+   - Metody: OPTIONS, PROPFIND (hloubka 0 a 1), REPORT (`calendar-multiget`, `calendar-query` s časovým rozsahem a otevřenými úkoly, `sync-collection`), GET, HEAD, PUT, DELETE, PROPPATCH (přijme, ale neuloží: barvy a pořadí patří remiu). MKCALENDAR a MKCOL vrátí 403, kalendáře a seznamy vznikají v aplikacích remia. Hledání lidí (principal-property-search) vrací prázdný výsledek.
+   - Zápis jde přes sync engine (`pushAtomic` pod stejným zámkem jako push), takže platí role, kalendáře jen ke čtení, soukromé události, koš a upozornění. Člen Čte a události jiných soukromé mění jen vlastní připomínky (VALARM série), obsah se ignoruje. ETag je `"seq událostí-seq připomínek-seq členství"`, If-Match a If-None-Match vrací 412, stejné UID pod jiným jménem 409 `no-uid-conflict`. Nová výjimka série uloží jen pole, která se od série liší (D-101).
+   - Čtení: událost jako u ICS exportu (Obsazeno u role Obsazeno a cizích soukromých, původní VEVENT bez VALARM, k tomu vlastní připomínky).
+   - Úkoly jako VTODO: SUMMARY, DESCRIPTION, DUE a DTSTART (floating; čas v UTC se převede do pásma Europe/Prague u češtiny, jinak UTC), PRIORITY (1, 5, 9), STATUS a COMPLETED, RRULE (jen pravidla, která remio umí, jiné nechá původní), RELATED-TO jako podúkol, CATEGORIES jen ke čtení (značky), VALARM jako čas a předstih, `X-REMIO-FLAGGED`, `X-REMIO-URGENT`, `X-REMIO-REPEAT-FROM`. Dokončení opakovaného úkolu zapíše dokončení výskytu a posune datum jako aplikace. Přiřazení a přílohy VTODO nenese.
+   - Zatím mimo: pozvané události (D-091) se v CalDAV neukazují, jen v kalendáři organizátora. Vypínač pro admina `caldav_server` (výchozí zapnuto).
+   - Web: Nastavení › Aplikace kalendáře (adresa serveru, uživatel, nové heslo zobrazené jednou, seznam a zrušení), přepínač v administraci.
+   - [ ] Android a Apple: správa hesel pro aplikace v Nastavení.
+   - [ ] Ověřit s Apple Kalendářem, Připomínkami, Thunderbirdem a DAVx⁵ za NPM; `security-audit` nové plochy před nasazením (D-105).
+2. [ ] Pozvánky e-mailem (iMIP).
+3. [ ] Volný čas a rezervační stránka.
+
 ### Etapa 3
-- remio jako CalDAV server.
+- remio jako CalDAV server (postup výše).
 - Pozvánky e-mailem (iMIP) přes SMTP z D-075.
 - Volný čas (opt-in) a plná rezervační stránka: kolektivní a rotační typy, vlastní otázky, schvalování, přeplánování (D-097).
 

@@ -48,6 +48,8 @@ import { noteLinkRoutes } from "./modules/notes/links.js";
 import { liveAccess, noteSocketRoutes } from "./modules/notes/ws.js";
 import { noteSharingRoutes } from "./modules/notes/sharing.js";
 import { syncRoutes } from "./modules/sync/routes.js";
+import { appPasswordRoutes } from "./modules/dav/auth.js";
+import { davRoutes } from "./modules/dav/routes.js";
 
 /** The path without query string, and without the token of a public link. */
 export const logUrl = (u: string) => u.split("?")[0]!.replace(/(\/p\/|\/public\/notes\/|\/ics\/)[\w-]+/, "$1:token");
@@ -140,6 +142,7 @@ export async function buildApp({ pool, config, oidc, mailer = noMail, pusher, qu
     subscriptionRoutes(v1, { db, notifier, authenticate: auth, subs, rateMax: config.SUBSCRIBE_RATE_LIMIT_MAX });
     caldavRoutes(v1, { db, notifier, authenticate: auth, deps: dav, rateMax: config.SUBSCRIBE_RATE_LIMIT_MAX });
     searchRoutes(v1, { db, authenticate: auth });
+    appPasswordRoutes(v1, { db, config, authenticate: auth });
     adminRoutes(v1, { db, config, oidc, mailer, pusher, notifier, cleanup, authenticate: auth });
     exportRoutes(v1, { db, config, authenticate: auth });
     attachmentRoutes(v1, { db, config, notifier, authenticate: auth });
@@ -153,6 +156,8 @@ export async function buildApp({ pool, config, oidc, mailer = noMail, pusher, qu
     noteMarkdownRoutes(v1, { db, config, notifier, authenticate: auth }); // after attachmentRoutes: shares its octet-stream parser
     noteLinkRoutes(v1, { db, config, authenticate: auth }); // after attachmentRoutes: shares its octet-stream parser
   }, { prefix: "/api/v1" });
+  // the CalDAV server (D-105): its own paths, Basic auth with app passwords, WebDAV methods
+  await davRoutes(app, { db, config, notifier });
 
   if (existsSync(config.WEB_DIR)) {
     await app.register(fastifyStatic, { root: config.WEB_DIR, redirect: true, cacheControl: true, maxAge: "5m" });

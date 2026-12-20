@@ -108,8 +108,9 @@ export function meRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier; 
   });
 
   app.get("/me/devices", pre, async (req) => {
+    // app passwords for calendar apps (D-105) have their own list
     const rows = await db.select().from(devices)
-      .where(and(eq(devices.userId, req.auth.userId), isNull(devices.revokedAt)));
+      .where(and(eq(devices.userId, req.auth.userId), isNull(devices.revokedAt), ne(devices.platform, "caldav")));
     return rows.map((d) => ({
       id: d.id, user_id: d.userId, name: d.name, platform: d.platform, app_version: d.appVersion,
       push_provider: d.pushProvider ?? "none", last_sync_at: d.lastSyncAt,

@@ -74,16 +74,7 @@ export async function pushChange(db: Db, auth: Auth, ch: Change, ctx: Ctx): Prom
       await tx.insert(syncChanges).values({ changeId: ch.change_id, deviceId: auth.deviceId, result });
       return result;
     });
-    if (fx.changed && ctx.effects) {
-      const container = ENTITIES[ch.entity]?.container;
-      if (container === "calendar") (ctx.effects.calendars ??= new Set()).add(ch.list_id);
-      else if (container === "list") ctx.effects.lists.add(ch.list_id);
-      for (const l of fx.ends?.lists ?? []) ctx.effects.lists.add(l);
-      for (const c of fx.ends?.calendars ?? []) (ctx.effects.calendars ??= new Set()).add(c);
-      if (fx.assigned) ctx.effects.assigned.push(fx.assigned);
-      for (const u of fx.users ?? []) (ctx.effects.users ??= new Set()).add(u);
-      if (fx.invited) (ctx.effects.invited ??= []).push(fx.invited);
-    }
+    publish(ch, fx, ctx);
     return out;
   } catch (e: any) {
     let rej: Reject;
@@ -94,6 +85,54 @@ export async function pushChange(db: Db, auth: Auth, ch: Change, ctx: Ctx): Prom
     await db.insert(syncChanges).values({ changeId: ch.change_id, deviceId: auth.deviceId, result }).onConflictDoNothing();
     return result;
   }
+}
+
+/** What a committed change makes others do: collected into ctx.effects, sent by the caller (push route, CalDAV). */
+function publish(ch: Change, fx: Fx, ctx: Ctx) {
+  if (!fx.changed || !ctx.effects) return;
+  const container = ENTITIES[ch.entity]?.container;
+  if (container === "calendar") (ctx.effects.calendars ??= new Set()).add(ch.list_id);
+  else if (container === "list") ctx.effects.lists.add(ch.list_id);
+  for (const l of fx.ends?.lists ?? []) ctx.effects.lists.add(l);
+  for (const c of fx.ends?.calendars ?? []) (ctx.effects.calendars ??= new Set()).add(c);
+  if (fx.assigned) ctx.effects.assigned.push(fx.assigned);
+  for (const u of fx.users ?? []) (ctx.effects.users ??= new Set()).add(u);
+  if (fx.invited) (ctx.effects.invited ??= []).push(fx.invited);
+}
+
+/** A rejected change of pushAtomic: nothing of the batch was written. */
+export class PushRejected extends Error {
+  constructor(public code: string, message = code) { super(message); }
+}
+
+/**
+ * Several changes as one transaction, for writers that are not a device's sync queue (the CalDAV server, D-105).
+ * `build` runs under the sync lock, so what it reads (current rows, ETags) cannot change before the changes apply;
+ * it returns the changes, which then go through the same checks as a push. The first rejection undoes all of them
+ * and throws PushRejected. No change_id is recorded: a retry builds the batch again from the current state.
+ */
+export async function pushAtomic(db: Db, auth: Auth, build: (tx: any) => Promise<Change[]>, ctx: Ctx): Promise<Result[]> {
+  const now = ctx.now ?? Date.now();
+  const done: { ch: Change; fx: Fx }[] = [];
+  let results: Result[];
+  try {
+    results = await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(2)`);
+      const out: Result[] = [];
+      for (const ch of await build(tx)) {
+        const fx: Fx = {};
+        out.push(await apply(tx, auth, ch, ctx, now, fx));
+        done.push({ ch, fx });
+      }
+      return out;
+    });
+  } catch (e: any) {
+    if (e instanceof Reject) throw new PushRejected(e.code, e.message);
+    if (pgCode(e) === "23505") throw new PushRejected("conflict", "unique constraint");
+    throw e;
+  }
+  for (const { ch, fx } of done) publish(ch, fx, ctx);
+  return results;
 }
 
 async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx: Fx): Promise<Result> {

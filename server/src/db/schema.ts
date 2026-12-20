@@ -68,7 +68,8 @@ export const devices = pgTable("devices", {
   id: uuid("id").primaryKey(),
   userId: uuid("user_id").notNull().references(() => users.id),
   name: text("name").notNull(),
-  platform: text("platform", { enum: ["ios", "android", "macos", "windows", "web"] }).notNull(),
+  // caldav: an app password for a calendar app (D-105); it has no tokens, only the hash of the password
+  platform: text("platform", { enum: ["ios", "android", "macos", "windows", "web", "caldav"] }).notNull(),
   appVersion: text("app_version"),
   pushProvider: text("push_provider", { enum: ["apns", "fcm", "unifiedpush"] }),
   // apns, fcm: the token; unifiedpush: JSON { endpoint, p256dh, auth } (D-086)
@@ -82,6 +83,7 @@ export const devices = pgTable("devices", {
   lastSyncAt: ts("last_sync_at"),
   lastSeq: bigint("last_seq", { mode: "bigint" }),
   revokedAt: ts("revoked_at"),
+  appPasswordHash: text("app_password_hash").unique(), // sha256 of an app password (D-105), only on platform caldav
 });
 
 export const lists = pgTable("lists", {
@@ -582,3 +584,17 @@ export const eventAlarms = pgTable("event_alarms", {
   index("event_alarms_event_user_idx").on(c.eventId, c.userId),
 ]);
 
+
+// CalDAV server (D-105): the name a calendar app gave an object, when it is not the default one (<uid>.ics).
+// A task made by a calendar app keeps the app's UID here (tasks have no uid of their own, their id is the UID).
+export const davNames = pgTable("dav_names", {
+  containerId: uuid("container_id").notNull(), // a calendar or a list
+  name: text("name").notNull(),
+  uid: text("uid").notNull(),
+  recordId: uuid("record_id"), // the task of a VTODO
+  createdAt: ts("created_at").notNull().defaultNow(),
+}, (c) => [
+  primaryKey({ columns: [c.containerId, c.name] }),
+  uniqueIndex("dav_names_uid_uniq").on(c.containerId, c.uid),
+  index("dav_names_record_idx").on(c.recordId),
+]);

@@ -5,13 +5,15 @@
 
   import PropsSettings from "./settings/PropsSettings.svelte";
   import AccountSettings from "./settings/AccountSettings.svelte";
+  import AppPasswords from "./settings/AppPasswords.svelte";
   import Icon from "./Icon.svelte";
 
   const prefs = $derived(store.me!.prefs);
-  type Section = "general" | "account" | "tasks" | "notes";
+  type Section = "general" | "account" | "tasks" | "notes" | "apps";
   let section = $state<Section>("general");
-  const SECTIONS: { id: Section; label: "setGeneral" | "account" | "setTasks" | "setNotes"; icon: "settings" | "person" | "check" | "file" }[] = [
+  const SECTIONS: { id: Section; label: "setGeneral" | "account" | "setTasks" | "setNotes" | "ap_tab"; icon: "settings" | "person" | "check" | "file" | "cal" }[] = [
     { id: "general", label: "setGeneral", icon: "settings" }, { id: "account", label: "account", icon: "person" }, { id: "tasks", label: "setTasks", icon: "check" }, { id: "notes", label: "setNotes", icon: "file" },
+    { id: "apps", label: "ap_tab", icon: "cal" },
   ];
 </script>
 
@@ -52,6 +54,8 @@
           <input type="time" value={prefs.all_day_time} required onchange={(e) => { if (e.currentTarget.value) void store.savePrefs({ all_day_time: e.currentTarget.value }); }} />
         </label>
         <label class="check"><input type="checkbox" checked={prefs.notify_assigned} onchange={(e) => void store.savePrefs({ notify_assigned: e.currentTarget.checked })} /> {t("notifyAssigned")}</label>
+      {:else if section === "apps"}
+        <AppPasswords />
       {:else}
         <PropsSettings />
       {/if}

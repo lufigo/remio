@@ -4,7 +4,7 @@
   import { errText, ta } from "../../lib/admin";
 
   /** Calendar switches and limits for the whole server (D-096): ICS export, import size, calendars from outside. */
-  type State = { ics_export: boolean; import_max_mb: number; import_hard_max_mb: number; external: boolean; subscriptions_max: number; refresh_min_min: number };
+  type State = { ics_export: boolean; caldav_server: boolean; import_max_mb: number; import_hard_max_mb: number; external: boolean; subscriptions_max: number; refresh_min_min: number };
   let s = $state<State | null>(null);
   let error = $state("");
   const fail = (e: unknown) => (error = errText(e instanceof ApiError ? e.code : ""));
@@ -27,6 +27,8 @@
       <h3>{ta("calSharing")}</h3>
       <label class="sw"><span><b>{ta("calIcsExport")}</b><small>{ta("calIcsExportHint")}</small></span>
         <input type="checkbox" role="switch" checked={s.ics_export} onchange={(e) => void set({ ics_export: e.currentTarget.checked })} /></label>
+      <label class="sw"><span><b>{ta("calCaldavServer")}</b><small>{ta("calCaldavServerHint")}</small></span>
+        <input type="checkbox" role="switch" checked={s.caldav_server} onchange={(e) => void set({ caldav_server: e.currentTarget.checked })} /></label>
       <label class="row"><span><b>{ta("calImportMax")}</b><small>{ta("calImportMaxHint", String(s.import_hard_max_mb))}</small></span>
         <input type="number" min="1" max={s.import_hard_max_mb} value={s.import_max_mb} onchange={(e) => void set({ import_max_mb: num(e.currentTarget.value, 1, s!.import_hard_max_mb) })} /></label>
     </div>
