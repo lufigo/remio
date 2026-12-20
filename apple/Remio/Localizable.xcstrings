@@ -152,6 +152,16 @@
         }
       }
     },
+    "Get beta versions" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dostávat betaverze"
+          }
+        }
+      }
+    },
     "connected" : {
       "localizations" : {
         "cs" : {
@@ -4594,12 +4604,12 @@
         }
       }
     },
-    "remio downloads updates from GitHub and checks their signature." : {
+    "remio downloads updates from GitHub and checks their signature. Beta versions come before the final ones and may have bugs; without them you stay on your version until the next final one." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "remio stahuje aktualizace z GitHubu a ověřuje jejich podpis."
+            "value" : "remio stahuje aktualizace z GitHubu a ověřuje jejich podpis. Betaverze vycházejí před finálními a můžou mít chyby; bez nich zůstaneš na své verzi až do další finální."
           }
         }
       }

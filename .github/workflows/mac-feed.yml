@@ -1,6 +1,8 @@
-# Update feed of the Mac app (D-081, D-088). When the owner publishes a Mac release, its appcast.xml goes to the rolling
-# release `mac-appcast`, the one address the app reads (SUFeedURL). Publishing is the owner's decision, so a draft never
-# changes what installed apps see. Releases made by mac-dmg.sh by hand upload the appcast themselves.
+# Update feed of the Mac app (D-081, D-088, D-109). When the owner publishes a Mac release, its appcast item goes to the
+# rolling release `mac-appcast`, whose appcast.xml is the one address the app reads (SUFeedURL). The feed holds the newest
+# final version and, when it is newer, the newest beta in the Sparkle `beta` channel, which only apps with Get beta
+# versions on take. Publishing is the owner's decision, so a draft never changes what installed apps see. Releases made by
+# mac-dmg.sh by hand upload the appcast themselves.
 name: mac-feed
 on:
   release:
@@ -20,10 +22,41 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.event.release.tag_name }}
         run: |
-          [[ "$TAG" =~ ^mac-v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "bad tag: $TAG"; exit 1; }
-          gh release download "$TAG" --pattern appcast.xml --dir "$RUNNER_TEMP"
+          [[ "$TAG" =~ ^mac-v(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)(-beta\.[1-9][0-9]?)?$ ]] || { echo "bad tag: $TAG"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/new" "$RUNNER_TEMP/feed"
+          gh release download "$TAG" --pattern appcast.xml --dir "$RUNNER_TEMP/new"
           # the feed must point to the DMG of this very release
-          grep -q "releases/download/$TAG/" "$RUNNER_TEMP/appcast.xml" || { echo "appcast.xml does not point to $TAG"; exit 1; }
+          grep -q "releases/download/$TAG/" "$RUNNER_TEMP/new/appcast.xml" || { echo "appcast.xml does not point to $TAG"; exit 1; }
           gh release view mac-appcast > /dev/null 2>&1 || gh release create mac-appcast --latest=false --target "${{ github.sha }}" \
             --title "remio Mac update feed" --notes "The appcast of the Mac app (Sparkle). Updated when a Mac release is published, do not edit."
+          gh release download mac-appcast --pattern appcast.xml --dir "$RUNNER_TEMP/feed" 2> /dev/null || true
+          python3 - "$RUNNER_TEMP/new/appcast.xml" "$RUNNER_TEMP/feed/appcast.xml" "$RUNNER_TEMP/appcast.xml" <<'PY'
+          import re, sys
+          from pathlib import Path
+          new_file, feed_file, out = sys.argv[1:]
+          ITEM = re.compile(r"[ \t]*<item>.*?</item>\n?", re.S)
+          def build(item):
+              return int(re.search(r"<sparkle:version>(\d+)</sparkle:version>", item).group(1))
+          def channel(item):
+              return "beta" if "<sparkle:channel>beta</sparkle:channel>" in item else "final"
+          new = ITEM.findall(Path(new_file).read_text())
+          if len(new) != 1:
+              sys.exit("the release's appcast.xml must hold exactly one item")
+          new = new[0]
+          feed = Path(feed_file).read_text() if Path(feed_file).exists() else ""
+          items = {channel(i): i for i in ITEM.findall(feed)}
+          old = items.get(channel(new))
+          if old and build(old) >= build(new):
+              # publishing an older release later must not take the feed back
+              sys.exit(f"the feed already has build {build(old)} in this channel, not replacing it with {build(new)}")
+          items[channel(new)] = new
+          # a beta older than the final version would only offer a step back
+          if "beta" in items and "final" in items and build(items["beta"]) <= build(items["final"]):
+              del items["beta"]
+          body = "".join(items[c] for c in ("final", "beta") if c in items)
+          head, _, tail = Path(new_file).read_text().partition(new)
+          Path(out).write_text(head + body + tail)
+          print("feed:", {c: build(i) for c, i in items.items()})
+          PY
+          xmllint --noout "$RUNNER_TEMP/appcast.xml"
           gh release upload mac-appcast "$RUNNER_TEMP/appcast.xml" --clobber

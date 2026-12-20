@@ -4,6 +4,9 @@
 # the app, for a change that does not touch the other. Tags are created only after the owner agrees.
 # mac-vX.Y.Z releases only the Mac app from GitHub (D-081): tests, the owner's approval, then the Developer ID build, notarized
 # DMG and the Sparkle appcast. iPhone, iPad and the Mac App Store go by hand from Xcode (D-068); Windows jobs would join later.
+# Every kind takes a beta suffix, vX.Y.Z-beta.N with N from 1 to 98 (D-109): a pre-release on GitHub, the image without
+# `latest`, the Android APK and AAB, and a DMG whose appcast item is in the Sparkle `beta` channel. Builds number a version
+# XXYYZZNN, NN is the beta number and 99 for the final version, so every beta sorts below its final version.
 name: release
 on:
   push:
@@ -65,11 +68,12 @@ jobs:
     runs-on: ubuntu-24.04
     environment: release # requires the owner's approval (Settings > Environments)
     steps:
-      - name: Only plain versions
+      - name: Only version tags, finals or betas
         env:
           REF: ${{ github.ref_name }}
         run: |
-          [[ "$REF" =~ ^((android|server)-)?v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "bad tag: $REF"; exit 1; }
+          [[ "$REF" =~ ^((android|server)-)?v(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)(-beta\.([1-9][0-9]?))?$ ]] || { echo "bad tag: $REF"; exit 1; }
+          [ -z "${BASH_REMATCH[7]}" ] || [ "${BASH_REMATCH[7]}" -le 98 ] || { echo "beta numbers go up to 98: $REF"; exit 1; }
           echo "release approved for $REF"
 
   # Each architecture builds natively (free arm64 runners for public repos) and pushes by digest, the merge job tags them.
@@ -133,11 +137,13 @@ jobs:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
-      - name: Version without the server- prefix
+      - name: Version without the server- prefix, and whether it is a beta
         id: ver
         env:
           TAG: ${{ github.ref_name }}
-        run: echo "v=${TAG#server-}" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "v=${TAG#server-}" >> "$GITHUB_OUTPUT"
+          if [[ "$TAG" == *-beta.* ]]; then echo "beta=true"; else echo "beta=false"; fi >> "$GITHUB_OUTPUT"
       - id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
@@ -145,7 +151,7 @@ jobs:
           tags: |
             type=semver,pattern={{version}},value=${{ steps.ver.outputs.v }}
             type=semver,pattern={{major}}.{{minor}},value=${{ steps.ver.outputs.v }}
-            type=raw,value=latest
+            type=raw,value=latest,enable=${{ steps.ver.outputs.beta == 'false' }}
       - name: One tag, both architectures
         working-directory: ${{ runner.temp }}/digests
         run: |
@@ -170,9 +176,12 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          [[ "$TAG" =~ ^(android-)?v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || { echo "bad tag: $TAG"; exit 1; }
-          echo "name=${BASH_REMATCH[2]}.${BASH_REMATCH[3]}.${BASH_REMATCH[4]}" >> "$GITHUB_OUTPUT"
-          echo "code=$(( BASH_REMATCH[2] * 10000 + BASH_REMATCH[3] * 100 + BASH_REMATCH[4] ))" >> "$GITHUB_OUTPUT"
+          [[ "$TAG" =~ ^(android-)?v(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)(-beta\.([1-9][0-9]?))?$ ]] || { echo "bad tag: $TAG"; exit 1; }
+          M=$((10#${BASH_REMATCH[2]})) m=$((10#${BASH_REMATCH[3]})) p=$((10#${BASH_REMATCH[4]})) beta="${BASH_REMATCH[6]}"
+          [ -z "$beta" ] || [ "$beta" -le 98 ] || { echo "beta numbers go up to 98: $TAG"; exit 1; }
+          echo "name=$M.$m.$p${beta:+-beta.$beta}" >> "$GITHUB_OUTPUT"
+          # XXYYZZNN: a beta (NN = its number) below its final version (NN = 99), Google Play only takes growing codes
+          echo "code=$(( (M * 10000 + m * 100 + p) * 100 + ${beta:-99} ))" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: "17", cache: gradle }
       - name: Rust and NDK for the Yjs bridge and cal-core (D-064, D-098)
@@ -237,24 +246,32 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           image="ghcr.io/${{ github.repository }}"
-          # The notes list only what came after the previous release of the same kind (server-v, android-v, v), not of every platform.
-          prefix="$(sed -E 's/[0-9]+\.[0-9]+\.[0-9]+$//' <<< "$TAG")"
-          prev="$(gh api "repos/$GH_REPO/git/matching-refs/tags/$prefix" --jq '.[].ref' | sed 's|^refs/tags/||' \
-            | grep -E "^${prefix}[0-9]+\.[0-9]+\.[0-9]+$" | sort -V | awk -v t="$TAG" '$0==t{exit} {p=$0} END{print p}')"
+          # The notes list only what came after the previous final release of the same kind (server-v, android-v, v), not of
+          # every platform; a beta lists everything since the last final release.
+          prefix="$(sed -E 's/[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$//' <<< "$TAG")"
+          prev="$({ gh api "repos/$GH_REPO/git/matching-refs/tags/$prefix" --jq '.[].ref' | sed 's|^refs/tags/||' \
+            | grep -E "^${prefix}[0-9]+\.[0-9]+\.[0-9]+$"; echo "$TAG"; } | sort -uV | awk -v t="$TAG" '$0==t{exit} {p=$0} END{print p}')"
           notes_from=(); [ -z "$prev" ] || notes_from=(--notes-start-tag "$prev")
-          # Only the release of everything is the "Latest" one; a release of one platform must not take its place.
+          # Only a final release of everything is the "Latest" one; a release of one platform or a beta must not take its place.
+          kind=(--latest=false); beta=""
+          if [[ "$TAG" == *-beta.* ]]; then
+            kind=(--prerelease --latest=false)
+            beta=" This is a beta: it may have bugs, and the server's database changes cannot be undone without a backup."
+          elif [[ "$TAG" == v* ]]; then
+            kind=(--latest)
+          fi
+          ver="${TAG#server-}"; ver="${ver#android-}"; ver="${ver#v}"; shown="${ver/-beta./ beta }"
+          [ "$TAG" = "server-v$ver" ] || (cd "$RUNNER_TEMP/files" && sha256sum * > SHA256SUMS)
           case "$TAG" in
             server-v*)
-              gh release create "$TAG" --draft --latest=false --title "remio server ${TAG#server-v}" --verify-tag --generate-notes "${notes_from[@]}" \
-                --notes "Server only: \`docker pull $image:${TAG#server-v}\`. The apps are unchanged." ;;
+              gh release create "$TAG" --draft "${kind[@]}" --title "remio server $shown" --verify-tag --generate-notes "${notes_from[@]}" \
+                --notes "Server only: \`docker pull $image:$ver\`. The apps are unchanged.$beta" ;;
             android-v*)
-              (cd "$RUNNER_TEMP/files" && sha256sum * > SHA256SUMS)
-              gh release create "$TAG" --draft --latest=false "$RUNNER_TEMP"/files/* --title "remio Android ${TAG#android-v}" --verify-tag --generate-notes "${notes_from[@]}" \
-                --notes "Android only: the APK installs directly, the AAB is for Google Play. The server is unchanged." ;;
+              gh release create "$TAG" --draft "${kind[@]}" "$RUNNER_TEMP"/files/* --title "remio Android $shown" --verify-tag --generate-notes "${notes_from[@]}" \
+                --notes "Android only: the APK installs directly, the AAB is for Google Play. The server is unchanged.$beta" ;;
             *)
-              (cd "$RUNNER_TEMP/files" && sha256sum * > SHA256SUMS)
-              gh release create "$TAG" --draft --latest "$RUNNER_TEMP"/files/* --title "remio ${TAG#v} (server, Android)" --verify-tag --generate-notes "${notes_from[@]}" \
-                --notes "Server: \`docker pull $image:${TAG#v}\`. Android: the APK installs directly, the AAB is for Google Play." ;;
+              gh release create "$TAG" --draft "${kind[@]}" "$RUNNER_TEMP"/files/* --title "remio $shown (server, Android)" --verify-tag --generate-notes "${notes_from[@]}" \
+                --notes "Server: \`docker pull $image:$ver\`. Android: the APK installs directly, the AAB is for Google Play.$beta" ;;
           esac
 
   # Mac from GitHub (D-081). The Rust bridge and the unit tests run before any secret exists.
@@ -285,10 +302,16 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          [[ "$TAG" =~ ^mac-v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || { echo "bad tag: $TAG"; exit 1; }
-          echo "name=${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}" >> "$GITHUB_OUTPUT"
-          # Sparkle compares this number, so it only ever grows (the same scheme as Android)
-          echo "code=$(( BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3] ))" >> "$GITHUB_OUTPUT"
+          [[ "$TAG" =~ ^mac-v(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)(-beta\.([1-9][0-9]?))?$ ]] || { echo "bad tag: $TAG"; exit 1; }
+          M=$((10#${BASH_REMATCH[1]})) m=$((10#${BASH_REMATCH[2]})) p=$((10#${BASH_REMATCH[3]})) beta="${BASH_REMATCH[5]}"
+          [ -z "$beta" ] || [ "$beta" -le 98 ] || { echo "beta numbers go up to 98: $TAG"; exit 1; }
+          # the bundle's short version stays X.Y.Z, the file name, the appcast and the release say which beta it is
+          echo "marketing=$M.$m.$p" >> "$GITHUB_OUTPUT"
+          echo "name=$M.$m.$p${beta:+-beta.$beta}" >> "$GITHUB_OUTPUT"
+          echo "shown=$M.$m.$p${beta:+ beta $beta}" >> "$GITHUB_OUTPUT"
+          echo "beta=${beta:+true}" >> "$GITHUB_OUTPUT"
+          # Sparkle compares this number, so it only ever grows: XXYYZZNN as on Android, a beta below its final version
+          echo "code=$(( (M * 10000 + m * 100 + p) * 100 + ${beta:-99} ))" >> "$GITHUB_OUTPUT"
       - name: Newest installed Xcode
         run: |
           sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
@@ -325,7 +348,7 @@ jobs:
       - name: Archive and export with Developer ID
         env:
           SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY }}
-          VERSION: ${{ steps.v.outputs.name }}
+          VERSION: ${{ steps.v.outputs.marketing }}
           BUILD: ${{ steps.v.outputs.code }}
         run: |
           [ -n "$SPARKLE_PUBLIC_KEY" ] || { echo "the variable SPARKLE_PUBLIC_KEY is not set"; exit 1; }
@@ -378,6 +401,8 @@ jobs:
         env:
           SPARKLE_ED_KEY: ${{ secrets.MAC_SPARKLE_ED_KEY }}
           VERSION: ${{ steps.v.outputs.name }}
+          SHOWN: ${{ steps.v.outputs.shown }}
+          BETA: ${{ steps.v.outputs.beta }}
           BUILD: ${{ steps.v.outputs.code }}
           TAG: ${{ github.ref_name }}
         run: |
@@ -386,16 +411,19 @@ jobs:
           # prints sparkle:edSignature="..." length="..."
           sig="$(printf '%s' "$SPARKLE_ED_KEY" | "$RUNNER_TEMP/spm/artifacts/sparkle/Sparkle/bin/sign_update" --ed-key-file - "$DMG")"
           [[ "$sig" =~ ^sparkle:edSignature=\"[A-Za-z0-9+/=]+\"\ length=\"[0-9]+\"$ ]] || { echo "unexpected sign_update output"; exit 1; }
+          # a beta reaches only apps with Get beta versions on (D-109); mac-feed.yml keeps one final and one beta item
+          channel=""; [ "$BETA" != true ] || channel="<sparkle:channel>beta</sparkle:channel>"
           cat > "$RUNNER_TEMP/dist/appcast.xml" <<XML
           <?xml version="1.0" encoding="utf-8"?>
           <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
             <channel>
               <title>remio</title>
               <item>
-                <title>remio $VERSION</title>
+                <title>remio $SHOWN</title>
                 <pubDate>$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S +0000')</pubDate>
                 <sparkle:version>$BUILD</sparkle:version>
-                <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
+                <sparkle:shortVersionString>$SHOWN</sparkle:shortVersionString>
+                $channel
                 <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
                 <sparkle:fullReleaseNotesLink>https://github.com/${{ github.repository }}/releases/tag/$TAG</sparkle:fullReleaseNotesLink>
                 <enclosure url="https://github.com/${{ github.repository }}/releases/download/$TAG/remio-$VERSION.dmg" type="application/octet-stream" $sig/>
@@ -436,9 +464,16 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/files"
           sha256sum *.dmg > SHA256SUMS
-          prev="$(gh api "repos/$GH_REPO/git/matching-refs/tags/mac-v" --jq '.[].ref' | sed 's|^refs/tags/||' \
-            | grep -E '^mac-v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | awk -v t="$TAG" '$0==t{exit} {p=$0} END{print p}')"
+          prev="$({ gh api "repos/$GH_REPO/git/matching-refs/tags/mac-v" --jq '.[].ref' | sed 's|^refs/tags/||' \
+            | grep -E '^mac-v[0-9]+\.[0-9]+\.[0-9]+$'; echo "$TAG"; } | sort -uV | awk -v t="$TAG" '$0==t{exit} {p=$0} END{print p}')"
           notes_from=(); [ -z "$prev" ] || notes_from=(--notes-start-tag "$prev")
-          gh release create "$TAG" --draft --verify-tag --latest=false --title "remio Mac ${TAG#mac-v}" --generate-notes "${notes_from[@]}" \
-            --notes "Mac app from GitHub: open the DMG and drag remio to Applications. It updates itself." \
-            *.dmg SHA256SUMS appcast.xml
+          ver="${TAG#mac-v}"
+          if [[ "$TAG" == *-beta.* ]]; then
+            gh release create "$TAG" --draft --prerelease --verify-tag --latest=false --title "remio Mac ${ver/-beta./ beta }" --generate-notes "${notes_from[@]}" \
+              --notes "Beta of the Mac app from GitHub: open the DMG and drag remio to Applications. It updates itself to later betas and final versions; installed apps get it only with Settings › Updates › Get beta versions on. It may have bugs." \
+              *.dmg SHA256SUMS appcast.xml
+          else
+            gh release create "$TAG" --draft --verify-tag --latest=false --title "remio Mac $ver" --generate-notes "${notes_from[@]}" \
+              --notes "Mac app from GitHub: open the DMG and drag remio to Applications. It updates itself." \
+              *.dmg SHA256SUMS appcast.xml
+          fi

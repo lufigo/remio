@@ -20,8 +20,9 @@ esac
 IFS=. read -r MAJOR MINOR PATCH <<EOF
 $VERSION
 EOF
-# Sparkle compares this number, so it only ever grows (the same formula as the release workflow)
-BUILD=$((MAJOR * 10000 + MINOR * 100 + PATCH))
+# Sparkle compares this number, so it only ever grows: XXYYZZ99 for a final version, the same formula as the release
+# workflow (D-109). This script makes only final versions; betas go through a mac-vX.Y.Z-beta.N tag.
+BUILD=$(( (MAJOR * 10000 + MINOR * 100 + PATCH) * 100 + 99 ))
 TAG="mac-v$VERSION"
 PROFILE_NAME="remio Developer ID"
 TEAM=F6C5G3SW4P

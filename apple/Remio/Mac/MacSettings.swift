@@ -71,9 +71,10 @@ private struct GeneralSettings: View {
             if updater.isAvailable {
                 Section {
                     Toggle("Check for updates automatically", isOn: $updater.checksAutomatically)
+                    Toggle("Get beta versions", isOn: $updater.takesBetas)
                     LabeledContent("Check for updates") { Button("Check Now") { updater.check() }.disabled(!updater.canCheck) }
                 } header: { Text("Updates") } footer: {
-                    Text("remio downloads updates from GitHub and checks their signature.")
+                    Text("remio downloads updates from GitHub and checks their signature. Beta versions come before the final ones and may have bugs; without them you stay on your version until the next final one.")
                 }
             }
         }

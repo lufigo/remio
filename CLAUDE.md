@@ -31,6 +31,7 @@
 5. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-12-21 – Betaverze tagem `-beta.N` v `release.yml` a `mac-feed.yml` (D-109): předběžné vydání, image bez `latest`, APK a AAB, DMG v kanálu Sparkle `beta` s přepínačem na Macu; neověřené na GitHubu
 - 2026-12-20 – Kalendář etapa 3, krok 3: rezervace na Androidu (0.1.24) a Apple (Plánování v panelu, Rezervace, Volný čas, editor typu, žádosti, Najít čas, na Macu panel v Nastavení), ověřeno na emulátoru a na iPadu v simulátoru proti serveru v dockeru
 - 2026-12-20 – Kalendář etapa 3, krok 3: rezervace na webu (Volný čas, typy schůzek, žádosti, Najít čas z detailu události, vypínače v administraci), server bere `exclude_event_id` u obsazenosti; ověřeno proti serveru v dockeru
 - 2026-12-20 – Kalendář: `security-audit` rezervačních stránek `/b/` a `/bm/` bez vysokých nálezů; limit 50 rezervací na stránku za den, nejvýš 3 přesuny hostem (migrace 0031), odmítnutí formulářů z cizích webů, jen řetězce ve vstupu, jméno a odpovědi bez řídicích znaků
@@ -190,6 +191,7 @@
 - D-106 – Kalendář: profil pro Apple zařízení přes jednorázový odkaz, heslo vznikne až při stažení
 - D-107 – Kalendář: pozvánky e-mailem (iMIP) pro kohokoli, aktualizace při změně času a místa, odpověď na stránce remia, limity a vypínač
 - D-108 – Kalendář: volný čas a rezervační stránky (samostatná tabulka rezervací, náhodný vyměnitelný odkaz, Najít čas jen u sdílejících, návrh napřed)
+- D-109 – Betaverze tagem `-beta.N` (předběžné vydání, image bez `latest`, čísla buildu XXYYZZNN, Mac v kanálu Sparkle `beta` s přepínačem v Nastavení)
 - D-077 – Licence AGPL-3.0 s výjimkou pro Firebase, Google Play services a Apple
 - D-078 – Aplikace zdarma v obou obchodech, bez vlastních podmínek použití, vydavatel BMSL KV, s.r.o.
 - D-079 – Android: ID aplikace `cz.remio.app` (stejné jako Apple), redirect `cz.remio.app:/oauth`

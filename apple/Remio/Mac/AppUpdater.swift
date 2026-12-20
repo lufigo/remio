@@ -17,15 +17,31 @@ final class AppUpdater {
     var checksAutomatically = false {
         didSet { applyAutomaticChecks() }
     }
+    /// Whether the app also takes beta versions (the `beta` channel of the feed). A beta build starts with it on, so whoever
+    /// installed a beta keeps getting the next one; turning it off waits for the next final version, it never goes back.
+    var takesBetas = AppUpdater.betaDefault {
+        didSet { UserDefaults.standard.set(takesBetas, forKey: AppUpdater.betaKey) }
+    }
+
+    nonisolated static let betaKey = "updates.beta"
+    /// Release builds number X.Y.Z as XXYYZZNN: NN is 99 for a final version and the beta number otherwise (release.yml).
+    nonisolated static var isBetaBuild: Bool {
+        let build = Int(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
+        return build >= 100_000 && build % 100 != 99
+    }
+    nonisolated static var betaDefault: Bool {
+        UserDefaults.standard.object(forKey: betaKey) as? Bool ?? isBetaBuild
+    }
 
     #if SPARKLE
     private let controller: SPUStandardUpdaterController
+    private let channels = Channels()
     private var observation: NSKeyValueObservation?
 
     private init() {
         let key = Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String ?? ""
         isAvailable = !key.isEmpty
-        controller = SPUStandardUpdaterController(startingUpdater: isAvailable, updaterDelegate: nil, userDriverDelegate: nil)
+        controller = SPUStandardUpdaterController(startingUpdater: isAvailable, updaterDelegate: channels, userDriverDelegate: nil)
         guard isAvailable else { return }
         checksAutomatically = controller.updater.automaticallyChecksForUpdates
         observation = controller.updater.observe(\.canCheckForUpdates, options: [.initial, .new]) { [weak self] updater, _ in
@@ -46,4 +62,14 @@ final class AppUpdater {
     private func applyAutomaticChecks() {}
     #endif
 }
+
+#if SPARKLE
+/// Items of the feed with `<sparkle:channel>beta</sparkle:channel>` reach only apps that take betas; items without a
+/// channel reach everyone, so builds older than the beta channel never see a beta.
+private final class Channels: NSObject, SPUUpdaterDelegate {
+    func allowedChannels(for updater: SPUUpdater) -> Set<String> {
+        AppUpdater.betaDefault ? ["beta"] : []
+    }
+}
+#endif
 #endif

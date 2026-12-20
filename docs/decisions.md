@@ -970,3 +970,15 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Alternativy:** host rezervace jako `event_guest` (stav žádosti by se míchal s odpovědí na pozvánku), pevný odkaz podle jména uživatele (dá se uhádnout a nejde vyměnit), obsazenost všech uživatelů pro každého.
 - **Důsledky:** Další veřejná plocha, která píše do kalendářů a posílá poštu; před nasazením `security-audit`. Klienty potřebují nastavení volného času, Najít čas, správu typů a žádostí. Smazání účtu typy vypne a rezervace i s údaji hostů smaže.
 
+## D-109 – Betaverze: tagy `-beta.N` pro server, Android a Mac
+- **Datum:** 2026-12-21
+- **Stav:** Platné, doplňuje D-044, D-051 a D-088
+- **Kontext:** Kalendář chceme dát lidem vyzkoušet dřív než ve finální verzi. `release.yml` znal jen tagy `X.Y.Z`: Android a Mac by betu odmítly, image by dostal `latest` a appcast by betu nabídl všem aplikacím z DMG.
+- **Rozhodnutí:**
+  - Každý druh tagu (`v`, `server-v`, `android-v`, `mac-v`) bere příponu `-beta.N`, N od 1 do 98, verze bez úvodních nul. Vydání je koncept s příznakem předběžné a nikdy Latest; poznámky začínají u poslední finální verze stejného druhu.
+  - Image dostane jen štítek `X.Y.Z-beta.N`, ne `latest` ani `X.Y`.
+  - Čísla buildu Androidu i Macu jsou `(X*10000 + Y*100 + Z)*100 + NN`, NN je číslo bety a 99 u finální verze. Beta je vždy pod svou finální a nad předchozí; nová čísla jsou vyšší než stará schéma, takže Google Play i Sparkle je přijmou.
+  - Android: podepsané APK i AAB jako u finální verze, AAB do testovací stopy v Play Console.
+  - Mac: DMG s položkou appcastu v kanálu Sparkle `beta`. Aplikace má v Nastavení › Aktualizace přepínač Dostávat betaverze, beta build ho má zapnutý od začátku. Feed (`mac-feed.yml`) drží nejnovější finální a novější betu a nikdy nejde zpět. iPhone, iPad a Mac App Store mají betu přes TestFlight.
+- **Alternativy:** zvláštní feed pro betu (druhá adresa v aplikaci), štítek `beta` u image (po finální verzi by ukazoval na starou betu), čísla buildu bez změny schématu (beta by kolidovala s předchozími verzemi).
+- **Důsledky:** Schéma čísel buildu se mění natrvalo (Play i Sparkle berou jen rostoucí čísla). Migrace serveru z bety nejdou vrátit bez zálohy, poznámky to říkají. Environment `release` musí povolit i tagy s `-beta.N` (vzory `v*`, `server-v*`, `android-v*`, `mac-v*` je pokrývají). Aplikace z DMG starší než tato změna betu nevidí, protože kanál neznají.
