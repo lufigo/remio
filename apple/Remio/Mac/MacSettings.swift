@@ -15,6 +15,7 @@ struct MacSettingsView: View {
                 Tab("Reminders", systemImage: "bell") { ReminderSettings(me: me) }
                 Tab("Sync", systemImage: "arrow.triangle.2.circlepath") { SyncSettings() }
                 Tab("Calendar Apps", systemImage: "calendar.badge.checkmark") { AppPasswordsView().frame(height: 560) }
+                Tab("Bookings", systemImage: "calendar.badge.clock") { NavigationStack { BookingsView { model.eventToOpen = EventTarget(id: $0, rid: nil) } }.frame(height: 620) }
             }
         }
         .frame(width: 560)

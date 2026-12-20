@@ -113,6 +113,18 @@ class FakeApi : RemioApi {
     override suspend fun caldavSync(id: String) {}
     override suspend fun attendees(id: String, eventId: String) = cz.remio.core.net.Attendees()
     override suspend fun invitations() = cz.remio.core.net.Invitations()
+    override suspend fun availability(): cz.remio.core.net.Availability = error("no bookings here")
+    override suspend fun setAvailability(b: cz.remio.core.net.AvailabilityBody): cz.remio.core.net.Availability = error("no bookings here")
+    override suspend fun freeBusy(b: cz.remio.core.net.FreeBusyBody) = cz.remio.core.net.FreeBusy()
+    override suspend fun bookingInfo() = cz.remio.core.net.BookingInfo()
+    override suspend fun bookingTypes() = emptyList<cz.remio.core.net.BookingType>()
+    override suspend fun createBookingType(b: cz.remio.core.net.BookingTypeBody): cz.remio.core.net.BookingType = error("no bookings here")
+    override suspend fun patchBookingType(id: String, b: cz.remio.core.net.BookingTypeBody): cz.remio.core.net.BookingType = error("no bookings here")
+    override suspend fun deleteBookingType(id: String) {}
+    override suspend fun newBookingCode(id: String): cz.remio.core.net.BookingType = error("no bookings here")
+    override suspend fun answerHost(id: String, b: cz.remio.core.net.HostAnswer): cz.remio.core.net.BookingType = error("no bookings here")
+    override suspend fun bookings(scope: String) = emptyList<cz.remio.core.net.Booking>()
+    override suspend fun decideBooking(id: String, action: String) {}
     override suspend fun archive(before: String?, limit: Int) = cz.remio.core.net.ArchivePage()
     override suspend fun upload(id: String, body: okhttp3.RequestBody) {}
     override suspend fun download(id: String): okhttp3.ResponseBody = throw UnsupportedOperationException()

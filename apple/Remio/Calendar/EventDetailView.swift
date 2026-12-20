@@ -10,6 +10,8 @@ struct EventDetailView: View {
     var onClose: (() -> Void)?
     @State private var editing = false
     @State private var asking = false
+    /// "Find a Time" (D-108) open. Kept here: a sheet on a Section inside a List does not present reliably.
+    @State private var finding = false
 
     private var occ: Occ? { model.cal.find(id: ref.id, rid: ref.rid) }
     @State private var attendees: EventAttendees?
@@ -34,6 +36,9 @@ struct EventDetailView: View {
         }
         .sheet(isPresented: $editing) {
             if let o = occ { EventEditView(mode: .edit(o)).macSheet(width: 480, height: 640) }
+        }
+        .sheet(isPresented: $finding) {
+            if let o = occ, let attendees { FindTimeView(occ: o, attendees: attendees).macSheet(width: 640, height: 720) }
         }
     }
 
@@ -90,7 +95,7 @@ struct EventDetailView: View {
             }
             if !o.ev.busy { EventTasksSection(occ: o) }
             if !o.ev.busy, attendees?.attendees.isEmpty == false || !model.cal.guests(of: o.master.id).isEmpty || canInvite(o) {
-                AttendeesSection(occ: o, attendees: attendees, canInvite: canInvite(o), query: $query, found: found)
+                AttendeesSection(occ: o, attendees: attendees, canInvite: canInvite(o), query: $query, found: found) { finding = true }
             }
             if !o.ev.busy, !model.cal.isMember(o) || !model.cal.canEditOcc(o), o.invite == nil, !model.cal.writable.isEmpty {
                 Section {
@@ -254,6 +259,8 @@ private struct AttendeesSection: View {
     let canInvite: Bool
     @Binding var query: String
     let found: [Person]?
+    /// Opens "Find a Time" (D-108).
+    let onFindTime: () -> Void
     /// Invitations by e-mail (D-107): asked once the section can invite.
     @State private var mail: Invitations?
     @State private var mailError: String?
@@ -302,6 +309,12 @@ private struct AttendeesSection: View {
                     }
                 }
                 .frame(minHeight: 44)
+            }
+            // Find a Time (D-108): for anyone who may move a timed event, the organizer or an attendee allowed to edit
+            if attendees?.attendees.isEmpty == false, !occ.allDay, model.cal.canEditOcc(occ) {
+                Button(action: onFindTime) {
+                    Label("Find a Time", systemImage: "calendar.badge.clock").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(.rect)
+                }
             }
             if canInvite {
                 HStack {

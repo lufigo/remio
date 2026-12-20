@@ -165,6 +165,59 @@ import java.util.concurrent.TimeUnit
 )
 @Serializable data class UserRefOrg(@SerialName("user_id") val userId: String, @SerialName("display_name") val displayName: String = "")
 
+// free time and booking pages (D-108); week hours by ISO weekday "1".."7", each a list of ["HH:MM", "HH:MM"]
+typealias WeekHours = Map<String, List<List<String>>>
+@Serializable data class Availability(
+    val enabled: Boolean = false, val visibility: String = "nobody", @SerialName("calendar_ids") val calendarIds: List<String> = emptyList(),
+    val hours: WeekHours = emptyMap(), val timezone: String? = null, @SerialName("free_busy_allowed") val freeBusyAllowed: Boolean = false,
+)
+@Serializable data class AvailabilityBody(
+    val enabled: Boolean, val visibility: String, @SerialName("calendar_ids") val calendarIds: List<String>, val hours: WeekHours, val timezone: String,
+)
+@Serializable data class BookingInfo(val available: Boolean = false, @SerialName("types_max") val typesMax: Int = 50, @SerialName("hosts_max") val hostsMax: Int = 10)
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+@Serializable data class BookingQuestion(
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER) val id: String? = null,
+    val label: String, val required: Boolean = false, val long: Boolean = false,
+)
+@Serializable data class BookingHost(@SerialName("user_id") val userId: String, val name: String = "", val status: String = "pending", @SerialName("calendar_id") val calendarId: String? = null)
+@Serializable data class BookingType(
+    val id: String, @SerialName("owner_id") val ownerId: String, @SerialName("owner_name") val ownerName: String = "", val mine: Boolean = false,
+    val code: String = "", val url: String = "", val title: String = "", val description: String = "", @SerialName("duration_min") val durationMin: Int = 30,
+    @SerialName("calendar_id") val calendarId: String? = null, @SerialName("location_kind") val locationKind: String = "none", val location: String? = null,
+    @SerialName("hosts_mode") val hostsMode: String = "solo", val hours: WeekHours? = null, @SerialName("buffer_min") val bufferMin: Int = 0,
+    @SerialName("notice_min") val noticeMin: Int = 0, @SerialName("horizon_days") val horizonDays: Int = 60, @SerialName("max_per_day") val maxPerDay: Int? = null,
+    val approval: Boolean = false, @SerialName("guest_changes") val guestChanges: Boolean = true, @SerialName("change_notice_min") val changeNoticeMin: Int = 1440,
+    val questions: List<BookingQuestion> = emptyList(), val enabled: Boolean = true, val hosts: List<BookingHost> = emptyList(), val usable: Boolean = false,
+)
+/** What the type editor sends; [timezone] only when creating (the server makes free-time settings with it if there are none). */
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+@Serializable data class BookingTypeBody(
+    val title: String, val description: String, @SerialName("duration_min") val durationMin: Int, @SerialName("calendar_id") val calendarId: String,
+    @SerialName("location_kind") val locationKind: String, val location: String?, @SerialName("hosts_mode") val hostsMode: String, val hosts: List<String>,
+    val hours: WeekHours?, @SerialName("buffer_min") val bufferMin: Int, @SerialName("notice_min") val noticeMin: Int, @SerialName("horizon_days") val horizonDays: Int,
+    @SerialName("max_per_day") val maxPerDay: Int?, val approval: Boolean, @SerialName("guest_changes") val guestChanges: Boolean,
+    @SerialName("change_notice_min") val changeNoticeMin: Int, val questions: List<BookingQuestion>, val enabled: Boolean,
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER) val timezone: String? = null,
+)
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+@Serializable data class HostAnswer(val accept: Boolean, @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER) @SerialName("calendar_id") val calendarId: String? = null)
+@Serializable data class BookingAnswer(val label: String = "", val answer: String = "")
+@Serializable data class Booking(
+    val id: String, @SerialName("type_id") val typeId: String, @SerialName("type_title") val typeTitle: String = "", @SerialName("host_id") val hostId: String = "",
+    @SerialName("event_id") val eventId: String? = null, val status: String = "pending", val start: String, val end: String,
+    @SerialName("guest_name") val guestName: String = "", @SerialName("guest_email") val guestEmail: String = "", @SerialName("guest_tz") val guestTz: String = "",
+    val answers: List<BookingAnswer> = emptyList(), @SerialName("created_at") val createdAt: String = "",
+)
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+@Serializable data class FreeBusyBody(
+    @SerialName("user_ids") val userIds: List<String>, val from: String, val to: String,
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER) @SerialName("exclude_event_id") val excludeEventId: String? = null,
+)
+@Serializable data class BusyBlock(val start: String, val end: String)
+@Serializable data class FreeBusyUser(@SerialName("user_id") val userId: String, val known: Boolean = false, val busy: List<BusyBlock> = emptyList())
+@Serializable data class FreeBusy(val users: List<FreeBusyUser> = emptyList())
+
 interface RemioApi {
     @GET("health") suspend fun health(): Health
     @GET("notes/tree") suspend fun notesTree(): NotesTree
@@ -225,6 +278,19 @@ interface RemioApi {
     @POST("calendars/{id}/caldav/sync") suspend fun caldavSync(@Path("id") id: String)
     @GET("calendar/invitations") suspend fun invitations(): Invitations
     @GET("calendars/{id}/events/{eventId}/attendees") suspend fun attendees(@Path("id") id: String, @Path("eventId") eventId: String): Attendees
+    // free time and booking pages (D-108)
+    @GET("calendar/availability") suspend fun availability(): Availability
+    @retrofit2.http.PUT("calendar/availability") suspend fun setAvailability(@Body b: AvailabilityBody): Availability
+    @POST("calendar/freebusy") suspend fun freeBusy(@Body b: FreeBusyBody): FreeBusy
+    @GET("booking") suspend fun bookingInfo(): BookingInfo
+    @GET("booking/types") suspend fun bookingTypes(): List<BookingType>
+    @POST("booking/types") suspend fun createBookingType(@Body b: BookingTypeBody): BookingType
+    @retrofit2.http.PATCH("booking/types/{id}") suspend fun patchBookingType(@Path("id") id: String, @Body b: BookingTypeBody): BookingType
+    @DELETE("booking/types/{id}") suspend fun deleteBookingType(@Path("id") id: String)
+    @POST("booking/types/{id}/code") suspend fun newBookingCode(@Path("id") id: String): BookingType
+    @POST("booking/types/{id}/answer") suspend fun answerHost(@Path("id") id: String, @Body b: HostAnswer): BookingType
+    @GET("bookings") suspend fun bookings(@retrofit2.http.Query("scope") scope: String): List<Booking>
+    @POST("bookings/{id}/{action}") suspend fun decideBooking(@Path("id") id: String, @Path("action") action: String)
 }
 
 /** The `code` of an API error response (`invalid_credentials`, `email_taken`...), or null for a network failure. */

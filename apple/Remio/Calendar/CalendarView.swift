@@ -52,6 +52,20 @@ struct CalendarView: View {
         .onChange(of: model.eventToOpen) { openRequested() }
         .onAppear { openRequested() }
         .focusedSceneValue(\.calActions, actions)
+        // a change of a series from dragging or the keyboard waits for this (D-103: the narrowest first)
+        .confirmationDialog("This is a repeating event.", isPresented: Binding(get: { model.seriesAsk != nil }, set: { if !$0 { model.answerSeries(nil) } }),
+                            titleVisibility: .visible, presenting: model.seriesAsk) { a in
+            if a.delete {
+                Button("Delete This Event Only", role: .destructive) { model.answerSeries(.this) }
+                Button("Delete All Future Events", role: .destructive) { model.answerSeries(.following) }
+                Button("Delete All Events", role: .destructive) { model.answerSeries(.all) }
+            } else {
+                Button("Save for This Event Only") { model.answerSeries(.this) }
+                Button("Save for Future Events") { model.answerSeries(.following) }
+                Button("Save for All Events") { model.answerSeries(.all) }
+            }
+            Button("Cancel", role: .cancel) { model.answerSeries(nil) }
+        }
     }
 
     // MARK: what the views do
@@ -152,7 +166,7 @@ struct CalendarView: View {
                 .navigationDestination(item: $selection) { EventDetailView(ref: $0) }
                 .sheet(isPresented: $calendars) {
                     NavigationStack {
-                        List { CalendarsList(); InvitationsSection(); TaskLayerSection() }
+                        List { CalendarsList(); InvitationsSection(); SchedulingSection(); TaskLayerSection() }
                             .groupedList()
                             .navigationTitle(Text("Calendars"))
                             .titleMode(.inline)
@@ -171,6 +185,7 @@ struct CalendarView: View {
                 Section { MiniMonth(day: $day).padding(.vertical, 4) }
                 CalendarsList()
                 InvitationsSection()
+                SchedulingSection()
                 TaskLayerSection()
             }
             .appSwitcher(title: nil)

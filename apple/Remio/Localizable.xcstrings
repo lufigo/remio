@@ -9971,6 +9971,1286 @@
           }
         }
       }
+    },
+    "%@ asks you to host “%@”" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ tě žádá o hostování „%2$@“"
+          }
+        }
+      }
+    },
+    "%@ before" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ předem"
+          }
+        }
+      }
+    },
+    "%@ · the time is held until you decide and the guest sees “waiting for confirmation”." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · čas je blokovaný, dokud nerozhodneš, a host vidí „čeká na potvrzení“."
+          }
+        }
+      }
+    },
+    "%lld days ahead" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dní dopředu"
+          }
+        }
+      }
+    },
+    "+%lld" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+%lld"
+          }
+        }
+      }
+    },
+    "Add Question" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přidat otázku"
+          }
+        }
+      }
+    },
+    "Add a Host" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přidat hostitele"
+          }
+        }
+      }
+    },
+    "Agree" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Souhlasím"
+          }
+        }
+      }
+    },
+    "Answers" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odpovědi"
+          }
+        }
+      }
+    },
+    "Any time before" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kdykoli předem"
+          }
+        }
+      }
+    },
+    "Approve" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schválit"
+          }
+        }
+      }
+    },
+    "Ask %@ to pick another time?" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Požádat %@ o jiný čas?"
+          }
+        }
+      }
+    },
+    "At Most a Day" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nejvýš za den"
+          }
+        }
+      }
+    },
+    "Back" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zpět"
+          }
+        }
+      }
+    },
+    "Book At Least" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rezervovat nejméně"
+          }
+        }
+      }
+    },
+    "Book Up To" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rezervovat nejvýš"
+          }
+        }
+      }
+    },
+    "Booking" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rezervace"
+          }
+        }
+      }
+    },
+    "Booking Request" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Žádost o rezervaci"
+          }
+        }
+      }
+    },
+    "Booking pages are turned off on this server." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rezervační stránky jsou na tomto serveru vypnuté."
+          }
+        }
+      }
+    },
+    "Booking pages offer only times when you are free, and people on this server can find a time with you." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rezervační stránky nabídnou jen časy, kdy máš volno, a lidé na tomto serveru s tebou najdou společný čas."
+          }
+        }
+      }
+    },
+    "Bookings" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rezervace"
+          }
+        }
+      }
+    },
+    "Break Between Meetings" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pauza mezi schůzkami"
+          }
+        }
+      }
+    },
+    "Calendars That Make Me Busy" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalendáře, podle kterých mám obsazeno"
+          }
+        }
+      }
+    },
+    "Cancel Meeting" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zrušit schůzku"
+          }
+        }
+      }
+    },
+    "Cancel the meeting with %@?" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zrušit schůzku s %@?"
+          }
+        }
+      }
+    },
+    "Choose" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vybrat"
+          }
+        }
+      }
+    },
+    "Choose one of your own calendars." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vyber některý ze svých kalendářů."
+          }
+        }
+      }
+    },
+    "Chosen" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vybráno"
+          }
+        }
+      }
+    },
+    "Confirmation" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Potvrzení"
+          }
+        }
+      }
+    },
+    "Count My Free Time" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Počítat můj volný čas"
+          }
+        }
+      }
+    },
+    "Create a meeting type and send its link. Guests pick a time when you are free." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vytvoř typ schůzky a pošli jeho odkaz. Hosté si vyberou čas, kdy máš volno."
+          }
+        }
+      }
+    },
+    "Decline the request from %@?" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odmítnout žádost od %@?"
+          }
+        }
+      }
+    },
+    "Delete Meeting Type" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smazat typ schůzky"
+          }
+        }
+      }
+    },
+    "Delete Question" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smazat otázku"
+          }
+        }
+      }
+    },
+    "Delete “%@”?" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smazat „%@“?"
+          }
+        }
+      }
+    },
+    "Description" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Popis"
+          }
+        }
+      }
+    },
+    "Duration" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Délka"
+          }
+        }
+      }
+    },
+    "Each booking goes to one free host in turn." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Každá rezervace připadne jednomu volnému hostiteli, střídají se."
+          }
+        }
+      }
+    },
+    "Edit…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upravit…"
+          }
+        }
+      }
+    },
+    "Everyone" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Všichni"
+          }
+        }
+      }
+    },
+    "Find a Time" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Najít čas"
+          }
+        }
+      }
+    },
+    "For the guest: %@ (%@)" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pro hosta: %1$@ (%2$@)"
+          }
+        }
+      }
+    },
+    "Free Time" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volný čas"
+          }
+        }
+      }
+    },
+    "From" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Od"
+          }
+        }
+      }
+    },
+    "Guests Can Change or Cancel" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Host může změnit nebo zrušit"
+          }
+        }
+      }
+    },
+    "Guests cannot book yet: check the calendar, hours and hosts." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hosté zatím nemůžou rezervovat: zkontroluj kalendář, hodiny a hostitele."
+          }
+        }
+      }
+    },
+    "Guests see only the times when everyone is free; all of you get the event." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hosté vidí jen časy, kdy máte volno všichni, a událost dostanete všichni."
+          }
+        }
+      }
+    },
+    "Hosts" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hostitelé"
+          }
+        }
+      }
+    },
+    "Hosts not agreed yet: %lld" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hostitelé, kteří ještě nesouhlasili: %lld"
+          }
+        }
+      }
+    },
+    "Hosts: %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hostitelé: %@"
+          }
+        }
+      }
+    },
+    "I Approve Each Booking" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Každou rezervaci schvaluji"
+          }
+        }
+      }
+    },
+    "In person" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Osobně"
+          }
+        }
+      }
+    },
+    "Invitations to Host" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Žádosti o hostování"
+          }
+        }
+      }
+    },
+    "Just Me" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jen já"
+          }
+        }
+      }
+    },
+    "Keep" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ponechat"
+          }
+        }
+      }
+    },
+    "Link to the call (optional)" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odkaz na hovor (nepovinné)"
+          }
+        }
+      }
+    },
+    "Location" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Místo"
+          }
+        }
+      }
+    },
+    "Long Answer" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delší odpověď"
+          }
+        }
+      }
+    },
+    "Meeting Type" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Typ schůzky"
+          }
+        }
+      }
+    },
+    "Meeting Types" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Typy schůzek"
+          }
+        }
+      }
+    },
+    "Name or email" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jméno nebo e-mail"
+          }
+        }
+      }
+    },
+    "New Meeting Type" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nový typ schůzky"
+          }
+        }
+      }
+    },
+    "No Limit" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bez omezení"
+          }
+        }
+      }
+    },
+    "No common free time in the next 8 days." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "V příštích 8 dnech není společný volný čas."
+          }
+        }
+      }
+    },
+    "No meetings in the last 90 days." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Za posledních 90 dní žádné schůzky."
+          }
+        }
+      }
+    },
+    "Not sharing free time: %@. The suggestions leave them out." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volný čas nesdílí: %@. Návrhy s nimi nepočítají."
+          }
+        }
+      }
+    },
+    "Own Hours for This Type" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vlastní hodiny pro tento typ"
+          }
+        }
+      }
+    },
+    "Page On" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stránka zapnutá"
+          }
+        }
+      }
+    },
+    "People on This Server" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lidé na tomto serveru"
+          }
+        }
+      }
+    },
+    "Phone call" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefonát"
+          }
+        }
+      }
+    },
+    "Phone number (optional)" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefonní číslo (nepovinné)"
+          }
+        }
+      }
+    },
+    "Question" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otázka"
+          }
+        }
+      }
+    },
+    "Questions for the Guest" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otázky pro hosta"
+          }
+        }
+      }
+    },
+    "Required" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Povinná"
+          }
+        }
+      }
+    },
+    "Round Robin" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Střídání"
+          }
+        }
+      }
+    },
+    "Round robin" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "střídání"
+          }
+        }
+      }
+    },
+    "Scheduling" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plánování"
+          }
+        }
+      }
+    },
+    "Show Past Meetings" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zobrazit minulé schůzky"
+          }
+        }
+      }
+    },
+    "Show in Calendar" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zobrazit v kalendáři"
+          }
+        }
+      }
+    },
+    "Start" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Začátek"
+          }
+        }
+      }
+    },
+    "Stop Hosting" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přestat hostovat"
+          }
+        }
+      }
+    },
+    "Suggest Another Time" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Navrhnout jiný čas"
+          }
+        }
+      }
+    },
+    "The admin does not allow sharing busy time on this server." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Správce na tomto serveru nepovolil sdílet obsazenost."
+          }
+        }
+      }
+    },
+    "The end must be after the start." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konec musí být po začátku."
+          }
+        }
+      }
+    },
+    "The guest always gives a name and an email." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Host vždy vyplní jméno a e-mail."
+          }
+        }
+      }
+    },
+    "The guest gets an email and the event is removed from your calendar." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Host dostane e-mail a událost zmizí z tvého kalendáře."
+          }
+        }
+      }
+    },
+    "The guest gets an email and the time is free again." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Host dostane e-mail a čas bude zase volný."
+          }
+        }
+      }
+    },
+    "The guest gets an email with a link to pick another time. The request stays held until then." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Host dostane e-mail s odkazem na výběr jiného času. Do té doby zůstane žádost blokovaná."
+          }
+        }
+      }
+    },
+    "The link stops working. Meetings already booked stay in your calendar." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odkaz přestane fungovat. Rezervované schůzky v kalendáři zůstanou."
+          }
+        }
+      }
+    },
+    "The old link stops working at once. Meetings already booked stay." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starý odkaz hned přestane fungovat. Rezervované schůzky zůstanou."
+          }
+        }
+      }
+    },
+    "The page is off" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stránka je vypnutá"
+          }
+        }
+      }
+    },
+    "They see only busy or free, never the events." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vidí jen obsazeno nebo volno, nikdy události."
+          }
+        }
+      }
+    },
+    "This meeting is no longer active." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tato schůzka už neplatí."
+          }
+        }
+      }
+    },
+    "This request has already been decided." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O této žádosti už je rozhodnuto."
+          }
+        }
+      }
+    },
+    "Times When Everyone Is Free" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Časy, kdy mají všichni volno"
+          }
+        }
+      }
+    },
+    "To" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do"
+          }
+        }
+      }
+    },
+    "To be agreed" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Domluví se"
+          }
+        }
+      }
+    },
+    "Together" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Společně"
+          }
+        }
+      }
+    },
+    "Until" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nejpozději"
+          }
+        }
+      }
+    },
+    "Use" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Použít"
+          }
+        }
+      }
+    },
+    "Video call" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videohovor"
+          }
+        }
+      }
+    },
+    "Waiting for Approval" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Čeká na schválení"
+          }
+        }
+      }
+    },
+    "What the meeting is about (optional)" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O čem schůzka je (nepovinné)"
+          }
+        }
+      }
+    },
+    "When Guests Can Book" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kdy můžou hosté rezervovat"
+          }
+        }
+      }
+    },
+    "Which calendar should the meetings go to?" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do kterého kalendáře mají schůzky přijít?"
+          }
+        }
+      }
+    },
+    "Who Sees When I Am Busy" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kdo vidí, kdy mám obsazeno"
+          }
+        }
+      }
+    },
+    "Without a link of your own, the guest learns it from you by email." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bez vlastního odkazu ho host dostane od tebe e-mailem."
+          }
+        }
+      }
+    },
+    "Working Hours" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pracovní doba"
+          }
+        }
+      }
+    },
+    "Working Hours Only" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jen pracovní doba"
+          }
+        }
+      }
+    },
+    "You" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ty"
+          }
+        }
+      }
+    },
+    "You cannot have more meeting types." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Víc typů schůzek mít nemůžeš."
+          }
+        }
+      }
+    },
+    "You host for %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hostuješ pro: %@"
+          }
+        }
+      }
+    },
+    "Your free time decides: working hours and the calendars that count as busy." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rozhoduje tvůj volný čas: pracovní doba a kalendáře, podle kterých máš obsazeno."
+          }
+        }
+      }
+    },
+    "agreed" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "souhlasí"
+          }
+        }
+      }
+    },
+    "asked" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "požádán"
+          }
+        }
+      }
+    },
+    "busy" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "obsazeno"
+          }
+        }
+      }
+    },
+    "busy %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "obsazeno %@"
+          }
+        }
+      }
+    },
+    "cancelled" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "zrušeno"
+          }
+        }
+      }
+    },
+    "chosen time" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vybraný čas"
+          }
+        }
+      }
+    },
+    "confirmed" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "potvrzeno"
+          }
+        }
+      }
+    },
+    "declined" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "odmítnuto"
+          }
+        }
+      }
+    },
+    "does not share free time" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "volný čas nesdílí"
+          }
+        }
+      }
+    },
+    "e.g. Consultation" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "např. Konzultace"
+          }
+        }
+      }
+    },
+    "free all day" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "celý den volno"
+          }
+        }
+      }
+    },
+    "new time suggested" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "navržen jiný čas"
+          }
+        }
+      }
+    },
+    "waiting for you" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "čeká na tebe"
+          }
+        }
+      }
+    },
+    "will be asked" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "bude požádán"
+          }
+        }
+      }
+    },
+    "you approve" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schvaluješ"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

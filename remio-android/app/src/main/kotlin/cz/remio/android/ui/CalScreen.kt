@@ -50,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -158,6 +159,17 @@ fun CalendarsPanel(d: CalData, cvm: CalendarViewModel, open: Boolean, onClose: (
             Column(Modifier.statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(vertical = 12.dp)) {
                 Text(stringResource(R.string.cal_calendars), Modifier.padding(start = 28.dp, top = 12.dp, bottom = 12.dp), style = MaterialTheme.typography.titleLarge)
                 PendingInvites(d) { onClose(); onOpen(it) }
+                // scheduling (D-108): booking pages and free time
+                val waiting by cvm.bookingPending.collectAsStateWithLifecycle()
+                LaunchedEffect(open, BookingNav.stack.value.isEmpty()) { if (open) cvm.refreshBookingPending() }
+                PanelLabel(stringResource(R.string.bk_section))
+                Row(Modifier.fillMaxWidth().height(56.dp).clickable { BookingNav.open(BookingNav.Home) }.padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Ic(R.drawable.ic_calendar_event); Spacer(Modifier.width(16.dp)); Text(stringResource(R.string.bk_title), Modifier.weight(1f))
+                    if (waiting > 0) Tag(waiting.toString(), wait = true)
+                }
+                Row(Modifier.fillMaxWidth().height(56.dp).clickable { BookingNav.open(BookingNav.Free) }.padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Ic(ic.clock); Spacer(Modifier.width(16.dp)); Text(stringResource(R.string.bk_free_title))
+                }
                 val (mine, shared) = d.calendars.partition { it.role == Role.OWNER }
                 if (mine.isNotEmpty()) PanelLabel(stringResource(R.string.cal_my))
                 for (c in mine) CalRow(c, cvm, { share(c) }, { edit = c }) { cvm.deleteCalendar(c); notify(deletedMsg.replace("%s", c.name)) { cvm.restoreCalendar(c) } }
@@ -196,6 +208,7 @@ fun CalendarsPanel(d: CalData, cvm: CalendarViewModel, open: Boolean, onClose: (
             }
         }
     }
+    BookingsHost(d, cvm) { onClose(); onOpen(it) }
     adding?.let { k -> AddCalendarDialog(k, cvm, { adding = null }) { id -> adding = null; onClose(); onOpen("calshare:$id") } }
     if (creating) CalendarDialog(null, cvm.nextColor(), { creating = false }) { n, c -> cvm.createCalendar(n, c); creating = false }
     edit?.let { c -> CalendarDialog(c, c.color, { edit = null }) { n, col -> cvm.updateCalendar(c, n, col); edit = null } }

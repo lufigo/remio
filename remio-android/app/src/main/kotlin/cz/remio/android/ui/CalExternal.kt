@@ -379,6 +379,7 @@ fun AttendeesSection(o: Occ, d: CalData, cvm: CalendarViewModel, att: Attendees?
     val guests = d.guests[o.master.id].orEmpty()
     if (o.ev.busy || (att?.attendees.isNullOrEmpty() && guests.isEmpty() && !canInvite)) return
     var adding by remember { mutableStateOf(false) }
+    var finding by remember { mutableStateOf(false) }
     // invitations by e-mail (D-107): asked once, the switch is the admin's and SMTP the server's
     var mail by remember { mutableStateOf<cz.remio.core.net.Invitations?>(null) }
     LaunchedEffect(canInvite) { if (canInvite) mail = cvm.invitations() }
@@ -422,6 +423,11 @@ fun AttendeesSection(o: Occ, d: CalData, cvm: CalendarViewModel, att: Attendees?
                 if (canInvite) IconButton({ cvm.removeGuest(g) }) { Ic(ic.x, description = stringResource(R.string.remove) + ": " + (g.name ?: g.email)) }
             }
         }
+        // Najít čas (D-108): only for a timed event I may move, once there is someone to meet
+        if (!att?.attendees.isNullOrEmpty() && !o.allDay && d.canEditOcc(o)) {
+            GrpDivider()
+            Fr(ic.clock, stringResource(R.string.bk_find_time), onClick = { finding = true }, leading = { Ic(ic.clock, tint = scheme.primary) })
+        }
         if (canInvite) {
             if (att != null || guests.isNotEmpty()) GrpDivider()
             Fr(ic.plus, stringResource(R.string.cal_invite_people), onClick = { adding = true }, leading = { Ic(ic.plus, tint = scheme.primary) })
@@ -431,6 +437,7 @@ fun AttendeesSection(o: Occ, d: CalData, cvm: CalendarViewModel, att: Attendees?
             }
         }
     }
+    if (finding && att != null) FindTimeScreen(o, d, cvm, att) { finding = false }
     if (adding) InvitePersonDialog(
         cvm, att?.attendees.orEmpty().map { it.userId }.toSet() + d.userId, mail, guests.map { it.email }.toSet(), { adding = false },
         onEmail = { e -> adding = false; cvm.inviteByEmail(o, e) },

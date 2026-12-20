@@ -471,6 +471,33 @@ class CalendarViewModel @Inject constructor(
     suspend fun setSubscription(c: CalendarT, min: Int) = attempt { it.setSubscription(c.id, cz.remio.core.net.RefreshBody(min)) }
     suspend fun refreshSubscription(c: CalendarT) = attempt { it.refreshSubscription(c.id) }.also { if (it is Result.Ok) synced() }
 
+    // ---- free time and booking pages (D-108) ----
+    /** Requests waiting for my approval, for the badge in the calendars panel. */
+    val bookingPending = MutableStateFlow(0)
+    private val uuid = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+    /** Ids from the server go into paths only as UUIDs. */
+    private suspend fun <T> withId(id: String, block: suspend (cz.remio.core.net.RemioApi) -> T): Result<T> =
+        if (uuid.matches(id)) attempt(block) else Result.Err("not_found")
+    /** A booking link the server gave without its address (no public URL set) gets the server's. */
+    fun bookingLink(url: String): String = if (url.startsWith("https://")) url else (loggedIn?.serverUrl ?: "") + url
+    val myName: String get() = loggedIn?.name.orEmpty()
+    suspend fun bookingInfo() = attempt { it.bookingInfo() }
+    suspend fun availability() = attempt { it.availability() }
+    suspend fun saveAvailability(b: cz.remio.core.net.AvailabilityBody) = attempt { it.setAvailability(b) }
+    suspend fun bookingTypes() = attempt { it.bookingTypes() }
+    suspend fun saveBookingType(id: String?, b: cz.remio.core.net.BookingTypeBody) =
+        if (id == null) attempt { it.createBookingType(b) } else withId(id) { it.patchBookingType(id, b.copy(timezone = null)) }
+    suspend fun deleteBookingType(id: String) = withId(id) { it.deleteBookingType(id) }
+    suspend fun newBookingCode(id: String) = withId(id) { it.newBookingCode(id) }
+    suspend fun answerHost(id: String, accept: Boolean, calendarId: String?) = withId(id) { it.answerHost(id, cz.remio.core.net.HostAnswer(accept, calendarId)) }
+    suspend fun bookings(scope: String) = attempt { it.bookings(scope) }.also { if (scope == "pending" && it is Result.Ok) bookingPending.value = it.v.size }
+    /** approve, decline, propose or cancel; the event it touches comes with the next sync. */
+    suspend fun decideBooking(id: String, action: String) = withId(id) { it.decideBooking(id, action) }.also { if (it is Result.Ok) synced() }
+    suspend fun freeBusy(userIds: List<String>, from: String, to: String, exclude: String?) =
+        attempt { it.freeBusy(cz.remio.core.net.FreeBusyBody(userIds, from, to, exclude?.takeIf { e -> uuid.matches(e) })) }
+    /** The pending count only, quietly: the panel shows it when there is something. */
+    fun refreshBookingPending() { viewModelScope.launch { bookings("pending") } }
+
     /** A picked .ics file waiting for its preview and the calendar to import into. */
     data class Pending(val name: String, val ics: String)
     val importing = MutableStateFlow<Pending?>(null)
