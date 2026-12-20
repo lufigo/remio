@@ -390,6 +390,8 @@ export const calendarMembers = pgTable("calendar_members", {
   // personal for the member: own colour, hidden in the views, default reminders (D-092)
   color: text("color"),
   hidden: boolean("hidden").notNull().default(false),
+  // push about other members' changes in this calendar (D-095), off until the member turns it on
+  notifyChanges: boolean("notify_changes").notNull().default(false),
   defaultAlarms: jsonb("default_alarms").$type<{ timed: number[]; all_day: number[] }>().notNull()
     .default({ timed: [-15], all_day: [-900] }),
   joinedAt: ts("joined_at").notNull().defaultNow(),
@@ -442,6 +444,18 @@ export const events = pgTable("events", {
 ]);
 
 // Personal reminders (D-092): every member has their own, nobody else syncs them.
+// Pending change notices (D-095): one row per member and changed event, sent and deleted by the calendar-notices
+// job. due_at is soon for an event in the next 24 hours, later otherwise, so those changes reach the member grouped.
+export const calendarNotices = pgTable("calendar_notices", {
+  userId: uuid("user_id").notNull().references(() => users.id),
+  eventId: uuid("event_id").notNull(),
+  calendarId: uuid("calendar_id").notNull().references(() => calendars.id),
+  dueAt: ts("due_at").notNull(),
+}, (c) => [
+  primaryKey({ columns: [c.userId, c.eventId] }),
+  index("calendar_notices_due_idx").on(c.dueAt),
+]);
+
 // Secret ICS links (D-093, D-100): one per calendar, turned on by its owner, and one personal link per user with
 // all their calendars. Only the sha256 of the 256-bit token is kept; a new token replaces the old one.
 export const icsFeeds = pgTable("ics_feeds", {

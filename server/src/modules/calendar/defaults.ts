@@ -27,7 +27,7 @@ export async function ensureDefaultCalendar(db: Db, userId: string) {
     });
     await tx.insert(calendarMembers).values({
       id: randomUUID(), calendarId: id, userId, role: "owner", position: "a0",
-      hlc: { user_id: s, role: s, position: s, joined_at: s, hidden: s, color: s, default_alarms: s },
+      hlc: { user_id: s, role: s, position: s, joined_at: s, hidden: s, color: s, default_alarms: s, notify_changes: s },
     });
     await tx.update(users).set({ prefs: sql`${users.prefs} || '{"calendar_init": true}'::jsonb` }).where(eq(users.id, userId));
   });

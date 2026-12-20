@@ -10,6 +10,7 @@ import { serverHlc } from "../../lib/hlc.js";
 import { calendarRole } from "../sync/engine.js";
 import type { Notifier } from "../sync/notifier.js";
 import { changedFields, columnsOf, ICS_FIELD_NAMES, ICS_FIELDS, type IcsField } from "./fields.js";
+import { queueNotices } from "./notices.js";
 import { calendarSettings, IMPORT_HARD_MAX_MB } from "./settings.js";
 
 type Row = typeof events.$inferSelect;
@@ -161,6 +162,13 @@ export function importRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifi
           hlc: sql`${events.hlc} || ${JSON.stringify(hlcOf([...i.changed, "raw_ical"]))}::jsonb`,
         }).where(eq(events.id, i.existing!.id));
       }
+      await queueNotices(tx, {
+        calendarId, actorId: userId,
+        events: [
+          ...newRows.map((r) => ({ id: r.id, after: r as any })),
+          ...items.filter((x) => x.status === "changed").map((x) => ({ id: x.existing!.id, before: x.existing, after: { ...x.existing, ...bounds(x.ev) } })),
+        ],
+      });
       return { import_id: fresh.length ? importId : null, counts: count(items), warnings };
     });
     if (result.counts.new || result.counts.changed) {
@@ -178,7 +186,8 @@ export function importRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifi
       const rows = await tx.update(events)
         .set({ deletedAt: new Date(), deletedHlc: serverHlc(), updatedAt: new Date(), seq: sql`nextval('change_seq')` })
         .where(and(eq(events.calendarId, calendarId), eq(events.importId, importId), isNull(events.deletedAt)))
-        .returning({ id: events.id });
+        .returning();
+      await queueNotices(tx, { calendarId, actorId: req.auth.userId, events: rows.map((r) => ({ id: r.id, before: { ...r, deletedAt: null } })) });
       return rows.length;
     });
     if (trashed) void o.notifier.afterWrite({ calendarIds: [calendarId], origin: req.auth.deviceId }).catch(() => {});

@@ -24,6 +24,7 @@ import { listRoutes } from "./modules/lists/routes.js";
 import { calendarRoutes } from "./modules/calendar/routes.js";
 import { feedRoutes } from "./modules/calendar/feeds.js";
 import { importRoutes } from "./modules/calendar/import.js";
+import { sendCalendarNotices } from "./modules/calendar/notices.js";
 import { meRoutes } from "./modules/me/routes.js";
 import { noteFileRoutes } from "./modules/notes/files.js";
 import { noteMarkdownRoutes } from "./modules/notes/markdown-io.js";
@@ -97,6 +98,7 @@ export async function buildApp({ pool, config, oidc, mailer = noMail, pusher, qu
     const stop = startJobs([
       { name: "cleanup", everyMs: 6 * 3600_000, run: async () => { await cleanup.run(); } }, // idempotent, cheap when nothing is due
       ...(pusher ? [{ name: "push-credentials", everyMs: 24 * 3600_000, run: () => pusher.check() }] : []),
+      { name: "calendar-notices", everyMs: 30_000, run: async () => { await sendCalendarNotices(db, notifier); } },
       ...(pusher?.sweep ? [{ name: "relay-sweep", everyMs: 6 * 3600_000, run: async () => { await pusher.sweep!(); } }] : []),
     ], app.log);
     app.addHook("onClose", async () => stop());

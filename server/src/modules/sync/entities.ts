@@ -125,6 +125,7 @@ export const ENTITIES: Record<string, Spec> = {
       position: f("position", str(64, 1)),
       color: f("color", str(32).nullable()),
       hidden: f("hidden", z.boolean()),
+      notify_changes: f("notifyChanges", z.boolean()),
       default_alarms: f("defaultAlarms", z.object({ timed: alarmOffsets, all_day: alarmOffsets })),
       joined_at: f("joinedAt", instant, { serverOnly: true, out: iso }),
     },

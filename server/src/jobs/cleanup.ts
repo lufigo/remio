@@ -59,6 +59,7 @@ export async function runCleanup(db: Db, dataDir: string, now = new Date()): Pro
     await del(sql`delete from event_alarms where deleted_at < ${cut} or calendar_id in (${dueCals}) or event_id in (${dueEvents})`);
     await del(sql`delete from events where id in (${dueEvents})`);
     await del(sql`delete from ics_feeds where calendar_id in (${dueCals})`);
+    await del(sql`delete from calendar_notices where calendar_id in (${dueCals})`);
     await del(sql`delete from calendar_members where deleted_at < ${cut} or calendar_id in (${dueCals})`);
     await del(sql`delete from calendars where id in (${dueCals})`);
     await del(sql`delete from calendar_removals where created_at < ${cut}`);

@@ -71,7 +71,7 @@ export function createUnifiedPush(o: { vapidPrivate: () => Promise<string>; subj
       try {
         const status = await post(new URL(t.endpoint), {
           "content-type": "application/octet-stream", "content-encoding": "aes128gcm", ttl: "86400",
-          urgency: kind.type === "assigned" ? "high" : "normal", authorization: vapidAuth(vapid.key, t.endpoint, o.subject),
+          urgency: kind.type === "sync" ? "normal" : "high", authorization: vapidAuth(vapid.key, t.endpoint, o.subject),
         }, body, lookup);
         if (status >= 200 && status < 300) return "ok";
         return status === 404 || status === 410 ? "invalid" : "error"; // gone: the app unregistered or changed distributor

@@ -29,9 +29,9 @@ export function createFcm(sa: FcmAccount, fetchFn: typeof fetch = fetch) {
   return {
     async check() { await accessToken(); },
     async send(token: string, kind: PushKind): Promise<PushResult> {
-      const message = kind.type === "assigned"
-        ? { token, data: { type: "assigned" }, notification: { title: kind.title, body: kind.body },
-            android: { priority: "HIGH", notification: { channel_id: "assigned" } } }
+      const message = kind.type !== "sync"
+        ? { token, data: { type: kind.type }, notification: { title: kind.title, body: kind.body },
+            android: { priority: "HIGH", notification: { channel_id: kind.type } } }
         : { token, data: { type: "sync" }, android: { priority: "HIGH" } };
       const r = await fetchFn(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(sa.project_id)}/messages:send`, {
         method: "POST", headers: { authorization: `Bearer ${await accessToken()}`, "content-type": "application/json" },

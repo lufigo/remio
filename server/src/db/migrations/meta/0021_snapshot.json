@@ -1,5 +1,5 @@
 {
-  "id": "3de07641-fa51-4059-8f71-d044b7883518",
+  "id": "10b4d7ff-c40c-4db8-bdee-a21a8b207cd4",
   "prevId": "1aa5305c-0a93-4d7b-818d-e24c073a1e8a",
   "version": "7",
   "dialect": "postgresql",
@@ -423,6 +423,13 @@
           "notNull": true,
           "default": false
         },
+        "notify_changes": {
+          "name": "notify_changes",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "default_alarms": {
           "name": "default_alarms",
           "type": "jsonb",
@@ -521,6 +528,94 @@
         }
       },
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.calendar_notices": {
+      "name": "calendar_notices",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "calendar_id": {
+          "name": "calendar_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "due_at": {
+          "name": "due_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "calendar_notices_due_idx": {
+          "name": "calendar_notices_due_idx",
+          "columns": [
+            {
+              "expression": "due_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "calendar_notices_user_id_users_id_fk": {
+          "name": "calendar_notices_user_id_users_id_fk",
+          "tableFrom": "calendar_notices",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "calendar_notices_calendar_id_calendars_id_fk": {
+          "name": "calendar_notices_calendar_id_calendars_id_fk",
+          "tableFrom": "calendar_notices",
+          "tableTo": "calendars",
+          "columnsFrom": [
+            "calendar_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "calendar_notices_user_id_event_id_pk": {
+          "name": "calendar_notices_user_id_event_id_pk",
+          "columns": [
+            "user_id",
+            "event_id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

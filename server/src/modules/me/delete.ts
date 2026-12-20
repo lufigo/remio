@@ -94,7 +94,7 @@ export async function deleteAccount(db: Db, userId: string, dataDir: string): Pr
     const deadCalIds = (await q(deadCal)).map((r) => r.id as string);
     if (deadCalIds.length) {
       const ids = sql.join(deadCalIds.map((g) => sql`${g}::uuid`), sql`, `);
-      for (const t of ["ics_feeds", "event_alarms", "events", "calendar_members", "calendar_removals"]) {
+      for (const t of ["calendar_notices", "ics_feeds", "event_alarms", "events", "calendar_members", "calendar_removals"]) {
         await tx.execute(sql`delete from ${sql.identifier(t)} where calendar_id in (${ids})`);
       }
       await tx.execute(sql`delete from calendars where id in (${ids})`);
@@ -103,6 +103,7 @@ export async function deleteAccount(db: Db, userId: string, dataDir: string): Pr
 
     // secret links stop working with the account, also those of calendars that passed to a member
     await tx.execute(sql`delete from ics_feeds where user_id = ${userId}`);
+    await tx.execute(sql`delete from calendar_notices where user_id = ${userId}`);
 
     // ---- notes ----
     const noteUsers = new Set<string>();

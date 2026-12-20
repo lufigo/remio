@@ -23,10 +23,10 @@ export function createApns(o: ApnsOpts, request: ApnsRequest = h2Request) {
     async check() { bearer(); },
     async send(token: string, kind: PushKind): Promise<PushResult> {
       if (!TOKEN_RE.test(token)) return "invalid";
-      const alert = kind.type === "assigned";
+      const alert = kind.type !== "sync";
       // silent push carries no task data; the alert is generic text only (privacy: Apple sees no content)
-      const payload = kind.type === "assigned"
-        ? { aps: { alert: { title: kind.title, body: kind.body }, sound: "default" }, type: "assigned" }
+      const payload = kind.type !== "sync"
+        ? { aps: { alert: { title: kind.title, body: kind.body }, sound: "default" }, type: kind.type }
         : { aps: { "content-available": 1 }, type: "sync" };
       const res = await request(host, {
         ":method": "POST", ":path": `/3/device/${token}`, authorization: `bearer ${bearer()}`,

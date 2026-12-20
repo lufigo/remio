@@ -14,6 +14,18 @@ const ASSIGNED = {
   cs: { type: "assigned", title: "Nový úkol", body: "Byl ti přiřazen úkol." },
   en: { type: "assigned", title: "New task", body: "A task was assigned to you." },
 } as const;
+// D-095: changes and sharing in calendars, also without content
+const czCount = (n: number) => (n === 1 ? "se změnila 1 událost" : n < 5 ? `se změnily ${n} události` : `se změnilo ${n} událostí`);
+const CALENDAR = {
+  changes: (n: number): Record<"cs" | "en", PushKind> => ({
+    cs: { type: "calendar", title: "Změny v kalendáři", body: `Ve sdíleném kalendáři ${czCount(n)}.` },
+    en: { type: "calendar", title: "Calendar changes", body: n === 1 ? "An event changed in a shared calendar." : `${n} events changed in shared calendars.` },
+  }),
+  shared: (): Record<"cs" | "en", PushKind> => ({
+    cs: { type: "calendar", title: "Sdílený kalendář", body: "Někdo s tebou sdílí kalendář." },
+    en: { type: "calendar", title: "Shared calendar", body: "A calendar was shared with you." },
+  }),
+} as const;
 const MAX_STREAMS_PER_USER = 10;
 
 /**
@@ -93,7 +105,7 @@ export class Notifier {
     const devs = await this.db.select({ id: devices.id, provider: devices.pushProvider, token: devices.pushToken }).from(devices)
       .where(and(inArray(devices.userId, [...ids]), isNull(devices.revokedAt), isNotNull(devices.pushToken)));
     for (const d of devs as Dev[]) if (d.id !== e.origin && !connected.has(d.id)) this.silent(d);
-    for (const a of e.assigned ?? []) await this.alert(a.userId);
+    for (const a of e.assigned ?? []) await this.alert(a.userId, (locale) => ASSIGNED[locale]);
   }
 
   /** At most one silent push per device per gap; changes during the gap collapse into one trailing push. */
@@ -106,13 +118,25 @@ export class Notifier {
     if (wait <= 0) fire(); else g.timer = setTimeout(fire, wait).unref();
   }
 
-  private async alert(userId: string) {
+  /** Other members' changes in calendars where the user turned notices on (from the calendar-notices job). */
+  async calendarChanged(userId: string, count: number) {
+    await this.alert(userId, (locale) => CALENDAR.changes(count)[locale], { always: true });
+  }
+
+  /** Someone added the user to a calendar: always told (D-095), whatever the notice settings. */
+  async calendarShared(userId: string) {
+    await this.alert(userId, (locale) => CALENDAR.shared()[locale], { always: true });
+  }
+
+  private async alert(userId: string, text: (locale: "cs" | "en") => PushKind, o: { always?: boolean } = {}) {
+    if (!this.pusher) return;
     const [u] = await this.db.select({ prefs: users.prefs, status: users.status }).from(users).where(eq(users.id, userId));
-    const prefs = (u?.prefs ?? {}) as { notify_assigned?: boolean; locale?: "cs" | "en" };
-    if (!u || u.status !== "active" || prefs.notify_assigned === false) return;
+    const prefs = (u?.prefs ?? {}) as { notify_assigned?: boolean; locale?: string };
+    if (!u || u.status !== "active" || (!o.always && prefs.notify_assigned === false)) return;
     const devs = await this.db.select({ id: devices.id, provider: devices.pushProvider, token: devices.pushToken }).from(devices)
       .where(and(eq(devices.userId, userId), isNull(devices.revokedAt), isNotNull(devices.pushToken)));
-    for (const d of devs as Dev[]) await this.deliver(d, ASSIGNED[prefs.locale ?? "cs"] ?? ASSIGNED.cs);
+    const kind = text(prefs.locale === "en" ? "en" : "cs");
+    for (const d of devs as Dev[]) await this.deliver(d, kind);
   }
 
   private async deliver(d: Dev, kind: PushKind) {

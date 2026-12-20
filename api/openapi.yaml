@@ -1120,7 +1120,7 @@ components:
       enum: [list, list_member, tag, task, task_tag, completion, attachment, calendar, calendar_member, event, event_alarm]
       description: >-
         Entity kalendáře (D-098) mají místo list_id calendar_id. calendar: name, color, icon, position, kind (jen server).
-        calendar_member: osobní pole position, color, hidden, default_alarms ({timed, all_day} v minutách), mění jen sám člen.
+        calendar_member: osobní pole position, color, hidden, notify_changes (push o změnách ostatních, výchozí false), default_alarms ({timed, all_day} v minutách), mění jen sám člen.
         event: uid, series_id a recurrence_id (výjimka série), split_from, title, location, notes, url, conference_url,
         start, start_tz, end, end_tz (místní čas nebo datum a pásmo IANA, D-090), rrule, rdates, exdates, status, transparency,
         color, private, travel_min, raw_ical (jen zápis, nikdy se neposílá). event_alarm: event_id, offset_min nebo at, urgent;

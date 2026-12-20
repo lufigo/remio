@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { Db } from "../../db/index.js";
 import { attachments, calendarMembers, calendarRemovals, calendars, events, listMembers, listRemovals, lists, syncChanges, syncState, tags, tasks } from "../../db/schema.js";
 import { CalCoreError, calCore } from "../../lib/cal-core.js";
+import { queueNotices } from "../calendar/notices.js";
 import { ApiError } from "../../lib/errors.js";
 import { MAX_FUTURE_MS, cmpHlc, parseHlc, serverHlc } from "../../lib/hlc.js";
 import { ENTITIES, type Module, type Spec, toRecord } from "./entities.js";
@@ -184,13 +185,16 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
       const s = serverHlc(now);
       await tx.insert(calendarMembers).values({
         id: randomUUID(), calendarId: ch.id, userId: auth.userId, role: "owner", position: parsed.position,
-        hlc: { user_id: s, role: s, position: s, joined_at: s, hidden: s, color: s, default_alarms: s },
+        hlc: { user_id: s, role: s, position: s, joined_at: s, hidden: s, color: s, default_alarms: s, notify_changes: s },
       });
     }
   } else if (Object.keys(set).length) {
     await tx.update(spec.table)
       .set({ ...set, hlc, seq: sql`nextval('change_seq')`, updatedAt: new Date(now) })
       .where(eq(spec.table.id, ch.id));
+  }
+  if (ch.entity === "event" && fx.changed) {
+    await queueNotices(tx, { calendarId: ch.list_id, actorId: auth.userId, now, events: [{ id: ch.id, before: existing, after: { ...existing, ...set } }] });
   }
   return lost.length ? { change_id: ch.change_id, status: "partial", lost_fields: lost } : { change_id: ch.change_id, status: "applied" };
 }

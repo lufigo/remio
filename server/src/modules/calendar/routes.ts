@@ -60,11 +60,12 @@ export function calendarRoutes(app: FastifyInstance, o: { db: Db; notifier: Noti
       const s = serverHlc();
       await tx.insert(calendarMembers).values({
         id: randomUUID(), calendarId, userId: user_id, role, position: "a0",
-        hlc: { user_id: s, role: s, position: s, joined_at: s, hidden: s, color: s, default_alarms: s },
+        hlc: { user_id: s, role: s, position: s, joined_at: s, hidden: s, color: s, default_alarms: s, notify_changes: s },
       });
       await bumpCalendarSeq(tx, calendarId);
     });
     notify(req, calendarId, [user_id]);
+    void o.notifier.calendarShared(user_id).catch((err) => req.log.warn({ err: err.message }, "notify failed"));
     return reply.code(204).send();
   });
 

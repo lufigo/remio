@@ -7,7 +7,8 @@ import { createUnifiedPush, type Post } from "./unifiedpush.js";
 import { vapidPrivate } from "./vapid-store.js";
 import type { Db } from "../../db/index.js";
 
-export type PushKind = { type: "sync" } | { type: "assigned"; title: string; body: string };
+/** `assigned` and `calendar` are visible alerts with generic text only (D-023, D-095); `sync` is silent. */
+export type PushKind = { type: "sync" } | { type: "assigned" | "calendar"; title: string; body: string };
 export type PushResult = "ok" | "invalid" | "error";
 export type PushProvider = "apns" | "fcm" | "unifiedpush";
 export type PushStatus = "off" | "ok" | "down" | "warn";
