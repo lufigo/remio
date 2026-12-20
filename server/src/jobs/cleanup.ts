@@ -63,6 +63,8 @@ export async function runCleanup(db: Db, dataDir: string, now = new Date()): Pro
     await del(sql`delete from calendar_notices where calendar_id in (${dueCals})`);
     await del(sql`delete from calendar_members where deleted_at < ${cut} or calendar_id in (${dueCals})`);
     await del(sql`delete from calendars where id in (${dueCals})`);
+    // a subscribed address nobody points at any more (D-093)
+    await del(sql`delete from calendar_sources s where not exists (select 1 from calendars c where c.source_id = s.id)`);
     await del(sql`delete from calendar_removals where created_at < ${cut}`);
     // links (D-101): one whose end is gone goes to the trash with a new seq, so clients drop it; then purged like the rest
     await del(sql`delete from links where deleted_at < ${cut}`);

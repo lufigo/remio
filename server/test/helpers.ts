@@ -6,6 +6,7 @@ import { inflateRawSync } from "node:zlib";
 import type { Oidc } from "../src/lib/oidc.js";
 import type { Mailer } from "../src/lib/mail.js";
 import type { Pusher, PushResult } from "../src/lib/push/index.js";
+import type { FeedFetcher } from "../src/modules/calendar/fetch.js";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,7 +18,7 @@ const config: any = {
   OIDC_ISSUER: "https://id.example", OIDC_CLIENT_ID: "remio", TOKEN_SIGNING_KEY: "k".repeat(32),
   WEB_DIR: fileURLToPath(new URL("../../web/public", import.meta.url)), PUBLIC_URL: "http://localhost:3000",
   DATA_DIR: mkdtempSync(path.join(tmpdir(), "remio-test-")), MAX_ATTACHMENT_BYTES: 1000,
-  TRUST_PROXY: false, PUSH_MIN_GAP_MS: 0, AUTH_RATE_LIMIT_MAX: 100000, SYNC_RATE_LIMIT_MAX: 100000, EXPORT_RATE_LIMIT_MAX: 100000,
+  TRUST_PROXY: false, PUSH_MIN_GAP_MS: 0, AUTH_RATE_LIMIT_MAX: 100000, SYNC_RATE_LIMIT_MAX: 100000, EXPORT_RATE_LIMIT_MAX: 100000, SUBSCRIBE_RATE_LIMIT_MAX: 100000,
 };
 // fake IdP: the code is the subject, "<sub>:<email>" also sets a verified email
 export const oidc: Oidc = {
@@ -49,11 +50,12 @@ export async function waitFor(fn: () => boolean | Promise<boolean>, ms = 3000) {
   throw new Error("waitFor timed out");
 }
 
-export async function setup(opts: { pusher?: Pusher; config?: object; mailer?: Mailer; oidc?: Oidc | null } = {}) {
+export async function setup(opts: { pusher?: Pusher; config?: object; mailer?: Mailer; oidc?: Oidc | null; feedFetcher?: FeedFetcher } = {}) {
   const pool = new pg.Pool({ connectionString: url });
   await runMigrations(pool);
   const app = await buildApp({
     pool, config: { ...config, ...opts.config }, oidc: opts.oidc === undefined ? oidc : opts.oidc, mailer: opts.mailer, pusher: opts.pusher, quiet: true,
+    feedFetcher: opts.feedFetcher,
   });
   const call = async (method: any, path: string, body?: object, token?: string) => {
     const r = await app.inject({ method, url: `/api/v1${path}`, payload: body as any, headers: token ? { authorization: `Bearer ${token}` } : {} });

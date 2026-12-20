@@ -117,6 +117,10 @@ export const ENTITIES: Record<string, Spec> = {
       icon: f("icon", str(64).nullable()),
       position: f("position", str(64, 1), { required: true }),
       kind: f("kind", str(16), { serverOnly: true }),
+      // a subscription (D-093): how often it is downloaded and how the last download went; the address stays on the server
+      refresh_min: f("refreshMin", z.number().int().nullable(), { serverOnly: true }),
+      synced_at: f("syncedAt", instant.nullable(), { serverOnly: true, out: iso }),
+      sync_error: f("syncError", str(64).nullable(), { serverOnly: true }),
     },
   },
   calendar_member: {

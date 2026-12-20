@@ -12,7 +12,7 @@ import type { Mailer } from "../../lib/mail.js";
 import { normalizeEmail, type Oidc } from "../../lib/oidc.js";
 import { createLink, linkMail, linkUrl } from "../auth/links.js";
 import { authSettings, setAuthSettings } from "../auth/settings.js";
-import { calendarSettings, IMPORT_HARD_MAX_MB, setCalendarSettings } from "../calendar/settings.js";
+import { calendarSettings, IMPORT_HARD_MAX_MB, REFRESH_RANGE, SUBSCRIPTIONS_HARD_MAX, setCalendarSettings } from "../calendar/settings.js";
 import type { Pusher } from "../../lib/push/index.js";
 import type { Notifier } from "../sync/notifier.js";
 
@@ -157,16 +157,25 @@ export function adminRoutes(app: FastifyInstance, o: {
     return authState(req.auth.userId);
   });
 
-  // Calendar (D-096): public ICS export switch and the import size limit
+  // Calendar (D-096): public ICS export switch, the import size limit, subscriptions on or off and their limits
   const calendarState = async () => {
     const c = await calendarSettings(db);
-    return { ics_export: c.icsExport, import_max_mb: c.importMaxMb, import_hard_max_mb: IMPORT_HARD_MAX_MB };
+    return {
+      ics_export: c.icsExport, import_max_mb: c.importMaxMb, import_hard_max_mb: IMPORT_HARD_MAX_MB,
+      external: c.external, subscriptions_max: c.subscriptionsMax, refresh_min_min: c.refreshMinMin,
+    };
   };
-  const calendarPatch = z.object({ ics_export: z.boolean(), import_max_mb: z.number().int().min(1).max(IMPORT_HARD_MAX_MB) }).partial().strict();
+  const calendarPatch = z.object({
+    ics_export: z.boolean(), import_max_mb: z.number().int().min(1).max(IMPORT_HARD_MAX_MB),
+    external: z.boolean(), subscriptions_max: z.number().int().min(0).max(SUBSCRIPTIONS_HARD_MAX),
+    refresh_min_min: z.number().int().min(REFRESH_RANGE.min).max(REFRESH_RANGE.max),
+  }).partial().strict();
   app.get("/admin/calendar", guard, async () => calendarState());
   app.patch("/admin/calendar", guard, async (req) => {
     const b = calendarPatch.parse(req.body);
-    await setCalendarSettings(db, { icsExport: b.ics_export, importMaxMb: b.import_max_mb });
+    await setCalendarSettings(db, {
+      icsExport: b.ics_export, importMaxMb: b.import_max_mb, external: b.external, subscriptionsMax: b.subscriptions_max, refreshMinMin: b.refresh_min_min,
+    });
     req.log.info({ admin: req.auth.userId, change: b }, "admin changed calendar settings");
     return calendarState();
   });

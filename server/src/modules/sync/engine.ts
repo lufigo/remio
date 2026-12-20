@@ -128,8 +128,11 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
   if (ch.entity === "attachment" && parsed.size_bytes > ctx.maxAttachmentBytes) throw new Reject("too_large");
   if (!isContainer && !isLink) {
     const parent = spec.container === "calendar" ? calendars : lists;
-    const [l] = await tx.select({ d: parent.deletedAt }).from(parent).where(eq(parent.id, ch.list_id));
+    const [l] = await tx.select({ d: parent.deletedAt, ...(spec.container === "calendar" ? { kind: calendars.kind } : {}) })
+      .from(parent).where(eq(parent.id, ch.list_id));
     if (!l || l.d) throw new Reject(spec.container === "calendar" ? "calendar_deleted" : "list_deleted");
+    // the events of a subscription come only from its file (D-093); personal alarms on them are fine
+    if (ch.entity === "event" && (l as { kind?: string }).kind !== "local") throw new Reject("read_only_calendar");
   }
   if (!existing) {
     if ((ch.deleted || ch.restored) && !names.length) throw new Reject("not_found"); // e.g. already purged

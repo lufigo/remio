@@ -108,7 +108,14 @@ describe("UnifiedPush endpoint safety (D-086)", () => {
     const up = createUnifiedPush({ vapidPrivate: async () => newVapidPrivate(), subject: "s", allowHosts: [] }, post);
     expect(await up.send("not json", { type: "sync" })).toBe("invalid");
     expect(await up.send(tokenFor(receiver(), "http://ntfy.sh/x"), { type: "sync" })).toBe("invalid");
+    // an address in the URL skips the DNS check of the connection, so it is checked before sending
+    for (const ep of ["https://127.0.0.1/up", "https://[::1]/up", "https://10.0.0.8:8443/up", "https://2130706433/up"]) {
+      expect(await up.send(tokenFor(receiver(), ep), { type: "sync" }), ep).toBe("invalid");
+    }
     expect(calls).toHaveLength(0);
+    const lan = createUnifiedPush({ vapidPrivate: async () => newVapidPrivate(), subject: "s", allowHosts: ["192.168.1.5"] }, post);
+    expect(await lan.send(tokenFor(receiver(), "https://192.168.1.5/up"), { type: "sync" })).toBe("ok");
+    expect(calls).toHaveLength(1);
   });
 });
 

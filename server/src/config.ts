@@ -14,6 +14,7 @@ const schema = z.object({
   TRUST_PROXY: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
   EXPORT_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5), // exports are heavy, per minute and address
   SYNC_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
+  SUBSCRIBE_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10), // calendar subscriptions: each one downloads a file
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
   DATABASE_URL: z.string().url(),
   PUBLIC_URL: httpsUrl,
@@ -46,6 +47,8 @@ const schema = z.object({
   PUSH_RELAY_TOKEN: z.string().regex(/^rr_[\w-]{43}$/, "relay token has the form rr_…").optional(),
   PUSH_RELAY_URL: httpsUrl.default("https://push.remio.bitori.cz"),
   // UnifiedPush endpoints must be public https addresses (D-086); hosts listed here may be private (ntfy on the LAN)
+  // key of the calendar's secrets (subscription addresses, CalDAV passwords, D-100); without the file one is made in DATA_DIR
+  CALENDAR_KEY_FILE: z.string().default("/secrets/calendar.key"),
   UNIFIEDPUSH_ALLOW_HOSTS: z.string().default("").transform((v) => v.split(",").map((h) => h.trim().toLowerCase()).filter(Boolean)),
 });
 

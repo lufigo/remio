@@ -24,6 +24,9 @@ import { listRoutes } from "./modules/lists/routes.js";
 import { calendarRoutes } from "./modules/calendar/routes.js";
 import { feedRoutes } from "./modules/calendar/feeds.js";
 import { importRoutes } from "./modules/calendar/import.js";
+import { httpsFeedFetcher, type FeedFetcher } from "./modules/calendar/fetch.js";
+import { refreshDue, subscriptionRoutes } from "./modules/calendar/subscriptions.js";
+import { loadKey, secretBox } from "./lib/secretbox.js";
 import { sendCalendarNotices } from "./modules/calendar/notices.js";
 import { searchRoutes } from "./modules/search/routes.js";
 import { meRoutes } from "./modules/me/routes.js";
@@ -46,9 +49,10 @@ export const logUrl = (u: string) => u.split("?")[0]!.replace(/(\/p\/|\/public\/
 
 export type Deps = {
   pool: Pick<Pool, "query"> & Partial<Pool>; config: Config; oidc: Oidc | null; mailer?: Mailer; pusher?: Pusher; quiet?: boolean; jobs?: boolean;
+  feedFetcher?: FeedFetcher; // downloads subscribed calendars; tests pass their own
 };
 
-export async function buildApp({ pool, config, oidc, mailer = noMail, pusher, quiet, jobs }: Deps) {
+export async function buildApp({ pool, config, oidc, mailer = noMail, pusher, quiet, jobs, feedFetcher }: Deps) {
   const app = Fastify({
     logger: quiet ? false : {
       redact: ["req.headers.authorization", "req.headers.cookie"],
@@ -96,11 +100,14 @@ export async function buildApp({ pool, config, oidc, mailer = noMail, pusher, qu
   const notifier = new Notifier(db, pusher, { minPushGapMs: config.PUSH_MIN_GAP_MS, log: app.log });
   app.addHook("onClose", async () => notifier.close());
   const cleanup = new Cleanup(db, config.DATA_DIR);
+  const calKey = loadKey({ keyFile: config.CALENDAR_KEY_FILE, dataDir: config.DATA_DIR });
+  const subs = { fetcher: feedFetcher ?? httpsFeedFetcher(), box: secretBox(calKey), key: calKey };
   if (jobs) {
     const stop = startJobs([
       { name: "cleanup", everyMs: 6 * 3600_000, run: async () => { await cleanup.run(); } }, // idempotent, cheap when nothing is due
       ...(pusher ? [{ name: "push-credentials", everyMs: 24 * 3600_000, run: () => pusher.check() }] : []),
       { name: "calendar-notices", everyMs: 30_000, run: async () => { await sendCalendarNotices(db, notifier); } },
+      { name: "calendar-subscriptions", everyMs: 60_000, run: async () => { await refreshDue(db, subs, notifier); } },
       ...(pusher?.sweep ? [{ name: "relay-sweep", everyMs: 6 * 3600_000, run: async () => { await pusher.sweep!(); } }] : []),
     ], app.log);
     app.addHook("onClose", async () => stop());
@@ -119,6 +126,7 @@ export async function buildApp({ pool, config, oidc, mailer = noMail, pusher, qu
     calendarRoutes(v1, { db, notifier, authenticate: auth });
     feedRoutes(v1, { db, config, authenticate: auth });
     importRoutes(v1, { db, notifier, authenticate: auth });
+    subscriptionRoutes(v1, { db, notifier, authenticate: auth, subs, rateMax: config.SUBSCRIBE_RATE_LIMIT_MAX });
     searchRoutes(v1, { db, authenticate: auth });
     adminRoutes(v1, { db, config, oidc, mailer, pusher, notifier, cleanup, authenticate: auth });
     exportRoutes(v1, { db, config, authenticate: auth });

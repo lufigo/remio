@@ -37,6 +37,12 @@ export const upToken = z.object({
 export type Post = (url: URL, headers: Record<string, string>, body: Buffer, lookup: LookupFunction) => Promise<number>;
 
 /** Resolves the host once and hands the connection only an address that passed the check (no DNS rebinding). */
+/** Node connects to an address written in the URL without calling `lookup`, so such a host is checked here. */
+export function literalHostAllowed(hostname: string, allowHosts: string[] = []) {
+  const h = hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  return !isIP(h) || allowHosts.includes(h) || isPublicAddress(h);
+}
+
 export function safeLookup(allowHosts: string[], resolve = dnsLookup): LookupFunction {
   return (host, opts, cb) => {
     resolve(host, { all: true }).then((addrs) => {
@@ -65,6 +71,7 @@ export function createUnifiedPush(o: { vapidPrivate: () => Promise<string>; subj
     async send(token: string, kind: PushKind): Promise<PushResult> {
       let t: z.infer<typeof upToken>;
       try { t = upToken.parse(JSON.parse(token)); } catch { return "invalid"; }
+      if (!literalHostAllowed(new URL(t.endpoint).hostname, o.allowHosts)) return "invalid";
       const priv = await o.vapidPrivate();
       if (vapid?.priv !== priv) vapid = { priv, key: vapidKey(priv) };
       const body = encrypt(Buffer.from(JSON.stringify(kind)), t);

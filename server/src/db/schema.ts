@@ -378,7 +378,28 @@ export const calendars = pgTable("calendars", {
   position: text("position").notNull(),
   // local: events live in remio; subscription and caldav come in stage 2 (D-093)
   kind: text("kind", { enum: ["local", "subscription", "caldav"] }).notNull().default("local"),
-}, seqIdx("calendars"));
+  // a subscription (D-093): the shared download of its address, how often the owner wants it, and how the last one went
+  sourceId: uuid("source_id"),
+  refreshMin: integer("refresh_min"),
+  syncedAt: ts("synced_at"),
+  syncError: text("sync_error"),
+}, (c) => [index("calendars_seq_idx").on(c.seq), index("calendars_source_idx").on(c.sourceId).where(sql`source_id is not null`)]);
+
+// One download per address, whoever subscribes to it (D-093). The address may carry a secret (a private Google or
+// iCloud link), so it is stored encrypted with the key outside the database (D-100) and found by its hash.
+export const calendarSources = pgTable("calendar_sources", {
+  id: uuid("id").primaryKey(),
+  urlHash: text("url_hash").notNull().unique(),
+  urlEnc: text("url_enc").notNull(),
+  etag: text("etag"),
+  lastModified: text("last_modified"),
+  bodyHash: text("body_hash"), // sha256 of the last body, so an unchanged file without ETag is not applied again
+  fetchedAt: ts("fetched_at"),
+  nextFetchAt: ts("next_fetch_at").notNull().defaultNow(),
+  failures: integer("failures").notNull().default(0),
+  error: text("error"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+}, (c) => [index("calendar_sources_due_idx").on(c.nextFetchAt)]);
 
 export const calendarMembers = pgTable("calendar_members", {
   ...sync(),

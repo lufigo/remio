@@ -21,13 +21,13 @@ type Item = { ev: IcsEvent; key: string; existing?: Row; changed: IcsField[]; st
 const PREVIEW_ITEMS = 500;
 const CHUNK = 500;
 
-const keyOf = (uid: string, rid: string | null | undefined) => `${uid}\u0000${rid ?? ""}`;
+export const keyOf = (uid: string, rid: string | null | undefined) => `${uid}\u0000${rid ?? ""}`;
 
 /**
  * Matches a parsed file against the calendar by UID and recurrence id (D-093). A changed occurrence whose series
  * is neither in the file nor in the calendar comes in as an event of its own.
  */
-async function plan(tx: Pick<Db, "select">, calendarId: string, parsed: IcsParsed, userId: string, role: string) {
+export async function plan(tx: Pick<Db, "select">, calendarId: string, parsed: IcsParsed, userId: string, role: string) {
   const warnings: IcsWarning[] = [...parsed.warnings];
   const uids = [...new Set(parsed.events.map((e) => e.uid))];
   const existing = new Map<string, Row>();
@@ -73,7 +73,7 @@ const count = (items: Item[]) => ({
   same: items.filter((i) => i.status === "same").length,
 });
 
-function bounds(ev: IcsEvent) {
+export function bounds(ev: IcsEvent) {
   const b = calCore.bounds({ start: ev.start, start_tz: ev.start_tz, end: ev.end, end_tz: ev.end_tz, rrule: ev.rrule, rdates: ev.rdates, exdates: ev.exdates });
   return { startUtc: new Date(b.start_utc), endUtc: b.end_utc ? new Date(b.end_utc) : null };
 }

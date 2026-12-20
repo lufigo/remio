@@ -354,6 +354,58 @@ paths:
       parameters: [{ $ref: "#/components/parameters/CalendarId" }]
       responses:
         "204": { description: Odkaz přestal fungovat }
+  /calendars/subscriptions:
+    post:
+      tags: [calendars]
+      summary: Odebírat kalendář z adresy (https nebo webcal); server soubor stáhne hned a pak podle intervalu, události jsou jen ke čtení (D-093)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: { type: string, maxLength: 4096 }
+                name: { type: string, maxLength: 200, description: Bez jména se vezme X-WR-CALNAME ze souboru, jinak host }
+                color: { type: string }
+                refresh_min: { type: integer, minimum: 15, maximum: 1440 }
+      responses:
+        "201":
+          description: Kalendář založený a naplněný
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  calendar_id: { type: string, format: uuid }
+                  counts: { type: object, properties: { new: { type: integer } } }
+                  warnings: { type: array, items: { $ref: "#/components/schemas/IcsWarning" } }
+        "400": { description: "Neplatná adresa (invalid_url) nebo interval", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "Admin odběry vypnul (external_disabled) nebo limit (subscription_limit)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { description: "Stažení selhalo: feed_not_public, feed_http, feed_timeout, feed_too_large, feed_not_ics, feed_network", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /calendars/{calendarId}/subscription:
+    get:
+      tags: [calendars]
+      summary: Stav odběru (členové kalendáře; adresu jen vlastník)
+      parameters: [{ $ref: "#/components/parameters/CalendarId" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Subscription" } } } }
+        "409": { description: Kalendář není odběr (not_subscription), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    patch:
+      tags: [calendars]
+      summary: Změnit interval obnovy (vlastník)
+      parameters: [{ $ref: "#/components/parameters/CalendarId" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [refresh_min], properties: { refresh_min: { type: integer, minimum: 15, maximum: 1440 } } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Subscription" } } } }
+  /calendars/{calendarId}/subscription/refresh:
+    post:
+      tags: [calendars]
+      summary: Obnovit hned (vlastník); stejnou adresu server stáhne nejvýš jednou za minutu
+      parameters: [{ $ref: "#/components/parameters/CalendarId" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Subscription" } } } }
   /me/ics:
     get:
       tags: [calendars]
@@ -458,8 +510,19 @@ paths:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AdminCalendar" } } } }
     patch:
       tags: [admin]
-      summary: Zapnout nebo vypnout ICS export, změnit limit importu
-      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { ics_export: { type: boolean }, import_max_mb: { type: integer, minimum: 1, maximum: 25 } } } } } }
+      summary: Zapnout nebo vypnout ICS export a odběry, změnit limit importu a limity odběrů
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ics_export: { type: boolean }
+                import_max_mb: { type: integer, minimum: 1, maximum: 25 }
+                external: { type: boolean, description: Odběry kalendářů z adresy (později i CalDAV) }
+                subscriptions_max: { type: integer, minimum: 0, maximum: 200, description: Nejvíc odběrů na uživatele }
+                refresh_min_min: { type: integer, minimum: 15, maximum: 1440, description: Nejkratší interval obnovy v minutách }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AdminCalendar" } } } }
 
@@ -1173,7 +1236,7 @@ components:
       type: string
       enum: [list, list_member, tag, task, task_tag, completion, attachment, calendar, calendar_member, event, event_alarm, link]
       description: >-
-        Entity kalendáře (D-098) mají místo list_id calendar_id. calendar: name, color, icon, position, kind (jen server).
+        Entity kalendáře (D-098) mají místo list_id calendar_id. calendar: name, color, icon, position, kind, refresh_min, synced_at, sync_error (poslední čtyři jen server; události kalendáře s kind jiným než local server odmítne s read_only_calendar).
         calendar_member: osobní pole position, color, hidden, notify_changes (push o změnách ostatních, výchozí false), default_alarms ({timed, all_day} v minutách), mění jen sám člen.
         event: uid, series_id a recurrence_id (výjimka série), split_from, title, location, notes, url, conference_url,
         start, start_tz, end, end_tz (místní čas nebo datum a pásmo IANA, D-090), rrule, rdates, exdates, status, transparency,
@@ -1267,6 +1330,19 @@ components:
         ics_export: { type: boolean }
         import_max_mb: { type: integer }
         import_hard_max_mb: { type: integer }
+        external: { type: boolean }
+        subscriptions_max: { type: integer }
+        refresh_min_min: { type: integer }
+    Subscription:
+      type: object
+      description: Odběr kalendáře z adresy (D-093). Adresu vidí jen vlastník, může v ní být tajný token.
+      properties:
+        url: { type: string, nullable: true }
+        refresh_min: { type: integer, description: Jak často se soubor stahuje (15 až 1440 minut, výchozí 60) }
+        refresh_min_min: { type: integer, description: Nejkratší interval, který admin dovolí }
+        fetched_at: { type: string, format: date-time, nullable: true }
+        next_fetch_at: { type: string, format: date-time, nullable: true }
+        error: { type: string, nullable: true, description: "Poslední chyba: timeout, http, too_large, not_ics, not_public, network" }
     CalendarRemoved:
       type: object
       properties: { calendar_id: { type: string, format: uuid }, seq: { type: integer, format: int64 } }

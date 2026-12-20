@@ -71,8 +71,14 @@ export async function deleteAccount(db: Db, userId: string, dataDir: string): Pr
     // ---- calendars (D-096): like lists, a shared one passes to the member with the strongest role ----
     const calTouched = new Set<string>();
     const calGone: string[] = [];
-    for (const m of await q(sql`select id, calendar_id, role from calendar_members where user_id = ${userId} and deleted_at is null`)) {
-      if (m.role === "owner") {
+    for (const m of await q(sql`select m.id, m.calendar_id, m.role, c.kind from calendar_members m join calendars c on c.id = m.calendar_id
+        where m.user_id = ${userId} and m.deleted_at is null`)) {
+      // a subscription (and later a CalDAV connection) goes with its owner, shared or not (D-096): members get its
+      // tombstone, and the purge after 30 days takes the rest; an unshared one is deleted below right away
+      if (m.role === "owner" && m.kind !== "local") {
+        await tx.execute(sql`update calendars set deleted_at = now(), deleted_hlc = ${s}, seq = nextval('change_seq'), updated_at = now()
+          where id = ${m.calendar_id}`);
+      } else if (m.role === "owner") {
         const [heir] = await q(sql`select id, user_id from calendar_members
           where calendar_id = ${m.calendar_id} and user_id <> ${userId} and deleted_at is null
           order by case role when 'write' then 0 when 'read' then 1 else 2 end, joined_at, id limit 1`);
@@ -98,6 +104,7 @@ export async function deleteAccount(db: Db, userId: string, dataDir: string): Pr
         await tx.execute(sql`delete from ${sql.identifier(t)} where calendar_id in (${ids})`);
       }
       await tx.execute(sql`delete from calendars where id in (${ids})`);
+      await tx.execute(sql`delete from calendar_sources s where not exists (select 1 from calendars c where c.source_id = s.id)`);
       for (const g of deadCalIds) calTouched.delete(g);
     }
 
