@@ -25,7 +25,7 @@ type EventRow = typeof events.$inferSelect;
  * An event row as cal-core writes it. An override takes the fields it never set from its master (D-101); a busy
  * view keeps only when (D-091): the time, the rule and the status, under a neutral title.
  */
-function toIcs(row: EventRow, master: EventRow | undefined, o: { busy: boolean; busyTitle: string; alarms?: IcsEvent["alarms"] }): Partial<IcsEvent> {
+export function toIcs(row: EventRow, master: EventRow | undefined, o: { busy: boolean; busyTitle: string; alarms?: IcsEvent["alarms"] }): Partial<IcsEvent> {
   const pick = (name: keyof typeof ICS_FIELDS) => {
     const col = ICS_FIELDS[name];
     const own = !master || name in (row.hlc ?? {});

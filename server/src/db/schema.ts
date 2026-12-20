@@ -403,6 +403,43 @@ export const calendarSources = pgTable("calendar_sources", {
   createdAt: ts("created_at").notNull().defaultNow(),
 }, (c) => [index("calendar_sources_due_idx").on(c.nextFetchAt)]);
 
+// CalDAV client (D-093, D-100): an account on a CalDAV server, its connected collections (each a calendar of kind
+// `caldav`), and each remote object with the version last downloaded, for the three-way merge. The user name and
+// password are encrypted together with the key outside the database and never leave the server.
+export const caldavAccounts = pgTable("caldav_accounts", {
+  id: uuid("id").primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  url: text("url").notNull(), // as the user gave it, normalised
+  homeUrl: text("home_url").notNull(), // the calendar home found by discovery
+  credEnc: text("cred_enc").notNull(),
+  error: text("error"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+}, (c) => [index("caldav_accounts_user_idx").on(c.userId)]);
+
+export const caldavCollections = pgTable("caldav_collections", {
+  calendarId: uuid("calendar_id").primaryKey().references(() => calendars.id),
+  accountId: uuid("account_id").notNull().references(() => caldavAccounts.id),
+  url: text("url").notNull(),
+  ctag: text("ctag"),
+  nextSyncAt: ts("next_sync_at").notNull().defaultNow(),
+  failures: integer("failures").notNull().default(0),
+}, (c) => [index("caldav_collections_due_idx").on(c.nextSyncAt), index("caldav_collections_account_idx").on(c.accountId)]);
+
+export const caldavObjects = pgTable("caldav_objects", {
+  id: uuid("id").primaryKey(),
+  calendarId: uuid("calendar_id").notNull().references(() => calendars.id),
+  href: text("href").notNull(),
+  uid: text("uid").notNull(),
+  etag: text("etag"), // null: not on the server yet (or its ETag unknown)
+  base: jsonb("base").notNull().default({}), // recurrence id ("" for the master) → fields as last downloaded or written
+  dirtyAt: ts("dirty_at"), // a local change waits to be written out since then
+  error: text("error"),
+}, (c) => [
+  uniqueIndex("caldav_objects_href_uniq").on(c.calendarId, c.href),
+  uniqueIndex("caldav_objects_uid_uniq").on(c.calendarId, c.uid),
+]);
+
 export const calendarMembers = pgTable("calendar_members", {
   ...sync(),
   calendarId: uuid("calendar_id").notNull().references(() => calendars.id),

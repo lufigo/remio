@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { copyForAttendees } from "../calendar/attendees.js";
+import { disconnectAccounts } from "../calendar/caldav/routes.js";
 import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import path from "node:path";
@@ -72,6 +73,9 @@ export async function deleteAccount(db: Db, userId: string, dataDir: string): Pr
     // ---- calendars (D-096): like lists, a shared one passes to the member with the strongest role ----
     const calTouched = new Set<string>();
     const calGone: string[] = [];
+    // CalDAV connections go with their credentials, whoever else sees the calendars (D-096)
+    const accounts = (await q(sql`select id from caldav_accounts where user_id = ${userId}`)).map((r) => r.id as string);
+    for (const c of await disconnectAccounts(tx, accounts)) calTouched.add(c);
     // the user's own invitations end (D-091): organizers see them go, their reminders on those events go too
     for (const r of await q(sql`update event_attendees set deleted_at = now(), deleted_hlc = ${s}, seq = nextval('change_seq'), updated_at = now()
         where user_id = ${userId} and deleted_at is null returning calendar_id`)) calTouched.add(r.calendar_id);

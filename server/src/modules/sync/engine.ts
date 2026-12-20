@@ -9,6 +9,7 @@ import { bumpLinksOf, endContainers, endExists, endVisible, noteExists, seesNote
 import { ApiError } from "../../lib/errors.js";
 import { MAX_FUTURE_MS, cmpHlc, parseHlc, serverHlc } from "../../lib/hlc.js";
 import { attendeeOf, bumpInvitedEvent, inviteTarget } from "../calendar/attendees.js";
+import { markCalDavChange } from "../calendar/caldav/sync.js";
 import { ENTITIES, type Module, type Spec, toRecord } from "./entities.js";
 
 /** `list_id` is the id of the container: the list, or the calendar of a calendar entity (sent as calendar_id). */
@@ -148,13 +149,17 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
     if (e && hiddenFrom(e, null, auth.userId, role)) throw new Reject("forbidden");
   }
   if (ch.entity === "attachment" && parsed.size_bytes > ctx.maxAttachmentBytes) throw new Reject("too_large");
+  let parentKind: string | undefined;
   if (!isContainer && !isLink) {
     const parent = spec.container === "calendar" ? calendars : lists;
     const [l] = await tx.select({ d: parent.deletedAt, ...(spec.container === "calendar" ? { kind: calendars.kind } : {}) })
       .from(parent).where(eq(parent.id, ch.list_id));
     if (!l || l.d) throw new Reject(spec.container === "calendar" ? "calendar_deleted" : "list_deleted");
-    // the events of a subscription come only from its file (D-093), and nobody is invited to them; personal alarms are fine
-    if ((ch.entity === "event" || ch.entity === "event_attendee") && (l as { kind?: string }).kind !== "local") throw new Reject("read_only_calendar");
+    parentKind = (l as { kind?: string }).kind;
+    // the events of a subscription come only from its file (D-093); a CalDAV calendar is edited here and written out,
+    // but nobody is invited to its events; personal alarms are fine everywhere
+    if (ch.entity === "event" && parentKind !== "local" && parentKind !== "caldav") throw new Reject("read_only_calendar");
+    if (ch.entity === "event_attendee" && parentKind !== "local") throw new Reject("read_only_calendar");
   }
   if (!existing) {
     if ((ch.deleted || ch.restored) && !names.length) throw new Reject("not_found"); // e.g. already purged
@@ -236,6 +241,7 @@ async function apply(tx: any, auth: Auth, ch: Change, ctx: Ctx, now: number, fx:
     await bumpLinksOf(tx, sql`select id from events where id = ${ch.id} or series_id = ${ch.id}`);
   }
   if (isLink && fx.changed) fx.ends = await endContainers(tx, existing ?? linkEnds(parsed));
+  if (ch.entity === "event" && fx.changed && parentKind === "caldav") await markCalDavChange(tx, ch.list_id, existing?.uid ?? parsed.uid);
   if (ch.entity === "event_attendee" && fx.changed) {
     const row = { ...existing, ...set, userId: existing?.userId ?? parsed.user_id, eventId: existing?.eventId ?? parsed.event_id };
     const gone = "deletedAt" in set && set.deletedAt;

@@ -37,7 +37,7 @@ export type IcsWarning = { uid?: string; code: string; message: string };
 export type IcsParsed = { name: string | null; color: string | null; timezone: string | null; events: IcsEvent[]; warnings: IcsWarning[] };
 export type IcsWriteIn = {
   name?: string | null; color?: string | null; timezone?: string | null; refresh_min?: number | null;
-  now: string; events: Partial<IcsEvent>[];
+  now: string; events: Partial<IcsEvent>[]; object?: boolean;
 };
 
 export class CalCoreError extends Error {

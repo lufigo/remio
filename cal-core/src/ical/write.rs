@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, HashMap};
 use chrono::{DateTime, Datelike, NaiveDateTime, Utc};
 use chrono_tz::Tz;
 
-use super::lines::{escape, fold};
+use super::lines::{escape, fold, parse_line, unfold};
 use super::zones::vtimezone;
 use super::{IcsEvent, WriteIn};
 use crate::recur::{normalize_until, parse_rule};
@@ -117,8 +117,10 @@ pub fn write(w: &WriteIn) -> Result<String, Error> {
         "VERSION:2.0".into(),
         "PRODID:-//remio//Calendar//EN".into(),
         "CALSCALE:GREGORIAN".into(),
-        "METHOD:PUBLISH".into(),
     ];
+    if !w.object {
+        lines.push("METHOD:PUBLISH".into());
+    }
     if let Some(n) = w.name.as_deref().filter(|n| !n.trim().is_empty()) {
         lines.push(format!("X-WR-CALNAME:{}", escape(n)));
         lines.push(format!("NAME:{}", escape(n)));
@@ -205,6 +207,11 @@ pub fn write(w: &WriteIn) -> Result<String, Error> {
             lines.push(trigger);
             lines.push("END:VALARM".into());
         }
+        if w.object {
+            if let Some(raw) = e.raw.as_deref() {
+                lines.extend(kept_lines(raw, e));
+            }
+        }
         lines.push("END:VEVENT".into());
     }
     lines.push("END:VCALENDAR".into());
@@ -216,9 +223,79 @@ pub fn write(w: &WriteIn) -> Result<String, Error> {
     Ok(out)
 }
 
+/// Properties of a VEVENT that `write` produces from the event's fields; everything else in `raw` is kept.
+const MANAGED: &[&str] = &[
+    "UID", "DTSTAMP", "DTSTART", "DTEND", "DURATION", "RRULE", "RDATE", "EXDATE", "EXRULE", "RECURRENCE-ID", "SUMMARY",
+    "LOCATION", "DESCRIPTION", "URL", "CONFERENCE", "X-GOOGLE-CONFERENCE", "X-MICROSOFT-SKYPETEAMSMEETINGURL", "STATUS",
+    "TRANSP", "CLASS", "COLOR",
+];
+
+/// The lines of an original VEVENT that remio does not model, in their order: unknown properties and whole
+/// subcomponents (VALARM and the like). SEQUENCE and LAST-MODIFIED stay unless the event sets its own.
+fn kept_lines(raw: &str, e: &crate::ical::IcsEvent) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut depth = 0usize; // 1 inside the VEVENT, more inside a subcomponent
+    for line in unfold(raw) {
+        let Some(p) = parse_line(&line) else { continue };
+        match p.name.as_str() {
+            "BEGIN" => {
+                depth += 1;
+                if depth > 1 {
+                    out.push(line);
+                }
+            }
+            "END" => {
+                if depth > 1 {
+                    out.push(line);
+                }
+                depth = depth.saturating_sub(1);
+            }
+            _ if depth > 1 => out.push(line),
+            n if depth == 1 => {
+                let own = MANAGED.contains(&n)
+                    || (n == "SEQUENCE" && e.sequence > 0)
+                    || (n == "LAST-MODIFIED" && e.last_modified.is_some());
+                if !own {
+                    out.push(line);
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_object_keeps_what_remio_does_not_model() {
+        let raw = "BEGIN:VEVENT\r\nUID:a@x\r\nDTSTART:20270105T090000Z\r\nSUMMARY:Old\r\nORGANIZER;CN=\"Eva\":mailto:eva@example.org\r\n\
+            ATTENDEE;PARTSTAT=ACCEPTED:mailto:jan@example.org\r\nX-CUSTOM:1\r\nSEQUENCE:3\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\n\
+            TRIGGER:-PT5M\r\nEND:VALARM\r\nEND:VEVENT";
+        let ev = crate::ical::IcsEvent {
+            uid: "a@x".into(), title: "New".into(), start: "2027-01-05T09:00:00".into(), start_tz: Some("UTC".into()),
+            end: "2027-01-05T10:00:00".into(), end_tz: Some("UTC".into()), status: "confirmed".into(), transparency: "busy".into(),
+            raw: Some(raw.into()), ..Default::default()
+        };
+        let w = |object| WriteIn { now: "2027-01-01T00:00:00Z".into(), events: vec![ev.clone()], object, ..Default::default() };
+        let out = write(&w(true)).unwrap();
+        assert!(!out.contains("METHOD:"));
+        assert!(out.contains("SUMMARY:New\r\n"));
+        assert!(!out.contains("SUMMARY:Old"));
+        for kept in ["ORGANIZER;CN=\"Eva\":mailto:eva@example.org", "ATTENDEE;PARTSTAT=ACCEPTED:mailto:jan@example.org", "X-CUSTOM:1", "SEQUENCE:3", "TRIGGER:-PT5M"] {
+            assert!(out.contains(kept), "{kept} missing in {out}");
+        }
+        assert_eq!(out.matches("BEGIN:VEVENT").count(), 1);
+        // read back: the same event
+        let back = crate::ical::parse(&out).unwrap();
+        assert_eq!(back.events.len(), 1);
+        assert_eq!(back.events[0].title, "New");
+        // an export never carries the original
+        let feed = write(&w(false)).unwrap();
+        assert!(feed.contains("METHOD:PUBLISH") && !feed.contains("ATTENDEE"));
+    }
 
     #[test]
     fn until_follows_the_start() {

@@ -443,6 +443,64 @@ paths:
       parameters: [{ $ref: "#/components/parameters/CalendarId" }]
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Subscription" } } } }
+  /calendars/caldav/accounts:
+    get:
+      tags: [calendars]
+      summary: Účty CalDAV přihlášeného uživatele (D-093), bez hesla
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/CalDavAccount" } } } } }
+    post:
+      tags: [calendars]
+      summary: Přihlásit účet CalDAV (heslo aplikace), najít jeho kalendáře; heslo se uloží šifrovaně a nikdy nevrací
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [url, username, password], properties: { url: { type: string, description: "https adresa serveru nebo jen host" }, username: { type: string }, password: { type: string } } } } } }
+      responses:
+        "201": { description: Účet a jeho kalendáře, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/CalDavAccount" }, { type: object, properties: { remote: { type: array, items: { $ref: "#/components/schemas/CalDavRemote" } } } }] } } } }
+        "401": { description: "Server odmítl jméno nebo heslo (caldav_auth)" }
+        "409": { description: "external_disabled, caldav_limit (nejvýš 10 účtů), caldav_exists" }
+        "422": { description: "Chyba spojení nebo protokolu (caldav_not_caldav, caldav_not_public, caldav_timeout, …)" }
+  /calendars/caldav/accounts/{accountId}:
+    parameters: [{ name: accountId, in: path, required: true, schema: { type: string, format: uuid } }]
+    patch:
+      tags: [calendars]
+      summary: Nové heslo nebo jméno; server je nejdřív ověří, pak synchronizuje všechny kalendáře účtu
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { username: { type: string }, password: { type: string } } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CalDavAccount" } } } }
+    delete:
+      tags: [calendars]
+      summary: Odpojit účet; jeho kalendáře jdou do koše, na serveru CalDAV se nic nemaže
+      responses:
+        "204": { description: Odpojeno }
+  /calendars/caldav/accounts/{accountId}/remote:
+    get:
+      tags: [calendars]
+      summary: Kalendáře účtu na serveru teď, připojené označené
+      parameters: [{ name: accountId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/CalDavRemote" } } } } }
+  /calendars/caldav/accounts/{accountId}/calendars:
+    post:
+      tags: [calendars]
+      summary: Připojit kalendář účtu jako kalendář druhu caldav a hned ho synchronizovat (počítá se do limitu odběrů)
+      parameters: [{ name: accountId, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [url], properties: { url: { type: string, description: Adresa ze seznamu remote }, name: { type: string }, color: { type: string }, refresh_min: { type: integer } } } } } }
+      responses:
+        "201": { description: Připojeno, content: { application/json: { schema: { type: object, properties: { calendar_id: { type: string, format: uuid }, error: { type: string, nullable: true } } } } } }
+        "409": { description: "external_disabled, subscription_limit, caldav_connected" }
+  /calendars/{calendarId}/caldav:
+    get:
+      tags: [calendars]
+      summary: Stav připojeného kalendáře pro členy (host, čekající změny, poslední chyba)
+      parameters: [{ $ref: "#/components/parameters/CalendarId" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CalDavState" } } } }
+  /calendars/{calendarId}/caldav/sync:
+    post:
+      tags: [calendars]
+      summary: Synchronizovat hned (Vlastník a Upravuje), nejvýš jednou za minutu
+      parameters: [{ $ref: "#/components/parameters/CalendarId" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { error: { type: string, nullable: true }, synced_at: { type: string, format: date-time, nullable: true } } } } } }
   /me/ics:
     get:
       tags: [calendars]
@@ -1273,7 +1331,7 @@ components:
       type: string
       enum: [list, list_member, tag, task, task_tag, completion, attachment, calendar, calendar_member, event, event_alarm, event_attendee, link]
       description: >-
-        Entity kalendáře (D-098) mají místo list_id calendar_id. calendar: name, color, icon, position, kind, refresh_min, synced_at, sync_error, holiday_region (posledních pět jen server, kind je local, subscription, caldav nebo holidays; události kalendáře s kind jiným než local server odmítne s read_only_calendar).
+        Entity kalendáře (D-098) mají místo list_id calendar_id. calendar: name, color, icon, position, kind, refresh_min, synced_at, sync_error, holiday_region (posledních pět jen server, kind je local, subscription, caldav nebo holidays; události kalendáře druhu subscription nebo holidays server odmítne s read_only_calendar, v kalendáři caldav je přijme a zapíše na server CalDAV, pozvaní jen v local).
         calendar_member: osobní pole position, color, hidden, notify_changes (push o změnách ostatních, výchozí false), default_alarms ({timed, all_day} v minutách), mění jen sám člen.
         event: uid, series_id a recurrence_id (výjimka série), split_from, title, location, notes, url, conference_url,
         start, start_tz, end, end_tz (místní čas nebo datum a pásmo IANA, D-090), rrule, rdates, exdates, status, transparency,
@@ -1385,6 +1443,28 @@ components:
         fetched_at: { type: string, format: date-time, nullable: true }
         next_fetch_at: { type: string, format: date-time, nullable: true }
         error: { type: string, nullable: true, description: "Poslední chyba: timeout, http, too_large, not_ics, not_public, network" }
+    CalDavAccount:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        url: { type: string }
+        host: { type: string }
+        username: { type: string }
+        error: { type: string, nullable: true, description: "auth, když server heslo odmítl" }
+        calendars: { type: array, items: { type: object, properties: { calendar_id: { type: string, format: uuid }, name: { type: string }, url: { type: string }, error: { type: string, nullable: true }, synced_at: { type: string, format: date-time, nullable: true } } } }
+    CalDavRemote:
+      type: object
+      properties: { url: { type: string }, name: { type: string }, color: { type: string, nullable: true }, read_only: { type: boolean }, connected: { type: boolean } }
+    CalDavState:
+      type: object
+      properties:
+        host: { type: string }
+        account_id: { type: string, format: uuid, nullable: true, description: Jen vlastníkovi }
+        pending: { type: integer, description: Objekty se změnou, která čeká na odeslání }
+        error: { type: string, nullable: true, description: "auth, forbidden, not_found, timeout, network, http, too_large, not_public, invalid_data" }
+        synced_at: { type: string, format: date-time, nullable: true }
+        next_sync_at: { type: string, format: date-time }
+        refresh_min: { type: integer }
     CalendarRemoved:
       type: object
       properties: { calendar_id: { type: string, format: uuid }, seq: { type: integer, format: int64 } }

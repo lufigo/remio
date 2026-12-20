@@ -72,7 +72,7 @@ pub struct IcsEvent {
     pub last_modified: Option<String>,
     #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub alarms: Vec<IcsAlarm>,
-    /// The original VEVENT, unfolded lines joined by CRLF; only on import.
+    /// The original VEVENT, unfolded lines joined by CRLF; on import, and on write of a CalDAV object.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub raw: Option<String>,
@@ -125,4 +125,8 @@ pub struct WriteIn {
     pub now: String,
     #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub events: Vec<IcsEvent>,
+    /// A CalDAV object resource (RFC 4791 4.1): no METHOD, and whatever remio does not model in an event's
+    /// `raw` (attendees, organizer, alarms, X- properties) goes back out unchanged (D-090, D-093).
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
+    pub object: bool,
 }

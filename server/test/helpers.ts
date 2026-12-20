@@ -1,4 +1,5 @@
 import pg from "pg";
+import type { DavTransport } from "../src/modules/calendar/caldav/transport.js";
 import { buildApp } from "../src/app.js";
 import { createDb } from "../src/db/index.js";
 import { runMigrations } from "../src/db/migrate.js";
@@ -50,12 +51,12 @@ export async function waitFor(fn: () => boolean | Promise<boolean>, ms = 3000) {
   throw new Error("waitFor timed out");
 }
 
-export async function setup(opts: { pusher?: Pusher; config?: object; mailer?: Mailer; oidc?: Oidc | null; feedFetcher?: FeedFetcher } = {}) {
+export async function setup(opts: { pusher?: Pusher; config?: object; mailer?: Mailer; oidc?: Oidc | null; feedFetcher?: FeedFetcher; davTransport?: DavTransport } = {}) {
   const pool = new pg.Pool({ connectionString: url });
   await runMigrations(pool);
   const app = await buildApp({
     pool, config: { ...config, ...opts.config }, oidc: opts.oidc === undefined ? oidc : opts.oidc, mailer: opts.mailer, pusher: opts.pusher, quiet: true,
-    feedFetcher: opts.feedFetcher,
+    feedFetcher: opts.feedFetcher, davTransport: opts.davTransport,
   });
   const call = async (method: any, path: string, body?: object, token?: string) => {
     const r = await app.inject({ method, url: `/api/v1${path}`, payload: body as any, headers: token ? { authorization: `Bearer ${token}` } : {} });

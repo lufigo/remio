@@ -176,6 +176,13 @@
       "when": 1797784086552,
       "tag": "0024_calendar_attendees",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797784860909,
+      "tag": "0025_calendar_caldav",
+      "breakpoints": true
     }
   ]
 }

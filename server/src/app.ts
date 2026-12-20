@@ -27,6 +27,9 @@ import { feedRoutes } from "./modules/calendar/feeds.js";
 import { importRoutes } from "./modules/calendar/import.js";
 import { httpsFeedFetcher, type FeedFetcher } from "./modules/calendar/fetch.js";
 import { refreshDue, subscriptionRoutes } from "./modules/calendar/subscriptions.js";
+import { caldavRoutes } from "./modules/calendar/caldav/routes.js";
+import { syncDue } from "./modules/calendar/caldav/sync.js";
+import { httpsDavTransport, type DavTransport } from "./modules/calendar/caldav/transport.js";
 import { holidayRoutes, refreshHolidays } from "./modules/calendar/holidays.js";
 import { loadKey, secretBox } from "./lib/secretbox.js";
 import { sendCalendarNotices } from "./modules/calendar/notices.js";
@@ -52,9 +55,10 @@ export const logUrl = (u: string) => u.split("?")[0]!.replace(/(\/p\/|\/public\/
 export type Deps = {
   pool: Pick<Pool, "query"> & Partial<Pool>; config: Config; oidc: Oidc | null; mailer?: Mailer; pusher?: Pusher; quiet?: boolean; jobs?: boolean;
   feedFetcher?: FeedFetcher; // downloads subscribed calendars; tests pass their own
+  davTransport?: DavTransport; // talks to CalDAV servers; tests pass an in-memory one
 };
 
-export async function buildApp({ pool, config, oidc, mailer = noMail, pusher, quiet, jobs, feedFetcher }: Deps) {
+export async function buildApp({ pool, config, oidc, mailer = noMail, pusher, quiet, jobs, feedFetcher, davTransport }: Deps) {
   const app = Fastify({
     logger: quiet ? false : {
       redact: ["req.headers.authorization", "req.headers.cookie"],
@@ -104,12 +108,14 @@ export async function buildApp({ pool, config, oidc, mailer = noMail, pusher, qu
   const cleanup = new Cleanup(db, config.DATA_DIR);
   const calKey = loadKey({ keyFile: config.CALENDAR_KEY_FILE, dataDir: config.DATA_DIR });
   const subs = { fetcher: feedFetcher ?? httpsFeedFetcher(), box: secretBox(calKey), key: calKey };
+  const dav = { transport: davTransport ?? httpsDavTransport(), box: subs.box };
   if (jobs) {
     const stop = startJobs([
       { name: "cleanup", everyMs: 6 * 3600_000, run: async () => { await cleanup.run(); } }, // idempotent, cheap when nothing is due
       ...(pusher ? [{ name: "push-credentials", everyMs: 24 * 3600_000, run: () => pusher.check() }] : []),
       { name: "calendar-notices", everyMs: 30_000, run: async () => { await sendCalendarNotices(db, notifier); } },
       { name: "calendar-subscriptions", everyMs: 60_000, run: async () => { await refreshDue(db, subs, notifier); } },
+      { name: "calendar-caldav", everyMs: 30_000, run: async () => { await syncDue(db, dav, notifier); } },
       { name: "calendar-holidays", everyMs: 24 * 3600_000, run: async () => { await refreshHolidays(db, notifier); } },
       ...(pusher?.sweep ? [{ name: "relay-sweep", everyMs: 6 * 3600_000, run: async () => { await pusher.sweep!(); } }] : []),
     ], app.log);
@@ -132,6 +138,7 @@ export async function buildApp({ pool, config, oidc, mailer = noMail, pusher, qu
     importRoutes(v1, { db, notifier, authenticate: auth });
     holidayRoutes(v1, { db, notifier, authenticate: auth });
     subscriptionRoutes(v1, { db, notifier, authenticate: auth, subs, rateMax: config.SUBSCRIBE_RATE_LIMIT_MAX });
+    caldavRoutes(v1, { db, notifier, authenticate: auth, deps: dav, rateMax: config.SUBSCRIBE_RATE_LIMIT_MAX });
     searchRoutes(v1, { db, authenticate: auth });
     adminRoutes(v1, { db, config, oidc, mailer, pusher, notifier, cleanup, authenticate: auth });
     exportRoutes(v1, { db, config, authenticate: auth });
