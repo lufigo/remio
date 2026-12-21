@@ -7,6 +7,7 @@
   import BookingRequest from "./BookingRequest.svelte";
   import BookingTypeEdit from "./BookingTypeEdit.svelte";
   import FreeTime from "./FreeTime.svelte";
+  import Icon from "../Icon.svelte";
 
   /** Free time and booking pages (WebRezVolno, WebRezTypy, WebRezTyp, WebRezZadost; D-108). */
   onMount(() => { void store.openCalendar(); void bk.load(); });
@@ -14,6 +15,7 @@
 </script>
 
 <main class="main kmain bkm" aria-label={t("bk_title")}>
+  {#if v.page === "home" || v.page === "free"}<button class="kback" onclick={() => store.backToCalendar()}><Icon name="chevleft" size={16} />{t("modCalendar")}</button>{/if}
   {#if bk.error && !bk.loaded}
     <p class="err">{t("bk_loadErr")} <button class="btn" onclick={() => void bk.load()}>{t("retry")}</button></p>
   {:else if !bk.loaded || !store.calReady}

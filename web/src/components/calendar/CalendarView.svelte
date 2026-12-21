@@ -10,10 +10,7 @@
   import CalTimeGrid from "./CalTimeGrid.svelte";
   import CalYear from "./CalYear.svelte";
   import EventQuick from "./EventQuick.svelte";
-  import ImportIcs from "./ImportIcs.svelte";
-  import CalAdd from "./CalAdd.svelte";
   import { hasFiles, icsFile } from "./dnd";
-  import SeriesAsk from "./SeriesAsk.svelte";
 
   onMount(() => { void store.openCalendar(); });
   const v = $derived(store.view.kind === "calendar" ? store.view : { kind: "calendar" as const, mode: "week" as CalMode, date: store.today });
@@ -125,9 +122,6 @@
 </main>
 
 {#if store.calDraft}<EventQuick />{/if}
-{#if store.calAsk}<SeriesAsk />{/if}
-{#if store.calImport}<ImportIcs />{/if}
-{#if store.calAdd}<CalAdd />{/if}
 
 <style>
   .kmain{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;padding:1.125rem 1.5rem 0;overflow:hidden}

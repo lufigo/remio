@@ -52,6 +52,9 @@ describe("hash routes", () => {
     expect(mod.parseHash("#/tag/er%20rands")).toEqual({ kind: "tag", key: "er rands" });
     expect(mod.parseHash("#/tag/%E0%A4%A")).toEqual({ kind: "smart", smart: "today" });
     expect(mod.parseHash("#/list/abc-1")).toEqual({ kind: "list", id: "abc-1" });
+    // the default view applies only when the address names none
+    expect(mod.parseHash("#/calendar", "month")).toMatchObject({ kind: "calendar", mode: "month" });
+    expect(mod.parseHash("#/calendar/day/2026-01-02", "month")).toMatchObject({ mode: "day", date: "2026-01-02" });
   });
 });
 

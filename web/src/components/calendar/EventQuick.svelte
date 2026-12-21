@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { addDays, localMs, newEventFields } from "../../lib/calendar";
-  import { fmtDayLong, fmtRange } from "../../lib/calfmt";
+  import { fmtDayLong, fmtRange, fmtTime } from "../../lib/calfmt";
   import { t } from "../../lib/i18n.svelte";
   import { exit } from "../../lib/motion";
   import { store } from "../../lib/store.svelte";
@@ -20,7 +20,8 @@
   });
   const when = $derived(d.allDay
     ? (addDays(d.end, -1) > d.start ? `${fmtDayLong(d.start)} – ${fmtDayLong(addDays(d.end, -1))}` : `${fmtDayLong(d.start)} · ${t("calAllDay")}`)
-    : `${fmtDayLong(d.start.slice(0, 10))} · ${fmtRange(localMs(d.start), localMs(d.end))}`);
+    : d.start.slice(0, 10) === d.end.slice(0, 10) ? `${fmtDayLong(d.start.slice(0, 10))} · ${fmtRange(localMs(d.start), localMs(d.end))}`
+    : `${fmtDayLong(d.start.slice(0, 10))} ${fmtTime(localMs(d.start))} – ${fmtDayLong(d.end.slice(0, 10))} ${fmtTime(localMs(d.end))}`);
   const alarms = $derived(cal ? (d.allDay ? cal.defaultAlarms.all_day : cal.defaultAlarms.timed) : []);
 
   function add(more: boolean) {

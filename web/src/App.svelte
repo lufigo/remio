@@ -26,6 +26,9 @@
   import BookingsView from "./components/bookings/BookingsView.svelte";
   import EventDetail from "./components/calendar/EventDetail.svelte";
   import CalendarShare from "./components/calendar/CalendarShare.svelte";
+  import CalAdd from "./components/calendar/CalAdd.svelte";
+  import ImportIcs from "./components/calendar/ImportIcs.svelte";
+  import SeriesAsk from "./components/calendar/SeriesAsk.svelte";
   import { notes } from "./lib/notes.svelte";
   import { store } from "./lib/store.svelte";
 
@@ -80,6 +83,11 @@
 {/if}
 {#if store.me && store.syncState === "error"}
   <div class="banner" role="alert" out:exit={{ y: -8 }}>{t("offlineBanner")} <button class="btn" onclick={() => void store.sync()}>{t("retry")}</button></div>
+{/if}
+{#if store.me && store.inCalendar && store.calReady}
+  {#if store.calAsk}<SeriesAsk />{/if}
+  {#if store.calImport}<ImportIcs />{/if}
+  {#if store.calAdd}<CalAdd />{/if}
 {/if}
 {#if store.me && store.settingsOpen}<Settings />{/if}
 {#if store.me && (store.styleListId || notes.styleId)}<ListStyle />{/if}

@@ -82,7 +82,11 @@ describe.skipIf(!url)("auth and me", () => {
   it("prefs merge and validate", async () => {
     const t = await login("alice");
     const r = await call("PATCH", "/me", { all_day_time: "07:30" }, t.access_token);
-    expect(r.json().prefs).toEqual({ all_day_time: "07:30", notify_assigned: true, locale: "cs" });
+    expect(r.json().prefs).toEqual({ all_day_time: "07:30", notify_assigned: true, locale: "cs", calendar_view: "week", default_calendar_id: null });
+    const cal = await call("PATCH", "/me", { calendar_view: "month", default_calendar_id: "0190a0a0-0000-7000-8000-000000000001" }, t.access_token);
+    expect(cal.json().prefs).toMatchObject({ calendar_view: "month", default_calendar_id: "0190a0a0-0000-7000-8000-000000000001" });
+    expect((await call("PATCH", "/me", { calendar_view: "decade" }, t.access_token)).statusCode).toBe(400);
+    expect((await call("PATCH", "/me", { default_calendar_id: "x" }, t.access_token)).statusCode).toBe(400);
     expect((await call("PATCH", "/me", { all_day_time: "25:00" }, t.access_token)).statusCode).toBe(400);
     expect((await call("PATCH", "/me", { role: "admin" }, t.access_token)).statusCode).toBe(400);
   });

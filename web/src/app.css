@@ -1,4 +1,9 @@
 :root{--ease-out:cubic-bezier(0.23,1,0.32,1);--ink:#1c1c1e;--muted:#5c5c61;--line:#e5e5ea;--fill:#f2f2f7;--accent:#0066cc;--red:#b3261e;--orange:#c46f00;--green:#1b8a3d;--bg:#fff;--side:#f6f6f9;--check:#c7c7cc;--sel:#eaf3ff;--pink:#c0204a;--today:#e5243b;--evk:#000;color-scheme:light}
+select{appearance:none;-webkit-appearance:none;cursor:pointer}
+/* one chevron for every dropdown, away from the edge; !important because components reset select backgrounds with the shorthand */
+select:not([multiple]){background-image:var(--chev)!important;background-repeat:no-repeat!important;background-position:right 0.625rem center!important;background-size:0.75rem!important;padding-right:2rem!important}
+:root{--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%235c5c61' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E")}
+:root[data-theme=dark]{--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23a1a1a8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E")}
 :root[data-theme=dark]{--ink:#f2f2f7;--muted:#a1a1a8;--line:#3a3a3c;--fill:#2c2c2e;--accent:#4da3ff;--red:#ff6961;--orange:#ffb340;--green:#30d158;--bg:#1c1c1e;--side:#252527;--check:#636366;--sel:#1f2c3d;--pink:#ff6b8b;--today:#ff453a;--evk:#fff;color-scheme:dark}
 *{box-sizing:border-box}
 html,body,#app{height:100%}

@@ -12,7 +12,7 @@ import { deleteOccurrence, editOccurrence, type CalChange, type Patch, type Scop
 import { byPosition, inSmart, MAX_UPLOAD, SMART, toAttachment, toList, toTag, toTask, type AttachmentT, type ListT, type Member, type Smart, type TagT, type Task } from "./model";
 import { uuid7 } from "./uuid";
 
-export type Prefs = { locale: "cs" | "en"; all_day_time: string; notify_assigned: boolean };
+export type Prefs = { locale: "cs" | "en"; all_day_time: string; notify_assigned: boolean; calendar_view?: CalMode; default_calendar_id?: string | null };
 export type Me = {
   id: string; display_name: string; role: "admin" | "user"; device_id: string; prefs: Prefs; email: string | null; has_password: boolean; oidc: boolean;
 };
@@ -54,7 +54,7 @@ export type ImportPreview = {
 const readJson = <T,>(key: string, fallback: T): T => { try { return (JSON.parse(localStorage.getItem(key) ?? "null") as T) ?? fallback; } catch { return fallback; } };
 const emptyRecs = () => Object.fromEntries(ENTITIES.map((e) => [e, {}])) as Record<Entity, Record<string, Rec>>;
 
-export function parseHash(h: string): View {
+export function parseHash(h: string, calView: CalMode = "week"): View {
   // one-time links from emails and the administration, the token rides in the fragment (D-075)
   const lk = /^#\/(invite|reset|verify)\/([\w-]{20,100})$/.exec(h);
   if (lk) return { kind: "auth", mode: lk[1] as AuthMode, token: lk[2]!, error: null };
@@ -65,7 +65,7 @@ export function parseHash(h: string): View {
   const bk = /^#\/calendar\/bookings(?:\/(free|type|request)(?:\/([\w-]{1,40}))?)?$/.exec(h);
   if (bk) return { kind: "bookings", page: (bk[1] ?? "home") as BookingPage, id: bk[2] ?? null };
   const cal = /^#\/calendar(?:\/(day|week|month|year|agenda))?(?:\/(\d{4}-\d{2}-\d{2}))?$/.exec(h);
-  if (cal) return { kind: "calendar", mode: (cal[1] ?? "week") as CalMode, date: cal[2] && !Number.isNaN(Date.parse(cal[2])) ? cal[2] : dateStr() };
+  if (cal) return { kind: "calendar", mode: (cal[1] as CalMode | undefined) ?? calView, date: cal[2] && !Number.isNaN(Date.parse(cal[2])) ? cal[2] : dateStr() };
   if (h === "#/notes/trash") return { kind: "notes-trash" };
   if (h === "#/notes/mentions") return { kind: "notes-mentions" };
   const nt = /^#\/notes(?:\/([\w-]+))?$/.exec(h);
@@ -236,6 +236,7 @@ class Store {
     try {
       this.me = await api<Me>("/me");
       i18n.lang = this.me.prefs.locale;
+      this.view = parseHash(location.hash, this.me.prefs.calendar_view);
       await this.sync();
       this.connect();
     } catch (e) {
@@ -295,8 +296,13 @@ class Store {
   switchModule(to: "tasks" | "notes" | "calendar") { location.hash = this.lastHash[to]; }
   get module(): "tasks" | "notes" | "calendar" { return this.inCalendar ? "calendar" : this.inNotes ? "notes" : "tasks"; }
 
+  /** The last calendar view, for the way back from the booking pages. */
+  private lastCal = "#/calendar";
+  backToCalendar() { location.hash = this.lastCal; }
+
   private onHash = () => {
-    this.view = parseHash(location.hash);
+    this.view = parseHash(location.hash, this.me?.prefs.calendar_view);
+    if (this.view.kind === "calendar") this.lastCal = location.hash;
     if (this.view.kind !== "admin" && this.view.kind !== "auth" && location.hash) this.lastHash[this.module] = location.hash;
     if (!this.inCalendar) { this.calSel = null; this.calDraft = null; this.calShareId = null; this.calImport = null; this.calAdd = null; }
     this.selectedId = this.selectNext;
@@ -610,8 +616,9 @@ class Store {
     return out.sort((a, b) => Number(a.role !== "owner") - Number(b.role !== "owner") || (pos(a) < pos(b) ? -1 : pos(a) > pos(b) ? 1 : a.id < b.id ? -1 : 1));
   });
   calMap = $derived(new Map(this.calendars.map((c) => [c.id, c])));
-  /** Where a new event goes: the first visible calendar the user may write to. */
-  defaultCalendar = $derived(this.calendars.find((c) => !c.hidden && this.canEdit(c.id)) ?? this.calendars.find((c) => this.canEdit(c.id)) ?? null);
+  /** Where a new event goes: the one chosen in settings, else the first visible calendar the user may write to. */
+  defaultCalendar = $derived(this.calendars.find((c) => c.id === this.me?.prefs.default_calendar_id && !c.hidden && this.canEdit(c.id))
+    ?? this.calendars.find((c) => !c.hidden && this.canEdit(c.id)) ?? this.calendars.find((c) => this.canEdit(c.id)) ?? null);
   /** Events of a subscription or of holidays come only from outside (D-093, D-104), whatever the role. */
   canEdit(calendarId: string) { const c = this.calMap.get(calendarId); return !!c && !c.readOnly && (c.role === "owner" || c.role === "write"); }
   /** An occurrence: as a member by the calendar, as an invited guest only when the organizer lets attendees edit (D-091). */

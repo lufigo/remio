@@ -31,6 +31,7 @@
 5. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-12-21 – Web: tažení a přesun událostí v týdnu i měsíci, výchozí pohled a výchozí kalendář v nastavení (`calendar_view`, `default_calendar_id` v `/me`), cesta zpět z Rezervací, jednotné šipky roletek, hledání podle D-111; ověřeno proti serveru v dockeru, nasazeno na weby-de (PR 23)
 - 2026-12-21 – Apple: poznámky, kalendář a přepínač modulů ve všech buildech (odstraněný příznak `notesEnabled`, v Release dosud chyběly), `mac-feed` bez `xmllint` (beta 2 kvůli tomu neměla feed), tag `mac-v1.1.0-beta.3` v `lufigo/remio-apple`
 - 2026-12-21 – Betaverze tagem `-beta.N` v `release.yml` a `mac-feed.yml` (D-109): předběžné vydání, image bez `latest`, APK a AAB, DMG v kanálu Sparkle `beta` s přepínačem na Macu; neověřené na GitHubu
 - 2026-12-20 – Kalendář etapa 3, krok 3: rezervace na Androidu (0.1.24) a Apple (Plánování v panelu, Rezervace, Volný čas, editor typu, žádosti, Najít čas, na Macu panel v Nastavení), ověřeno na emulátoru a na iPadu v simulátoru proti serveru v dockeru
@@ -106,7 +107,7 @@
 - Repo `lufigo/remio` je veřejné a patří organizaci. Testy a build serveru se lokálně pouští v dockeru, na GitHubu běží jen release workflow. **Tag nikdy nevytvářej bez výslovného souhlasu majitele**, schválení buildu dělá majitel sám.
 - Zabezpečení repa (D-045): Actions jen vybrané akce se SHA pinem, token `read`, rulesety na tagy a `main`, secret scanning, Dependabot. `pnpm-workspace.yaml` obsahuje override `esbuild@<0.25.0`.
 - Na weby-de je v `.env` `TRUST_PROXY=true`: s kalendářem (větev `calendar`) ho při nasazení změnit na `TRUST_PROXY=1`, jinak si klient za NPM může vymyslet adresu a obejít nebo zneužít omezení (např. zablokovat CalDAV cizí adrese).
-- Na weby-de běží image postavený na serveru ze zdrojáků `main` (4ed40d6 s kalendářem, migrace 0031, nasazeno 2026-12-20 22:48 UTC, záloha `backups/db-20261220T224424Z.dump`; klíč kalendáře v `secrets/calendar.key`, D-100) pod jménem `ghcr.io/lufigo/remio:latest`. `docker compose pull` by ho přepsal starším vydáním 0.1.3 bez migrací 0017 až 0031, proto pull až po novém vydání. Zdrojáky se tam nahrávají přes `git archive main | ssh weby-de 'tar -x --no-same-owner -C /opt/remio'` (bez `remio-android` a `apple`), pak záloha, `docker compose build server` a `docker compose up -d --force-recreate server` (samotné `up -d --build` kontejner jednou nepřestavělo, ověř čas startu a tabulku migrací).
+- Na weby-de běží image postavený na serveru ze zdrojáků větve `web-calendar-search` (PR 23, nasazeno 2026-12-21 21:43 UTC, bez nové migrace, záloha `backups/db-20261221T214102Z.dump`, předchozí image `remio-rollback:4ed40d6`; klíč kalendáře v `secrets/calendar.key`, D-100) pod jménem `ghcr.io/lufigo/remio:latest`. `docker compose pull` by ho přepsal starším vydáním 0.1.3 bez migrací 0017 až 0031, proto pull až po novém vydání. Zdrojáky se nahrávají přes `git archive HEAD | ssh weby-de 'tar -x --no-same-owner -C /opt/remio'` a submodul `git -C remio-core archive --prefix=remio-core/ HEAD | ssh weby-de 'tar -x --no-same-owner -C /opt/remio'`, pak záloha, `docker compose build server` a `docker compose up -d --force-recreate server` (samotné `up -d --build` kontejner jednou nepřestavělo, ověř čas startu). Staré složky `cal-core`, `yrs-bridge` a klientů v `/opt/remio` jsou nepoužité.
 - Nasazení: ssh `weby-de`, `/opt/remio`, `https://remio.bitori.cz` za NPM (`TRUST_PROXY=true`), OIDC přes PocketID. Tajemství jen v `/opt/remio/.env` a `/opt/remio/secrets`; složka `secrets` musí patřit uid 1000, jinak server padá.
 - `google-services.json` a podpisový keystore nikdy v repu ani v chatu.
 - Ikony jen z Tabler Icons (D-046), žádné emoji. Smazání úkolu a seznamu jde do koše s hláškou Vrátit, bez potvrzení.
@@ -195,6 +196,7 @@
 - D-108 – Kalendář: volný čas a rezervační stránky (samostatná tabulka rezervací, náhodný vyměnitelný odkaz, Najít čas jen u sdílejících, návrh napřed)
 - D-110 – Rozdělení repa: `remio` (server, web, dokumentace), `remio-core` (Rust jádra a vektory jako submodule), `remio-apple`, `remio-android`, každé s vlastním vydáním
 - D-109 – Betaverze tagem `-beta.N` (předběžné vydání, image bez `latest`, čísla buildu XXYYZZNN, Mac v kanálu Sparkle `beta` s přepínačem v Nastavení)
+- D-111 – Globální hledání podle 12 detailů z videa (skupiny, nedávná, žádné slepé uličky, Esc maže a pak zavře), web hotový, klienti později
 - D-077 – Licence AGPL-3.0 s výjimkou pro Firebase, Google Play services a Apple
 - D-078 – Aplikace zdarma v obou obchodech, bez vlastních podmínek použití, vydavatel BMSL KV, s.r.o.
 - D-079 – Android: ID aplikace `cz.remio.app` (stejné jako Apple), redirect `cz.remio.app:/oauth`

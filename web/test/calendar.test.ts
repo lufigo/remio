@@ -239,3 +239,12 @@ describe("tasks as a layer and conversion (D-094, D-095)", () => {
     expect(cal.taskFromEvent(o!, PRG)).toEqual({ title: "Stand-up", notes: "Zasedačka", remind_date: "2026-12-16", remind_time: "09:00" });
   });
 });
+
+describe("moving an event to another day", () => {
+  it("shifts whole days and keeps the times", async () => {
+    const { droppedOn } = await import("../src/components/calendar/dnd");
+    const o = { start: "2026-12-31T14:00", end: "2027-01-01T11:00" } as Parameters<typeof droppedOn>[0];
+    expect(droppedOn(o, "2027-01-01", "2027-01-03")).toEqual({ start: "2027-01-02T14:00", end: "2027-01-03T11:00" });
+    expect(droppedOn(o, "2026-12-31", "2026-12-31")).toBeNull();
+  });
+});

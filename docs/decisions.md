@@ -997,3 +997,11 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
   - Windows a Linux dostanou repo, až bude jasná technologie (D-052), případně jedno `remio-desktop`.
 - **Alternativy:** nechat monorepo; Rust jádra v `remio` a klienti s celým `remio` jako submodulem; přejmenovat `remio` na `remio-server`.
 - **Důsledky:** Změna API nebo kalendáře napříč částmi jsou dva až čtyři PR a posun submodulu. Klon potřebuje `--recurse-submodules`. Tajemství pro podpis (Android keystore, `google-services.json`, Mac certifikát, notarizace, Sparkle klíč) musí majitel vložit do environmentu `release` nového repa. Web na Pages čte vydání Androidu z `remio-android` a obnovuje se denně. Vektory odhalily rozdíl: `fractional-indexing` 4 prohozené klíče prohodí, Kotlin a Swift vyhodí chybu.
+
+## D-111 – Globální hledání podle 12 detailů, web teď, klienti později
+- **Datum:** 2026-12-21
+- **Stav:** Platné
+- **Kontext:** Majitel dodal video „12 search UX details“ a chce podle něj hledání ve všech aplikacích.
+- **Rozhodnutí:** ⌘K odkudkoli; výsledky při psaní; zvýrazněná shoda; první výsledek vybraný; šipky se zaměřením v poli; skupiny podle typu; prázdné pole ukazuje nedávná hledání (v zařízení, po účtu), která jde odebrat; při pomalém hledání zůstanou staré výsledky; žádné slepé uličky (vytvořit úkol, událost nebo poznámku z dotazu, při zúženém rozsahu i hledat všude); křížek pro vymazání; Esc nejdřív vymaže, podruhé zavře. Web hotový, Apple a Android dostanou totéž.
+- **Důsledky:** Změny hledání v klientech se kontrolují proti tomuto seznamu.
+
