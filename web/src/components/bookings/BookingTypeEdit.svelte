@@ -70,17 +70,16 @@
   const LOCS: LocationKind[] = ["video", "place", "phone", "none"];
 </script>
 
-<button class="kback" onclick={() => store.go({ kind: "bookings", page: "home", id: null })}><Icon name="chevleft" size={16} />{t("bk_title")}</button>
-<div class="ktb">
-  <div class="ktt"><h1>{existing ? existing.title : t("bk_newType")}</h1><span>{t("bk_typeSub")}</span></div>
-  <button class="btn" onclick={() => store.go({ kind: "bookings", page: "home", id: null })}>{t("cancel")}</button>
-  <button class="btn primary" disabled={!valid || saving} onclick={() => void save()}>{existing ? t("save") : t("create")}</button>
+<div class="bar">
+  <b>{existing ? existing.title : t("bk_newType")}</b>
+  <button class="btn sm" onclick={() => store.go({ kind: "bookings", page: "home", id: null })}>{t("cancel")}</button>
+  <button class="btn sm primary" disabled={!valid || saving} onclick={() => void save()}>{existing ? t("save") : t("create")}</button>
 </div>
 
 {#if id && id !== "new" && !existing}
   <p class="note">{t("bk_typeGone")}</p>
 {:else}
-<form class="cols" onsubmit={(e) => { e.preventDefault(); void save(); }}>
+<form class="one" onsubmit={(e) => { e.preventDefault(); void save(); }}>
   <div>
     <div class="gl">{t("bk_basics")}</div>
     <div class="grp">
@@ -189,6 +188,9 @@
 {/if}
 
 <style>
+  .bar{display:flex;align-items:center;gap:0.5rem}
+  .bar b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .one :global(.fld){min-height:2.5rem;font-size:0.8125rem}
   .txt{flex:1;min-width:0;border:0;background:transparent;padding:0.25rem 0;text-align:right}
   .fld.col{flex-direction:column;align-items:stretch;text-align:left}
   textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:0.5rem;background:transparent;resize:vertical}

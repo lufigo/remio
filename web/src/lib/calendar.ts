@@ -42,6 +42,12 @@ export const CAL_COLORS = ["#0071e3", "#1b8a3d", "#c46f00", "#8e3fc8", "#0e7c86"
 const v = (r: Rec, n: string) => r.fields[n]?.v;
 /** A colour from someone else's calendar or an .ics goes into CSS: only #hex or a colour name, never `url(…)`. */
 const colorOf = (c: string | null) => (c && /^(#[0-9a-f]{3,8}|[a-z]{1,30})$/i.test(c) ? c : null);
+/** Colours stored by name (the default calendar is "blue") shown in the palette, readable in both themes. */
+const NAMED: Record<string, string> = {
+  blue: CAL_COLORS[0]!, green: CAL_COLORS[1]!, orange: CAL_COLORS[2]!, purple: CAL_COLORS[3]!,
+  teal: CAL_COLORS[4]!, red: CAL_COLORS[5]!, indigo: CAL_COLORS[6]!, gray: CAL_COLORS[7]!, grey: CAL_COLORS[7]!,
+};
+const named = (c: string | null) => (c ? NAMED[c.toLowerCase()] ?? c : null);
 const str = (r: Rec, n: string) => (typeof v(r, n) === "string" ? (v(r, n) as string) : null);
 const arr = (r: Rec, n: string) => (Array.isArray(v(r, n)) ? (v(r, n) as string[]) : []);
 
@@ -49,7 +55,7 @@ export function toCalendar(r: Rec, mine: Rec | undefined, members: number): Cale
   const da = mine && v(mine, "default_alarms");
   return {
     id: r.id, name: str(r, "name") ?? "", icon: str(r, "icon"), position: str(r, "position") ?? "", kind: str(r, "kind") ?? "local",
-    color: colorOf((mine && str(mine, "color")) || str(r, "color")) || CAL_COLORS[0]!,
+    color: named(colorOf((mine && str(mine, "color")) || str(r, "color"))) || CAL_COLORS[0]!,
     role: ((mine && str(mine, "role")) ?? "read") as Role, hidden: !!mine && v(mine, "hidden") === true,
     notifyChanges: !!mine && v(mine, "notify_changes") === true,
     defaultAlarms: da && typeof da === "object" ? (da as Alarms) : DEFAULT_ALARMS, memberId: mine?.id ?? null, shared: members > 1,

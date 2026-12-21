@@ -14,40 +14,47 @@
   const v = $derived(store.view.kind === "bookings" ? store.view : { kind: "bookings" as const, page: "home" as const, id: null });
 </script>
 
-<main class="main kmain bkm" aria-label={t("bk_title")}>
-  {#if v.page === "home" || v.page === "free"}<button class="kback" onclick={() => store.backToCalendar()}><Icon name="chevleft" size={16} />{t("modCalendar")}</button>{/if}
-  {#if bk.error && !bk.loaded}
-    <p class="err">{t("bk_loadErr")} <button class="btn" onclick={() => void bk.load()}>{t("retry")}</button></p>
-  {:else if !bk.loaded || !store.calReady}
-    <div class="loading" aria-busy="true"></div>
-  {:else}
-    {#key `${v.page}:${v.id}`}
-      <div class="kbody">
-        {#if v.page === "free"}<FreeTime />
-        {:else if v.page === "type"}<BookingTypeEdit id={v.id} />
-        {:else if v.page === "request"}<BookingRequest id={v.id} />
-        {:else}<BookingHome />{/if}
-      </div>
-    {/key}
+<main class="main kmain bkm" class:split={v.page === "type"} aria-label={t("bk_title")}>
+  <div class="page">
+    {#if v.page === "free"}<button class="kback" onclick={() => store.backToCalendar()}><Icon name="chevleft" size={16} />{t("modCalendar")}</button>{/if}
+    {#if bk.error && !bk.loaded}
+      <p class="err">{t("bk_loadErr")} <button class="btn" onclick={() => void bk.load()}>{t("retry")}</button></p>
+    {:else if !bk.loaded || !store.calReady}
+      <div class="loading" aria-busy="true"></div>
+    {:else}
+      {#key v.page === "request" ? v.id : v.page === "free"}
+        <div class="kbody">
+          {#if v.page === "free"}<FreeTime />
+          {:else if v.page === "request"}<BookingRequest id={v.id} />
+          {:else}<BookingHome />{/if}
+        </div>
+      {/key}
+    {/if}
+  </div>
+  {#if v.page === "type" && bk.loaded && store.calReady}
+    <aside class="side" aria-label={t("bk_typeSub")}>{#key v.id}<BookingTypeEdit id={v.id} />{/key}</aside>
   {/if}
 </main>
 
 <style>
-  .kmain{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;padding:1.125rem 1.5rem 1.5rem;overflow:auto}
-  .kbody{display:flex;flex-direction:column;gap:0.25rem;transition:opacity 160ms var(--ease-out)}
+  .kmain{position:relative;display:flex;min-width:0;min-height:0;overflow:hidden}
+  .page{flex:1;min-width:0;display:flex;flex-direction:column;padding:0.875rem 1.25rem 1.5rem;overflow:auto;container-type:inline-size}
+  .side{width:23rem;flex:none;border-left:1px solid var(--line);background:var(--side);overflow:auto;padding:0.875rem 1rem 1.75rem}
+  @media (max-width:1100px){.split .page{display:none}.side{width:100%;border-left:0}}
+  .kbody{display:flex;flex-direction:column;gap:0.25rem;width:100%;max-width:58rem;margin:0 auto;transition:opacity 160ms var(--ease-out)}
   @starting-style{.kbody{opacity:0}}
   .err{color:var(--muted);display:flex;gap:0.75rem;align-items:center;padding:2rem 0}
   .loading{flex:1}
-  @media (max-width:760px){.kmain{padding:0.75rem}}
+  @media (max-width:760px){.page{padding:0.75rem}}
 
   /* shared by the booking pages, after the calendar's toolbar and the settings groups of the design */
   .bkm :global(.ktb){display:flex;align-items:center;gap:0.75rem;padding-bottom:0.875rem;flex-wrap:wrap}
-  .bkm :global(.ktt){display:flex;flex-direction:column;margin-right:auto;line-height:1.15;min-width:0}
-  .bkm :global(h1){font-size:1.75rem;font-weight:800;letter-spacing:-.03em}
+  .bkm :global(.ktt){display:flex;flex-direction:column;margin-right:auto;line-height:1.3;min-width:0}
+  .bkm :global(h1){font-size:1.25rem;font-weight:700;letter-spacing:-.02em;margin-right:auto}
   .bkm :global(.ktt span){font-size:0.8125rem;color:var(--muted)}
   .bkm :global(.kback){display:inline-flex;align-items:center;gap:0.25rem;color:var(--accent);font-weight:600;font-size:0.875rem;margin-bottom:0.25rem;align-self:flex-start}
   .bkm :global(.cols){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 1.75rem;max-width:68rem}
-  @media (max-width:1100px){.bkm :global(.cols){grid-template-columns:minmax(0,1fr)}}
+  @container (max-width:52rem){.bkm :global(.cols){grid-template-columns:minmax(0,1fr)}}
   .bkm :global(.gl){font-size:0.8125rem;font-weight:600;color:var(--muted);margin:1rem 0.25rem 0.375rem}
   .bkm :global(.grp){background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden}
   .bkm :global(.fld){display:flex;align-items:center;gap:0.75rem;min-height:2.875rem;padding:0.5rem 0.875rem;font-size:0.9375rem}

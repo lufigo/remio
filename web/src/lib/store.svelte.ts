@@ -22,7 +22,7 @@ export type MenuItem = { label: string; icon: string; run: () => void; danger?: 
   | { more: MenuItem[] };
 export type Theme = "auto" | "light" | "dark";
 export type CalMode = "day" | "week" | "month" | "year" | "agenda";
-export const CAL_MODES: CalMode[] = ["day", "week", "month", "year", "agenda"];
+export const CAL_MODES: CalMode[] = ["agenda", "day", "week", "month", "year"];
 export type BookingPage = "home" | "free" | "type" | "request";
 export type View = { kind: "calendar"; mode: CalMode; date: string } | { kind: "bookings"; page: BookingPage; id: string | null } | { kind: "smart"; smart: Smart } | { kind: "list"; id: string } | { kind: "tag"; key: string } | { kind: "trash" } | { kind: "notes"; id: string | null } | { kind: "notes-trash" } | { kind: "notes-mentions" } | { kind: "admin"; page: Page } | { kind: "auth"; mode: AuthMode; token: string | null; error: string | null };
 export type TrashItem = { kind: "task" | "list"; id: string; title: string; where: string; deletedAt: number; daysLeft: number; subtasks: number };
@@ -588,7 +588,14 @@ class Store {
   #calSel = $state<{ id: string; rid: string | null } | null>(null);
   get calSel() { return this.#calSel; }
   /** One pane at a time on the right: opening an event closes the calendar settings and a task. */
-  set calSel(v) { this.#calSel = v; if (v) { this.calShareId = null; this.selectedId = null; } }
+  set calSel(v) {
+    if (v?.id !== this.#calSel?.id || v?.rid !== this.#calSel?.rid) this.calEditing = false;
+    this.#calSel = v; if (v) { this.calShareId = null; this.selectedId = null; }
+  }
+  /** The open event is being edited; otherwise it is only shown. */
+  calEditing = $state(false);
+  /** The event takes the right pane when edited or beside the day view; elsewhere it floats by what was clicked. */
+  get calPanel() { return !!this.calSel && this.inCalendar && (this.calEditing || (this.view.kind === "calendar" && this.view.mode === "day")); }
   /** A new event being drawn or typed: shown in the grid and in the quick popover. */
   calDraft = $state<{ start: string; end: string; allDay: boolean; calendarId: string; title: string; x?: number; xl?: number; y?: number } | null>(null);
   /** A pending change of a series that waits for the scope question (D-103: "Just this one" by default). */
@@ -716,7 +723,7 @@ class Store {
 
   // ---- calendars from outside: subscriptions, holidays, CalDAV (D-093, D-104) ----
   /** The "add calendar" dialog. */
-  calAdd = $state<"subscription" | "holidays" | "caldav" | null>(null);
+  calAdd = $state<"new" | "subscription" | "holidays" | "caldav" | "file" | null>(null);
   private async afterAdd(id: string) {
     await this.sync();
     this.calAdd = null;
@@ -769,12 +776,15 @@ class Store {
       .sort((a, b) => (a.offset ?? 0) - (b.offset ?? 0));
   }
 
-  createCalendar(name: string, color: string) {
+  /** A new calendar; the defaults for new events go onto the membership row, which the server adds (D-092). */
+  async createCalendar(name: string, color: string, alarms?: typeof DEFAULT_ALARMS) {
     const last = this.calendars.filter((c) => c.role === "owner").at(-1)?.position ?? null;
     let position: string;
     try { position = generateKeyBetween(last, null); } catch { position = `${last ?? "a"}V`; }
     const id = uuid7();
-    void this.commit("calendar", id, id, { name, color, position });
+    await this.commit("calendar", id, id, { name, color, position });
+    const c = this.calMap.get(id);
+    if (c && alarms) this.setCalendarPersonal(c, { default_alarms: alarms });
     return id;
   }
   updateCalendar(c: CalendarT, f: { name?: string; color?: string; icon?: string | null }) { void this.commit("calendar", c.id, c.id, f); }
