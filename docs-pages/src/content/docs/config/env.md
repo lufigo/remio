@@ -27,7 +27,7 @@ Když je některá hodnota špatně, server nenastartuje a v logu (`docker compo
 | Proměnná | Povinná | Výchozí | Význam |
 | --- | --- | --- | --- |
 | `SITE_ADDRESS` | s Caddy | `localhost` | doména pro vestavěný Caddy (profil `tls`), například `remio.example.com` |
-| `TRUST_PROXY` | za proxy | `false` | kolik reverzních proxy stojí před serverem (Caddy, Nginx Proxy Manager…), obvykle `1`, nebo jejich adresy oddělené čárkou; `true` věří všem a klient by si mohl vymyslet vlastní adresu |
+| `TRUST_PROXY` | za proxy | `false` | adresa nebo podsíť reverzní proxy (Nginx Proxy Manager…), jak ji vidí server; víc jich oddělte čárkou. Číslo (počet proxy) nefunguje. `true` věří všem a klient, který se dostane na server mimo proxy, si může vymyslet adresu |
 | `REMIO_BIND` | ne | `127.0.0.1:3000` | adresa a port, na kterých server naslouchá; pro proxy na jiném stroji třeba `192.168.1.10:8092` |
 
 Podrobnosti v [HTTPS](../../install/https/).

@@ -75,7 +75,7 @@ export async function buildApp({ pool, config, oidc, mailer = noMail, pusher, qu
       serializers: { req: (r) => ({ method: r.method, url: logUrl(r.url), remoteAddress: r.ip }) },
     },
     bodyLimit: 1024 * 1024, // JSON 1 MB, see SERVER.md
-    // a hop count or addresses work as well; the cast keeps Fastify on its HTTP/1 overload
+    // addresses work as well (Fastify ignores a hop count and trusts nobody); the cast keeps Fastify on its HTTP/1 overload
     trustProxy: config.TRUST_PROXY as boolean,
   });
 

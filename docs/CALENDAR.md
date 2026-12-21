@@ -79,11 +79,11 @@ Třetí modul remia vedle úkolů a poznámek. Rozhodnutí: D-089 až D-103 v [d
      - Skládání odpovědí bez kvadratických průchodů. Řídicí znaky z názvů a textů se do XML a VTODO nedostanou, UID s nimi a jména objektů nad 255 znaků vrací 400.
      - Původní VEVENT od člena se ukládá bez jeho připomínek, v cizím kalendáři CalDAV i bez ATTENDEE a ORGANIZER (server vlastníka by jinak rozeslal pozvánky jeho jménem), `server/src/modules/calendar/raw.ts`.
      - Přesunutý výskyt z importu a z CalDAV kalendáře přebírá pozdější „soukromé“ ze série. Vlastní připomínky zůstávají i v zobrazení cizí soukromé události, aby je aplikace zápisem nesmazala.
-     - Mapa neúspěšných přihlášení má pevný strop a IPv6 počítá po /64. `TRUST_PROXY` bere počet proxy nebo jejich adresy (`1` za NPM), `true` by klientovi dovolil vymyslet si adresu.
+     - Mapa neúspěšných přihlášení má pevný strop a IPv6 počítá po /64. `TRUST_PROXY` bere adresy proxy (počet proxy Fastify ignoruje), `true` by klientovi dovolil vymyslet si adresu.
      - Token odkazu na profil se nezapisuje do logu. Odhlášení, zrušení zařízení a zablokování účtu ruší nevyužité odkazy. Profil bez řídicích znaků.
      - Klienty: Android brání snímku obrazovky u nového hesla, Mac kopíruje heslo jako skryté (správci schránky ho neuloží) a profil stahuje do dočasné složky, kterou za minutu smaže. Web upozorní, ať se stažený profil smaže.
    - Ponecháno záměrně nebo na později: OPTIONS a `/.well-known/caldav` odpovídají i při vypnutém CalDAV, vypnutí hesla neruší (po zapnutí znovu fungují). Člen Obsazeno pozná čas změny cizí události podle ETagu (jako u pullu). Výskyt se `private=false` u soukromé série ukazuje v CalDAV pole série (REST jen vlastní). Zápis nemůže obnovit cizí smazanou událost. Počítadlo chyb se úspěchem nenuluje. iOS nezakrývá heslo v přepínači aplikací.
-   - [ ] Ověřit se skutečnými aplikacemi za NPM; na weby-de při nasazení změnit `TRUST_PROXY=true` na `TRUST_PROXY=1` (D-105).
+   - [ ] Ověřit se skutečnými aplikacemi za NPM; na weby-de je `TRUST_PROXY` s adresou NPM (od 2026-12-21).
 2. [x] Pozvánky e-mailem (iMIP, D-107), migrace 0028:
    - Host je synchronizovaná entita `event_guest` (událost, e-mail, jméno, odpověď), jen v místních kalendářích, nejvýš 50 na událost. Přidává a odebírá Vlastník a Upravuje, vidí ho ten, kdo vidí obsah události, a pozvaní z remia.
    - Zápis nic neposílá, jen vloží řádek do `imip_outbox` (jeden na hosta, novější změna přepíše neodeslanou). Úloha `calendar-imip` každých 30 s pošle, co je minutu v klidu, takže rychlé úpravy za sebou dají jeden e-mail. Chyba SMTP se zkouší znovu s rostoucí pauzou, po 8 pokusech se zahodí.
