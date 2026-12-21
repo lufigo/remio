@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from "../lib/i18n.svelte";
-  import { store, type Theme } from "../lib/store.svelte";
+  import { CAL_MODES, store, type CalMode, type Theme } from "../lib/store.svelte";
   import { exit } from "../lib/motion";
 
   import PropsSettings from "./settings/PropsSettings.svelte";
@@ -9,12 +9,14 @@
   import Icon from "./Icon.svelte";
 
   const prefs = $derived(store.me!.prefs);
-  type Section = "general" | "account" | "tasks" | "notes" | "apps";
+  type Section = "general" | "account" | "tasks" | "notes" | "calendar" | "apps";
   let section = $state<Section>("general");
-  const SECTIONS: { id: Section; label: "setGeneral" | "account" | "setTasks" | "setNotes" | "ap_tab"; icon: "settings" | "person" | "check" | "file" | "cal" }[] = [
+  const SECTIONS: { id: Section; label: "setGeneral" | "account" | "setTasks" | "setNotes" | "modCalendar" | "ap_tab"; icon: "settings" | "person" | "check" | "file" | "cal" | "calsched" }[] = [
     { id: "general", label: "setGeneral", icon: "settings" }, { id: "account", label: "account", icon: "person" }, { id: "tasks", label: "setTasks", icon: "check" }, { id: "notes", label: "setNotes", icon: "file" },
-    { id: "apps", label: "ap_tab", icon: "cal" },
+    { id: "calendar", label: "modCalendar", icon: "cal" }, { id: "apps", label: "ap_tab", icon: "calsched" },
   ];
+  const VIEW = { day: "calDay", week: "calWeek", month: "calMonth", year: "calYear", agenda: "calAgenda" } as const;
+  const writable = $derived(store.calendars.filter((c) => store.canEdit(c.id)));
 </script>
 
 <svelte:window onkeydown={(e) => { if (e.key === "Escape") store.settingsOpen = false; }} />
@@ -54,6 +56,19 @@
           <input type="time" value={prefs.all_day_time} required onchange={(e) => { if (e.currentTarget.value) void store.savePrefs({ all_day_time: e.currentTarget.value }); }} />
         </label>
         <label class="check"><input type="checkbox" checked={prefs.notify_assigned} onchange={(e) => void store.savePrefs({ notify_assigned: e.currentTarget.checked })} /> {t("notifyAssigned")}</label>
+      {:else if section === "calendar"}
+        <label>{t("setCalView")}
+          <select value={prefs.calendar_view ?? "week"} onchange={(e) => void store.savePrefs({ calendar_view: e.currentTarget.value as CalMode })}>
+            {#each CAL_MODES as m (m)}<option value={m}>{t(VIEW[m])}</option>{/each}
+          </select>
+        </label>
+        <label>{t("setCalDefault")}
+          <select value={writable.some((c) => c.id === prefs.default_calendar_id) ? prefs.default_calendar_id : ""} onchange={(e) => void store.savePrefs({ default_calendar_id: e.currentTarget.value || null })}>
+            <option value="">{t("setCalFirst")}</option>
+            {#each writable as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
+          </select>
+          <small>{t("setCalDefaultHint")}</small>
+        </label>
       {:else if section === "apps"}
         <AppPasswords />
       {:else}

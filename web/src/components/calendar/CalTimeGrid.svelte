@@ -6,12 +6,12 @@
   import { store } from "../../lib/store.svelte";
   import Icon from "../Icon.svelte";
   import { evLabel } from "./label";
-  import { grab, hasTask, hhmm, TASK_MIME } from "./dnd";
+  import { dragEvent, dragged, droppedOn, grab, hasEvent, hasTask, hhmm, TASK_MIME } from "./dnd";
   import TaskChip from "./TaskChip.svelte";
 
   let { days, occ, tasks = [] }: { days: string[]; occ: Occ[]; tasks?: TaskOcc[] } = $props();
 
-  const SNAP = 15 * 60000;
+  const SNAP = 15 * 60000, DAY = 86400000;
   let scroller = $state<HTMLElement>();
   let cols = $state<HTMLElement>();
   let now = $state(Date.now());
@@ -44,15 +44,55 @@
   const taskRows = $derived(Math.max(0, ...dayTasks.map((l) => l.length)));
   /** A task dropped on the grid gets that day and the time under the pointer, snapped like events; in the all-day lane it loses its time. */
   function dropTask(e: DragEvent, timed: boolean) {
+    if (!timed && hasEvent(e) && dragged.o) {
+      e.preventDefault();
+      const to = droppedOn(dragged.o, dragged.day, days[laneDay(e)]!);
+      if (to) store.editOcc(dragged.o, to);
+      return;
+    }
     const id = e.dataTransfer?.getData(TASK_MIME);
     const x = id ? store.tasks.find((q) => q.id === id) : null;
     if (!x) return;
     e.preventDefault();
     if (timed) { const p = at({ clientX: e.clientX, clientY: e.clientY - grab.y }); store.moveTask(x, days[p.day]!, hhmm(p.t)); return; }
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const day = Math.max(0, Math.min(days.length - 1, Math.floor(((e.clientX - r.left) / r.width) * days.length)));
-    store.moveTask(x, days[day]!, null);
+    store.moveTask(x, days[laneDay(e)]!, null);
   }
+  let lane = $state<HTMLElement>();
+  /** The day column of the all-day lane under the pointer. */
+  function laneDay(e: { clientX: number }) {
+    const r = lane!.getBoundingClientRect();
+    return Math.max(0, Math.min(days.length - 1, Math.floor(((e.clientX - r.left) / r.width) * days.length)));
+  }
+  // press on an empty place of the lane and drag over days: an all-day event across them
+  let sweep = $state<{ a: number; b: number; moved: boolean } | null>(null);
+  function newAllDay(a: number, b: number) {
+    if (!store.defaultCalendar) return;
+    store.calSel = null;
+    const r = lane!.getBoundingClientRect(), w = r.width / days.length;
+    store.calDraft = { start: days[a]!, end: addDays(days[b]!, 1), allDay: true, calendarId: store.defaultCalendar.id, title: "", x: r.left + (b + 1) * w, xl: r.left + a * w, y: r.bottom };
+  }
+  function laneDown(e: PointerEvent) {
+    if (e.button !== 0 || e.pointerType === "touch" || !(e.target as HTMLElement).classList.contains("adc")) return;
+    const d = laneDay(e);
+    sweep = { a: d, b: d, moved: false };
+    lane!.setPointerCapture(e.pointerId);
+  }
+  function laneMove(e: PointerEvent) {
+    if (!sweep) return;
+    const d = laneDay(e);
+    if (d !== sweep.b) sweep = { a: sweep.a, b: d, moved: true };
+  }
+  function laneUp() {
+    const s = sweep;
+    sweep = null;
+    if (s?.moved) newAllDay(Math.min(s.a, s.b), Math.max(s.a, s.b));
+  }
+  /** Columns under the drag, or under the drawn all-day draft. */
+  const picked = $derived.by((): [number, number] | null => {
+    if (sweep?.moved) return [Math.min(sweep.a, sweep.b), Math.max(sweep.a, sweep.b)];
+    const d = store.calDraft;
+    return d?.allDay ? [daysBetween(days[0]!, d.start), daysBetween(days[0]!, d.end) - 1] : null;
+  });
   /** All-day events in lanes across the visible days. */
   const lanes = $derived.by(() => {
     const out: { o: Occ; from: number; to: number; lane: number }[] = [], ends: number[] = [];
@@ -98,26 +138,28 @@
     if (drag.kind === "move") return { o, startMs: o.startMs + dMs, endMs: o.endMs + dMs };
     return { o, startMs: o.startMs, endMs: Math.max(o.startMs + SNAP, o.endMs + dMs) };
   });
-  const draftRange = $derived.by(() => {
-    if (drag?.kind === "new") {
-      const a = Math.min(drag.t0, drag.t), b = Math.max(drag.t0, drag.t);
-      return { day: drag.day0, a, b: drag.moved ? Math.max(b, a + SNAP) : a + 3600000 };
-    }
+  /** The press and the pointer in grid order; a click without a drag is an hour. */
+  function span(d: Drag): [number, number] {
+    const p = d.day0 * DAY + d.t0, q = d.day * DAY + d.t, a = Math.min(p, q);
+    return [a, d.moved ? Math.max(p, q, a + SNAP) : Math.min(a + 3600000, (d.day0 + 1) * DAY)];
+  }
+  const draftRange = $derived.by((): [number, number] | null => {
+    if (drag?.kind === "new") return span(drag);
     const d = store.calDraft;
     if (!d || d.allDay) return null;
-    const i = days.indexOf(d.start.slice(0, 10));
-    return i < 0 ? null : { day: i, a: (hoursOf(localMs(d.start))) * 3600000, b: hoursOf(localMs(d.end)) * 3600000 || 86400000 };
+    const pos = (w: string) => daysBetween(days[0]!, w.slice(0, 10)) * DAY + hoursOf(localMs(w)) * 3600000;
+    return [pos(d.start), pos(d.end)];
   });
   function up(e: PointerEvent) {
     const d = drag, g = ghost;
     drag = null;
     if (!d) return;
     if (d.kind === "new") {
-      const a = Math.min(d.t0, d.t), b = d.moved ? Math.max(Math.max(d.t0, d.t), a + SNAP) : Math.min(a + 3600000, 86400000);
-      const s = msAt(d.day0, a), en = msAt(d.day0, b);
+      const [a, b] = span(d);
+      const da = Math.floor(a / DAY), db = Math.floor((b - 1) / DAY); // an end at midnight belongs to the day before
       const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
       store.calSel = null;
-      store.calDraft = { start: wallIn(s, null), end: wallIn(en, null), allDay: false, calendarId: store.defaultCalendar!.id, title: "", x: r.left + ((d.day0 + 1) / days.length) * r.width, xl: r.left + (d.day0 / days.length) * r.width, y: e.clientY };
+      store.calDraft = { start: wallIn(msAt(da, a - da * DAY), null), end: wallIn(msAt(db, b - db * DAY), null), allDay: false, calendarId: store.defaultCalendar!.id, title: "", x: r.left + ((d.day + 1) / days.length) * r.width, xl: r.left + (d.day / days.length) * r.width, y: e.clientY };
       return;
     }
     e.stopPropagation(); // the column below would see the same pointerup
@@ -153,14 +195,13 @@
       </button>
     {/each}
     <div class="g0 adl">{t("calAllDay")}</div>
-    <div class="ad" style:--lanes={Math.max(1, lanes.count + taskRows)} role="presentation"
-      ondragover={(e) => { if (hasTask(e)) { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = "move"; } }} ondrop={(e) => dropTask(e, false)}>
-      {#each days as d, i (d)}<div class="adc" style:grid-column={i + 1} role="presentation" ondblclick={() => {
-        if (store.defaultCalendar) { store.calSel = null; store.calDraft = { start: d, end: addDays(d, 1), allDay: true, calendarId: store.defaultCalendar.id, title: "" }; }
-      }}></div>{/each}
+    <div class="ad" bind:this={lane} style:--lanes={Math.max(1, lanes.count + taskRows)} role="presentation"
+      onpointerdown={laneDown} onpointermove={laneMove} onpointerup={laneUp} onpointercancel={() => (sweep = null)}
+      ondragover={(e) => { if (hasTask(e) || hasEvent(e)) { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = "move"; } }} ondrop={(e) => dropTask(e, false)}>
+      {#each days as d, i (d)}<div class="adc" class:picked={!!picked && i >= picked[0] && i <= picked[1]} style:grid-column={i + 1} role="presentation" ondblclick={() => newAllDay(i, i)}></div>{/each}
       {#each lanes.items as l (l.o.key)}
         <button class="kad" class:sel={sel(l.o)} class:busy={l.o.ev.busy} style:--ec={l.o.ev.color ?? l.o.cal.color} style:grid-column="{l.from + 1} / {l.to + 2}" style:grid-row={l.lane + 1}
-          data-order={order.get(l.o.key)} aria-label={evLabel(l.o)} onclick={() => { store.calDraft = null; store.calSel = { id: l.o.master.id, rid: l.o.recurrenceId }; }}>
+          data-order={order.get(l.o.key)} aria-label={evLabel(l.o)} draggable={store.canEditOcc(l.o)} ondragstart={(e) => dragEvent(e, l.o, days[laneDay(e)]!)} onclick={() => { store.calDraft = null; store.calSel = { id: l.o.master.id, rid: l.o.recurrenceId }; }}>
           {l.o.ev.busy ? t("calBusy") : l.o.ev.title || t("untitled")}
         </button>
       {/each}
@@ -213,11 +254,13 @@
                 style:height="{(Math.max(0.25, (localDate(pendingAt.endMs) === d ? hoursOf(pendingAt.endMs) : 24) - hoursOf(pendingAt.startMs)) / 24) * 100}%">
                 <b>{pendingAt.o.ev.title || t("untitled")}</b><span class="km">{fmtRange(pendingAt.startMs, pendingAt.endMs)}</span></div>
             {/if}
-            {#if draftRange && draftRange.day === i}
+            {#if draftRange && draftRange[0] < (i + 1) * DAY && draftRange[1] > i * DAY}
+              {@const from = Math.max(0, draftRange[0] - i * DAY)}
+              {@const to = Math.min(DAY, draftRange[1] - i * DAY)}
               <!-- a press on the drawn event goes back to its title instead of drawing a new one -->
               <div class="ke draft" role="presentation" onpointerdown={(e) => { if (store.calDraft) { e.stopPropagation(); document.querySelector<HTMLInputElement>(".pop .ttl")?.focus(); } }} style:--ec={store.calMap.get(store.calDraft?.calendarId ?? "")?.color ?? store.defaultCalendar?.color ?? "var(--accent)"}
-                style:top="{(draftRange.a / 86400000) * 100}%" style:height="{((draftRange.b - draftRange.a) / 86400000) * 100}%">
-                <b>{store.calDraft?.title || t("calNewEvent")}</b><span class="km">{fmtRange(msAt(i, draftRange.a), msAt(i, draftRange.b))}</span>
+                style:top="{(from / DAY) * 100}%" style:height="{((to - from) / DAY) * 100}%">
+                <b>{store.calDraft?.title || t("calNewEvent")}</b><span class="km">{fmtRange(msAt(i, from), msAt(i, to))}</span>
               </div>
             {/if}
             {#if d === store.today}<div class="kn" style:top="{(hoursOf(now) / 24) * 100}%" aria-hidden="true"></div>{/if}
@@ -247,7 +290,8 @@
   }
   .adl{font-size:0.65625rem;color:var(--muted);text-align:right;padding:0.375rem 0.375rem 0 0}
   .ad{grid-column:2 / -1;display:grid;grid-template-columns:repeat(var(--nd),minmax(0,1fr));grid-template-rows:repeat(var(--lanes),1.5rem);gap:2px 0;border-bottom:1px solid var(--gl);padding:0.25rem 0;min-height:2.125rem;position:relative}
-  .adc{grid-row:1 / -1;border-left:1px solid var(--gl);margin:-0.25rem 0}
+  .adc{grid-row:1 / -1;border-left:1px solid var(--gl);margin:-0.25rem 0;user-select:none}
+  .adc.picked{background:color-mix(in srgb,var(--accent) 14%,transparent)}
   .kad{position:relative;z-index:1;margin:0 3px;display:flex;align-items:center;height:1.375rem;padding:0 0.4375rem;border-radius:5px;background:color-mix(in srgb,var(--ec) 20%,var(--bg));color:color-mix(in srgb,var(--ec) 70%,var(--evk));font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:0.71875rem;min-width:0}
   .kat{position:relative;z-index:1;margin:0 3px;height:1.375rem;min-width:0;container-type:inline-size}
   .ktk{position:absolute;height:1.25rem;z-index:2;container-type:inline-size}

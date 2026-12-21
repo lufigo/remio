@@ -178,12 +178,16 @@
   .mmh button{width:1.75rem;height:1.75rem;display:grid;place-items:center;border-radius:7px}
   @media (hover:hover) and (pointer:fine){.mmh button:hover,.more:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}}
   .mmg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:2px;text-align:center;font-size:0.75rem;font-variant-numeric:tabular-nums}
-  .mmg>*{height:1.625rem;display:grid;place-items:center;position:relative;border-radius:99px}
+  .mmg>*{height:1.625rem;display:grid;place-items:center;position:relative}
+  /* today and the chosen day are a circle behind the number, whatever the column width; the week band stays full width */
+  .mmg button{isolation:isolate}
+  .mmg button::before{content:"";position:absolute;inset:0;margin:auto;width:1.625rem;height:1.625rem;border-radius:50%;z-index:-1}
   .mmg .dn{font-size:0.65625rem;font-weight:600;color:var(--muted);height:1.25rem}
   .mmg .out{color:var(--muted);opacity:.6}
   .mmg .wk{background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:0}
-  .mmg .sel{box-shadow:inset 0 0 0 1.5px var(--ink)}
-  .mmg .today{background:var(--today);color:#fff;font-weight:700;border-radius:99px;opacity:1}
+  .mmg .sel::before{box-shadow:inset 0 0 0 1.5px var(--ink)}
+  .mmg .today{color:#fff;font-weight:700;opacity:1}
+  .mmg .today::before{background:var(--today);box-shadow:none}
   .mmg i{position:absolute;bottom:2px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--muted)}
   .mmg .today i{background:#fff}
   .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

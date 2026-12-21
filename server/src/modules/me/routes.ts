@@ -18,13 +18,15 @@ const prefsPatch = z
     all_day_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
     notify_assigned: z.boolean(),
     locale: z.enum(["cs", "en"]),
+    calendar_view: z.enum(["day", "week", "month", "year", "agenda"]),
+    default_calendar_id: z.string().uuid().nullable(),
   })
   .partial()
   .strict();
 // display_name sits next to the prefs in the same PATCH
 const mePatch = prefsPatch.extend({ display_name: z.string().trim().min(1).max(100) }).partial().strict();
 const passwordBody = z.object({ current_password: z.string().max(PASSWORD_MAX).optional(), new_password: newPassword });
-const defaults = { all_day_time: "09:00", notify_assigned: true, locale: "cs" };
+const defaults = { all_day_time: "09:00", notify_assigned: true, locale: "cs", calendar_view: "week", default_calendar_id: null };
 const pushBody = z.union([
   z.object({ provider: z.enum(["apns", "fcm"]), token: z.string().min(1).max(4096) }).refine(
     (b) => (b.provider === "apns" ? /^[0-9a-fA-F]{32,200}$/.test(b.token) : /^[\w:.-]{20,4096}$/.test(b.token)),

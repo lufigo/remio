@@ -133,7 +133,6 @@
             <select value={targetId} onchange={(e) => (target = e.currentTarget.value)} aria-label={t("chooseList")}>
               {#each store.lists as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
             </select>
-            <Icon name="chevdown" size={14} />
           </span>
         {/if}
         <kbd aria-hidden="true">N</kbd>
@@ -177,7 +176,7 @@
   .quick{margin-top:1.25rem;background:var(--fill);border-radius:12px;padding:0.1875rem 0.875rem;color:var(--muted);display:flex;align-items:center;gap:0.625rem}
   .quick input{flex:1;border:0;background:none;padding:0.5rem 0;outline:none;color:var(--ink)}
   .pick{position:relative;display:inline-flex;align-items:center;flex:none;color:var(--muted)}
-  .pick select{appearance:none;-webkit-appearance:none;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font-size:0.8125rem;line-height:1.2;padding:0.25rem 1.5rem 0.25rem 0.5rem;max-width:10rem;text-overflow:ellipsis;cursor:pointer}
+  .pick select{border-radius:7px;font-size:0.8125rem;line-height:1.2;padding:0.25rem 0.5rem;max-width:10rem;text-overflow:ellipsis}
   .pick select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
   .pick :global(.i){position:absolute;right:0.375rem;pointer-events:none}
   .quick kbd{font:inherit;font-size:0.6875rem;background:var(--bg);border-radius:5px;padding:1px 0.375rem;border:1px solid var(--line)}

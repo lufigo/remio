@@ -209,9 +209,9 @@ class Notes {
   }
   /** Notes made in this session: their first open fills in the defaults of the properties. */
   fresh = new Set<string>();
-  createNode(collectionId: string, parentId: string | null, kind: NNode["kind"]) {
+  createNode(collectionId: string, parentId: string | null, kind: NNode["kind"], title = "") {
     const sib = this.kids(collectionId, parentId);
-    const n: NNode = { id: uuid7(), collection_id: collectionId, parent_id: parentId, kind, title: kind === "folder" ? t("newFolder") : "", icon: null, position: positionAt(sib, sib.length) };
+    const n: NNode = { id: uuid7(), collection_id: collectionId, parent_id: parentId, kind, title: title.slice(0, 500) || (kind === "folder" ? t("newFolder") : ""), icon: null, position: positionAt(sib, sib.length) };
     this.nodes.push(n);
     this.toggle(collectionId, true);
     if (parentId) this.toggle(parentId, true);

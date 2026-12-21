@@ -1518,6 +1518,8 @@ components:
         all_day_time: { type: string, pattern: "^\\d{2}:\\d{2}$", default: "09:00" }
         notify_assigned: { type: boolean, default: true }
         locale: { enum: [cs, en] }
+        calendar_view: { enum: [day, week, month, year, agenda], default: week, description: Výchozí pohled kalendáře }
+        default_calendar_id: { type: [string, "null"], format: uuid, description: "Kalendář pro novou událost; null = první viditelný zapisovatelný" }
     Me:
       type: object
       properties:
