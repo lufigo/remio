@@ -5,7 +5,7 @@ ENV RUSTUP_TOOLCHAIN=1.100.1
 RUN apk add --no-cache musl-dev binaryen && rustup target add wasm32-unknown-unknown \
  && cargo install wasm-bindgen-cli --version 0.2.130 --locked
 WORKDIR /src/remio-core/cal-core
-COPY remio-core/cal-core/Cargo.toml cal-core/Cargo.lock ./
+COPY remio-core/cal-core/Cargo.toml remio-core/cal-core/Cargo.lock ./
 COPY remio-core/cal-core/src src
 RUN cargo build --locked --release --lib --target wasm32-unknown-unknown --features wasm \
  && wasm-bindgen --target nodejs --out-dir /out/node target/wasm32-unknown-unknown/release/cal_core.wasm \
