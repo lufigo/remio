@@ -1,7 +1,7 @@
 /**
  * cal-core (D-098) in the browser: recurrence, time zones and iCal as WebAssembly, the same rules as the server and
  * the native clients. Loaded lazily, only when the calendar module opens (about 350 kB gzipped).
- * Built by cal-core/tools/build-wasm.sh into cal-core/pkg/web (outside git); vite.config.ts maps `@cal-core/web` to it.
+ * Built by remio-core/cal-core/tools/build-wasm.sh into remio-core/cal-core/pkg/web (outside git); vite.config.ts maps `@cal-core/web` to it.
  */
 type Raw = Record<"expand" | "bounds" | "validate" | "describe" | "ics_parse" | "ics_write", (input: string) => string>;
 

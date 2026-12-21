@@ -13,7 +13,7 @@ Android 12 nebo novější.
 
 Aplikaci v Google Play připravujeme. Do té doby ji nainstalujete ze souboru APK:
 
-1. V telefonu otevřete [poslední vydání na GitHubu](https://github.com/lufigo/remio/releases/latest).
+1. V telefonu otevřete [poslední vydání na GitHubu](https://github.com/lufigo/remio-android/releases/latest).
 2. V části **Assets** stáhněte soubor `remio-<verze>.apk`.
 3. Otevřete stažený soubor. Android se zeptá, jestli smí prohlížeč instalovat aplikace z neznámých zdrojů. Klepněte na **Nastavení**, povolte **Povolit z tohoto zdroje** a vraťte se zpět.
 4. Klepněte na **Instalovat**.

@@ -1,12 +1,12 @@
 # cal-core (D-098): recurrence and time zones in Rust, loaded as WebAssembly by the server and by the web calendar
 FROM rust:1.100.1-alpine AS calcore
-# RUSTUP_TOOLCHAIN: the image's own toolchain (the same version as cal-core/rust-toolchain.toml), without its Android targets
+# RUSTUP_TOOLCHAIN: the image's own toolchain (the same version as remio-core/cal-core/rust-toolchain.toml), without its Android targets
 ENV RUSTUP_TOOLCHAIN=1.100.1
 RUN apk add --no-cache musl-dev binaryen && rustup target add wasm32-unknown-unknown \
  && cargo install wasm-bindgen-cli --version 0.2.130 --locked
-WORKDIR /src/cal-core
-COPY cal-core/Cargo.toml cal-core/Cargo.lock ./
-COPY cal-core/src src
+WORKDIR /src/remio-core/cal-core
+COPY remio-core/cal-core/Cargo.toml cal-core/Cargo.lock ./
+COPY remio-core/cal-core/src src
 RUN cargo build --locked --release --lib --target wasm32-unknown-unknown --features wasm \
  && wasm-bindgen --target nodejs --out-dir /out/node target/wasm32-unknown-unknown/release/cal_core.wasm \
  && echo '{"type":"commonjs"}' > /out/node/package.json \
@@ -24,7 +24,7 @@ COPY web/package.json web/
 RUN pnpm install --frozen-lockfile
 COPY server server
 COPY web web
-COPY --from=calcore /out/web cal-core/pkg/web
+COPY --from=calcore /out/web remio-core/cal-core/pkg/web
 RUN pnpm --filter @remio/web build
 RUN pnpm --filter @remio/server build \
  && cp -r server/src/db/migrations server/dist/db/migrations

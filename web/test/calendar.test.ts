@@ -5,7 +5,7 @@ import type { Rec } from "../src/lib/merge";
 
 // the Node build of cal-core stands in for the browser one (same Rust, same JSON)
 const require = createRequire(import.meta.url);
-const core = require(fileURLToPath(new URL("../../cal-core/pkg/node/cal_core.js", import.meta.url)));
+const core = require(fileURLToPath(new URL("../../remio-core/cal-core/pkg/node/cal_core.js", import.meta.url)));
 
 let cal: typeof import("../src/lib/calendar");
 let series: typeof import("../src/lib/series");

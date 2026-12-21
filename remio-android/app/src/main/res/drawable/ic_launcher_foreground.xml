@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- white ring with a check, same as the store icon (design/store/icon.html, variant c), inside the 72 dp visible area of the 108 dp adaptive icon -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M54,32.9a21.1,21.1 0,1 1,0 42.2a21.1,21.1 0,1 1,0 -42.2z" android:strokeColor="#FFFFFFFF" android:strokeWidth="4.8" />
-    <path android:pathData="M44.7,54.8l6.5,6.5l12.6,-14.6" android:strokeColor="#FFFFFFFF" android:strokeWidth="5.6" android:strokeLineCap="round" android:strokeLineJoin="round" />
-</vector>

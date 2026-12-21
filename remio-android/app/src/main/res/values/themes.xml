@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- DayNight follows the system dark mode; Compose draws the whole UI, so the system action bar is off -->
-    <style name="Theme.Remio" parent="android:Theme.DeviceDefault.DayNight">
-        <item name="android:windowActionBar">false</item>
-        <item name="android:windowNoTitle">true</item>
-    </style>
-    <style name="Theme.Remio.Redirect" parent="Theme.AppCompat.DayNight.NoActionBar" />
-</resources>

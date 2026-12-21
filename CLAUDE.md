@@ -146,7 +146,7 @@
 - D-048 – Android: AppAuth přihlášení, přesné alarmy
 - D-049 – Android: distribuce přes Google Play
 - D-050 – Android: úkoly v kalendáři zařízení s úpravami zpět
-- D-051 – Jeden release workflow: tag `v*` vydá vše, `server-v*` jen server, `android-v*` jen Android
+- D-051 – (nahrazeno D-110) Jeden release workflow: tag `v*` vydá vše, `server-v*` jen server, `android-v*` jen Android
 - D-052 – Klienty pro Windows a Linux (záměr, technologie otevřená)
 - D-053 – Android: skládací telefon, uvnitř dva panely, venku jako telefon
 - D-054 až D-063 – Poznámky (suite, spolupráce, sdílení, obsah, úkoly z textu, etapy, technický základ, pravidla sdílení, vlastnosti, etapa 3 a správa vlastností), viz [docs/NOTES.md](docs/NOTES.md)
@@ -191,6 +191,7 @@
 - D-106 – Kalendář: profil pro Apple zařízení přes jednorázový odkaz, heslo vznikne až při stažení
 - D-107 – Kalendář: pozvánky e-mailem (iMIP) pro kohokoli, aktualizace při změně času a místa, odpověď na stránce remia, limity a vypínač
 - D-108 – Kalendář: volný čas a rezervační stránky (samostatná tabulka rezervací, náhodný vyměnitelný odkaz, Najít čas jen u sdílejících, návrh napřed)
+- D-110 – Rozdělení repa: `remio` (server, web, dokumentace), `remio-core` (Rust jádra a vektory jako submodule), `remio-apple`, `remio-android`, každé s vlastním vydáním
 - D-109 – Betaverze tagem `-beta.N` (předběžné vydání, image bez `latest`, čísla buildu XXYYZZNN, Mac v kanálu Sparkle `beta` s přepínačem v Nastavení)
 - D-077 – Licence AGPL-3.0 s výjimkou pro Firebase, Google Play services a Apple
 - D-078 – Aplikace zdarma v obou obchodech, bez vlastních podmínek použití, vydavatel BMSL KV, s.r.o.

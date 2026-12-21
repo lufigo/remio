@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 /**
  * cal-core (D-098) as WebAssembly: the same recurrence and time-zone rules as the native clients.
- * Built by cal-core/tools/build-wasm.sh; the Docker image copies pkg/node next to the server.
+ * Built by remio-core/cal-core/tools/build-wasm.sh; the Docker image copies pkg/node next to the server.
  */
 type Raw = {
   expand(i: string): string; bounds(i: string): string; validate(i: string): string; describe(i: string): string;
@@ -50,11 +50,11 @@ function load(): Raw {
   if (raw) return raw;
   const candidates = [
     process.env.CAL_CORE_JS,
-    fileURLToPath(new URL("../../../cal-core/pkg/node/cal_core.js", import.meta.url)), // repo: server/src/lib
+    fileURLToPath(new URL("../../../remio-core/cal-core/pkg/node/cal_core.js", import.meta.url)), // repo: server/src/lib
     fileURLToPath(new URL("../../cal-core/node/cal_core.js", import.meta.url)), // image: /app/dist/lib
   ].filter((p): p is string => !!p);
   const found = candidates.find((p) => existsSync(p));
-  if (!found) throw new Error(`cal-core WASM not found (run cal-core/tools/build-wasm.sh), looked in ${candidates.join(", ")}`);
+  if (!found) throw new Error(`cal-core WASM not found (run remio-core/cal-core/tools/build-wasm.sh), looked in ${candidates.join(", ")}`);
   const req = createRequire(import.meta.url);
   loaded = req.resolve(found);
   raw = req(found) as Raw;

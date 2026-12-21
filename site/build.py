@@ -3,8 +3,8 @@
 python3 site/build.py <out_dir> [releases.json]
 python3 site/build.py --test
 
-releases.json is the GitHub REST list of releases (`gh api repos/lufigo/remio/releases`). Without it the page links
-to releases/latest and shows no version. Store links come from the environment: PLAY_URL, APPSTORE_URL, MAC_URL (empty
+releases.json is the GitHub REST list of releases of lufigo/remio plus those of lufigo/remio-android with the tag
+prefixed `android-` (pages.yml does that). Without it the page links to the Android releases/latest and shows no version. Store links come from the environment: PLAY_URL, APPSTORE_URL, MAC_URL (empty
 means "coming soon"), GOATCOUNTER is the GoatCounter site code (empty means no analytics).
 
 index.html is a template: %%NAME%% values, and <!--if name-->…<!--else-->…<!--end--> blocks (not nested)."""
@@ -14,7 +14,7 @@ from datetime import datetime
 HERE = os.path.dirname(os.path.abspath(__file__))
 COPY = ["style.css", "app.js", "favicon.svg", "shots"]
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-LATEST = "https://github.com/lufigo/remio/releases/latest"
+LATEST = "https://github.com/lufigo/remio-android/releases/latest"
 
 
 def version(tag):

@@ -5,14 +5,13 @@ Pravidla pro AI agenty i lidi pracující v tomto repozitáři. Stav projektu je
 ## Přehled
 remio – aplikace na úkoly a připomínky ve stylu Apple Reminders. Server (API + administrace) v TypeScriptu, offline-first nativní klienty (Swift, Kotlin). Server a web jsou hotové a nasazené, Android klient je funkční, Apple klient začal (přihlášení), Windows a Linux zatím ne.
 
-## Struktura repa (monorepo)
+## Struktura repa
+Klienty jsou ve vlastních repech `lufigo/remio-apple` a `lufigo/remio-android`, Rust jádra v `lufigo/remio-core` (D-110). Klon: `git clone --recurse-submodules`, posun jádra `git -C remio-core pull` a commit nového ukazatele.
 ```
 server/    – API (Fastify), sync, auth, Postgres migrace (Drizzle)
-cal-core/  – sdílené jádro kalendáře v Rustu (opakování, pásma, iCal), WASM a UniFFI (D-098)
 web/       – webový klient a administrace
 api/       – OpenAPI spec (zdroj pravdy) a generované klienty
-apple/     – SwiftUI klient (iPad, iPhone, Mac)
-remio-android/ – Kotlin/Compose klient (D-047)
+remio-core/ – submodule lufigo/remio-core: cal-core, yrs-bridge, vectors/ (D-110)
 docs/      – projektová dokumentace
 ops/       – zálohy, obnova, Caddy
 design/    – export návrhu
@@ -27,12 +26,12 @@ Vše běží v dockeru, lokální Node ani pnpm není potřeba.
 - Testy a kontroly (server i web): `docker run --rm -v "$PWD":/app -w /app node:22-alpine sh -c 'corepack enable && pnpm install --frozen-lockfile && pnpm -r typecheck && pnpm --filter @remio/web check && pnpm -r test'`
 - Integrační testy auth potřebují Postgres: `docker compose up -d postgres`, jednou `docker compose exec postgres psql -U remio -c 'create database remio_test'`, pak do příkazu výše přidej `--network remio_default -e TEST_DATABASE_URL=postgres://remio:<heslo>@postgres:5432/remio_test` (bez proměnné se přeskočí)
 - Rychlé testy jen serveru (sekundy místo minut): `node_modules` kontejneru jsou v pojmenovaných svazcích, takže se neperou s macovou instalací, úložiště pnpm se drží mezi běhy a `CI=true` zabrání otázce pnpm, která jinak bez terminálu visí navždy: `docker run --rm -v "$PWD":/app -v remio-nm-root:/app/node_modules -v remio-nm-server:/app/server/node_modules -v remio-nm-web:/app/web/node_modules -v remio-pnpm-store:/pnpm-store -e CI=true -e npm_config_store_dir=/pnpm-store -w /app --network remio_default -e TEST_DATABASE_URL=postgres://remio:<heslo>@postgres:5432/remio_test node:22-alpine sh -c 'corepack enable && pnpm install --frozen-lockfile --filter @remio/server... && pnpm --filter @remio/server typecheck && cd server && pnpm exec vitest run [test/soubor.test.ts]'`. Bez cesty k souboru běží všechny testy serveru (asi 50 s), s cestou jen vybrané. Stejné svazky použij i v příkazu výše.
-- Web (`web/`, Svelte 5 + Vite, D-041) se staví v Docker image (`pnpm --filter @remio/web build`) a servíruje ho server z `WEB_DIR`; statická administrace je v `web/public/admin`. Dev: `pnpm --filter @remio/web exec vite` s proxy na server na :3000. Kalendář potřebuje WASM z `cal-core/tools/build-wasm.sh` (`cal-core/pkg/web`, alias `@cal-core/web` ve `vite.config.ts`), bez něj neprojde `check`, testy ani build; image si ho staví sám
+- Web (`web/`, Svelte 5 + Vite, D-041) se staví v Docker image (`pnpm --filter @remio/web build`) a servíruje ho server z `WEB_DIR`; statická administrace je v `web/public/admin`. Dev: `pnpm --filter @remio/web exec vite` s proxy na server na :3000. Kalendář potřebuje WASM z `remio-core/cal-core/tools/build-wasm.sh` (`remio-core/cal-core/pkg/web`, alias `@cal-core/web` ve `vite.config.ts`), bez něj neprojde `check`, testy ani build; image si ho staví sám
 - Zálohy: `./ops/backup.sh`, obnova `./ops/restore.sh <db> <data> --yes`, TLS `docker compose --profile tls up -d`; vše v `docs/OPERATIONS.md`
-- Vydání: tag `vX.Y.Z` (všechno), `server-vX.Y.Z` (jen server) nebo `android-vX.Y.Z` (jen aplikace) spustí jediný workflow `release.yml` (testy, jedno schválení v environmentu `release`, image amd64 a arm64 do ghcr.io, podepsané Android APK a AAB, jeden GitHub Release, D-051). Názvy vydání: `remio server X`, `remio Android X`, `remio Mac X`, společné `remio X (server, Android)`; jen společné je Latest a poznámky začínají u předchozího tagu téhož druhu. Každý tag jde i jako beta `…-vX.Y.Z-beta.N` (N 1 až 98, D-109): předběžné vydání, image bez `latest`, APK a AAB, DMG v kanálu Sparkle `beta`. Tag vytvářej jen po výslovném souhlasu majitele. Na serveru `docker compose pull && docker compose up -d`, viz `docs/OPERATIONS.md`
+- Vydání serveru: tag `vX.Y.Z` nebo `vX.Y.Z-beta.N` (D-109, D-110) spustí `release.yml` (testy, schválení v environmentu `release`, image amd64 a arm64 do ghcr.io, koncept GitHub Release `remio server X`). Android vychází z `lufigo/remio-android` (tag `vX.Y.Z`), Mac z `lufigo/remio-apple` (tag `mac-vX.Y.Z`). Tag vytvářej jen po výslovném souhlasu majitele. Na serveru `docker compose pull && docker compose up -d`, viz `docs/OPERATIONS.md`
 - Prezentační web (`site/`, D-085): `python3 site/build.py --test`, náhled `python3 site/build.py /tmp/site && python3 -m http.server -d /tmp/site`. Nasazuje `pages.yml` na GitHub Pages
 - Uživatelská dokumentace (`docs-pages/`, Starlight, česky): `docker run --rm -v "$PWD/docs-pages":/app -w /app node:22-alpine sh -c 'npm ci && npm run build'`, výstup v `docs-pages/dist`, na Pages pod `/remio/docs/` (stejný `pages.yml`). Vyhledávání (Pagefind) funguje jen v buildu, ne v `astro dev`
-- Kalendář (`cal-core/`, D-098): `cd cal-core && cargo test --locked` (Rust z `rustup`, na Macu `export PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$PATH"`), WASM pro server `cal-core/tools/build-wasm.sh` (jednou `cargo install wasm-bindgen-cli --version 0.2.130 --locked`). Bez `cal-core/pkg/node` server kalendář nenačte a jeho testy selžou, takže WASM postav před testy serveru.
+- Kalendář (`remio-core/cal-core/`, D-098): `cd remio-core/cal-core && cargo test --locked` (Rust z `rustup`, na Macu `export PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$PATH"`), WASM pro server `remio-core/cal-core/tools/build-wasm.sh` (jednou `cargo install wasm-bindgen-cli --version 0.2.130 --locked`). Bez `remio-core/cal-core/pkg/node` server kalendář nenačte a jeho testy selžou, takže WASM postav před testy serveru.
 - Nová migrace po změně `server/src/db/schema.ts`: stejný kontejner s `pnpm --filter @remio/server db:generate`
 
 ## Konvence
@@ -43,6 +42,7 @@ Vše běží v dockeru, lokální Node ani pnpm není potřeba.
 - Commity: _(doplnit)_
 
 ## Apple
+V repu `lufigo/remio-apple`, cesty níže jsou z doby monorepa: `apple/` je tam kořen, `yrs-bridge/` a `cal-core/` jsou v `remio-core/`.
 - Projekt `apple/Remio.xcodeproj` (synchronizované složky, D-066), logika v lokálním balíčku `apple/RemioCore`. Po checkoutu a po každé změně `yrs-bridge/` nebo `cal-core/` nejdřív `apple/Tools/build-rust.sh` (Rust z `rustup`, asi 6 minut): sestaví jednu statickou knihovnu `RemioCore/Frameworks/RemioFFI.xcframework` z crate `apple/RustFFI` (znovu exportuje most i jádro kalendáře, protože dvě statické knihovny z Rustu nesou každá vlastní std a linker Macu odmítne zdvojené symboly) a Swift vazby `RemioCore/Sources/YrsBridge/` a `Sources/CalCore/`, vše mimo git; bez nich se balíček ani aplikace nesestaví (D-076, D-098). `build-yrs.sh` a `build-cal-core.sh` ho jen spustí. `apple/RustFFI/Cargo.lock` drží stejné verze jako zámky obou crate. Testy bez simulátoru: `cd apple/RemioCore && swift test`. Build: `xcodebuild -project apple/Remio.xcodeproj -scheme Remio -destination 'generic/platform=iOS Simulator' build`.
 - Texty UI v `apple/Remio/Localizable.xcstrings` (zdroj angličtina, překlad čeština), nový klíč vždy s českým překladem.
 - HTTP jen pro `localhost` v Debug buildu, jinak HTTPS (D-022). Tokeny jen v Keychainu.
@@ -50,6 +50,7 @@ Vše běží v dockeru, lokální Node ani pnpm není potřeba.
 - Mac (D-081, D-082): stejný target, build `xcodebuild -project apple/Remio.xcodeproj -scheme Remio -destination 'platform=macOS' build`. Spuštění na tomto Macu bez profilu: stejný příkaz s `CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Development"` a `CODE_SIGN_ENTITLEMENTS` bez APNs (jen sandbox, síť a soubory); podpis certifikátem, ne `-`, jinak se Keychain po každém buildu znovu ptá na přístup. Vydání pro GitHub jen tagem `mac-vX.Y.Z` (Sparkle jen v targetu `Remio-DMG`, build bez podpisu: `xcodebuild -project apple/Remio.xcodeproj -scheme Remio-DMG -destination 'generic/platform=macOS' build CODE_SIGNING_ALLOWED=NO SPARKLE_PUBLIC_KEY=x`, D-088), Mac App Store ručně z Xcode (target `Remio`, bez Sparkle). Změna `apple/Tools/build-rust.sh` vyžaduje jeho spuštění, Release archiv Macu je universal. Tag jen po výslovném souhlasu majitele.
 
 ## Android
+V repu `lufigo/remio-android`, cesty níže jsou z doby monorepa: `remio-android/` je tam kořen, Rust jádra jsou v `remio-core/`. Vydání tagem `vX.Y.Z` v tom repu (D-110).
 - Build lokálně přes JBR z Android Studia (Docker image s Android SDK zatím není): `cd remio-android && JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew :core:testDebugUnitTest :app:assembleDebug`. SDK cestu drží `local.properties` (v `.gitignore`).
 - Před každým APK předaným majiteli zvyš `local` verzi v `remio-android/app/build.gradle.kts` (poslední číslo o 1), `versionCode` se z ní počítá.
 - Kalendář staví stejně `cal-core/` (D-098, úlohy `calcore*` v modulu `core`, vazby v balíčku `uniffi.cal_core`); test `CalCoreTest` pouští sdílené vektory z `cal-core/tests/vectors`.

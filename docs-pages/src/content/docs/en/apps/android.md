@@ -13,7 +13,7 @@ Android 12 or newer.
 
 The Google Play listing is coming soon. Until then, install the app from an APK file:
 
-1. On your phone, open the [latest release on GitHub](https://github.com/lufigo/remio/releases/latest).
+1. On your phone, open the [latest release on GitHub](https://github.com/lufigo/remio-android/releases/latest).
 2. Under **Assets**, download `remio-<version>.apk`.
 3. Open the downloaded file. Android asks whether your browser may install apps from unknown sources. Tap **Settings**, turn on **Allow from this source** and go back.
 4. Tap **Install**.
