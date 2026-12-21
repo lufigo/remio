@@ -197,6 +197,7 @@
 - D-110 – Rozdělení repa: `remio` (server, web, dokumentace), `remio-core` (Rust jádra a vektory jako submodule), `remio-apple`, `remio-android`, každé s vlastním vydáním
 - D-109 – Betaverze tagem `-beta.N` (předběžné vydání, image bez `latest`, čísla buildu XXYYZZNN, Mac v kanálu Sparkle `beta` s přepínačem v Nastavení)
 - D-111 – Globální hledání podle 12 detailů z videa (skupiny, nedávná, žádné slepé uličky, Esc maže a pak zavře), web hotový, klienti později
+- D-112 – Hledání v klientech: skupiny a rozsahy jako web, na iPhonu a iPadu jedno hledání místo polí v modulech, na Macu ⌘F zůstává místní filtr
 - D-077 – Licence AGPL-3.0 s výjimkou pro Firebase, Google Play services a Apple
 - D-078 – Aplikace zdarma v obou obchodech, bez vlastních podmínek použití, vydavatel BMSL KV, s.r.o.
 - D-079 – Android: ID aplikace `cz.remio.app` (stejné jako Apple), redirect `cz.remio.app:/oauth`
