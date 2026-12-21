@@ -35,12 +35,12 @@
 
 <style>
   .yr{display:grid;grid-template-columns:repeat(auto-fill,minmax(13rem,1fr));gap:1.5rem 1.75rem;overflow:auto;flex:1;min-height:0;padding-bottom:2rem;align-content:start}
-  .mt{font-weight:700;font-size:0.9375rem;margin:0 0 0.375rem 0.25rem;color:var(--today)}
+  .mt{font-weight:700;font-size:1.0625rem;margin:0 0 0.375rem 0.25rem;color:var(--today)}
   .mt:not(.cur){color:var(--ink)}
   .g{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:0.71875rem;font-variant-numeric:tabular-nums}
   .g>*{height:1.625rem;display:grid;place-items:center;border-radius:99px}
   .dn{color:var(--muted);font-weight:600;font-size:0.625rem}
   .has{font-weight:700}
-  .has:not(.today){background:color-mix(in srgb,var(--accent) 12%,transparent)}
+  .has:not(.today){background:color-mix(in srgb,var(--today) 14%,transparent)}
   .today{background:var(--today);color:#fff;font-weight:700}
 </style>

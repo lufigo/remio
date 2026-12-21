@@ -25,6 +25,7 @@
   import CalendarView from "./components/calendar/CalendarView.svelte";
   import BookingsView from "./components/bookings/BookingsView.svelte";
   import EventDetail from "./components/calendar/EventDetail.svelte";
+  import EventPopover from "./components/calendar/EventPopover.svelte";
   import CalendarShare from "./components/calendar/CalendarShare.svelte";
   import CalAdd from "./components/calendar/CalAdd.svelte";
   import ImportIcs from "./components/calendar/ImportIcs.svelte";
@@ -68,11 +69,10 @@
 {:else}
   <button class="menu" aria-label={t("menu")} aria-expanded={store.navOpen} onclick={() => (store.navOpen = !store.navOpen)}><Icon name="menu" /></button>
   {#if store.navOpen}<div class="navback" out:exit role="presentation" onclick={() => (store.navOpen = false)}></div>{/if}
-  <div class="app" class:withDetail={((store.calSel || store.calShareId) && store.inCalendar) || store.selected || (store.shareListId && store.view.kind === "list") || ((notes.shareTarget || notes.historyId || notes.commentsId) && store.view.kind === "notes")} class:navopen={store.navOpen}>
+  <div class="app" class:withDetail={store.calPanel || store.selected || (store.shareListId && store.view.kind === "list") || ((notes.shareTarget || notes.historyId || notes.commentsId) && store.view.kind === "notes")} class:navopen={store.navOpen}>
     <Sidebar />
     {#if store.view.kind === "calendar"}<CalendarView />{:else if store.view.kind === "bookings"}<BookingsView />{:else if store.view.kind === "notes"}<NoteView />{:else if store.view.kind === "notes-trash"}<NotesTrash />{:else if store.view.kind === "notes-mentions"}<NotesMentions />{:else if store.view.kind === "trash"}<Trash />{:else}<TaskList />{/if}
-    {#if store.calShareId && store.inCalendar}<CalendarShare />
-    {:else if store.calSel && store.inCalendar}<EventDetail />
+    {#if store.calPanel}<EventDetail />
     {:else if store.selected}
       {#key store.selected.id}<TaskDetail task={store.selected} />{/key}
     {:else if store.shareListId && store.view.kind === "list"}<ShareDialog />
@@ -85,6 +85,8 @@
   <div class="banner" role="alert" out:exit={{ y: -8 }}>{t("offlineBanner")} <button class="btn" onclick={() => void store.sync()}>{t("retry")}</button></div>
 {/if}
 {#if store.me && store.inCalendar && store.calReady}
+  {#if store.calSel && !store.calPanel}<EventPopover />{/if}
+  {#if store.calShareId}<CalendarShare />{/if}
   {#if store.calAsk}<SeriesAsk />{/if}
   {#if store.calImport}<ImportIcs />{/if}
   {#if store.calAdd}<CalAdd />{/if}

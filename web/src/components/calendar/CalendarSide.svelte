@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { addDays, CAL_COLORS, isoWeek, occurrences, weekStart, firstDay, localMs, daysOf, type CalendarT } from "../../lib/calendar";
+  import { addDays, isoWeek, occurrences, weekStart, firstDay, localMs, daysOf, type CalendarT } from "../../lib/calendar";
   import { fmtDayLong, fmtMonthYear, fmtWeekdayNarrow, locale } from "../../lib/calfmt";
   import { t } from "../../lib/i18n.svelte";
   import { collapse } from "../../lib/motion";
@@ -29,17 +29,8 @@
     return set;
   });
   const mine = $derived(store.calendars.filter((c) => c.role === "owner"));
-  const shared = $derived(store.calendars.filter((c) => c.role !== "owner"));
+  const openSettings = (c: CalendarT) => { store.calSel = null; store.selectedId = null; store.calShareId = c.id; };
 
-  let editing = $state<{ id: string | null; name: string; color: string } | null>(null);
-  function save(e: SubmitEvent) {
-    e.preventDefault();
-    const ed = editing!, name = ed.name.trim();
-    if (!name) return;
-    const c = ed.id ? store.calMap.get(ed.id) : null;
-    if (c) store.updateCalendar(c, { name, color: ed.color }); else store.createCalendar(name, ed.color);
-    editing = null;
-  }
   /** Picks a .ics file for the import preview (D-093), the same as dropping one on the calendar. */
   function pickIcs(calendarId: string) {
     const input = Object.assign(document.createElement("input"), { type: "file", accept: ".ics,text/calendar" });
@@ -52,9 +43,8 @@
   function menu(e: MouseEvent, c: CalendarT) {
     const canWrite = c.role === "owner" || c.role === "write";
     store.openMenu(e, [
-      { label: c.role === "owner" ? t("calShareSettings") : t("calSettings"), icon: c.role === "owner" ? "share" : "settings", run: () => { store.calSel = null; store.selectedId = null; store.calShareId = c.id; } },
+      { label: c.role === "owner" ? t("calShareSettings") : t("calSettings"), icon: c.role === "owner" ? "share" : "settings", run: () => openSettings(c) },
       ...(canWrite && c.kind === "local" ? [{ label: t("calImportIcs"), icon: "upload", run: () => pickIcs(c.id) }] : []),
-      ...(c.role === "owner" ? [{ label: t("calEdit"), icon: "edit", run: () => (editing = { id: c.id, name: c.name, color: c.color }) }] : []),
       { label: c.hidden ? t("calShow") : t("calHide"), icon: c.hidden ? "eye" : "eyeoff", run: () => store.setCalendarPersonal(c, { hidden: !c.hidden }) },
       ...(c.role === "owner" && mine.length > 1 ? ["sep" as const, { label: t("calDelete"), icon: "trash", danger: true, run: () => store.deleteCalendar(c) }] : []),
     ]);
@@ -62,21 +52,21 @@
   const ROLE = { busy: "roleBusy", read: "roleRead", write: "roleWrite", owner: "roleWrite" } as const;
   const KIND = { subscription: { icon: "rss", label: "calKindSub" }, holidays: { icon: "world", label: "calKindHolidays" }, caldav: { icon: "server", label: "calKindCaldav" } } as const;
   const kindOf = (c: CalendarT) => (c.kind in KIND ? KIND[c.kind as keyof typeof KIND] : null);
-  function addMenu(e: MouseEvent) {
-    store.openMenu(e, [
-      { label: t("calNew"), icon: "plus", run: () => (editing = { id: null, name: "", color: CAL_COLORS[(mine.length + 1) % CAL_COLORS.length]! }) },
-      "sep",
-      { label: t("calAddSub"), icon: "rss", run: () => (store.calAdd = "subscription") },
-      { label: t("calAddHolidays"), icon: "world", run: () => (store.calAdd = "holidays") },
-      { label: t("calAddCaldav"), icon: "server", run: () => (store.calAdd = "caldav") },
-    ]);
-  }
   /** Pending invitations with their first start, soonest first. */
   const pending = $derived(store.pendingInvites.map((i) => {
     const r = store.recs.event[i.eventId]!;
     return { i, title: String(r.fields.title?.v ?? "") || t("untitled"), start: String(r.fields.start?.v ?? "") };
   }).sort((a, b) => (a.start < b.start ? -1 : 1)));
 </script>
+
+<ul class="top">
+  <li><button class="kcr nav" class:cur={!!view} aria-current={view ? "page" : undefined} onclick={() => { if (!view) store.backToCalendar(); }}>
+    <Icon name="cal" size={16} /><span class="kcn">{t("modCalendar")}</span></button></li>
+  <li><button class="kcr nav" class:cur={bkPage === "home" || bkPage === "type" || bkPage === "request"} aria-current={bkPage === "home" ? "page" : undefined} onclick={() => store.go({ kind: "bookings", page: "home", id: null })}>
+    <Icon name="clock" size={16} /><span class="kcn">{t("bk_title")}</span>{#if bk.pending.length + bk.invites.length}<span class="cnt" aria-label={t("bk_pendingN", String(bk.pending.length + bk.invites.length))}>{bk.pending.length + bk.invites.length}</span>{/if}</button></li>
+  <li><button class="kcr nav" class:cur={bkPage === "free"} aria-current={bkPage === "free" ? "page" : undefined} onclick={() => store.go({ kind: "bookings", page: "free", id: null })}>
+    <Icon name="group" size={16} /><span class="kcn">{t("bk_freeTitle")}</span></button></li>
+</ul>
 
 <div class="mm" aria-label={t("calMiniMonth")}>
   <div class="mmh">
@@ -126,36 +116,9 @@
   </ul>
 {/if}
 
-<h2>{t("calMine")}</h2>
-<ul>{#each mine as c (c.id)}{@render row(c)}{/each}</ul>
-{#if shared.length}
-  <h2>{t("calShared")}</h2>
-  <ul>{#each shared as c (c.id)}{@render row(c)}{/each}</ul>
-{/if}
-
-{#if editing}
-  <form onsubmit={save}>
-    <!-- svelte-ignore a11y_autofocus -->
-    <input bind:value={editing.name} placeholder={t("calName")} aria-label={t("calName")} maxlength="200" autofocus onkeydown={(e) => { if (e.key === "Escape") editing = null; }} />
-    <div class="sw">
-      {#each CAL_COLORS as c (c)}
-        <button type="button" class="swatch" class:sel={editing.color === c} style:--c={c} aria-label={c} aria-pressed={editing.color === c} onclick={() => (editing!.color = c)}></button>
-      {/each}
-    </div>
-    <div class="acts"><button class="btn primary" type="submit">{editing.id ? t("save") : t("create")}</button><button class="btn" type="button" onclick={() => (editing = null)}>{t("cancel")}</button></div>
-  </form>
-{:else}
-  <button class="add" aria-haspopup="menu" onclick={addMenu}>+ {t("calAddCal")}</button>
-{/if}
-
-
-<h2>{t("bk_section")}</h2>
-<ul>
-  <li><button class="kcr nav" class:cur={bkPage === "home" || bkPage === "type" || bkPage === "request"} aria-current={bkPage === "home" ? "page" : undefined} onclick={() => store.go({ kind: "bookings", page: "home", id: null })}>
-    <Icon name="calsched" size={16} /><span class="kcn">{t("bk_title")}</span>{#if bk.pending.length + bk.invites.length}<span class="cnt" aria-label={t("bk_pendingN", String(bk.pending.length + bk.invites.length))}>{bk.pending.length + bk.invites.length}</span>{/if}</button></li>
-  <li><button class="kcr nav" class:cur={bkPage === "free"} aria-current={bkPage === "free" ? "page" : undefined} onclick={() => store.go({ kind: "bookings", page: "free", id: null })}>
-    <Icon name="clock" size={16} /><span class="kcn">{t("bk_freeTitle")}</span></button></li>
-</ul>
+<h2>{t("calCalendars")}</h2>
+<ul>{#each store.calendars as c (c.id)}{@render row(c)}{/each}</ul>
+<button class="add" aria-haspopup="dialog" onclick={() => (store.calAdd = "new")}><Icon name="plus" size={15} />{t("calAddCal")}</button>
 
 {#if store.lists.length}
   <h2>{t("calTasksLayer")}</h2>
@@ -209,15 +172,11 @@
   .more{width:1.75rem;height:1.75rem;display:grid;place-items:center;border-radius:7px;color:var(--muted);opacity:0}
   .kcr:hover .more,.more:focus-visible{opacity:1}
   @media (hover:none){.more{opacity:1}}
-  form{display:grid;gap:0.5rem;margin:0.5rem 0.25rem 0}
-  .sw{display:flex;gap:0.375rem;flex-wrap:wrap}
-  .swatch{width:22px;height:22px;border-radius:50%;background:var(--c)}
-  .swatch.sel{box-shadow:0 0 0 2px var(--side),0 0 0 4px var(--c)}
-  .acts{display:flex;gap:0.5rem}
+  .top{margin-bottom:0.875rem}
   .nav{width:100%;text-align:left;color:var(--ink)}
-  .nav :global(.i){color:var(--muted)}
+  .nav :global(.i){color:var(--accent)}
   .nav.cur{background:var(--sel);font-weight:600}
   @media (hover:hover) and (pointer:fine){.nav:not(.cur):hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}}
-  .cnt{font-size:0.6875rem;font-weight:700;background:#c46f00;color:#fff;border-radius:99px;padding:0 0.4375rem;min-width:1.25rem;text-align:center}
-  .add{color:var(--accent);font-weight:600;font-size:0.875rem;padding:0.5rem 0.375rem;text-align:left}
+  .cnt{font-size:0.6875rem;font-weight:700;background:var(--today);color:#fff;border-radius:99px;padding:0 0.4375rem;min-width:1.25rem;text-align:center}
+  .add{display:flex;align-items:center;gap:0.625rem;color:var(--muted);font-size:0.875rem;padding:0.5rem 0.375rem;text-align:left}
 </style>
