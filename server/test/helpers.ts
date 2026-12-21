@@ -69,7 +69,13 @@ export async function setup(opts: { pusher?: Pusher; config?: object; mailer?: M
       code: sub, code_verifier: "v".repeat(43), redirect_uri: "app.remio:/cb",
       device: { name: "Test", platform: "ios", app_version: "1.0" },
     })).body as { access_token: string; device_id: string };
-  const reset = () => pool.query("truncate users, devices, lists, sync_state cascade");
+  // A note socket closed by the previous test may still be storing its document; Postgres then aborts one side as a deadlock.
+  const reset = async () => {
+    for (let attempt = 1; ; attempt++) {
+      try { await pool.query("truncate users, devices, lists, sync_state cascade"); return; }
+      catch (e) { if ((e as { code?: string }).code !== "40P01" || attempt === 3) throw e; }
+    }
+  };
   const listen = async () => { await app.listen({ port: 0, host: "127.0.0.1" }); return `http://127.0.0.1:${(app.server.address() as any).port}/api/v1`; };
   const close = async () => { await app.close(); await pool.end(); };
   return { app, pool, db: createDb(pool), dataDir: (config as any).DATA_DIR as string, call, raw, listen, login, reset, close };
