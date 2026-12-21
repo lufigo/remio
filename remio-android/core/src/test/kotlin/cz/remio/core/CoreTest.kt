@@ -10,15 +10,40 @@ import cz.remio.core.model.trashItems
 import cz.remio.core.model.memberships
 import cz.remio.core.sync.Uuid7
 import cz.remio.core.sync.mergeRec
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+
+/** vectors/sync.json, shared with the server and Apple (D-028, D-029). */
+internal fun syncVectors(name: String): List<JsonObject> =
+    Json.parseToJsonElement(File(System.getProperty("sync.vectors")).readText()).jsonObject[name]!!.jsonArray.map { it.jsonObject }
+
+private fun JsonObject.str(k: String) = this[k]?.takeIf { it !is JsonNull }?.jsonPrimitive?.content
 
 class HlcTest {
+    @Test fun sharedVectors() {
+        for (c in syncVectors("hlc_parse")) {
+            val expected = if (c["invalid"] != null) null else Hlc(c.str("wall")!!.toLong(), c.str("counter")!!.toInt(), c.str("tag")!!)
+            assertEquals(c.str("in"), expected, Hlc.parse(c.str("in")!!))
+        }
+        for (c in syncVectors("hlc_compare")) {
+            val a = c.str("a")!!; val b = c.str("b")!!; val cmp = c.str("cmp")!!.toInt()
+            assertEquals("$a $b", cmp, Integer.signum(Hlc.compare(a, b)))
+            assertEquals("$b $a", -cmp, Integer.signum(Hlc.compare(b, a)))
+        }
+    }
+
     @Test fun ordersByWallThenCounterThenTag() {
         assertTrue(Hlc.compare("100.0000.a", "200.0000.a") < 0)
         assertTrue(Hlc.compare("100.0002.a", "100.0001.z") > 0) // counter compared as a number
@@ -60,18 +85,11 @@ class FractionalIndexTest {
     private fun k(a: String?, b: String?) = FractionalIndex.between(a, b)
 
     @Test fun vectors() {
-        assertEquals("a0", k(null, null))
-        assertEquals("a1", k("a0", null))
-        assertEquals("a2", k("a1", null))
-        assertEquals("Zz", k(null, "a0"))
-        assertEquals("a0V", k("a0", "a1"))
-        assertEquals("a0l", k("a0V", "a1"))
-        assertEquals("ZzV", k("Zz", "a0"))
-        assertEquals("a0", k("Zz", "a1"))
-        assertEquals("b00", k("az", null))
-        assertEquals("a0", k(null, "a0V"))
-        assertEquals("b98", k(null, "b99")) // integer part cannot go lower, so it is decremented
-        assertEquals("a0G", k("a0", "a0V"))
+        for (c in syncVectors("fractional_between")) {
+            val a = c.str("a"); val b = c.str("b")
+            if (c["error"] != null) assertThrows("$a $b", IllegalArgumentException::class.java) { k(a, b) }
+            else assertEquals("$a $b", c.str("key"), k(a, b))
+        }
     }
 
     @Test fun keysStayOrderedWhenInsertedRepeatedly() {

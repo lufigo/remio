@@ -110,6 +110,7 @@ tasks.withType<Test>().configureEach {
     rustCrates.forEach { dependsOn(it.hostLib) }
     systemProperty("jna.library.path", rustCrates.joinToString(File.pathSeparator) { it.hostLibDir.get().asFile.absolutePath })
     systemProperty("calcore.vectors", rootProject.file("../cal-core/tests/vectors").absolutePath) // shared with the web and Apple
+    systemProperty("sync.vectors", rootProject.file("../vectors/sync.json").absolutePath) // shared with the server and Apple
 }
 
 room3 { schemaDirectory("$projectDir/schemas") }

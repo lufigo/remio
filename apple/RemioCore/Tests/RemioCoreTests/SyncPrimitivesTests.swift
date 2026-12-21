@@ -2,8 +2,31 @@ import Foundation
 import Testing
 @testable import RemioCore
 
-/// The same cases as Android `CoreTest.kt`, so all clients agree (D-028, D-029).
+/// vectors/sync.json, shared with the server and Android (D-028, D-029), read from the source tree like `swift test` sees it.
+enum SyncVectors {
+    static func cases(_ name: String) -> [[String: Any]] {
+        var url = URL(fileURLWithPath: #filePath)
+        for _ in 0..<5 { url.deleteLastPathComponent() }
+        let data = try! Data(contentsOf: url.appending(path: "vectors/sync.json"))
+        return (try! JSONSerialization.jsonObject(with: data) as! [String: Any])[name] as! [[String: Any]]
+    }
+}
+
 struct HlcTests {
+    @Test func sharedVectors() {
+        for c in SyncVectors.cases("hlc_parse") {
+            let input = c["in"] as! String
+            let expected = c["invalid"] as? Bool == true ? nil
+                : Hlc(wall: (c["wall"] as! NSNumber).int64Value, counter: c["counter"] as! Int, tag: c["tag"] as! String)
+            #expect(Hlc.parse(input) == expected, "\(input)")
+        }
+        for c in SyncVectors.cases("hlc_compare") {
+            let a = c["a"] as! String, b = c["b"] as! String, cmp = c["cmp"] as! Int
+            #expect(Hlc.compare(a, b).signum() == cmp, "\(a) \(b)")
+            #expect(Hlc.compare(b, a).signum() == -cmp, "\(b) \(a)")
+        }
+    }
+
     @Test func ordersByWallThenCounterThenTag() {
         #expect(Hlc.compare("100.0000.a", "200.0000.a") < 0)
         #expect(Hlc.compare("100.0002.a", "100.0001.z") > 0) // counter compared as a number
@@ -49,18 +72,14 @@ struct FractionalIndexTests {
     private func k(_ a: String?, _ b: String?) throws -> String { try FractionalIndex.between(a, b) }
 
     @Test func vectors() throws {
-        #expect(try k(nil, nil) == "a0")
-        #expect(try k("a0", nil) == "a1")
-        #expect(try k("a1", nil) == "a2")
-        #expect(try k(nil, "a0") == "Zz")
-        #expect(try k("a0", "a1") == "a0V")
-        #expect(try k("a0V", "a1") == "a0l")
-        #expect(try k("Zz", "a0") == "ZzV")
-        #expect(try k("Zz", "a1") == "a0")
-        #expect(try k("az", nil) == "b00")
-        #expect(try k(nil, "a0V") == "a0")
-        #expect(try k(nil, "b99") == "b98")
-        #expect(try k("a0", "a0V") == "a0G")
+        for c in SyncVectors.cases("fractional_between") {
+            let a = c["a"] as? String, b = c["b"] as? String
+            if c["error"] as? Bool == true {
+                #expect(throws: FractionalIndex.Failure.self, "\(String(describing: a)) \(String(describing: b))") { try k(a, b) }
+            } else {
+                #expect(try k(a, b) == c["key"] as? String, "\(String(describing: a)) \(String(describing: b))")
+            }
+        }
     }
 
     @Test func keysStayOrderedWhenInsertedRepeatedly() throws {
