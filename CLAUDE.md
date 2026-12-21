@@ -6,7 +6,7 @@
 
 ## Stav projektu
 
-**Aktualizováno:** 2026-12-20
+**Aktualizováno:** 2026-12-21
 **Fáze:** Server, web, Android a Apple klient (iPhone, iPad, Mac) hotové, místní účty nasazené, vydané verze 0.1.2 a 0.1.3
 **Cíl fáze:** Kalendář (D-089 až D-103): `cal-core` a server, pak klienty; souběžně vydání Apple klienta v App Store a ověření na zařízeních.
 
@@ -31,6 +31,7 @@
 5. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-12-21 – Apple: poznámky, kalendář a přepínač modulů ve všech buildech (odstraněný příznak `notesEnabled`, v Release dosud chyběly), `mac-feed` bez `xmllint` (beta 2 kvůli tomu neměla feed), tag `mac-v1.1.0-beta.3` v `lufigo/remio-apple`
 - 2026-12-21 – Betaverze tagem `-beta.N` v `release.yml` a `mac-feed.yml` (D-109): předběžné vydání, image bez `latest`, APK a AAB, DMG v kanálu Sparkle `beta` s přepínačem na Macu; neověřené na GitHubu
 - 2026-12-20 – Kalendář etapa 3, krok 3: rezervace na Androidu (0.1.24) a Apple (Plánování v panelu, Rezervace, Volný čas, editor typu, žádosti, Najít čas, na Macu panel v Nastavení), ověřeno na emulátoru a na iPadu v simulátoru proti serveru v dockeru
 - 2026-12-20 – Kalendář etapa 3, krok 3: rezervace na webu (Volný čas, typy schůzek, žádosti, Najít čas z detailu události, vypínače v administraci), server bere `exclude_event_id` u obsazenosti; ověřeno proti serveru v dockeru
@@ -95,6 +96,7 @@
 - 2026-12-11 – Návrh iPad a iPhone: poznámky a přepínač aplikací v artefaktu (D-065)
 
 ### Důležité věci
+- Mac 1.0.0 má v `SUFeedURL` starý feed `lufigo/remio/releases/download/mac-appcast/appcast.xml` (stojí na 1.0.0), nové buildy čtou feed v `lufigo/remio-apple`. Při finální 1.1.0 nahrát appcast i do starého feedu, jinak se 1.0.0 nikdy neaktualizuje.
 - Android a `cal-core`: po změně `cal-core` dal inkrementální build jednou do APK starou `libcal_core.so` (pád `UnsatisfiedLinkError` při otevření kalendáře), přestože `core/build/calcore/jniLibs` byla nová. Po změně `cal-core` ověř symboly v APK nebo stav s `--rerun-tasks`. Na emulátoru jednou chyběl kalendář svátků (události ano, záznam kalendáře a členství ne, kurzor za nimi); po čistém přihlášení se ukázal a znovu se to zopakovat nepovedlo, příčina neznámá (možná chyba syncu).
 - Google Play: zásady ochrany soukromí aplikací jsou zveřejněné v `PRIVACY.md` na GitHubu (při přidání smazání účtu do klientů upravit odstavec o smazání). Před odesláním chybí smazání účtu v Android aplikaci i webový odkaz (povinné u aplikací s registrací), anglický návod k instalaci serveru a schválení `USE_FULL_SCREEN_INTENT` (detaily v `docs/GOOGLE-PLAY.md`). Ikona v obchodě se generuje z `design/store/`.
 - Android offline poznámky: strom a trash jsou v tabulce `meta` (klíče `notes.*`), stav Yjs každé otevřené poznámky v `note_docs` (limit 200, mažou se nejdéle neotevřené bez neodeslaných změn). Vytvoření, přesun a smazání uzlů i změna titulku zůstávají jen online. Odhlášení smaže i neodeslané offline změny poznámek.
