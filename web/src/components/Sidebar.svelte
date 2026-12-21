@@ -71,7 +71,7 @@
 <nav class="side" aria-label={t("sidebar")}>
   <div class="swrap">
     <button class="brand" class:open={switching} aria-haspopup="menu" aria-expanded={switching} aria-label={t("switchModule")} onclick={openSwitch}>
-      <span class="logo"><Icon name={cur.icon} size={14} /></span>remio<span class="mod">· {cur.name()}</span><span class="bchev" class:open={switching}><Icon name="chevdown" size={14} /></span>
+      <span class="logo" style:background={cur.color}><Icon name={cur.icon} size={14} /></span>remio<span class="mod">· {cur.name()}</span><span class="bchev" class:open={switching}><Icon name="chevdown" size={14} /></span>
     </button>
     {#if switching}
       <div class="swmenu" role="menu" tabindex="-1" bind:this={swEl} out:exit={{ scale: 0.97, duration: 90 }} onkeydown={swKey}>
