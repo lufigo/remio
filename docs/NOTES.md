@@ -183,7 +183,7 @@ Každý krok končí zelenými testy.
 2. Příloha i obrázek smí mít v adrese jen UUID souboru, jinak se nevykreslí (`extensions.ts`, `Editor.svelte`).
 3. Veřejné čtení drží JSON dokumentu v paměti do dalšího uložení poznámky (`updated_at`), složka ukáže nejvýš 2000 položek.
 4. Odkazy editora se zruší, když je odebrán nebo se stane čtenářem, a když se uzel přesune do kolekce, kde jeho autor nesmí sdílet (`revokeLinksOf`, `revokeLinksAfterMove`).
-5. Heslo odkazu: po 10 špatných pokusech se odkaz na 15 minut zamkne (429) bez ohledu na adresu; počítadlo je v paměti. Po nasazení ověřit `TRUST_PROXY=1` (počet proxy před serverem).
+5. Heslo odkazu: po 10 špatných pokusech se odkaz na 15 minut zamkne (429) bez ohledu na adresu; počítadlo je v paměti. Po nasazení ověřit `TRUST_PROXY` (adresa proxy před serverem).
 - Testy: server 138, web 67.
 
 ---

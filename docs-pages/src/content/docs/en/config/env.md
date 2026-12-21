@@ -27,7 +27,7 @@ If a value is wrong, the server does not start and its log (`docker compose logs
 | Variable | Required | Default | Meaning |
 | --- | --- | --- | --- |
 | `SITE_ADDRESS` | with Caddy | `localhost` | domain for the built-in Caddy (`tls` profile), such as `remio.example.com` |
-| `TRUST_PROXY` | behind a proxy | `false` | how many reverse proxies stand in front of the server (Caddy, Nginx Proxy Manager…), usually `1`, or their addresses separated by commas; `true` trusts every hop, so a client could make up its own address |
+| `TRUST_PROXY` | behind a proxy | `false` | the address or subnet of the reverse proxy (Nginx Proxy Manager…) as the server sees it; separate several with commas. A number of hops does not work. `true` trusts every hop, so a client that reaches the server past the proxy can make up its address |
 | `REMIO_BIND` | no | `127.0.0.1:3000` | address and port the server listens on; for a proxy on another machine, for example `192.168.1.10:8092` |
 
 Details in [HTTPS](../../install/https/).
