@@ -92,6 +92,7 @@ private fun shortTime(iso: String?): String? = iso?.let { s ->
 @Composable
 fun CalShareScreen(calId: String, onBack: () -> Unit, cvm: CalendarViewModel = hiltViewModel()) {
     val ctx = LocalContext.current
+    val res = androidx.compose.ui.platform.LocalResources.current
     val scheme = MaterialTheme.colorScheme
     val d = cvm.data.collectAsStateWithLifecycle().value
     val c = d?.calMap?.get(calId)
@@ -167,7 +168,7 @@ fun CalShareScreen(calId: String, onBack: () -> Unit, cvm: CalendarViewModel = h
             TextButton({
                 leaving = false
                 scope.launch {
-                    if (cvm.removeMember(c, d.userId)) { Toast.makeText(ctx, ctx.getString(R.string.cal_left, c.name), Toast.LENGTH_SHORT).show(); onBack() }
+                    if (cvm.removeMember(c, d.userId)) { Toast.makeText(ctx, res.getString(R.string.cal_left, c.name), Toast.LENGTH_SHORT).show(); onBack() }
                 }
             }) { Text(stringResource(R.string.leave), color = MaterialTheme.colorScheme.error) }
         },
@@ -322,6 +323,18 @@ private fun IcsSection(c: CalendarT, cvm: CalendarViewModel) {
 private const val MAX_ICS = 5 * 1024 * 1024
 
 /** The panel's "Import .ics": the system picker, then the preview sheet. */
+/** Reads at most [limit] bytes: `InputStream.readNBytes` needs API 33, minSdk is 31. */
+private fun java.io.InputStream.readUpTo(limit: Int): ByteArray {
+    val out = java.io.ByteArrayOutputStream()
+    val buf = ByteArray(64 * 1024)
+    while (out.size() < limit) {
+        val n = read(buf, 0, minOf(buf.size, limit - out.size()))
+        if (n < 0) break
+        out.write(buf, 0, n)
+    }
+    return out.toByteArray()
+}
+
 @Composable
 fun rememberIcsPicker(cvm: CalendarViewModel): () -> Unit {
     val ctx = LocalContext.current
@@ -332,7 +345,7 @@ fun rememberIcsPicker(cvm: CalendarViewModel): () -> Unit {
             val r = withContext(Dispatchers.IO) {
                 runCatching {
                     ctx.contentResolver.openInputStream(uri)!!.use { s ->
-                        val bytes = s.readNBytes(MAX_ICS + 1)
+                        val bytes = s.readUpTo(MAX_ICS + 1)
                         if (bytes.size > MAX_ICS) null else String(bytes, Charsets.UTF_8)
                     }
                 }

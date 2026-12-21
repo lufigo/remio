@@ -486,6 +486,7 @@ fun CopyToSection(o: Occ, d: CalData, cvm: CalendarViewModel, onOpen: (String) -
     if (targets.isEmpty()) return
     var pick by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
+    val res = androidx.compose.ui.platform.LocalResources.current
     Grp {
         Box {
             Fr(ic.copy, stringResource(R.string.cal_copy_to), onClick = { pick = true }, leading = { Ic(ic.copy, tint = MaterialTheme.colorScheme.primary) })
@@ -493,7 +494,7 @@ fun CopyToSection(o: Occ, d: CalData, cvm: CalendarViewModel, onOpen: (String) -
                 for (c in targets) DropdownMenuItem({ Text(c.name) }, {
                     pick = false
                     val id = cvm.copyOcc(o, c.id)
-                    notify(ctx.getString(R.string.cal_copied, c.name)) { cvm.trashCopy(id, c.id) }
+                    notify(res.getString(R.string.cal_copied, c.name)) { cvm.trashCopy(id, c.id) }
                 }, leadingIcon = { Box(Modifier.size(12.dp).clip(CircleShape).background(calColor(c.color))) })
             }
         }

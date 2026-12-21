@@ -108,6 +108,7 @@ private fun noticeText(min: Int): String = when {
 @Composable
 fun BookingTypeScreen(id: String?, d: CalData, cvm: CalendarViewModel, onClose: () -> Unit) {
     val ctx = LocalContext.current
+    val res = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     var type by remember { mutableStateOf<BookingType?>(null) }
     var draft by remember { mutableStateOf<Draft?>(if (id == null) Draft(calendarId = d.defaultCalendar?.id.orEmpty()) else null) }
@@ -195,13 +196,13 @@ fun BookingTypeScreen(id: String?, d: CalData, cvm: CalendarViewModel, onClose: 
                 if (x.hours != null) TextButton({ draft = x.copy(hours = null) }) { Text(stringResource(R.string.bk_use_work_hours)) } else Value("")
             }
             GrpDivider()
-            PickRow(stringResource(R.string.bk_buffer), x.buffer, (BUFFERS + x.buffer).distinct().sorted(), { ctx.getString(R.string.bk_min, it) }) { draft = x.copy(buffer = it) }
+            PickRow(stringResource(R.string.bk_buffer), x.buffer, (BUFFERS + x.buffer).distinct().sorted(), { res.getString(R.string.bk_min, it) }) { draft = x.copy(buffer = it) }
             GrpDivider()
             PickRow(stringResource(R.string.bk_notice), x.notice, (NOTICES + x.notice).distinct().sorted(), { noticeText(it) }) { draft = x.copy(notice = it) }
             GrpDivider()
-            PickRow(stringResource(R.string.bk_horizon), x.horizon, (HORIZONS + x.horizon).distinct().sorted(), { ctx.getString(R.string.bk_days_ahead, it) }) { draft = x.copy(horizon = it) }
+            PickRow(stringResource(R.string.bk_horizon), x.horizon, (HORIZONS + x.horizon).distinct().sorted(), { res.getString(R.string.bk_days_ahead, it) }) { draft = x.copy(horizon = it) }
             GrpDivider()
-            PickRow(stringResource(R.string.bk_max_per_day), x.maxPerDay, (MAX_PER_DAY + x.maxPerDay).distinct(), { it?.toString() ?: ctx.getString(R.string.bk_unlimited) }) { draft = x.copy(maxPerDay = it) }
+            PickRow(stringResource(R.string.bk_max_per_day), x.maxPerDay, (MAX_PER_DAY + x.maxPerDay).distinct(), { it?.toString() ?: res.getString(R.string.bk_unlimited) }) { draft = x.copy(maxPerDay = it) }
         }
         SectionLabel(stringResource(R.string.bk_confirm))
         Grp {

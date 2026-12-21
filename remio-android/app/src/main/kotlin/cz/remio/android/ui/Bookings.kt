@@ -392,7 +392,7 @@ fun FreeTimeScreen(d: CalData, cvm: CalendarViewModel, onClose: () -> Unit) {
                 if (day > 1) GrpDivider()
                 val key = day.toString()
                 val r = v.hours[key].orEmpty()
-                val name = java.time.DayOfWeek.of(day).getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, java.util.Locale.getDefault()).replaceFirstChar { it.titlecase() }
+                val name = java.time.DayOfWeek.of(day).getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, androidx.compose.ui.platform.LocalConfiguration.current.locales[0]).replaceFirstChar { it.titlecase() }
                 Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 4.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(r.isNotEmpty(), { on ->
                         val h = v.hours.toMutableMap(); if (on) h[key] = DEFAULT_HOURS.getValue("1") else h.remove(key); save(v.copy(hours = h))
