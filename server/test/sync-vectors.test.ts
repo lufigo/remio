@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { cmpHlc, parseHlc } from "../src/lib/hlc.js";
 
 // Shared with Android and Apple (D-028, D-029): every implementation must give the same answers.
-const v = JSON.parse(readFileSync(new URL("../../vectors/sync.json", import.meta.url), "utf8"));
+const v = JSON.parse(readFileSync(new URL("../../remio-core/vectors/sync.json", import.meta.url), "utf8"));
 
 describe("sync vectors", () => {
   it.each(v.hlc_parse)("parses $in", (c: any) => {

@@ -1,8 +1,0 @@
-remio 1.0 – first release on Google Play.
-• Tasks and lists with smart lists, tags, subtasks and attachments
-• Reminders on the minute and urgent tasks that ring like an alarm
-• Shared lists and task assignment
-• Notes with real-time collaboration
-• Tasks in your device calendar, works offline
-• Sign in with e-mail and password or OIDC, delete your account in the app
-Needs your own remio server (free, open source).

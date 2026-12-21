@@ -3,7 +3,7 @@
     "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler",
     "strict": true, "noEmit": true, "isolatedModules": true, "verbatimModuleSyntax": true,
     "skipLibCheck": true, "resolveJsonModule": true, "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": ["svelte", "vite/client", "node"],
-    "paths": { "@cal-core/web": ["../cal-core/pkg/web/cal_core.d.ts"] }
+    "paths": { "@cal-core/web": ["../remio-core/cal-core/pkg/web/cal_core.d.ts"] }
   },
   "include": ["src", "test", "vite.config.ts"]
 }

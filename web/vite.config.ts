@@ -41,9 +41,9 @@ function tabler(): Plugin {
 
 export default defineConfig({
   plugins: [svelte(), tabler()],
-  // cal-core (D-098) from cal-core/tools/build-wasm.sh, loaded lazily by the calendar module
-  resolve: { alias: { "@cal-core/web": fileURLToPath(new URL("../cal-core/pkg/web/cal_core.js", import.meta.url)) } },
+  // cal-core (D-098) from remio-core/cal-core/tools/build-wasm.sh, loaded lazily by the calendar module
+  resolve: { alias: { "@cal-core/web": fileURLToPath(new URL("../remio-core/cal-core/pkg/web/cal_core.js", import.meta.url)) } },
   build: { outDir: "dist", target: "es2022", chunkSizeWarningLimit: 2000 }, // the lazy all-icons chunk is large on purpose
-  server: { proxy: { "/api": "http://localhost:3000" }, fs: { allow: [".", "../cal-core/pkg/web"] } }, // `vite dev` against a running server
+  server: { proxy: { "/api": "http://localhost:3000" }, fs: { allow: [".", "../remio-core/cal-core/pkg/web"] } }, // `vite dev` against a running server
   test: { environment: "node", include: ["test/**/*.test.ts"] },
 });

@@ -8,5 +8,5 @@ docs
 .pnpm-store
 **/dist
 secrets/
-cal-core/target
-cal-core/pkg
+remio-core/cal-core/target
+remio-core/cal-core/pkg

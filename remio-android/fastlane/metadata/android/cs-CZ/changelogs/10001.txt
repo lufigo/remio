@@ -1,8 +1,0 @@
-remio 1.0 – první vydání v Google Play.
-• Úkoly a seznamy s chytrými seznamy, značkami, podúkoly a přílohami
-• Připomínky na minutu a naléhavé úkoly, které zvoní jako budík
-• Sdílené seznamy a přiřazení úkolů
-• Poznámky se spoluprací v reálném čase
-• Úkoly v kalendáři zařízení, práce offline
-• Přihlášení e-mailem a heslem nebo přes OIDC, smazání účtu v aplikaci
-Potřebuje vlastní server remio (zdarma, open source).

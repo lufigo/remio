@@ -1,5 +1,5 @@
-# Landing page on GitHub Pages (D-085): https://lufigo.github.io/remio/. Rebuilt when site/ changes on main and when a
-# release is published, so the version and download links always match the latest release. Store links and the
+# Landing page on GitHub Pages (D-085): https://lufigo.github.io/remio/. Rebuilt when site/ changes on main, when a
+# release is published here and once a day, which picks up Android releases from lufigo/remio-android (D-110). Store links and the
 # GoatCounter code are repository variables (Settings > Secrets and variables > Actions > Variables); empty = "coming soon"
 # or no analytics. Pages must be set to "GitHub Actions" as its source.
 name: pages
@@ -9,6 +9,8 @@ on:
     paths: ["site/**", "docs-pages/**", ".github/workflows/pages.yml"]
   release:
     types: [published]
+  schedule:
+    - cron: "17 5 * * *"
   workflow_dispatch:
 permissions:
   contents: read
@@ -43,7 +45,10 @@ jobs:
           GOATCOUNTER: ${{ vars.GOATCOUNTER }}
         run: |
           python3 site/build.py --test
-          gh api "repos/${{ github.repository }}/releases" > "$RUNNER_TEMP/releases.json"
+          # Android releases are tagged vX.Y.Z in their own repository; the prefix keeps them apart from server versions here
+          gh api "repos/${{ github.repository }}/releases" > "$RUNNER_TEMP/server.json"
+          gh api "repos/${{ github.repository_owner }}/remio-android/releases" > "$RUNNER_TEMP/android.json"
+          jq -s '.[0] + (.[1] | map(.tag_name |= "android-" + .))' "$RUNNER_TEMP/server.json" "$RUNNER_TEMP/android.json" > "$RUNNER_TEMP/releases.json"
           python3 site/build.py _site "$RUNNER_TEMP/releases.json"
       - name: Build docs
         # User docs (Starlight) under /remio/docs/, built in the same Node image as the rest of the repo

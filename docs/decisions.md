@@ -982,3 +982,18 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
   - Mac: DMG s položkou appcastu v kanálu Sparkle `beta`. Aplikace má v Nastavení › Aktualizace přepínač Dostávat betaverze, beta build ho má zapnutý od začátku. Feed (`mac-feed.yml`) drží nejnovější finální a novější betu a nikdy nejde zpět. iPhone, iPad a Mac App Store mají betu přes TestFlight.
 - **Alternativy:** zvláštní feed pro betu (druhá adresa v aplikaci), štítek `beta` u image (po finální verzi by ukazoval na starou betu), čísla buildu bez změny schématu (beta by kolidovala s předchozími verzemi).
 - **Důsledky:** Schéma čísel buildu se mění natrvalo (Play i Sparkle berou jen rostoucí čísla). Migrace serveru z bety nejdou vrátit bez zálohy, poznámky to říkají. Environment `release` musí povolit i tagy s `-beta.N` (vzory `v*`, `server-v*`, `android-v*`, `mac-v*` je pokrývají). Aplikace z DMG starší než tato změna betu nevidí, protože kanál neznají.
+
+## D-110 – Rozdělení repa: remio, remio-core, remio-apple, remio-android
+- **Datum:** 2026-12-21
+- **Stav:** Platné, nahrazuje D-051 a strukturu monorepa
+- **Kontext:** Monorepo s klienty v Swiftu a Kotlinu, Rust jádry a serverem bylo nepřehledné: jiné toolchainy, vydání a historie v jednom repu. Kalendář (`cal-core`) ale používá server, web i oba klienti, a 15 ze 47 commitů za poslední týden měnilo víc částí naráz.
+- **Rozhodnutí:**
+  - `lufigo/remio` zůstává hlavním repem: server, web, `api/`, dokumentace, `docs-pages/`, `site/`, `ops/`. Nepřejmenovává se, protože na něm stojí GitHub Pages, odkaz na `PRIVACY.md` v obchodech a image `ghcr.io/lufigo/remio`.
+  - `lufigo/remio-core`: `cal-core`, `yrs-bridge` a `vectors/` (sdílené testovací vektory, `sync.json` pro HLC a frakční klíče). Ostatní repa ho mají jako git submodule `remio-core/` připnutý na commit; Dependabot (`gitsubmodule`) navrhuje posun jednou týdně.
+  - `lufigo/remio-apple` (dřív `apple/`) a `lufigo/remio-android` (dřív `remio-android/`) s historií vytaženou přes `git filter-repo`.
+  - Každé repo má vlastní `release.yml` a environment `release` se schválením majitelem: server tag `vX.Y.Z`, Android `vX.Y.Z`, Mac `mac-vX.Y.Z`, všechny s betou `-beta.N` (D-109). Tagy `server-v` a `android-v` v `remio` končí.
+  - Stejná ochrana ve všech repech (D-045): rulesety `main` a `Release tags`, token `read`, povolené akce z organizace se SHA pinem, secret scanning s push protection, Dependabot.
+  - Feed Sparkle se stěhuje do `remio-apple` (`SUFeedURL`). Aplikace z DMG do verze 1.1.0-beta.1 čtou starý feed v `remio`, proto položku appcastu prvního vydání z `remio-apple` majitel jednou nahraje i do `mac-appcast` v `remio`.
+  - Windows a Linux dostanou repo, až bude jasná technologie (D-052), případně jedno `remio-desktop`.
+- **Alternativy:** nechat monorepo; Rust jádra v `remio` a klienti s celým `remio` jako submodulem; přejmenovat `remio` na `remio-server`.
+- **Důsledky:** Změna API nebo kalendáře napříč částmi jsou dva až čtyři PR a posun submodulu. Klon potřebuje `--recurse-submodules`. Tajemství pro podpis (Android keystore, `google-services.json`, Mac certifikát, notarizace, Sparkle klíč) musí majitel vložit do environmentu `release` nového repa. Web na Pages čte vydání Androidu z `remio-android` a obnovuje se denně. Vektory odhalily rozdíl: `fractional-indexing` 4 prohozené klíče prohodí, Kotlin a Swift vyhodí chybu.
