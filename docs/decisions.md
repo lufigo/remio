@@ -1011,3 +1011,11 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Kontext:** Android a Apple měly vlastní filtry a položky, které web nemá, a iPhone s iPadem zvláštní hledací pole v každém modulu.
 - **Rozhodnutí:** Skupiny, rozsah a prázdné pole jsou jako na webu: odpadají filtry (Nehotové, Hotové, Seznam, Značka), Top Hit, výsledky se seznamy a složkami a rychlé akce. Zůstává náhled, odškrtnutí úkolu ve výsledcích, ⌘↩ do nového okna, chytré zadání při vytvoření úkolu (Apple) a hledání v archivu (Android). Na iPhonu a iPadu nahrazuje pole „Hledat…“ v jednotlivých modulech jedno globální hledání s rozsahem podle místa. Na Macu zůstávají pole ⌘F jako místní filtry a ⌘K je globální.
 - **Důsledky:** Poznámky hledá jen server, bez spojení v globálním hledání chybí.
+
+## D-113 – Apple kalendář: tažení jako na webu, hustší řádky na Macu
+- **Datum:** 2026-12-21
+- **Stav:** Platné, upřesňuje D-094 a D-103
+- **Kontext:** Na Macu šla událost vytvořit jen dvojklikem a rozhraní mělo řádky 44 pt jako na dotyku.
+- **Rozhodnutí:** Událost se vytváří, přesouvá a prodlužuje tažením. Myš a trackpad táhnou hned, prst po podržení. Na Macu po vytažení bublina s názvem a kalendářem, na iPhonu a iPadu editor. Na Macu mají řádky běžnou výšku v celé aplikaci, dotykové cíle 44 pt platí na iPhonu a iPadu.
+- **Důsledky:** Na Macu se v kalendáři nelistuje tažením, jen šipkami a ⌘←/⌘→.
+
