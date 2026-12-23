@@ -23,80 +23,19 @@
 - [ ] GitHub Pages (jen UI): Settings › Pages › Source GitHub Actions, pak spustit `pages` ručně. Volitelně proměnné `GOATCOUNTER`, `PLAY_URL`, `APPSTORE_URL`, `MAC_URL` (D-085).
 - [ ] Organizace `lufigo` (jen UI): 2FA, rozpočet 0 $ pro Actions a Packages, seznam povolených akcí (GitHub a `docker/*`).
 
+- [ ] Windows klient (`lufigo/remio-win`, D-115 až D-117): návrh hotový, implementace nezačala; otevřené body v `docs/WINDOWS.md` toho repa (klávesa Win+Alt+R, knihovny pro lokální DB a sync, jádra v Rustu z .NET, podpisový certifikát a aktualizace).
+
 ### Další kroky
-1. Kalendář podle `docs/CALENDAR.md`: `cal-core` v Rustu (UniFFI a WASM, D-098), server (entity v syncu, ICS, sdílení), pak web, Android a Apple současně (D-089). Později Windows a Linux (D-052).
+1. Kalendář podle `docs/CALENDAR.md`: `cal-core` v Rustu (UniFFI a WASM, D-098), server (entity v syncu, ICS, sdílení), pak web, Android a Apple současně (D-089). Windows je ve fázi návrhu (viz Rozpracováno), Linux později (D-052).
 2. Na weby-de přejít z buildu ze zdrojáků na `docker compose pull && up -d` z ghcr.io (D-044), pokud se tak ještě nestalo (?).
 3. Dependabot upozornění č. 2 (`minimatch`, nízká závažnost).
 4. Rozhodnout otevřené: výchozí seznam při rychlém zadání, server push pro floating time, rotace podpisového klíče tokenů.
 5. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-12-23 – Windows: návrh aplikace (43 obrazovek, styl schválený) a repo `lufigo/remio-win` (D-115 až D-117), kód zatím žádný
 - 2026-12-23 – Administrace: karta Upozornění na přehledu (D-114, migrace 0032), testy serveru a webu prochází, nasazeno na weby-de, se skutečným relay a kartu po přihlášení neověřené
 - 2026-12-22 – Nový návrh kalendáře na webu (PR 27) a Apple (`remio-apple` PR 5) sloučený do `main`: pohledy, zobrazení a úprava události, Rezervace, Volný čas, okna kalendářů; web nasazený na weby-de, Apple na zařízeních neověřený
-- 2026-12-21 – Web: tažení a přesun událostí v týdnu i měsíci, výchozí pohled a výchozí kalendář v nastavení (`calendar_view`, `default_calendar_id` v `/me`), cesta zpět z Rezervací, jednotné šipky roletek, hledání podle D-111; ověřeno proti serveru v dockeru, nasazeno na weby-de (PR 23)
-- 2026-12-21 – Apple: poznámky, kalendář a přepínač modulů ve všech buildech (odstraněný příznak `notesEnabled`, v Release dosud chyběly), `mac-feed` bez `xmllint` (beta 2 kvůli tomu neměla feed), tag `mac-v1.1.0-beta.3` v `lufigo/remio-apple`
-- 2026-12-21 – Betaverze tagem `-beta.N` v `release.yml` a `mac-feed.yml` (D-109): předběžné vydání, image bez `latest`, APK a AAB, DMG v kanálu Sparkle `beta` s přepínačem na Macu; neověřené na GitHubu
-- 2026-12-20 – Kalendář etapa 3, krok 3: rezervace na Androidu (0.1.24) a Apple (Plánování v panelu, Rezervace, Volný čas, editor typu, žádosti, Najít čas, na Macu panel v Nastavení), ověřeno na emulátoru a na iPadu v simulátoru proti serveru v dockeru
-- 2026-12-20 – Kalendář etapa 3, krok 3: rezervace na webu (Volný čas, typy schůzek, žádosti, Najít čas z detailu události, vypínače v administraci), server bere `exclude_event_id` u obsazenosti; ověřeno proti serveru v dockeru
-- 2026-12-20 – Kalendář: `security-audit` rezervačních stránek `/b/` a `/bm/` bez vysokých nálezů; limit 50 rezervací na stránku za den, nejvýš 3 přesuny hostem (migrace 0031), odmítnutí formulářů z cizích webů, jen řetězce ve vstupu, jméno a odpovědi bez řídicích znaků
-- 2026-12-20 – Kalendář etapa 3, krok 3: volný čas a rezervační stránky na serveru (D-108, migrace 0030): obsazenost a Najít čas jen u sdílejících, typy schůzek s náhodným vyměnitelným odkazem, společně a střídavě, schvalování, veřejná stránka `/b/` a správa rezervace hostem `/bm/`, e-maily s `.ics`; návrh 27 obrazovek na stránce Rezervace v artefaktu
-- 2026-12-20 – Kalendář etapa 3: `security-audit` pozvánek e-mailem (stránka `/i/` a odesílání), bez vysokých nálezů; limity na adresu a server, adresa organizátora jen ověřená, „(remio)“ v odesílateli, zablokovaný účet nic nepošle, počítání před odesláním, vlastní CSP stránky (migrace 0029)
-- 2026-12-20 – Kalendář etapa 3, krok 2: pozvánky e-mailem (iMIP, D-107): host `event_guest`, fronta s minutou klidu a opakováním, REQUEST, aktualizace se SEQUENCE a CANCEL, stránka s odpovědí `/i/`, limity 50 hostů a 100 e-mailů denně, vypínač v administraci (migrace 0028); web, Android a Apple v sekci Účastníci; doručení skutečným SMTP neověřené
-- 2026-12-20 – Kalendář etapa 3: `security-audit` plochy `/dav/`, hesel pro aplikace a odkazu na profil, opraveny dva vysoké nálezy (zahlcení XML parseru, nafukování odpovědí), střední (velikost PUT, kvadratické skládání, připomínky a pozvaní člena v kalendáři CalDAV vlastníka, soukromí přesunutých výskytů, podvržená adresa za proxy) a nízké; přehled v `docs/CALENDAR.md`
-- 2026-12-20 – Kalendář etapa 3: profil `.mobileconfig` pro iPhone, iPad a Mac přes jednorázový odkaz (D-106), tlačítko v aplikaci i na webu; dotazy Apple Kalendáře, Thunderbirdu a DAVx⁵ přehrané skriptem proti CalDAV serveru bez chyby, profil v simulátoru iPadu rozpoznaný Safari
-- 2026-12-20 – Kalendář etapa 3: hesla pro aplikace na Androidu (Účet › Aplikace kalendáře) a Apple (Účet › Aplikace kalendáře, na Macu karta v Nastavení), heslo jen jednou s kopírováním, zrušení s potvrzením; Apple ověřené v simulátoru iPadu proti testovacímu serveru včetně přihlášení k `/dav/` a 401 po zrušení
-- 2026-12-20 – Kalendář etapa 3, krok 1: remio jako CalDAV server (`/dav/`, hesla pro aplikace, události jako VEVENT a seznamy jako VTODO přes sync engine, sync-collection, migrace 0026), web Nastavení › Aplikace kalendáře a přepínač v administraci; na větvi `calendar`, neověřeno se skutečnými aplikacemi (D-105)
-- 2026-12-20 – Kalendář, etapa 2 ověřená na Android emulátoru a v simulátoru iPadu proti testovacímu serveru (pozvánky a odpovědi, svátky, odběr, chyby adres, kopie, osobní připomínky pozvaného); opravy: odběr bez názvu na Androidu, Vrátit u kopie, vlastní upozornění bez práva upravit, záhlaví a posun týdne na Apple
-- 2026-12-20 – Kalendář, etapa 2 na Androidu a Apple: přidání odběru, svátků a účtu CalDAV, sekce Zdroj, kalendáře jen ke čtení s kopií, účastníci a pozvánky (ověřeno testy a buildy, ne proti serveru)
-- 2026-12-20 – Kalendář, etapa 2 na webu: přidání odběru, svátků a účtu CalDAV, stav zdroje v nastavení kalendáře, kalendáře jen ke čtení s kopií, účastníci a pozvánky, stránka Kalendář v administraci
-- 2026-12-20 – Kalendář, etapa 2: CalDAV klient na serveru (účet s šifrovaným heslem, obousměrný sync, třícestné slučování po polích, If-Match a 412, řádky mimo model remia se zachovají), ověřený proti Radicale
-- 2026-12-20 – Kalendář, etapa 2: účastníci z remia na serveru (pozvánka, odpověď, vlastní připomínky, „účastníci mohou upravovat“, kopie po smazání účtu organizátora)
-- 2026-12-20 – Kalendář, etapa 2: svátky z `cal-core` pro sedm zemí jako kalendář jen ke čtení (D-104)
-- 2026-12-20 – Kalendář, etapa 2: odběr kalendáře z adresy na serveru (jedno stažení pro všechny, šifrovaná adresa, jen veřejné https, limity pro admina); oprava UnifiedPush endpointu zapsaného jako IP adresa
-- 2026-12-20 – Kalendář: krok 2 na Androidu (0.1.23) a Apple (vrstva úkolů, sdílení a nastavení, import .ics, připomínky událostí, tažení; Apple i hledání a Mac popover s nabídkou), Android ověřený na emulátoru
-- 2026-12-20 – Kalendář: bezpečnostní audit větve `calendar` (security-audit, quick) a opravy: soukromí výjimek sérií v syncu, hledání, vazbách a importu, limity `cal-core` proti zahlcení serveru (RDATE a EXDATE, VTIMEZONE, DURATION, `bounds`), obnova WASM po pádu, Android a Apple zahodí obsah po přechodu na Obsazeno, generátor UniFFI ve vlastním target dir; testy serveru, webu, Androidu, Apple a `cal-core` prochází
-- 2026-12-20 – Kalendář na Apple, krok 1 (větev `calendar`): přepínač tří modulů, sync kalendáře (GRDB), iPhone Agenda, Den a Měsíc, iPad a Mac se třemi sloupci a pohledem Týden, kalendáře, detail, nová událost a úprava, série, koš s Vrátit; Rust most a `cal-core` jako jedna statická knihovna `RemioFFI` (`apple/Tools/build-rust.sh`), jinak se Mac nesestavil; ověřeno buildem a testy, v simulátoru jen vykreslení
-- 2026-12-20 – Kalendář na Androidu, krok 1 (větev `calendar`): přepínač tří modulů, sync kalendáře (Room 3), Agenda s malým měsícem, Den, Měsíc, panel Kalendáře, detail, nová událost a úprava, série jako bottom sheet, koš s Vrátit, Fold se dvěma panely; ověřeno na emulátoru proti serveru v dockeru
-- 2026-12-20 – Kalendář na webu, krok 2: vrstva úkolů s přetažením, sdílení a role, odkaz ICS, import .ics i přetažením, události v ⌘K, tisk, převod úkol a událost (větev `calendar`)
-- 2026-12-20 – Kalendář na webu, krok 1 (větev `calendar`): pohledy Den, Týden, Měsíc, Rok a Agenda, kalendáře, nová událost tažením, detail, série (Jen tato, Tato a další, Celá série), koš s Vrátit, `cal-core` jako WASM v prohlížeči (CSP `'wasm-unsafe-eval'`), ověřeno v prohlížeči proti image z větve
-- 2026-12-20 – Místní účty (D-075) a Apple klient (iPad, iPhone, Mac) hotové, zbývá vydání v App Store
-- 2026-12-19 – Kalendář: kontrola detailů webu a Androidu, opravy v artefaktu (popover od události, dotaz u série, výměna odkazu s potvrzením, přetažení .ics, navigace a predictive back na Androidu, tmavá agenda), pravidla v D-103
-- 2026-12-19 – Kalendář: kontrola Apple obrazovek podle HIG, opravy (SF Symbols, 44 pt, Dynamic Type, tmavý režim, listy a systémový dialog na iPhonu) a dokreslené obrazovky iPadu a Macu (nabídka, nastavení, série, inspektor, sdílení)
-- 2026-12-19 – Kalendář: pohyb a animace (D-102)
-- 2026-12-19 – Kalendář: návrh obrazovek etapy 1 v artefaktu (stránka Kalendář: web, iPad, iPhone, Mac, Android a Z Fold)
-- 2026-12-19 – Kalendář: dohodnutý rozsah, datový model, sdílení, připomínky, napojení (ICS, CalDAV) a rozhraní (D-089 až D-101)
-- 2026-12-19 – Mac z GitHubu: cíl `Remio-DMG` se Sparkle 2.11.0, nabídka a Nastavení › Aktualizace, job `mac` v `release.yml` (Developer ID, notarizace, DMG, appcast), build projde; workflow a podpis neověřené (D-088)
-- 2026-12-19 – Mac archiv: universal slice `yrs-bridge` (x86_64 i arm64), jinak linker u Release archivu selhal
-- 2026-12-19 – App Store Connect: první verze s poznámkami a Macem (D-087), nové texty CZ a EN, štítek soukromí Device ID, PRIVACY.md s push relay, screenshoty iPhone 7, iPad 4 a Mac 3 na jazyk
-- 2026-12-14 – Server s push přes relay (D-084) a UnifiedPush (D-086) nasazený na weby-de (migrace 0020), Android UnifiedPush ve verzi 0.1.20
-- 2026-12-14 – Prezentační web v `site/` s workflow `pages.yml` (D-085), čeká na zapnutí Pages
-- 2026-12-13 – Mac: poznámky (sdílené jádro editoru s iOS, `NSTextView` s TextKit 2, tři sloupce s inspektorem, nabídky Poznámka a Formát, poznámka v samostatném okně, víc dokumentů naráz v `NotesStore`), ověřeno proti serveru v dockeru
-- 2026-12-13 – Mac: návrh v artefaktu (19 obrazovek na stránce Mac podle HIG: úkoly, poznámky, přihlášení, nastavení, lišta, rychlé zadání, alarm)
-- 2026-12-13 – Mac: ujasněný rozsah a chování (D-082), distribuce DMG se Sparkle z `release.yml` na tag `mac-v*` (D-081)
-- 2026-12-13 – Apple poznámky: panel Formát drží výběr, styl rozdělí zalomené řádky, první řádek podle stylu a nová poznámka začíná Nadpisem 1 (D-080), Informace na iPadu jako sloupec vedle rozdělení, stav synchronizace i v Poznámkách; ověřeno na iPadu a iPhonu v simulátoru
-- 2026-12-13 – Apple poznámky na iPadu: Informace jako boční panel s vlastním titulkem, Historie v samostatném okně, nástroje formátu v liště podle návrhu, import přes vlastní výběr souborů (předtím se neotevřel), ověřeno na iPadu i iPhonu v simulátoru proti serveru v dockeru
-- 2026-12-13 – Apple poznámky, krok 6: úkol z řádku, komentáře, historie s obnovou, šablony, sdílení kolekce i poznámky a veřejné odkazy, hledání přes poznámky i úkoly, export a import Markdownu, ověřeno na iPhonu v simulátoru proti serveru v dockeru
-- 2026-12-13 – Apple poznámky, krok 5: vlastnosti (štítky pod titulkem, Informace s editorem podle typu a novou vlastností), obrázky v textu a soubory přes Quick Look, odkaz na poznámku a zmínka z lišty, zpětné odkazy, avatary a cizí kurzory přes pozice Yjs z mostu (`sticky_index`), ověřeno na iPhonu v simulátoru proti serveru v dockeru
-- 2026-12-13 – Apple poznámky, krok 4: editor v jednom `UITextView` s TextKit 2 (převod `XmlFragment` na text a zpět po malých změnách, Enter a Backspace v seznamech, citacích a kódu, značky a styly z panelu Formát, kroužky úkolů, přejmenování z prvního řádku), `text_format` v mostu, ověřeno na iPhonu v simulátoru proti serveru v dockeru
-- 2026-12-12 – Apple poznámky, krok 3: klient Hocuspocus nad `URLSessionWebSocketTask`, stav Yjs a neodeslané změny v GRDB, obsah poznámky živě jen ke čtení, ověřeno na iPhonu v simulátoru (živá změna, offline kopie, obnovené spojení)
-- 2026-12-12 – Apple poznámky, krok 2: strom a koš přes REST, menu (duplikovat, přesunout, smazat s Vrátit, u složek a kolekcí přejmenovat a barva), offline kopie a živé načtení, obrazovky podle artefaktu, přepínač modulů v Debug buildu, ověřeno na iPhonu v simulátoru
-- 2026-12-12 – Apple: začátek poznámek (D-076): most `yrs-bridge` přesunutý do kořene a sdílený s Androidem, XCFramework a Swift vazby skriptem s testy, server vrací ve stromu náhled a čas změny
-- 2026-12-12 – Server: APNs na weby-de (klíč `.p8` v `secrets`, `APNS_*` v `.env`, produkční APNs, bundle `cz.remio.app`), server klíč načte, doručení zatím neověřené
-- 2026-12-12 – Apple: screenshoty pro App Store (iPhone 6,9" a iPad 13", česky i anglicky, `apple/Tools/screenshots.py`), opravený titulek seznamu na iPhonu
-- 2026-12-12 – Apple: krok 8, podklady pro App Store (ikona z Androidu, texty CZ a EN, štítky soukromí a přístupnosti, poznámky pro review, Release archiv bez podpisu prošel)
-- 2026-12-12 – Apple: krok 7 (menu a klávesové zkratky iPadu, přesouvání úkolů tažením i z nabídky, přílohy přetažením, Dynamic Type, VoiceOver, Reduce Motion), ověřeno na iPadu v simulátoru
-- 2026-12-11 – Apple: krok 6 (sdílení a přiřazení, chytré zadání s testy, značky, podúkoly, přílohy, koš, hledání, nastavení a smazání účtu v aplikaci)
-- 2026-12-11 – Google Play: podklady k záznamu (texty CZ a EN, ikona, feature graphic, screenshoty telefonu a tabletu ve fastlane struktuře, návod k formulářům v `docs/GOOGLE-PLAY.md`)
-- 2026-12-11 – Server: `DELETE /me` (sdílené seznamy a kolekce přejdou na člena, nesdílené se smažou, účet zůstane jako anonymní záznam `deleted`)
-- 2026-12-11 – Apple: připomínky (lokální notifikace v okně 64, naléhavé přes AlarmKit nebo 5 opakování, akce Hotovo a Odložit, tichý push a sync na pozadí)
-- 2026-12-11 – Apple: UI kroku 4 (panel s chytrými seznamy, seznamy, úkoly, detail, Vrátit po smazání), model a opakování v `RemioCore` s testy
-- 2026-12-11 – Apple: sync (`SyncEngine`, pull/push, SSE), testy převzaté z Androidu, živá aktualizace ověřená v simulátoru
-- 2026-12-11 – Apple: projekt v `apple/` (iOS 18, `RemioCore`, GRDB), přihlášení e-mailem a heslem ověřené v simulátoru; v artefaktu dokreslené chybějící obrazovky iPadu a iPhonu
-- 2026-12-11 – Místní účty nasazené na weby-de (image postavený přímo na serveru z `main` 5ab77c2)
-- 2026-12-11 – Android: místní účty (přihlášení heslem, registrace, zapomenuté heslo, účet a změna hesla), ověřeno na emulátoru proti serveru v dockeru (D-075)
-- 2026-12-11 – Rozhodnuto: místní účty a obecný OIDC, nové pořadí, placená aplikace bez předvyplněného serveru (D-073 až D-075)
-- 2026-12-11 – Apple klient rozhodnut: jeden projekt pro iPad, iPhone a později Mac, iOS 18, GRDB, App Store, smazání účtu, AlarmKit (D-066 až D-071)
-- 2026-12-11 – Návrh iPad a iPhone: poznámky a přepínač aplikací v artefaktu (D-065)
 
 ### Důležité věci
 - Mac 1.0.0 má v `SUFeedURL` starý feed `lufigo/remio/releases/download/mac-appcast/appcast.xml` (stojí na 1.0.0), nové buildy čtou feed v `lufigo/remio-apple`. Při finální 1.1.0 nahrát appcast i do starého feedu, jinak se 1.0.0 nikdy neaktualizuje.
