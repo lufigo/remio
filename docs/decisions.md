@@ -1034,3 +1034,11 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Rozhodnutí:** Vše o Windows klientovi je v `lufigo/remio-win` (veřejné, stejná ochrana jako ostatní repa, `remio-core` jako submodule), včetně rozhodnutí D-115 a D-116 v jeho `docs/WINDOWS.md`. Release tagy `vX.Y.Z`.
 - **Alternativy:** společné `remio-desktop` s Linuxem, dokumentace Windows v `remio`.
 - **Důsledky:** Čísla D-115 a D-116 jsou obsazená. Linux zůstává otevřený. Tagy `windows-v*` z D-052 neplatí.
+
+## D-118 – Android: tažitelný panel podrobností a klepnutí v měsíci
+- **Datum:** 2026-12-23
+- **Stav:** Platné
+- **Kontext:** Na rozloženém Foldu zabíral panel „nic nevybráno“ místo a šířku podrobností nešlo měnit. Klepnutí na den v měsíci otevíralo den.
+- **Rozhodnutí:** V kalendáři, úkolech i poznámkách má obsah celou šířku, dokud není nic otevřené. Otevřené podrobnosti jsou vedle obsahu (i místo překryvu v úkolech na MEDIUM) a jejich hranu lze táhnout: šířka od 300 dp tak, aby obsahu zbylo 260 dp, dotažení ke kraji panel zavře nebo mu dá celou šířku. Šířka se pamatuje zvlášť pro modul. Rozepsaný formulář události tažením zavřít nejde. V měsíci klepnutí do dne otevře rychlé zadání na 9:00, klepnutí na číslo dne otevře den, klepnutí na událost nebo úkol jeho podrobnosti.
+- **Alternativy:** pevné šířky, tažení jen v kalendáři, jedna společná šířka.
+- **Důsledky:** Zatím jen Android.

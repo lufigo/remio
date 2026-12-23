@@ -33,6 +33,7 @@
 5. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-12-23 – Android: tažitelný panel podrobností (D-118), klepnutí v měsíci zakládá událost, opravené animace přepínání na telefonu; tag `v1.1.0-beta.5` vystavený, build a zkouška na Foldu teprve proběhnou
 - 2026-12-23 – Prémiové přihlášení na iOS, Macu a Androidu a zbytek Mac aplikace (nastavení, lišta, rychlé zadání, alarm) podle desek, na Androidu přepínání modulů bez animace a adresa serveru jako samostatný krok; sloučeno do `main` (`remio-apple` 609579b, `remio-android` d22f448), ověřeno v simulátoru a emulátoru, iPad na šířku a tlačítko OIDC na telefonech neověřené
 - 2026-12-23 – Windows: návrh aplikace (43 obrazovek, styl schválený) a repo `lufigo/remio-win` (D-115 až D-117), kód zatím žádný
 - 2026-12-23 – Administrace: karta Upozornění na přehledu (D-114, migrace 0032), testy serveru a webu prochází, nasazeno na weby-de, se skutečným relay a kartu po přihlášení neověřené
@@ -143,6 +144,7 @@
 - D-113 – Apple kalendář: tažení jako na webu (myš hned, prst po podržení), na Macu běžná výška řádků, 44 pt jen na dotyku
 - D-114 – Administrace: karta Upozornění na přehledu (kanály, relay, zařízení, denní počty v `push_daily`, Ověřit teď)
 - D-117 – Windows klient má vlastní repo `lufigo/remio-win` (tam i D-115 a D-116)
+- D-118 – Android: tažitelný panel podrobností, bez výběru obsah přes celou šířku; v měsíci klepnutí do dne zakládá událost
 - D-077 – Licence AGPL-3.0 s výjimkou pro Firebase, Google Play services a Apple
 - D-078 – Aplikace zdarma v obou obchodech, bez vlastních podmínek použití, vydavatel BMSL KV, s.r.o.
 - D-079 – Android: ID aplikace `cz.remio.app` (stejné jako Apple), redirect `cz.remio.app:/oauth`
