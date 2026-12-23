@@ -53,7 +53,7 @@
   main{padding:2rem 2.5rem;overflow:auto;display:grid;gap:0.75rem;align-content:start}
   main :global(h1){font-size:1.75rem;font-weight:800;letter-spacing:-.025em}
   main :global(.muted){color:var(--muted);font-size:0.875rem;max-width:40rem;margin-top:-0.375rem}
-  main :global(.grid2){display:grid;grid-template-columns:repeat(auto-fit,minmax(22.5rem,1fr));gap:0.75rem}
+  main :global(.grid2){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(22.5rem,100%),1fr));gap:0.75rem}
   main :global(.grid){display:grid;grid-template-columns:repeat(auto-fit,minmax(12.5rem,1fr));gap:0.75rem;margin:0.75rem 0}
   main :global(.card){border:1px solid var(--line);border-radius:14px;background:var(--bg);padding:1rem 1.125rem;display:grid;gap:2px;align-content:start}
   main :global(h3){font-size:0.9375rem;font-weight:700;margin-bottom:0.625rem}

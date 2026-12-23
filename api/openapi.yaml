@@ -1294,6 +1294,12 @@ paths:
       summary: Přehled instance (počty, disk, stav služeb, údržba)
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AdminStats" } } } }
+  /admin/push/check:
+    post:
+      tags: [admin]
+      summary: Ověří klíče APNs a FCM a spojení s push relay hned, jinak běží denně
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AdminPush" } } } }
   /admin/users:
     get:
       tags: [admin]
@@ -1819,6 +1825,26 @@ components:
         lists: { type: integer }
         devices: { type: integer }
         last_seen_at: { type: string, format: date-time }
+    AdminPush:
+      type: object
+      properties:
+        channels: { type: object, properties: { apns: { enum: [own, relay, "off"] }, fcm: { enum: [own, relay, "off"] } } }
+        down: { type: array, items: { enum: [apns, fcm] }, description: Kanály, které při poslední kontrole neodpověděly }
+        checked_at: { type: [string, "null"], format: date-time, description: Poslední kontrola od startu serveru }
+        relay:
+          type: [object, "null"]
+          properties:
+            status: { enum: [ok, warn, down] }
+            info:
+              type: [object, "null"]
+              properties:
+                at: { type: string, format: date-time }
+                plan: { type: string }
+                paid_until: { type: [string, "null"], format: date-time }
+                limits: { type: object, properties: { devices: { type: integer }, pushes_per_day: { type: integer } } }
+                usage: { type: object, properties: { devices: { type: integer }, pushes_today: { type: integer } } }
+        devices: { type: object, properties: { apns: { type: integer }, fcm: { type: integer }, unifiedpush: { type: integer }, none: { type: integer } } }
+        days: { type: array, description: "30 dní (UTC), nejstarší první", items: { type: object, properties: { day: { type: string, format: date }, sent: { type: integer }, errors: { type: integer } } } }
     AdminStats:
       type: object
       properties:
@@ -1830,7 +1856,8 @@ components:
         attachments_bytes: { type: integer, format: int64 }
         disk_total_bytes: { type: [integer, "null"], format: int64 }
         disk_free_bytes: { type: [integer, "null"], format: int64 }
-        services: { type: object, additionalProperties: { enum: [ok, warn, down] }, description: "api, database, idp, apns, fcm (push jen když je nastavený)" }
+        services: { type: object, additionalProperties: { enum: [ok, warn, down] }, description: "api, database, idp" }
+        push: { $ref: "#/components/schemas/AdminPush" }
         pending_purge: { type: integer, description: Smazané položky starší než 30 dní }
         next_purge_at: { type: [string, "null"], format: date-time }
         last_sync: { type: [object, "null"], properties: { at: { type: string, format: date-time }, device: { type: string }, user: { type: string } } }

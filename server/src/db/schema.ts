@@ -369,6 +369,14 @@ export const relayDevices = pgTable("relay_devices", {
   createdAt: ts("created_at").notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.provider, t.token] })]);
 
+// Pushes handed to a provider per UTC day, for the admin overview (D-114)
+export const pushDaily = pgTable("push_daily", {
+  day: date("day").notNull(),
+  provider: text("provider", { enum: ["apns", "fcm", "unifiedpush"] }).notNull(),
+  sent: integer("sent").notNull().default(0),
+  errors: integer("errors").notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.day, t.provider] })]);
+
 // ---- Calendar (D-089 to D-101): synced like lists, a calendar is the container of its events -----------
 
 export const calendars = pgTable("calendars", {

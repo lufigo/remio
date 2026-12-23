@@ -1019,3 +1019,11 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Rozhodnutí:** Událost se vytváří, přesouvá a prodlužuje tažením. Myš a trackpad táhnou hned, prst po podržení. Na Macu po vytažení bublina s názvem a kalendářem, na iPhonu a iPadu editor. Na Macu mají řádky běžnou výšku v celé aplikaci, dotykové cíle 44 pt platí na iPhonu a iPadu.
 - **Důsledky:** Na Macu se v kalendáři nelistuje tažením, jen šipkami a ⌘←/⌘→.
 
+## D-114 – Administrace: karta Upozornění na přehledu
+- **Datum:** 2026-12-23
+- **Stav:** Platné
+- **Kontext:** Přehled ukazoval u pushe jen stav APNs, FCM a relay. Správce neviděl režim, tarif a limity relay, počty zařízení ani odeslaných upozornění.
+- **Rozhodnutí:** Na přehledu je karta Upozornění: kanály (vlastní klíč, relay, vypnuto, UnifiedPush přímo), relay (připojení, tarif, limity), zařízení po kanálech a počty dnes a za 30 dní s grafem. Řádky pushe se ze Stavu služeb přesunuly do karty. Server počítá odeslání v tabulce `push_daily` (den v UTC, kanál, odesláno, chyby), neplatné tokeny nepočítá. Stav relay drží v paměti z denní kontroly, tlačítko Ověřit teď ji spustí hned (`POST /admin/push/check`). Problém má hlášku s důsledkem a odkazem na dokumentaci, varování od 80 % limitu. E-mail adminovi se neposílá.
+- **Alternativy:** samostatná stránka Upozornění, jen dnešní počet z relay, dotaz na relay při každém otevření přehledu.
+- **Důsledky:** Migrace `push_daily`. Graf je po nasazení prázdný a zobrazí se až po prvním odeslání. Řádky se nemažou (nejvýš tři za den).
+

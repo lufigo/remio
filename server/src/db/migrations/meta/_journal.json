@@ -225,6 +225,13 @@
       "when": 1797806257039,
       "tag": "0031_booking_reschedules",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798019830717,
+      "tag": "0032_push_daily",
+      "breakpoints": true
     }
   ]
 }

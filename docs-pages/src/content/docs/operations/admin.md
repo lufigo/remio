@@ -17,7 +17,8 @@ Stránka **Přehled** ukazuje stav instance na jednom místě:
 - **Úkoly**: celkový počet a počet splněných.
 - **Přílohy**: kolik místa zabírají a jakou část disku to je.
 - **Poslední sync**: kdy, z jakého zařízení a kterého uživatele.
-- **Stav služeb**: API a synchronizace, databáze, poskytovatel přihlášení (OIDC) a push (APNs, FCM, push relay). Každá služba má stav **V provozu**, **Pozor** nebo **Nedostupné**.
+- **Stav služeb**: API a synchronizace, databáze, a poskytovatel přihlášení (OIDC). Každá služba má stav **V provozu**, **Pozor** nebo **Nedostupné**.
+- **Upozornění**: jak server posílá upozornění (vlastní klíče, [push relay](../../config/push-relay/) nebo vypnuto), u relay tarif a limity, počty zařízení a odeslaných upozornění dnes a za 30 dní. Klíče a relay se ověřují jednou denně, tlačítkem **Ověřit teď** hned.
 - **Údržba**: počet smazaných položek čekajících na vyčištění, termín nejbližšího úklidu, poslední úklid, **Poslední záloha** a verze serveru.
 
 Pokud **Poslední záloha** ukazuje „nikdy“ nebo starý čas, zálohy neběží. Viz [Zálohy a obnova](../backups/).

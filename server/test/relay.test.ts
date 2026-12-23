@@ -5,7 +5,7 @@ import path from "node:path";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config.js";
-import { devices, relayDevices } from "../src/db/schema.js";
+import { devices, pushDaily, relayDevices } from "../src/db/schema.js";
 import { createPusher } from "../src/lib/push/index.js";
 import { setup, url } from "./helpers.js";
 
@@ -22,7 +22,7 @@ function fakeRelay() {
     expect(init.headers.authorization).toBe(`Bearer ${RELAY_TOKEN}`);
     const body = init.body ? JSON.parse(init.body) : undefined;
     const json = (status: number, j?: object) => new Response(j ? JSON.stringify(j) : null, { status });
-    if (init.method === "GET" && p === "/v1/instance") return json(200, { limits: { devices: Math.min(15, st.deviceLimit), pushes_per_day: 1000 }, usage: { devices: devs.size, pushes_today: pushes.length } });
+    if (init.method === "GET" && p === "/v1/instance") return json(200, { plan: "free", paid_until: null, limits: { devices: Math.min(15, st.deviceLimit), pushes_per_day: 1000 }, usage: { devices: devs.size, pushes_today: pushes.length } });
     if (init.method === "POST" && p === "/v1/devices") {
       const same = [...devs].find(([, d]) => d.provider === body.provider && d.token === body.token);
       if (same) return json(200, { id: same[0] });
@@ -108,6 +108,27 @@ describe.skipIf(!url)("push relay (D-084)", () => {
     expect(p.status.relay).toBe("warn");
     await p.check();
     expect(p.status.relay).toBe("warn"); // 1 of 1 devices used
+  });
+
+  it("counts pushes per day and keeps what the relay says about the instance (D-114)", async () => {
+    await t.db.delete(pushDaily);
+    const r = fakeRelay();
+    const p = createPusher(base, { db: t.db, fetch: r.fetchFn });
+    expect(p.info!()).toEqual({ channels: { apns: "relay", fcm: "relay" }, checked_at: null, relay: null });
+    await p.send("fcm", "c1", { type: "sync" });
+    await p.send("fcm", "c1", { type: "sync" });
+    r.st.results.set("c2", "error");
+    await p.send("fcm", "c2", { type: "sync" });
+    r.st.results.set("c3", "invalid");
+    await p.send("fcm", "c3", { type: "sync" });
+    expect(await t.db.select().from(pushDaily)).toMatchObject([{ provider: "fcm", sent: 2, errors: 1 }]);
+    await p.check();
+    expect(p.info!().relay).toMatchObject({ plan: "free", limits: { devices: 15, pushes_per_day: 1000 }, usage: { pushes_today: 2 } });
+    expect(p.info!().checked_at).not.toBeNull();
+
+    const off = createPusher({ APNS_SANDBOX: false } as any, { db: t.db });
+    await off.send("apns", apnsTok(9), { type: "sync" });
+    expect(await t.db.select().from(pushDaily)).toHaveLength(1); // nothing to count without a channel
   });
 
   it("asks for sandbox APNs when the instance serves development builds", async () => {

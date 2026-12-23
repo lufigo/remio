@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api } from "../../lib/api";
+  import Notifications from "./Notifications.svelte";
   import { bytes, day, rel, ta, type Stats } from "../../lib/admin";
 
   let s = $state<Stats | null>(null);
@@ -21,6 +22,7 @@
       {#if used != null}<div class="bar"><i style:width="{used}%"></i></div>{/if}</div>
     <div class="card"><span class="l">{ta("lastSync")}</span><span class="n">{s.last_sync ? rel(s.last_sync.at) : ta("none")}</span><span class="l">{s.last_sync ? `${s.last_sync.device} · ${s.last_sync.user}` : ""}</span></div>
   </div>
+  <Notifications initial={s.push} />
   <div class="grid2">
   <div class="card"><h3>{ta("services")}</h3>
     {#each Object.entries(s.services) as [k, v] (k)}<div class="svc"><span>{ta(`svc_${k}`)}</span><span class="pill {v}">{ta(v)}</span></div>{/each}
