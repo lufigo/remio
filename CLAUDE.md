@@ -33,6 +33,7 @@
 5. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-12-23 – Prémiové přihlášení na iOS, Macu a Androidu a zbytek Mac aplikace (nastavení, lišta, rychlé zadání, alarm) podle desek, na Androidu přepínání modulů bez animace a adresa serveru jako samostatný krok; sloučeno do `main` (`remio-apple` 609579b, `remio-android` d22f448), ověřeno v simulátoru a emulátoru, iPad na šířku a tlačítko OIDC na telefonech neověřené
 - 2026-12-23 – Windows: návrh aplikace (43 obrazovek, styl schválený) a repo `lufigo/remio-win` (D-115 až D-117), kód zatím žádný
 - 2026-12-23 – Administrace: karta Upozornění na přehledu (D-114, migrace 0032), testy serveru a webu prochází, nasazeno na weby-de, se skutečným relay a kartu po přihlášení neověřené
 - 2026-12-22 – Nový návrh kalendáře na webu (PR 27) a Apple (`remio-apple` PR 5) sloučený do `main`: pohledy, zobrazení a úprava události, Rezervace, Volný čas, okna kalendářů; web nasazený na weby-de, Apple na zařízeních neověřený
