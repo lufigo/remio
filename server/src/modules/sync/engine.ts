@@ -8,6 +8,7 @@ import { effectiveCreator, hiddenFrom } from "../calendar/privacy.js";
 import { cleanRaw } from "../calendar/raw.js";
 import { bumpLinksOf, endContainers, endExists, endVisible, noteExists, seesNote, seesBoth, type LinkEnds } from "../links/access.js";
 import { ApiError } from "../../lib/errors.js";
+import type { Exec } from "../notes/access.js";
 import { MAX_FUTURE_MS, cmpHlc, parseHlc, serverHlc } from "../../lib/hlc.js";
 import { attendeeOf, bumpInvitedEvent, inviteTarget } from "../calendar/attendees.js";
 import { markCalDavChange } from "../calendar/caldav/sync.js";
@@ -511,24 +512,33 @@ export async function archive(db: Db, userId: string, o: { listId?: string; befo
   return { records: rows.slice(0, o.limit).map((r) => toRecord("task", r)), has_more: rows.length > o.limit };
 }
 
+/**
+ * One page of changes after the cursor. Every query reads the same snapshot: with a snapshot each, a write committed
+ * between two of them showed its later records but not its earlier ones, and next_cursor moved past those for good.
+ * Seq order is commit order (writers take lock 2), so whatever the snapshot misses has a higher seq than all it holds.
+ */
 export async function pull(db: Db, userId: string, cursor: number, limit: number, modules: Module[] = ["tasks"]) {
-  const [state] = await db.select().from(syncState);
+  return db.transaction((tx) => readChanges(tx, userId, cursor, limit, modules), { isolationLevel: "repeatable read", accessMode: "read only" });
+}
+
+async function readChanges(tx: Exec, userId: string, cursor: number, limit: number, modules: Module[]) {
+  const [state] = await tx.select().from(syncState);
   if (cursor > 0 && BigInt(cursor) < (state?.purgedSeq ?? 0n)) throw new ApiError(410, "cursor_expired");
 
   const c = BigInt(cursor);
-  const myLists = db.select({ id: listMembers.listId }).from(listMembers)
+  const myLists = tx.select({ id: listMembers.listId }).from(listMembers)
     .where(and(eq(listMembers.userId, userId), isNull(listMembers.deletedAt)));
-  const myCalendars = db.select({ id: calendarMembers.calendarId }).from(calendarMembers)
+  const myCalendars = tx.select({ id: calendarMembers.calendarId }).from(calendarMembers)
     .where(and(eq(calendarMembers.userId, userId), isNull(calendarMembers.deletedAt)));
   const cutoff = new Date(Date.now() - ARCHIVE_DAYS * 86_400_000);
   const withCalendar = modules.includes("calendar");
   const roles = new Map<string, string>(withCalendar
-    ? (await db.select({ c: calendarMembers.calendarId, r: calendarMembers.role }).from(calendarMembers)
+    ? (await tx.select({ c: calendarMembers.calendarId, r: calendarMembers.role }).from(calendarMembers)
       .where(and(eq(calendarMembers.userId, userId), isNull(calendarMembers.deletedAt)))).map((r) => [r.c, r.r])
     : []);
   // events the user is invited to (D-091): seen in full through the invitation, whatever their role in that calendar
   const invitedTo = sql`select ${eventAttendees.eventId} from ${eventAttendees} where ${eventAttendees.userId} = ${userId} and ${eventAttendees.deletedAt} is null`;
-  const invites = new Set(withCalendar ? (await db.select({ e: eventAttendees.eventId }).from(eventAttendees)
+  const invites = new Set(withCalendar ? (await tx.select({ e: eventAttendees.eventId }).from(eventAttendees)
     .where(and(eq(eventAttendees.userId, userId), isNull(eventAttendees.deletedAt)))).map((r) => r.e) : []);
   const invitedRow = (r: any) => invites.has(r.id) || (!!r.seriesId && invites.has(r.seriesId));
   // busy-only view (D-091): the role Busy, or a private event of someone else in a calendar the user does not own
@@ -547,7 +557,7 @@ export async function pull(db: Db, userId: string, cursor: number, limit: number
       : entity === "event_attendee" ? or(inMine, sql`${eventAttendees.eventId} in (${invitedTo})`, eq(eventAttendees.userId, userId))
       : entity === "event_guest" ? or(inMine, sql`${eventGuests.eventId} in (${invitedTo})`)
       : inMine;
-    const rows = await db.select().from(t)
+    const rows = await tx.select().from(t)
       .where(and(
         gt(t.seq, c), scope,
         entity === "task" ? or(isNull(tasks.completedAt), gt(tasks.completedAt, cutoff)) : undefined,
@@ -557,11 +567,11 @@ export async function pull(db: Db, userId: string, cursor: number, limit: number
     // overrides take their privacy from the series (D-101)
     const seriesIds = entity === "event" ? [...new Set((rows as any[]).map((r) => r.seriesId).filter(Boolean))] : [];
     const masters = new Map((seriesIds.length
-      ? await db.select({ id: events.id, private: events.private, createdBy: events.createdBy }).from(events).where(inArray(events.id, seriesIds))
+      ? await tx.select({ id: events.id, private: events.private, createdBy: events.createdBy }).from(events).where(inArray(events.id, seriesIds))
       : []).map((m) => [m.id, m]));
     if (entity === "event_attendee" || entity === "event_guest") {
       // who else is invited is for those who see the event's content: members (not busy, not someone's private event) and attendees
-      const evs = new Map((rows.length ? await db.select().from(events).where(inArray(events.id, (rows as any[]).map((r) => r.eventId))) : [])
+      const evs = new Map((rows.length ? await tx.select().from(events).where(inArray(events.id, (rows as any[]).map((r) => r.eventId))) : [])
         .map((e) => [e.id, e]));
       for (const r of rows as any[]) {
         const e = evs.get(r.eventId);
@@ -574,7 +584,7 @@ export async function pull(db: Db, userId: string, cursor: number, limit: number
     // an invited event whose calendar went to the trash is gone for an attendee who is not a member there
     const goneCals = entity === "event" ? new Map((await (async () => {
       const ids = [...new Set((rows as any[]).filter((r) => !roles.has(r.calendarId)).map((r) => r.calendarId as string))];
-      return ids.length ? db.select({ id: calendars.id, d: calendars.deletedHlc }).from(calendars).where(and(inArray(calendars.id, ids), sql`${calendars.deletedAt} is not null`)) : [];
+      return ids.length ? tx.select({ id: calendars.id, d: calendars.deletedHlc }).from(calendars).where(and(inArray(calendars.id, ids), sql`${calendars.deletedAt} is not null`)) : [];
     })()).map((x) => [x.id, x.d])) : new Map();
     for (const r of rows as any[]) {
       const rec: any = toRecord(entity, r, { busy: entity === "event" && busy(r, masters.get(r.seriesId)) });
@@ -586,25 +596,25 @@ export async function pull(db: Db, userId: string, cursor: number, limit: number
     // both ends must be visible (D-101); a link the user cannot see only moves the cursor on
     // a link in the trash whose end was purged still has to reach those who see its other end
     const end = (type: any, id: any) => sql`(${endVisible(type, id, userId)} or (${links.deletedAt} is not null and not ${endExists(type, id)}))`;
-    const rows = await db.select().from(links).where(and(
+    const rows = await tx.select().from(links).where(and(
       gt(links.seq, c), end(links.sourceType, links.sourceId), end(links.targetType, links.targetId),
       or(endExists(links.sourceType, links.sourceId), endExists(links.targetType, links.targetId)),
     )).orderBy(links.seq).limit(limit + 1);
     for (const r of rows) {
       let ok = true;
       for (const [type, id] of [[r.sourceType, r.sourceId], [r.targetType, r.targetId]] as const) {
-        if (type === "note" && !(await seesNote(db, userId, id)) && !(r.deletedAt && !(await noteExists(db, id)))) ok = false;
+        if (type === "note" && !(await seesNote(tx, userId, id)) && !(r.deletedAt && !(await noteExists(tx, id)))) ok = false;
       }
       items.push({ seq: r.seq, record: ok ? toRecord("link", r) : undefined });
     }
   }
   if (modules.includes("tasks")) {
-    const removals = await db.select().from(listRemovals)
+    const removals = await tx.select().from(listRemovals)
       .where(and(eq(listRemovals.userId, userId), gt(listRemovals.seq, c))).orderBy(listRemovals.seq).limit(limit + 1);
     for (const r of removals) items.push({ seq: r.seq, removed: { list_id: r.listId, seq: Number(r.seq) } });
   }
   if (withCalendar) {
-    const removals = await db.select().from(calendarRemovals)
+    const removals = await tx.select().from(calendarRemovals)
       .where(and(eq(calendarRemovals.userId, userId), gt(calendarRemovals.seq, c))).orderBy(calendarRemovals.seq).limit(limit + 1);
     for (const r of removals) items.push({ seq: r.seq, calRemoved: { calendar_id: r.calendarId, seq: Number(r.seq) } });
   }
