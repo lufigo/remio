@@ -2,9 +2,9 @@
 
 [Česká verze níže](#remio--zásady-ochrany-osobních-údajů)
 
-**Effective date:** 11 December 2026
+**Effective date:** 23 December 2026
 
-This policy covers the remio apps for Android, iPhone, iPad and Mac (the "app"), published by Filip Šich (the "developer"). It does not cover a remio server: each server has its own operator, see "Who looks after your data".
+This policy covers the remio apps for Android, iPhone, iPad, Mac and Windows (the "app"), published by BMSL KV, s.r.o. (Android, iPhone, iPad and Mac) and by Bitori CZ (Windows) (the "developer"). It does not cover a remio server: each server has its own operator, see "Who looks after your data".
 
 ## Summary
 
@@ -25,21 +25,22 @@ To work, the app sends the following to your server and keeps a copy on your dev
 - **Sharing:** the people you share lists or notes with and the tasks you assign to them.
 - **Device:** the device model and app version (shown to you among your signed-in devices) and a push token (see below).
 
-The app keeps a copy of your data on the device so that it works offline and reminders ring without a connection. Sign-in tokens are stored encrypted on the device (Android Keystore, Apple Keychain). On Android, the app's data is excluded from device backups. If the app crashes, the error report stays on the device; it is shown to you the next time you open the app, and you decide whether to send it to anyone.
+The app keeps a copy of your data on the device so that it works offline and reminders ring without a connection. Sign-in tokens are stored encrypted on the device (Android Keystore, Apple Keychain, Windows Data Protection). On Android, the app's data is excluded from device backups. Except on Windows, if the app crashes, the error report stays on the device; it is shown to you the next time you open the app, and you decide whether to send it to anyone.
 
 ## Push notifications
 
-To tell your devices about changes, your server sends push messages through Firebase Cloud Messaging (Google, on Android) or the Apple Push Notification service (on Apple devices). These services receive a device token and a message that contains no content of your tasks or notes: either a request to sync, or the general text "A task was assigned to you". Google's and Apple's own privacy policies apply to these services. On Android, the Firebase SDK also handles a Firebase installation ID used to deliver these messages.
+To tell your devices about changes, your server sends push messages through Firebase Cloud Messaging (Google, on Android) or the Apple Push Notification service (on Apple devices). These services receive a device token and a message that contains no content of your tasks or notes: either a request to sync, or the general text "A task was assigned to you". Google's and Apple's own privacy policies apply to these services. On Android, the Firebase SDK also handles a Firebase installation ID used to deliver these messages. The Windows app uses no push service: while it runs, it learns about changes directly from your server.
 
 ## Permissions
 
 - **Notifications, exact alarms and full-screen alerts:** to show reminders on time and to ring urgent tasks like an alarm.
 - **Calendar (optional, Android):** only when you turn on "Show tasks in the calendar". The app creates events for your tasks in your device calendar and turns your edits of those events back into task changes. Other calendar events are not read or sent anywhere.
 - **Photos and files:** only the items you pick as attachments.
+- **Start at sign-in (optional, Windows):** only when you turn it on in Settings.
 
 ## Deleting your data
 
-You can delete your account yourself, in the app (Settings → Account → Delete account) or in the web app. It deletes your account and your data on that server at once; lists and notes you share with others pass to another member. Details are in [Deleting your remio account](DELETE-ACCOUNT.md). If you can no longer sign in, ask the operator of your server. Uninstalling the app removes all remio data from the device; on Android, signing out does the same. Because the developer holds no data, there is nothing for the developer to delete.
+You can delete your account yourself, in the app (Settings → Account → Delete account) or in the web app. It deletes your account and your data on that server at once; lists and notes you share with others pass to another member. Details are in [Deleting your remio account](DELETE-ACCOUNT.md). If you can no longer sign in, ask the operator of your server. Uninstalling the app removes all remio data from the device; on Android and Windows, signing out does the same. Because the developer holds no data, there is nothing for the developer to delete.
 
 ## Children
 
@@ -57,9 +58,9 @@ Questions about this policy: hello@bitori.cz. Questions about data on a particul
 
 # remio – Zásady ochrany osobních údajů
 
-**Platné od:** 11. prosince 2026
+**Platné od:** 23. prosince 2026
 
-Tyto zásady platí pro aplikace remio pro Android, iPhone, iPad a Mac („aplikace“), které vydává Filip Šich („vývojář“). Netýkají se serveru remio: každý server má vlastního provozovatele, viz „Kdo se stará o vaše data“.
+Tyto zásady platí pro aplikace remio pro Android, iPhone, iPad, Mac a Windows („aplikace“), které pro Android, iPhone, iPad a Mac vydává BMSL KV, s.r.o., a pro Windows Bitori CZ („vývojář“). Netýkají se serveru remio: každý server má vlastního provozovatele, viz „Kdo se stará o vaše data“.
 
 ## Stručně
 
@@ -80,21 +81,22 @@ Aby fungovala, posílá aplikace na váš server následující údaje a jejich 
 - **Sdílení:** lidé, se kterými sdílíte seznamy nebo poznámky, a úkoly, které jim přiřadíte.
 - **Zařízení:** model zařízení a verze aplikace (uvidíte je v seznamu svých přihlášených zařízení) a token pro push (viz níže).
 
-Kopii dat drží aplikace v zařízení, aby fungovala offline a připomínky zazněly i bez připojení. Přihlašovací tokeny jsou v zařízení uložené šifrovaně (Android Keystore, Apple Keychain). Na Androidu se data aplikace nezálohují se zálohou zařízení. Když aplikace spadne, záznam o chybě zůstane v zařízení. Ukáže se vám při dalším spuštění a sami rozhodnete, jestli ho někomu pošlete.
+Kopii dat drží aplikace v zařízení, aby fungovala offline a připomínky zazněly i bez připojení. Přihlašovací tokeny jsou v zařízení uložené šifrovaně (Android Keystore, Apple Keychain, Windows Data Protection). Na Androidu se data aplikace nezálohují se zálohou zařízení. Když aplikace spadne (kromě Windows), záznam o chybě zůstane v zařízení. Ukáže se vám při dalším spuštění a sami rozhodnete, jestli ho někomu pošlete.
 
 ## Push oznámení
 
-O změnách dává váš server vědět zařízením přes Firebase Cloud Messaging (Google, na Androidu) nebo Apple Push Notification service (na zařízeních Apple). Tyto služby dostanou token zařízení a zprávu, která neobsahuje nic z vašich úkolů ani poznámek: buď pokyn k synchronizaci, nebo obecný text „Byl ti přiřazen úkol“. Na tyto služby se vztahují zásady Googlu a Applu. Na Androidu pracuje Firebase SDK také s identifikátorem instalace Firebase, který slouží k doručení zpráv.
+O změnách dává váš server vědět zařízením přes Firebase Cloud Messaging (Google, na Androidu) nebo Apple Push Notification service (na zařízeních Apple). Tyto služby dostanou token zařízení a zprávu, která neobsahuje nic z vašich úkolů ani poznámek: buď pokyn k synchronizaci, nebo obecný text „Byl ti přiřazen úkol“. Na tyto služby se vztahují zásady Googlu a Applu. Na Androidu pracuje Firebase SDK také s identifikátorem instalace Firebase, který slouží k doručení zpráv. Aplikace pro Windows žádnou push službu nepoužívá: o změnách se dozvídá přímo od vašeho serveru, dokud běží.
 
 ## Oprávnění
 
 - **Oznámení, přesné alarmy a upozornění přes celou obrazovku:** aby připomínky přišly včas a naléhavé úkoly zvonily jako budík.
 - **Kalendář (volitelné, Android):** jen po zapnutí volby „Zobrazovat úkoly v kalendáři“. Aplikace vytvoří v kalendáři zařízení události pro vaše úkoly a vaše úpravy těchto událostí převede zpět na úkoly. Jiné události nečte ani nikam neposílá.
 - **Fotky a soubory:** jen položky, které vyberete jako přílohu.
+- **Spouštění po přihlášení (volitelné, Windows):** jen po zapnutí v Nastavení.
 
 ## Smazání dat
 
-Účet můžete smazat sami, v aplikaci (Nastavení → Účet → Smazat účet) nebo ve webové aplikaci. Smaže hned váš účet a vaše data na daném serveru, seznamy a poznámky sdílené s dalšími lidmi přejdou na jiného člena. Podrobnosti jsou v [Smazání účtu v remiu](DELETE-ACCOUNT.md#smazání-účtu-v-remiu). Pokud se už přihlásit nemůžete, požádejte provozovatele svého serveru. Odinstalace aplikace smaže všechna data remia ze zařízení, na Androidu stejně tak odhlášení. Vývojář žádná data nemá, a tak u něj není co mazat.
+Účet můžete smazat sami, v aplikaci (Nastavení → Účet → Smazat účet) nebo ve webové aplikaci. Smaže hned váš účet a vaše data na daném serveru, seznamy a poznámky sdílené s dalšími lidmi přejdou na jiného člena. Podrobnosti jsou v [Smazání účtu v remiu](DELETE-ACCOUNT.md#smazání-účtu-v-remiu). Pokud se už přihlásit nemůžete, požádejte provozovatele svého serveru. Odinstalace aplikace smaže všechna data remia ze zařízení, na Androidu a ve Windows stejně tak odhlášení. Vývojář žádná data nemá, a tak u něj není co mazat.
 
 ## Děti
 
