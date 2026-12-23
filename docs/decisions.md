@@ -1027,3 +1027,10 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Alternativy:** samostatná stránka Upozornění, jen dnešní počet z relay, dotaz na relay při každém otevření přehledu.
 - **Důsledky:** Migrace `push_daily`. Graf je po nasazení prázdný a zobrazí se až po prvním odeslání. Řádky se nemažou (nejvýš tři za den).
 
+## D-117 – Windows má vlastní repo remio-win
+- **Datum:** 2026-12-23
+- **Stav:** Platné, doplňuje D-110 a D-052
+- **Kontext:** Začal návrh Windows aplikace.
+- **Rozhodnutí:** Vše o Windows klientovi je v `lufigo/remio-win` (veřejné, stejná ochrana jako ostatní repa, `remio-core` jako submodule), včetně rozhodnutí D-115 a D-116 v jeho `docs/WINDOWS.md`. Release tagy `vX.Y.Z`.
+- **Alternativy:** společné `remio-desktop` s Linuxem, dokumentace Windows v `remio`.
+- **Důsledky:** Čísla D-115 a D-116 jsou obsazená. Linux zůstává otevřený. Tagy `windows-v*` z D-052 neplatí.

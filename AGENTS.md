@@ -6,7 +6,7 @@ Pravidla pro AI agenty i lidi pracující v tomto repozitáři. Stav projektu je
 remio – aplikace na úkoly a připomínky ve stylu Apple Reminders. Server (API + administrace) v TypeScriptu, offline-first nativní klienty (Swift, Kotlin). Server a web jsou hotové a nasazené, Android klient je funkční, Apple klient začal (přihlášení), Windows a Linux zatím ne.
 
 ## Struktura repa
-Klienty jsou ve vlastních repech `lufigo/remio-apple` a `lufigo/remio-android`, Rust jádra v `lufigo/remio-core` (D-110). Klon: `git clone --recurse-submodules`, posun jádra `git -C remio-core pull` a commit nového ukazatele.
+Klienty jsou ve vlastních repech `lufigo/remio-apple`, `lufigo/remio-android` a `lufigo/remio-win` (zatím návrh, D-117), Rust jádra v `lufigo/remio-core` (D-110). Klon: `git clone --recurse-submodules`, posun jádra `git -C remio-core pull` a commit nového ukazatele.
 ```
 server/    – API (Fastify), sync, auth, Postgres migrace (Drizzle)
 web/       – webový klient a administrace

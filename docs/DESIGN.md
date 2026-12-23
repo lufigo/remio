@@ -64,7 +64,7 @@ Podrobný návrh tabulek je v [DATA-MODEL.md](DATA-MODEL.md), protokol syncu v [
 
 ## Tech stack
 - Server: TypeScript, Node.js LTS, pnpm, Fastify, Postgres, Drizzle, Zod, OpenAPI.
-- Klienti: nativně Swift (SwiftUI) a Kotlin (Compose), Windows a Linux později (D-052, technologie se teprve rozhodne).
+- Klienti: nativně Swift (SwiftUI) a Kotlin (Compose), Windows nativně ve WinUI 3 (.NET), zatím jen návrh v `lufigo/remio-win` (D-117); Linux později (D-052, technologie se teprve rozhodne).
 
 ## Nasazení a provoz
 - Self-hosted Docker, reverse proxy (např. Caddy) s Let's Encrypt, HTTP→HTTPS a HSTS.
