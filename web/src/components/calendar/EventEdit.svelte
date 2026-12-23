@@ -42,6 +42,21 @@
   const startMs = () => localMs(d!.allDay ? d!.sDate : `${d!.sDate}T${d!.sTime}`);
   const endMs = () => localMs(d!.allDay ? d!.eDate : `${d!.eDate}T${d!.eTime}`);
   const valid = $derived(!!d && !Number.isNaN(startMs()) && !Number.isNaN(endMs()) && endMs() >= startMs());
+  // the alerts of the other kind (timed or all-day), so switching back loses nothing
+  let otherAlarms: NonNullable<typeof d>["alarms"] | null = null;
+  /**
+   * Offsets of a timed event mean nothing on an all-day one (and back): the calendar's defaults of the new kind
+   * replace them, alerts that were removed stay removed.
+   */
+  function setAllDay(allDay: boolean) {
+    if (!d || d.allDay === allDay) return;
+    const defaults = store.calendars.find((c) => c.id === d!.calendarId)?.defaultAlarms;
+    const old = (allDay ? defaults?.timed : defaults?.all_day) ?? [], fresh = (allDay ? defaults?.all_day : defaults?.timed) ?? [];
+    const next = otherAlarms ?? (!d.alarms.length && old.length ? [] : fresh.map((offset) => ({ id: null as string | null, offset, urgent: false })));
+    otherAlarms = $state.snapshot(d.alarms);
+    d.alarms = next;
+    d.allDay = allDay;
+  }
   /** Moving the start keeps the length. */
   function setStart(date: string, time: string) {
     if (!d || !date || !time) return;
@@ -154,7 +169,7 @@
     </div>
 
     <div class="card">
-      <label class="fld"><span>{t("calAllDay")}</span><input class="sw" type="checkbox" role="switch" bind:checked={d.allDay} disabled={ro} /></label>
+      <label class="fld"><span>{t("calAllDay")}</span><input class="sw" type="checkbox" role="switch" checked={d.allDay} onchange={(e) => setAllDay(e.currentTarget.checked)} disabled={ro} /></label>
       <div class="fld"><span>{t("calStarts")}</span>
         <span class="v">
           <input type="date" value={d.sDate} disabled={ro} aria-label={t("calStartDate")} onchange={(e) => setStart(e.currentTarget.value, d!.sTime)} />
