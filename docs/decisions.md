@@ -1042,3 +1042,11 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Rozhodnutí:** V kalendáři, úkolech i poznámkách má obsah celou šířku, dokud není nic otevřené. Otevřené podrobnosti jsou vedle obsahu (i místo překryvu v úkolech na MEDIUM) a jejich hranu lze táhnout: šířka od 300 dp tak, aby obsahu zbylo 260 dp, dotažení ke kraji panel zavře nebo mu dá celou šířku. Šířka se pamatuje zvlášť pro modul. Rozepsaný formulář události tažením zavřít nejde. V měsíci klepnutí do dne otevře rychlé zadání na 9:00, klepnutí na číslo dne otevře den, klepnutí na událost nebo úkol jeho podrobnosti.
 - **Alternativy:** pevné šířky, tažení jen v kalendáři, jedna společná šířka.
 - **Důsledky:** Zatím jen Android.
+
+## D-119 – Android: kalendáře remia v kalendáři telefonu
+- **Datum:** 2026-12-23
+- **Stav:** Platné, rozšiřuje D-050 a upřesňuje D-093
+- **Kontext:** Do systémového kalendáře Androidu se zrcadlily jen úkoly. Na Apple kalendáře remia v systému řeší CalDAV profil (D-106).
+- **Rozhodnutí:** Android zrcadlí do Calendar Provideru i kalendáře remia, obousměrně. Kalendáře se zapínají po jednom a ve výchozím stavu jsou vypnuté. Kalendáře jen ke čtení (svátky, odběry, sdílené bez zápisu) jdou zapnout bez úprav. Kdo upozorňuje (jen remio, nebo i systémový kalendář), si uživatel vybere v nastavení. Na Apple se nic nemění.
+- **Alternativy:** jen ke čtení, všechny viditelné kalendáře jedním přepínačem, zrcadlení přes EventKit na Apple.
+- **Důsledky:** Implementováno na větvi `calendar-mirror` v `remio-android` (2026-12-23), ověřeno na emulátoru, ne na zařízení. Účet `remio calendars` je oddělený od zrcadlení úkolů. Pozvání do cizích kalendářů se nezrcadlí. Upozornění změněná v aplikaci kalendáře se do remia nepřenášejí. Smazání víc než 5 událostí jednoho kalendáře najednou se nepřevezme a události se vrátí.

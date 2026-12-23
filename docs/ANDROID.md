@@ -17,6 +17,15 @@ Klient v `remio-android/` (D-047 až D-049): `core` (sync, síť, Room, logika s
 - Zapnutí je v Nastavení, vypnutí odstraní kalendáře ze zařízení, úkoly zůstanou.
 - Neověřeno na zařízení, jen sestavením, lintem a testy převodu.
 
+## Kalendáře remia v telefonu (D-119)
+`calendar/CalendarMirror.kt` čte a zapisuje Calendar Provider (účet `remio calendars` typu `LOCAL`, kalendář na každý zapnutý kalendář remia). O tom, co se má stát, rozhoduje `planMirror` v `core/.../calendar/DeviceMirror.kt` s testy v `DeviceMirrorTest`. Řádek nese id události (`_SYNC_ID`), otisk řádku po našem zápisu (`SYNC_DATA1`) a otisk toho, co chtělo remio (`SYNC_DATA2`).
+- Zapíná se v Nastavení › Kalendář › Kalendáře v telefonu, po jednom. „Kdo upozorňuje“ určuje, jestli dostane upozornění i systémový kalendář (jen ta před začátkem).
+- Když se událost změnila na obou stranách, platí remio. Kalendář jen ke čtení a obsazený čas se po úpravě vrátí zpět.
+- Úprava jednoho výskytu vytvoří výjimku, zrušení jednoho výskytu přidá vynechaný den, pravidlo, které `cal-core` neumí, se vrátí s hláškou.
+- Víc než 5 smazaných událostí jednoho kalendáře najednou se bere jako vymazání systémem a události se založí znovu.
+- Vypnutí kalendáře nebo odhlášení ho z telefonu odstraní, v remiu nic nesmaže.
+- Ověřeno na emulátoru přes `content` (přejmenování, zrušení výskytu, nová událost, smazání, svátky, upozornění). Neověřeno s Google Kalendářem ani na zařízení.
+
 ## Vydání (čeká na souhlas majitele)
 Workflow `.github/workflows/release.yml` (D-051) má tři tagy. `vX.Y.Z` vydá server i Android (testy obou, jedno schválení v `release`, image serveru a podepsané APK a AAB, jeden GitHub Release). Release vznikne jako **koncept** (`--draft`): majitel v něm napíše poznámky a klikne na Publish, soubory zůstanou přiložené. `android-vX.Y.Z` vydá jen aplikaci (Release s APK a AAB, bez image), `server-vX.Y.Z` jen server (image a Release bez souborů). Použij `v…`, když se mění sdílené API nebo obojí, jinak tag té části, která se změnila. Release (koncept, publikuje majitel) obsahuje `remio-X.Y.Z.apk`, `remio-X.Y.Z.aab` a `SHA256SUMS`. AAB se do Google Play nahrává ručně v Play Console (D-049).
 

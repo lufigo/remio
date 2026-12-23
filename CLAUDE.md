@@ -145,6 +145,7 @@
 - D-114 – Administrace: karta Upozornění na přehledu (kanály, relay, zařízení, denní počty v `push_daily`, Ověřit teď)
 - D-117 – Windows klient má vlastní repo `lufigo/remio-win` (tam i D-115 a D-116)
 - D-118 – Android: tažitelný panel podrobností, bez výběru obsah přes celou šířku; v měsíci klepnutí do dne zakládá událost
+- D-119 – Android: kalendáře remia v kalendáři telefonu, obousměrně, výběr po jednom; Apple zůstává u CalDAV profilu
 - D-077 – Licence AGPL-3.0 s výjimkou pro Firebase, Google Play services a Apple
 - D-078 – Aplikace zdarma v obou obchodech, bez vlastních podmínek použití, vydavatel BMSL KV, s.r.o.
 - D-079 – Android: ID aplikace `cz.remio.app` (stejné jako Apple), redirect `cz.remio.app:/oauth`
