@@ -50,6 +50,34 @@ export function adminRoutes(app: FastifyInstance, o: {
     return reply.code(202).send({ started: true });
   });
 
+  // the Notifications card of the overview (D-112)
+  const pushState = async () => {
+    const info = o.pusher?.info?.();
+    const days = (await db.execute(sql`
+      select to_char(d, 'YYYY-MM-DD') as day, coalesce(sum(p.sent), 0)::int as sent, coalesce(sum(p.errors), 0)::int as errors
+      from generate_series((now() at time zone 'utc')::date - 29, (now() at time zone 'utc')::date, interval '1 day') d
+      left join push_daily p on p.day = d::date group by d order by d`)).rows as { day: string; sent: number; errors: number }[];
+    const [dev] = (await db.execute(sql`
+      select count(*) filter (where push_token is not null and push_provider = 'apns')::int as apns,
+             count(*) filter (where push_token is not null and push_provider = 'fcm')::int as fcm,
+             count(*) filter (where push_token is not null and push_provider = 'unifiedpush')::int as unifiedpush,
+             count(*) filter (where push_token is null and platform not in ('web', 'caldav'))::int as none
+      from devices where revoked_at is null`)).rows as { apns: number; fcm: number; unifiedpush: number; none: number }[];
+    const status = o.pusher?.status;
+    return {
+      channels: info?.channels ?? { apns: "off", fcm: "off" },
+      down: (["apns", "fcm"] as const).filter((p) => status?.[info?.channels[p] === "relay" ? "relay" : p] === "down"),
+      checked_at: info?.checked_at ?? null,
+      relay: status && status.relay !== "off" ? { status: status.relay, info: info?.relay ?? null } : null,
+      devices: dev!, days,
+    };
+  };
+
+  app.post("/admin/push/check", guard, async () => {
+    await o.pusher?.check();
+    return pushState();
+  });
+
   app.get("/admin/stats", guard, async () => {
     const union = TOMBSTONE_TABLES.map((t) => `select deleted_at from ${t} where deleted_at is not null`).join(" union all ");
     const [r] = (await db.execute(sql`
@@ -68,17 +96,13 @@ export function adminRoutes(app: FastifyInstance, o: {
     const disk = await statfs(o.config.DATA_DIR).catch(() => null);
     const services: Record<string, Svc> = { api: "ok", database };
     if (o.oidc) services.idp = (await o.oidc.ping()) ? "ok" : "down";
-    for (const p of ["apns", "fcm", "relay"] as const) {
-      const s = o.pusher?.status[p];
-      if (s && s !== "off") services[p] = s;
-    }
     return {
       users: r.users, users_active: r.users - r.users_blocked, users_blocked: r.users_blocked,
       tasks: r.tasks, done_tasks: r.done_tasks,
       attachments_bytes: Number(r.attachments_bytes),
       disk_total_bytes: disk ? disk.blocks * disk.bsize : null,
       disk_free_bytes: disk ? disk.bavail * disk.bsize : null,
-      services, pending_purge: r.pending_purge, next_purge_at: r.next_purge_at,
+      services, push: await pushState(), pending_purge: r.pending_purge, next_purge_at: r.next_purge_at,
       last_sync: r.last_sync, version: process.env.APP_VERSION ?? "dev",
       last_cleanup: o.cleanup.last,
       last_backup_at: await lastBackup(),

@@ -34,7 +34,7 @@ Relay eviduje jen e-mail vašeho účtu, vaše servery a anonymní adresy zaří
 3. Zkopírujte zobrazený klíč. Začíná na `rr_` a uvidíte ho jen jednou.
 4. Vložte ho do souboru `.env` vašeho serveru jako `PUSH_RELAY_TOKEN=rr_…` a server restartujte.
 
-Server si potom zařízení uživatelů zaregistruje sám, nic dalšího nastavovat nemusíte. Stav relay uvidíte v administraci serveru v přehledu služeb pod názvem **Push relay**.
+Server si potom zařízení uživatelů zaregistruje sám, nic dalšího nastavovat nemusíte. Stav relay, tarif a limity uvidíte v administraci serveru na stránce **Přehled** v kartě **Upozornění**.
 
 Když klíč ztratíte nebo unikne, smažte instanci v relay a vytvořte novou.
 
@@ -48,7 +48,7 @@ Limity platí pro každý server (instanci) zvlášť. Jeden účet může mít 
 | Upozornění denně na jeden server | 1 000 | 20 000 |
 | Cena | zdarma | roční předplatné, částku si zvolíte sami |
 
-Pro domácnost nebo malý tým tarif zdarma obvykle stačí. Když dojde denní limit, upozornění se do půlnoci (UTC) neposílají. Připomínky zvoní dál a aplikace se synchronizují jako bez relay. Vyčerpaný limit hlásí administrace serveru u položky Push relay.
+Pro domácnost nebo malý tým tarif zdarma obvykle stačí. Když dojde denní limit, upozornění se do půlnoci (UTC) neposílají. Připomínky zvoní dál a aplikace se synchronizují jako bez relay. Vyčerpaný limit hlásí administrace serveru v kartě Upozornění.
 
 ### Jak se stát podporovatelem
 

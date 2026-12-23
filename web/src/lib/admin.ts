@@ -8,7 +8,16 @@ export type Stats = {
   users: number; users_active: number; users_blocked: number; tasks: number; done_tasks: number;
   attachments_bytes: number | null; disk_total_bytes: number | null; pending_purge: number; next_purge_at: string | null;
   last_sync: { at: string; device: string; user: string } | null; last_cleanup: { at: string; rows: number } | null;
-  last_backup_at: string | null; services: Record<string, "ok" | "warn" | "down">; version: string;
+  last_backup_at: string | null; services: Record<string, "ok" | "warn" | "down">; version: string; push: Push;
+};
+export type Push = {
+  channels: Record<"apns" | "fcm", "own" | "relay" | "off">; down: ("apns" | "fcm")[]; checked_at: string | null;
+  relay: {
+    status: "ok" | "warn" | "down";
+    info: { at: string; plan?: string; paid_until?: string | null; limits: { devices: number; pushes_per_day: number }; usage: { devices: number; pushes_today: number } } | null;
+  } | null;
+  devices: { apns: number; fcm: number; unifiedpush: number; none: number };
+  days: { day: string; sent: number; errors: number }[];
 };
 export type AdminUser = {
   id: string; display_name: string; email: string | null; has_password: boolean; oidc: boolean;

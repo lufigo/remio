@@ -6,7 +6,7 @@
 
 ## Stav projektu
 
-**Aktualizováno:** 2026-12-21
+**Aktualizováno:** 2026-12-23
 **Fáze:** Server, web, Android a Apple klient (iPhone, iPad, Mac) hotové, místní účty nasazené, vydané verze 0.1.2 a 0.1.3
 **Cíl fáze:** Kalendář (D-089 až D-103): `cal-core` a server, pak klienty; souběžně vydání Apple klienta v App Store a ověření na zařízeních.
 
@@ -31,6 +31,7 @@
 5. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
 
 ### Poslední milníky
+- 2026-12-23 – Administrace: karta Upozornění na přehledu (D-112, migrace 0032), testy serveru a webu prochází, se skutečným relay neověřené, nenasazené
 - 2026-12-21 – Web: tažení a přesun událostí v týdnu i měsíci, výchozí pohled a výchozí kalendář v nastavení (`calendar_view`, `default_calendar_id` v `/me`), cesta zpět z Rezervací, jednotné šipky roletek, hledání podle D-111; ověřeno proti serveru v dockeru, nasazeno na weby-de (PR 23)
 - 2026-12-21 – Apple: poznámky, kalendář a přepínač modulů ve všech buildech (odstraněný příznak `notesEnabled`, v Release dosud chyběly), `mac-feed` bez `xmllint` (beta 2 kvůli tomu neměla feed), tag `mac-v1.1.0-beta.3` v `lufigo/remio-apple`
 - 2026-12-21 – Betaverze tagem `-beta.N` v `release.yml` a `mac-feed.yml` (D-109): předběžné vydání, image bez `latest`, APK a AAB, DMG v kanálu Sparkle `beta` s přepínačem na Macu; neověřené na GitHubu
@@ -197,6 +198,7 @@
 - D-110 – Rozdělení repa: `remio` (server, web, dokumentace), `remio-core` (Rust jádra a vektory jako submodule), `remio-apple`, `remio-android`, každé s vlastním vydáním
 - D-109 – Betaverze tagem `-beta.N` (předběžné vydání, image bez `latest`, čísla buildu XXYYZZNN, Mac v kanálu Sparkle `beta` s přepínačem v Nastavení)
 - D-111 – Globální hledání podle 12 detailů z videa (skupiny, nedávná, žádné slepé uličky, Esc maže a pak zavře), web hotový, klienti později
+- D-112 – Administrace: karta Upozornění na přehledu (kanály, relay, zařízení, denní počty v `push_daily`, Ověřit teď)
 - D-077 – Licence AGPL-3.0 s výjimkou pro Firebase, Google Play services a Apple
 - D-078 – Aplikace zdarma v obou obchodech, bez vlastních podmínek použití, vydavatel BMSL KV, s.r.o.
 - D-079 – Android: ID aplikace `cz.remio.app` (stejné jako Apple), redirect `cz.remio.app:/oauth`

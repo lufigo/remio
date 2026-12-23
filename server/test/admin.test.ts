@@ -17,7 +17,7 @@ describe.skipIf(!url)("administration", () => {
 
   it("is for admins only", async () => {
     const admin = await h.login("alice"), user = await h.login("bob");
-    for (const [m, p] of [["GET", "/admin/stats"], ["GET", "/admin/users"], ["GET", "/admin/devices"], ["PATCH", `/admin/users/${uid()}`], ["DELETE", `/admin/devices/${uid()}`]]) {
+    for (const [m, p] of [["GET", "/admin/stats"], ["GET", "/admin/users"], ["GET", "/admin/devices"], ["POST", "/admin/push/check"], ["PATCH", `/admin/users/${uid()}`], ["DELETE", `/admin/devices/${uid()}`]]) {
       expect((await h.call(m as any, p!, m === "PATCH" ? { role: "user" } : undefined, user.access_token)).status).toBe(403);
       expect((await h.call(m as any, p!)).status).toBe(401);
     }
@@ -43,6 +43,9 @@ describe.skipIf(!url)("administration", () => {
     expect(s.services).toMatchObject({ api: "ok", database: "ok", idp: "ok" });
     expect(Math.abs(new Date(s.next_purge_at).getTime() - (Date.now() + 20 * 86400_000))).toBeLessThan(60_000);
     expect(s.last_sync.user).toBe("alice");
+    expect(s.push).toMatchObject({ channels: { apns: "off", fcm: "off" }, down: [], relay: null, devices: { apns: 0, fcm: 0, unifiedpush: 0 } });
+    expect(s.push.days).toHaveLength(30);
+    expect(s.push.devices.none).toBe(2); // two signed-in iOS test devices without a push token
   });
 
   it("lists users with counts and changes role and status", async () => {

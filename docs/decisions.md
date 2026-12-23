@@ -404,7 +404,7 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Datum:** 2026-11-29
 - **Stav:** Platné
 - **Kontext:** Uživatel chce vidět úkoly v Google Kalendáři a kalendářích výrobců a upravovat je přímo tam.
-- **Rozhodnutí:** Android zrcadlí úkoly s datem do Calendar Provideru, jeden kalendář na seznam (barva a viditelnost zvlášť). Úpravy v kalendáři (název, poznámky, datum a čas, celodenní, opakování, smazání) jdou zpět do úkolu, nová událost v kalendáři seznamu je nový úkol v něm. Dokončený úkol zůstane v kalendáři s předponou „Hotovo“ (kalendář nezná „splněno“). Opakování, které remio neumí (např. „druhé úterý“), se vrátí do původní podoby a ukáže se hláška. Při souběžné změně vyhrává úkol. Připomínky zůstávají na remiu, události mají vypnuté alarmy kalendáře.
+- **Rozhodnutí:** Android zrcadlí úkoly s datem do Calendar Provideru, jeden kalendář na seznam (barva a viditelnost zvlášť). Úpravy v kalendáři (název, poznámky, datum a čas, celodenní, opakování, smazání) jdou zpět do úkolu, nová událost v kalendáři seznamu je nový úkol v něm. Dokončený úkol zůstane v kalendáři s předponou „✓“ (kalendář nezná „splněno“; od 2026-12-23 místo slova „Hotovo“, obyčejný textový znak U+2713, staré předpony se dál rozpoznávají). Opakování, které remio neumí (např. „druhé úterý“), se vrátí do původní podoby a ukáže se hláška. Při souběžné změně vyhrává úkol. Připomínky zůstávají na remiu, události mají vypnuté alarmy kalendáře.
 - **Alternativy:** Jeden společný kalendář remio, jen čtení, Google Tasks API (data by šla přes cloud Googlu, proti self-hostu).
 - **Důsledky:** Oprávnění `READ_CALENDAR` a `WRITE_CALENDAR`. Úpravy se do remia dostanou při dalším běhu aplikace (pozorovatel funguje jen za běhu procesu). Kalendář typu „na zařízení“ nemusí ukazovat každá verze Google Kalendáře, ověřit na zařízení, záloha je vlastní typ účtu se sync adaptérem. Smazání události v kalendáři smaže úkol do koše (D-042), proto je pojistka proti hromadnému zmizení událostí.
 
@@ -1004,4 +1004,12 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Kontext:** Majitel dodal video „12 search UX details“ a chce podle něj hledání ve všech aplikacích.
 - **Rozhodnutí:** ⌘K odkudkoli; výsledky při psaní; zvýrazněná shoda; první výsledek vybraný; šipky se zaměřením v poli; skupiny podle typu; prázdné pole ukazuje nedávná hledání (v zařízení, po účtu), která jde odebrat; při pomalém hledání zůstanou staré výsledky; žádné slepé uličky (vytvořit úkol, událost nebo poznámku z dotazu, při zúženém rozsahu i hledat všude); křížek pro vymazání; Esc nejdřív vymaže, podruhé zavře. Web hotový, Apple a Android dostanou totéž.
 - **Důsledky:** Změny hledání v klientech se kontrolují proti tomuto seznamu.
+
+## D-112 – Administrace: karta Upozornění na přehledu
+- **Datum:** 2026-12-23
+- **Stav:** Platné
+- **Kontext:** Přehled ukazoval u pushe jen stav APNs, FCM a relay. Správce neviděl režim, tarif a limity relay, počty zařízení ani odeslaných upozornění.
+- **Rozhodnutí:** Na přehledu je karta Upozornění: kanály (vlastní klíč, relay, vypnuto, UnifiedPush přímo), relay (připojení, tarif, limity), zařízení po kanálech a počty dnes a za 30 dní s grafem. Řádky pushe se ze Stavu služeb přesunuly do karty. Server počítá odeslání v tabulce `push_daily` (den v UTC, kanál, odesláno, chyby), neplatné tokeny nepočítá. Stav relay drží v paměti z denní kontroly, tlačítko Ověřit teď ji spustí hned (`POST /admin/push/check`). Problém má hlášku s důsledkem a odkazem na dokumentaci, varování od 80 % limitu. E-mail adminovi se neposílá.
+- **Alternativy:** samostatná stránka Upozornění, jen dnešní počet z relay, dotaz na relay při každém otevření přehledu.
+- **Důsledky:** Migrace `push_daily`. Graf je po nasazení prázdný a zobrazí se až po prvním odeslání. Řádky se nemažou (nejvýš tři za den).
 

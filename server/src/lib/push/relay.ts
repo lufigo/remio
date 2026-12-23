@@ -6,6 +6,11 @@ import type { PushKind, PushResult } from "./index.js";
 type PushProvider = "apns" | "fcm"; // UnifiedPush never goes through the relay (D-086)
 
 export type RelayStatus = "ok" | "warn" | "down";
+/** What GET /v1/instance of the relay says, from the last successful check. */
+export type RelayInfo = {
+  plan?: string; paid_until?: string | null;
+  limits: { devices: number; pushes_per_day: number }; usage: { devices: number; pushes_today: number };
+};
 type Opts = { url: string; token: string; sandbox: boolean };
 
 /**
@@ -15,6 +20,7 @@ type Opts = { url: string; token: string; sandbox: boolean };
 export function createRelay(o: Opts, db: Db, fetchFn: typeof fetch = fetch) {
   const base = o.url.replace(/\/$/, "");
   let status: RelayStatus = "ok";
+  let info: (RelayInfo & { at: string }) | null = null;
 
   const api = async (method: string, path: string, body?: object) => {
     const r = await fetchFn(`${base}${path}`, {
@@ -48,6 +54,7 @@ export function createRelay(o: Opts, db: Db, fetchFn: typeof fetch = fetch) {
 
   return {
     get status() { return status; },
+    get info() { return info; },
     async send(provider: PushProvider, token: string, kind: PushKind): Promise<PushResult> {
       const [row] = await db.select({ id: relayDevices.relayId }).from(relayDevices)
         .where(and(eq(relayDevices.provider, provider), eq(relayDevices.token, token)));
@@ -65,7 +72,8 @@ export function createRelay(o: Opts, db: Db, fetchFn: typeof fetch = fetch) {
     async check() {
       const r = await api("GET", "/v1/instance").catch(() => null);
       if (!r || r.status !== 200) { status = "down"; throw new Error(`relay check failed: ${r?.status ?? "unreachable"}`); }
-      const { limits, usage } = r.json;
+      const { plan, paid_until, limits, usage } = r.json;
+      info = { plan, paid_until, limits, usage, at: new Date().toISOString() };
       status = usage.devices >= limits.devices || usage.pushes_today >= limits.pushes_per_day ? "warn" : "ok";
     },
     /** Unregisters tokens no active device uses any more: logout, revocation, deleted account, rotated token. */
