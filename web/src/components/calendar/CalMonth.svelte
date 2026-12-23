@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { addDays, daysOf, isoWeek, type Occ, type TaskOcc } from "../../lib/calendar";
+  import { addDays, daysOf, isoWeek, localMs, type Occ, type TaskOcc } from "../../lib/calendar";
   import { fmtTime, fmtWeekdayShort } from "../../lib/calfmt";
   import { t } from "../../lib/i18n.svelte";
   import { store } from "../../lib/store.svelte";
@@ -40,6 +40,7 @@
     return m;
   });
   const MAX = 3;
+  const isWeekend = (d: string) => { const w = new Date(localMs(d)).getDay(); return w === 0 || w === 6; };
   const open = (o: Occ) => { store.calDraft = null; store.calSel = { id: o.master.id, rid: o.recurrenceId }; };
   function newOn(a: string, b = a, el?: HTMLElement) {
     if (!store.defaultCalendar) return;
@@ -79,7 +80,7 @@
       {@const tl = tasksOn.get(d) ?? []}
       {@const room = Math.max(0, MAX - list.length)}
       {@const hidden = list.length > MAX ? list.length - MAX + 1 + tl.length : tl.length > room ? tl.length - Math.max(0, room - 1) : 0}
-      <div class="kmc" class:out={d.slice(0, 7) !== month.slice(0, 7)} class:today={d === store.today} class:picked={!!picked && d >= picked[0] && d <= picked[1]} role="gridcell" tabindex="-1" ondblclick={() => newOn(d)}
+      <div class="kmc" class:out={d.slice(0, 7) !== month.slice(0, 7)} class:weekend={isWeekend(d)} class:today={d === store.today} class:picked={!!picked && d >= picked[0] && d <= picked[1]} role="gridcell" tabindex="-1" ondblclick={() => newOn(d)}
         onpointerdown={(e) => down(e, d)} onpointerenter={(e) => enter(e, d)}
         ondragover={(e) => { if (hasTask(e) || hasEvent(e)) e.preventDefault(); }} ondrop={(e) => drop(e, d)}>
         <div class="kmn">
@@ -88,7 +89,7 @@
         </div>
         {#each list.slice(0, list.length > MAX ? MAX - 1 : MAX) as o (o.key)}
           <button class="kme" class:ad={o.allDay} class:sel={store.calSel?.id === o.master.id && store.calSel.rid === o.recurrenceId} style:--ec={o.ev.color ?? o.cal.color}
-            aria-label={evLabel(o)} onclick={() => open(o)} draggable={store.canEditOcc(o)} ondragstart={(e) => dragEvent(e, o, d)}>
+            data-ev={`${o.master.id}|${o.recurrenceId ?? ""}`} aria-label={evLabel(o)} onclick={() => open(o)} draggable={store.canEditOcc(o)} ondragstart={(e) => dragEvent(e, o, d)}>
             {#if !o.allDay}<i></i>{/if}<span>{o.ev.busy ? t("calBusy") : o.ev.title || t("untitled")}</span>{#if !o.allDay}<small>{fmtTime(o.startMs)}</small>{/if}
           </button>
         {/each}
@@ -103,12 +104,12 @@
 
 <style>
   .kmg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:1.625rem repeat(var(--rows),minmax(0,1fr));flex:1;min-height:0;border-left:1px solid var(--gl,var(--line));margin-bottom:1.125rem;--gl:color-mix(in srgb,var(--ink) 9%,transparent)}
-  .kmh{font-size:0.75rem;font-weight:600;color:var(--muted);padding:0.25rem 0.5rem;border-bottom:1px solid var(--gl);border-right:1px solid var(--gl)}
+  .kmh{font-size:0.75rem;font-weight:600;color:var(--muted);padding:0.25rem 0.5rem;border-bottom:1px solid var(--gl);text-align:right}
   .kmc{border-right:1px solid var(--gl);border-bottom:1px solid var(--gl);padding:0.25rem 0.3125rem;display:flex;flex-direction:column;gap:2px;min-height:0;overflow:hidden;font-size:0.75rem;user-select:none}
+  .kmc.weekend{background:color-mix(in srgb,var(--ink) 2.5%,transparent)}
   .kmc.picked{background:color-mix(in srgb,var(--accent) 14%,transparent)}
-  .kmc.out{background:color-mix(in srgb,var(--ink) 2%,transparent)}
   .kmc.out .dn{color:var(--muted)}
-  .kmn{display:flex;align-items:center;justify-content:space-between;font-weight:600;font-variant-numeric:tabular-nums;padding:0 2px 2px}
+  .kmn{display:flex;flex-direction:row-reverse;align-items:center;justify-content:space-between;font-weight:600;font-variant-numeric:tabular-nums;padding:0 2px 2px}
   .dn{min-width:1.5rem;height:1.5rem;border-radius:99px;display:grid;place-items:center;padding:0 0.25rem}
   .kmc.today .dn{background:var(--today);color:#fff}
   .wk{font-size:0.65625rem;color:var(--muted);font-weight:500}

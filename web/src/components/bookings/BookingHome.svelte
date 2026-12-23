@@ -6,7 +6,7 @@
   import { store } from "../../lib/store.svelte";
   import Icon from "../Icon.svelte";
 
-  /** Booking pages (WebRezTypy): requests waiting, invitations to host, the meeting types and upcoming bookings. */
+  /** Booking pages (design "Rezervace"): requests waiting, invitations to host, the meeting types, upcoming and past bookings. */
   const mine = $derived(bk.types.filter((x) => x.mine));
   const hosting = $derived(bk.types.filter((x) => !x.mine && x.hosts.some((h) => h.user_id === store.me?.id && h.status === "accepted")));
   const writable = $derived(store.calendars.filter((c) => c.kind === "local" && (c.role === "owner" || c.role === "write")));
@@ -31,116 +31,136 @@
   }
   function replace(x: BookingType) { if (confirm(t("bk_replaceQ"))) void bk.newCode(x.id); }
   function cancel(b: Booking) { if (confirm(t("bk_cancelQ", b.guest_name))) void bk.decide(b.id, "cancel"); }
+  let deciding = $state<string | null>(null);
+  async function decide(b: Booking, action: "approve" | "decline" | "propose") {
+    if (deciding || (action === "decline" && !confirm(t("bk_declineQ", b.guest_name)))) return;
+    deciding = b.id;
+    await bk.decide(b.id, action);
+    deciding = null;
+  }
+  let past = $state<Booking[] | null>(null);
+  async function togglePast() {
+    if (past) { past = null; return; }
+    try { past = await bk.past(); } catch (e) { bk.fail(e); }
+  }
+  const place = (x: BookingType) => (x.location_kind === "none" ? "" : x.location_kind === "place" && x.location ? x.location : t(`bk_loc_${x.location_kind}`).toLocaleLowerCase());
+  const placeOf = (b: Booking) => { const x = bk.types.find((q) => q.id === b.type_id); return x ? place(x) : ""; };
+  const editing = $derived(store.view.kind === "bookings" && store.view.page === "type" ? store.view.id : null);
 </script>
 
 <div class="ktb">
-  <div class="ktt"><h1>{t("bk_title")}</h1><span>{t("bk_sub")}</span></div>
-  <button class="btn" onclick={() => store.go({ kind: "bookings", page: "free", id: null })}><Icon name="clock" size={16} /> {t("bk_freeTitle")}</button>
-  <button class="btn primary new" disabled={!writable.length} onclick={() => store.go({ kind: "bookings", page: "type", id: "new" })}><Icon name="plus" size={16} /> {t("bk_newType")}</button>
+  <h1>{t("bk_title")}</h1>
+  <button class="btn primary new" disabled={!writable.length} onclick={() => store.go({ kind: "bookings", page: "type", id: "new" })}><Icon name="plus" size={15} /> {t("bk_newType")}</button>
 </div>
+<p class="intro">{t("bk_intro")}</p>
 
 {#if bk.available === false}<p class="warn" role="status"><Icon name="alert" size={16} />{t("bk_unavailable")}</p>{/if}
 
-{#if bk.pending.length || bk.invites.length}
-  <div class="pend">
-    {#each bk.pending as b (b.id)}
-      <div class="card wait">
-        <div class="ph"><Icon name="clock" size={18} />{t("bk_waiting")}<span class="tag wait">{t("bk_blocked")}</span></div>
-        <div>{b.guest_name} · {b.type_title} · {when(b)}</div>
-        <div class="acts"><button class="btn sm primary" onclick={() => store.go({ kind: "bookings", page: "request", id: b.id })}>{t("bk_showRequest")}</button></div>
-      </div>
-    {/each}
-    {#each bk.invites as x (x.id)}
-      <div class="card">
-        <div class="ph"><Icon name="group" size={18} />{t("bk_hostInvite", x.owner_name)}</div>
-        <div>{t("bk_hostInviteHint", x.title)}</div>
-        <label class="inl">{t("bk_hostCal")}
-          <select value={hostCal[x.id] ?? writable[0]?.id ?? ""} onchange={(e) => (hostCal[x.id] = e.currentTarget.value)}>
-            {#each writable as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
-          </select></label>
-        <div class="acts">
-          <button class="btn sm primary" disabled={!writable.length} onclick={() => void bk.answer(x.id, true, hostCal[x.id] ?? writable[0]?.id)}>{t("bk_agree")}</button>
-          <button class="btn sm" onclick={() => void bk.answer(x.id, false)}>{t("bk_refuse")}</button>
-        </div>
-      </div>
-    {/each}
+{#each bk.pending as b (b.id)}
+  <div class="req">
+    <div class="who"><span class="av" style:--c="var(--orange)" aria-hidden="true">{initial(b.guest_name)}</span>
+      <button class="open" onclick={() => store.go({ kind: "bookings", page: "request", id: b.id })}>
+        <b>{t("bk_waitsName", b.guest_name)}</b><small>{b.type_title} · {when(b)} · {b.guest_email}</small></button></div>
+    {#if b.answers[0]?.answer}<p class="quote">„{b.answers[0].answer}“</p>{/if}
+    <div class="acts">
+      <button class="btn sm primary" disabled={!!deciding} onclick={() => void decide(b, "approve")}>{t("bk_approve")}</button>
+      <button class="btn sm" disabled={!!deciding} onclick={() => void decide(b, "propose")}>{t("bk_propose")}</button>
+      <button class="btn sm danger" disabled={!!deciding} onclick={() => void decide(b, "decline")}>{t("bk_decline")}</button>
+    </div>
   </div>
-{/if}
+{/each}
+{#each bk.invites as x (x.id)}
+  <div class="req">
+    <div class="who"><Icon name="group" size={18} /><span class="open"><b>{t("bk_hostInvite", x.owner_name)}</b><small>{t("bk_hostInviteHint", x.title)}</small></span></div>
+    <div class="acts">
+      <label class="inl">{t("bk_hostCal")}
+        <select value={hostCal[x.id] ?? writable[0]?.id ?? ""} onchange={(e) => (hostCal[x.id] = e.currentTarget.value)}>
+          {#each writable as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
+        </select></label>
+      <button class="btn sm primary" disabled={!writable.length} onclick={() => void bk.answer(x.id, true, hostCal[x.id] ?? writable[0]?.id)}>{t("bk_agree")}</button>
+      <button class="btn sm" onclick={() => void bk.answer(x.id, false)}>{t("bk_refuse")}</button>
+    </div>
+  </div>
+{/each}
 
-<h2 class="sec">{t("bk_types")}</h2>
+<h2 class="gl">{t("bk_types")}</h2>
 {#if !mine.length && !hosting.length}
   <p class="empty">{t("bk_noTypes")}</p>
 {:else}
   <div class="cards">
     {#each [...mine, ...hosting] as x (x.id)}
-      <div class="card">
-        <div class="t1"><span class="nm">{x.title}</span><span class="dur">{durationText(x.duration_min)}</span>
+      {@const cal = x.calendar_id ? store.calMap.get(x.calendar_id)?.color : null}
+      <div class="card" class:cur={editing === x.id} style:--cc={cal ?? "var(--accent)"}>
+        <div class="t1"><i></i><span class="nm">{x.title}</span>
+          {#if x.enabled && x.usable}<span class="tag on">{t("bk_on")}</span>
+          {:else}<span class="tag">{x.enabled ? t("bk_notUsable") : t("bk_offTag")}</span>{/if}</div>
+        <div class="meta" title={meta(x)}>{[durationText(x.duration_min), place(x)].filter(Boolean).join(" · ")}</div>
+        <div class="tags">
           <span class="hosts">
             <span class="av sm" style:--c={colorOf(x.owner_id)} title={x.owner_name}>{initial(x.owner_name)}</span>
             {#each x.hosts.filter((h) => h.status === "accepted") as h (h.user_id)}<span class="av sm" style:--c={colorOf(h.user_id)} title={h.name}>{initial(h.name)}</span>{/each}
-          </span></div>
-        <div class="tags">
+          </span>
           {#if x.approval}<span class="tag wait">{t("bk_youApprove")}</span>{/if}
           {#if x.hosts_mode === "collective"}<span class="tag"><Icon name="group" size={12} />{t("bk_collective")}</span>{/if}
           {#if x.hosts_mode === "round_robin"}<span class="tag"><Icon name="repeat" size={12} />{t("bk_roundRobin")}</span>{/if}
-          {#if !x.enabled}<span class="tag off">{t("bk_off")}</span>{:else if !x.usable}<span class="tag off">{t("bk_notUsable")}</span>{/if}
           {#if x.mine && x.hosts_mode !== "solo" && x.hosts.some((h) => h.status === "pending")}<span class="tag wait">{t("bk_hostsWaiting", String(x.hosts.filter((h) => h.status === "pending").length))}</span>{/if}
           {#if !x.mine}<span class="tag">{t("bk_hostOf", x.owner_name)}</span>{/if}
         </div>
-        <div class="meta">{meta(x)}</div>
-        <div class="link"><Icon name="link" size={14} /><code>{linkOf(x.url).replace(/^https?:\/\//, "")}</code>
-          <button class="btn sm" onclick={() => void copy(linkOf(x.url))}><Icon name="copy" size={14} /> {t("bk_copy")}</button></div>
-        <div class="acts">
-          {#if x.mine}
-            <button class="btn sm" onclick={() => store.go({ kind: "bookings", page: "type", id: x.id })}>{t("calEdit")}</button>
-            <button class="btn sm" onclick={() => replace(x)}>{t("bk_replace")}</button>
-          {:else}
-            <button class="btn sm" onclick={() => { if (confirm(t("bk_leaveQ", x.title))) void bk.answer(x.id, false); }}>{t("bk_leave")}</button>
-          {/if}
+        <div class="link"><code>{linkOf(x.url).replace(/^https?:\/\//, "")}</code>
+          <button class="btn sm" onclick={() => void copy(linkOf(x.url))}><Icon name="copy" size={13} /> {t("bk_copy")}</button>
+          {#if x.mine}<button class="btn sm" onclick={() => store.go({ kind: "bookings", page: "type", id: x.id })}>{t("calEdit")}</button>
+          {:else}<button class="btn sm" onclick={() => { if (confirm(t("bk_leaveQ", x.title))) void bk.answer(x.id, false); }}>{t("bk_leave")}</button>{/if}
         </div>
       </div>
     {/each}
   </div>
 {/if}
 
-<h2 class="sec">{t("bk_upcoming")}</h2>
-{#if bk.upcoming.length}
-  <div class="grp list">
-    {#each bk.upcoming as b (b.id)}
-      <div class="fld">
-        <span class="av sm" style:--c={colorOf(b.guest_email)} aria-hidden="true">{initial(b.guest_name)}</span>
-        <button class="l open" onclick={() => store.go({ kind: "bookings", page: "request", id: b.id })}>
-          <span class="nm1">{b.guest_name} · {b.type_title}</span>
-          <small>{when(b)}{#if b.status === "cancelled"} · {t("bk_cancelled")}{/if}</small></button>
-        {#if b.status === "confirmed"}<button class="btn sm" onclick={() => cancel(b)}>{t("bk_cancel")}</button>{/if}
+{#snippet rows(list: Booking[], live: boolean)}
+  <div class="list">
+    {#each list as b (b.id)}
+      <div class="row">
+        <button class="open" onclick={() => store.go({ kind: "bookings", page: "request", id: b.id })}>
+          <b>{b.guest_name}</b><small>{[b.type_title, placeOf(b), b.status === "cancelled" ? t("bk_cancelled") : ""].filter(Boolean).join(" · ")}</small></button>
+        <span class="wh">{when(b)}</span>
+        {#if live && b.status === "confirmed"}<button class="btn sm" onclick={() => cancel(b)}>{t("bk_cancel")}</button>{/if}
       </div>
     {/each}
   </div>
-{:else}<p class="empty">{t("bk_noUpcoming")}</p>{/if}
+{/snippet}
+
+<h2 class="gl">{t("bk_next")}</h2>
+{#if bk.upcoming.length}{@render rows(bk.upcoming, true)}{:else}<p class="empty">{t("bk_noUpcoming")}</p>{/if}
+<button class="more" aria-expanded={!!past} onclick={() => void togglePast()}>{past ? t("bk_hidePast") : t("bk_showPast")}</button>
+{#if past}{#if past.length}{@render rows(past, false)}{:else}<p class="empty">{t("bk_noPast")}</p>{/if}{/if}
 
 <style>
   .new{display:inline-flex;align-items:center;gap:0.375rem}
-  .ktb .btn{display:inline-flex;align-items:center;gap:0.375rem}
-  .warn{display:flex;gap:0.5rem;align-items:center;background:color-mix(in srgb,#c46f00 12%,var(--bg));border-radius:12px;padding:0.625rem 0.875rem;margin:0 0 0.5rem;max-width:68rem;font-size:0.875rem}
-  .pend{display:grid;grid-template-columns:repeat(auto-fill,minmax(20rem,1fr));gap:0.875rem;max-width:68rem}
-  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(20rem,1fr));gap:0.875rem;max-width:68rem}
-  .card{display:flex;flex-direction:column;gap:0.5rem;border:1px solid var(--line);border-radius:14px;padding:0.875rem 1rem;background:var(--bg);font-size:0.875rem;min-width:0}
-  .card.wait{border-color:color-mix(in srgb,#c46f00 45%,var(--line));background:color-mix(in srgb,#c46f00 6%,var(--bg))}
-  .ph{display:flex;align-items:center;gap:0.5rem;font-weight:700;font-size:0.9375rem}
-  .ph .tag{margin-left:auto}
-  .t1{display:flex;align-items:baseline;gap:0.5rem;font-weight:700;font-size:1rem}
-  .t1 .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .dur{color:var(--muted);font-weight:500;font-size:0.875rem}
-  .t1 .hosts{margin-left:auto;align-self:center}
-  .tags{display:flex;gap:0.375rem;flex-wrap:wrap}
+  .intro{color:var(--muted);font-size:0.8125rem;margin:0 0.25rem 0.5rem}
+  .warn{display:flex;gap:0.5rem;align-items:center;background:color-mix(in srgb,var(--orange) 12%,var(--bg));border-radius:12px;padding:0.625rem 0.875rem;margin:0 0 0.5rem;font-size:0.875rem}
+  .req{border:1px solid color-mix(in srgb,var(--orange) 45%,var(--line));background:color-mix(in srgb,var(--orange) 7%,var(--bg));border-radius:12px;padding:0.75rem 0.875rem;display:grid;gap:0.5rem;margin-bottom:0.625rem;font-size:0.8125rem}
+  .who{display:flex;align-items:center;gap:0.625rem}
+  .open{display:grid;text-align:left;min-width:0;flex:1}
+  .open small{color:var(--muted);font-size:0.75rem;overflow-wrap:anywhere}
+  .quote{margin:0}
+  .gl{font-size:0.75rem;font-weight:600;color:var(--muted);margin:1rem 0.25rem 0.5rem}
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(21rem,100%),1fr));gap:0.75rem}
+  .card{display:flex;flex-direction:column;gap:0.5rem;border:1px solid var(--line);border-radius:12px;padding:0.75rem 0.875rem;background:var(--bg);font-size:0.8125rem;min-width:0}
+  .card.cur{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+  .t1{display:flex;align-items:center;gap:0.5rem;font-weight:700;font-size:0.875rem}
+  .t1 i{width:3px;height:1rem;border-radius:2px;background:var(--cc);flex:none}
+  .t1 .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .card .tag.on{background:color-mix(in srgb,var(--green) 14%,var(--bg));color:var(--green)}
   .meta{color:var(--muted)}
-  .link{display:flex;align-items:center;gap:0.5rem;background:var(--fill);border-radius:10px;padding:0.375rem 0.375rem 0.375rem 0.625rem;color:var(--muted)}
-  .link code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-size:0.8125rem}
-  .link .btn{background:var(--bg);display:inline-flex;align-items:center;gap:0.25rem}
-  .inl{display:flex;align-items:center;gap:0.5rem;color:var(--muted)}
-  .list{max-width:68rem}
-  .nm1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .open{text-align:left;color:inherit;font:inherit}
-  @media (hover:hover) and (pointer:fine){.open:hover .nm1{color:var(--accent)}}
-  .empty{color:var(--muted);font-size:0.875rem;margin:0 0.25rem}
+  .tags{display:flex;gap:0.375rem;flex-wrap:wrap;align-items:center}
+  .link{display:flex;align-items:center;gap:0.375rem;background:var(--fill);border-radius:99px;padding:0.25rem 0.25rem 0.25rem 0.75rem;min-width:0}
+  .link code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:0.75rem}
+  .link .btn{background:var(--bg);display:inline-flex;align-items:center;gap:0.25rem;border-radius:99px}
+  .inl{display:flex;align-items:center;gap:0.5rem;color:var(--muted);margin-right:auto}
+  .list{border:1px solid var(--line);border-radius:12px;background:var(--bg);overflow:hidden;font-size:0.8125rem}
+  .row{display:flex;align-items:center;gap:0.75rem;padding:0.5rem 0.875rem;flex-wrap:wrap}
+  .row+.row{border-top:1px solid var(--line)}
+  .wh{color:var(--muted);font-size:0.75rem}
+  .more{color:var(--accent);font-weight:600;font-size:0.8125rem;align-self:flex-start;margin:0.75rem 0.25rem}
+  .empty{color:var(--muted);font-size:0.8125rem;margin:0 0.25rem}
 </style>

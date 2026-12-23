@@ -369,7 +369,7 @@ export const relayDevices = pgTable("relay_devices", {
   createdAt: ts("created_at").notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.provider, t.token] })]);
 
-// Pushes handed to a provider per UTC day, for the admin overview (D-112)
+// Pushes handed to a provider per UTC day, for the admin overview (D-114)
 export const pushDaily = pgTable("push_daily", {
   day: date("day").notNull(),
   provider: text("provider", { enum: ["apns", "fcm", "unifiedpush"] }).notNull(),

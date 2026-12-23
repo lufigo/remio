@@ -50,7 +50,7 @@ export function adminRoutes(app: FastifyInstance, o: {
     return reply.code(202).send({ started: true });
   });
 
-  // the Notifications card of the overview (D-112)
+  // the Notifications card of the overview (D-114)
   const pushState = async () => {
     const info = o.pusher?.info?.();
     const days = (await db.execute(sql`

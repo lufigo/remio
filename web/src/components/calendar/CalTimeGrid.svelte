@@ -201,7 +201,7 @@
       {#each days as d, i (d)}<div class="adc" class:picked={!!picked && i >= picked[0] && i <= picked[1]} style:grid-column={i + 1} role="presentation" ondblclick={() => newAllDay(i, i)}></div>{/each}
       {#each lanes.items as l (l.o.key)}
         <button class="kad" class:sel={sel(l.o)} class:busy={l.o.ev.busy} style:--ec={l.o.ev.color ?? l.o.cal.color} style:grid-column="{l.from + 1} / {l.to + 2}" style:grid-row={l.lane + 1}
-          data-order={order.get(l.o.key)} aria-label={evLabel(l.o)} draggable={store.canEditOcc(l.o)} ondragstart={(e) => dragEvent(e, l.o, days[laneDay(e)]!)} onclick={() => { store.calDraft = null; store.calSel = { id: l.o.master.id, rid: l.o.recurrenceId }; }}>
+          data-order={order.get(l.o.key)} data-ev={`${l.o.master.id}|${l.o.recurrenceId ?? ""}`} aria-label={evLabel(l.o)} draggable={store.canEditOcc(l.o)} ondragstart={(e) => dragEvent(e, l.o, days[laneDay(e)]!)} onclick={() => { store.calDraft = null; store.calSel = { id: l.o.master.id, rid: l.o.recurrenceId }; }}>
           {l.o.ev.busy ? t("calBusy") : l.o.ev.title || t("untitled")}
         </button>
       {/each}
@@ -233,7 +233,7 @@
                 class:lift={drag?.o?.key === o.key && drag.moved} class:waiting={pending?.occ.key === o.key}
                 style:--ec={o.ev.color ?? o.cal.color} style:top="{(top / 24) * 100}%" style:height="max(1.25rem, {((bottom - top) / 24) * 100}%)"
                 style:left="calc({(s.col / s.cols) * 100}% + 1px)" style:width="calc({(1 / s.cols) * 100}% - 4px)"
-                data-order={order.get(o.key)} aria-label={evLabel(o)}
+                data-order={order.get(o.key)} data-ev={`${o.master.id}|${o.recurrenceId ?? ""}`} aria-label={evLabel(o)}
                 onpointerdown={(e) => down(e, o, "move")} onpointermove={move} onpointerup={up}
                 onkeydown={(e) => { if (e.key === "Enter") { store.calDraft = null; store.calSel = { id: o.master.id, rid: o.recurrenceId }; } }}>
                 <b>{o.ev.busy ? t("calBusy") : o.ev.title || t("untitled")}</b>

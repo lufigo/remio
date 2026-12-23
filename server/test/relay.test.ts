@@ -110,7 +110,7 @@ describe.skipIf(!url)("push relay (D-084)", () => {
     expect(p.status.relay).toBe("warn"); // 1 of 1 devices used
   });
 
-  it("counts pushes per day and keeps what the relay says about the instance (D-112)", async () => {
+  it("counts pushes per day and keeps what the relay says about the instance (D-114)", async () => {
     await t.db.delete(pushDaily);
     const r = fakeRelay();
     const p = createPusher(base, { db: t.db, fetch: r.fetchFn });

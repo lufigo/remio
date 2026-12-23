@@ -1,10 +1,13 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { untrack } from "svelte";
+  import { CAL_COLORS } from "../../lib/calendar";
   import { t } from "../../lib/i18n.svelte";
-  import { exit } from "../../lib/motion";
   import { store, type CalDavAccount, type CalDavRemote } from "../../lib/store.svelte";
+  import { ALLDAY_CHOICES, alarmText, TIMED_CHOICES } from "./alarms";
+  import CalWindow from "./CalWindow.svelte";
+  import Swatches from "./Swatches.svelte";
 
-  /** Adding a calendar from outside (D-093, D-104): an address to subscribe to, holidays of a country, or a CalDAV account. */
+  /** Adding a calendar (D-093, D-104): a new one, an address to subscribe to, holidays of a country, a CalDAV account or a .ics file. */
   const kind = $derived(store.calAdd!);
   let error = $state<string | null>(null);
   let busy = $state(false);
@@ -12,14 +15,52 @@
   /** Error codes of the three endpoints as one sentence each; unknown ones get the generic text. */
   const errOf = (code: string) => (t(`calErr_${code.replace(/^(feed|caldav)_/, "")}` as never) as string | undefined) ?? t("errGeneric");
 
+  // a new calendar
+  const owned = $derived(store.calendars.filter((c) => c.role === "owner"));
+  let color = $state(CAL_COLORS[(store.calendars.length + 1) % CAL_COLORS.length]!);
+  let timed = $state("-15"), allDay = $state("none");
+  async function create(e: SubmitEvent) {
+    e.preventDefault();
+    const n = name.trim();
+    if (!n || busy) return;
+    busy = true;
+    await store.createCalendar(n, color, { timed: timed === "none" ? [] : [Number(timed)], all_day: allDay === "none" ? [] : [Number(allDay)] });
+    busy = false;
+    close();
+  }
+
   // subscription
-  let url = $state(""), name = $state("");
+  let url = $state(""), name = $state(""), refresh = $state(60);
+  let subColor = $state("");
   async function subscribe(e: SubmitEvent) {
     e.preventDefault();
     busy = true; error = null;
     const code = await store.subscribe({ url: url.trim(), ...(name.trim() ? { name: name.trim() } : {}) });
     busy = false;
-    if (code) error = errOf(code);
+    if (code) { error = errOf(code); return; }
+    // the new calendar is open now: the colour and the interval picked here go onto it
+    const c = store.calShareId ? store.calMap.get(store.calShareId) : null;
+    if (!c) return;
+    if (subColor) store.updateCalendar(c, { color: subColor });
+    if (refresh !== 60) void store.setSubscription(c.id, refresh);
+  }
+
+  // a .ics file (D-093): the preview takes over
+  const targets = $derived(store.calendars.filter((c) => c.kind === "local" && (c.role === "owner" || c.role === "write")));
+  let into = $state("");
+  const target = $derived(targets.find((c) => c.id === into) ?? targets.find((c) => c.id === store.defaultCalendar?.id) ?? targets[0] ?? null);
+  function pickFile() {
+    const calendarId = target?.id;
+    if (!calendarId) return;
+    const input = Object.assign(document.createElement("input"), { type: "file", accept: ".ics,text/calendar" });
+    input.onchange = async () => {
+      const f = input.files?.[0];
+      if (!f) return;
+      const ics = await f.text();
+      close();
+      store.calImport = { name: f.name, ics, calendarId };
+    };
+    input.click();
   }
 
   // holidays
@@ -65,102 +106,121 @@
     if (code) error = errOf(code);
   }
 
-  let first = $state<HTMLInputElement | HTMLSelectElement>();
-  onMount(async () => {
-    first?.focus();
-    if (kind === "holidays") {
+  async function load(k: typeof kind) {
+    if (k === "holidays" && !regions) {
       try {
         regions = await store.holidayRegions();
         const guess = (navigator.language.split("-")[1] ?? "").toUpperCase();
         region = regions.find((r) => r.code.toUpperCase() === guess)?.code ?? regions[0]?.code ?? "";
       } catch { regions = []; error = t("errGeneric"); }
     }
-    if (kind === "caldav") { try { accounts = await store.caldavAccounts(); } catch { accounts = []; } }
-  });
-  const TITLE = { subscription: "calAddSub", holidays: "calAddHolidays", caldav: "calAddCaldav" } as const;
+    if (k === "caldav") { try { accounts = await store.caldavAccounts(); } catch { accounts = []; } }
+  }
+  $effect(() => { const k = kind; untrack(() => void load(k)); });
+  function tab(id: string) { error = null; account = null; url = ""; password = ""; store.calAdd = id as typeof kind; }
+  const TABS = $derived([
+    { id: "new", label: t("calTabNew"), icon: "plus" as const },
+    { id: "subscription", label: t("calTabUrl"), icon: "world" as const },
+    { id: "holidays", label: t("calTabHolidays"), icon: "flag" as const },
+    { id: "caldav", label: t("calTabCaldav"), icon: "server" as const },
+    { id: "file", label: t("calTabFile"), icon: "file" as const },
+  ]);
+  const TITLE = $derived({ new: t("calTabNew"), subscription: t("calSubTitle"), holidays: t("calTabHolidays"), caldav: t("calTabCaldav"), file: t("calTabFile") }[kind]);
+  const INTERVALS = [15, 30, 60, 180, 360, 720, 1440];
 </script>
 
-<div class="back" out:exit role="presentation" onclick={(e) => { if (e.target === e.currentTarget && !busy) close(); }}
-  onkeydown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}>
-  <div class="dlg" out:exit={{ scale: 0.97 }} role="dialog" aria-modal="true" aria-labelledby="add-t">
-    <h2 id="add-t">{t(TITLE[kind]).replace(/…$/, "")}</h2>
+<CalWindow label={t("calAddCal")} tabs={TABS} tab={kind} title={TITLE} onpick={tab} onclose={() => { if (!busy) close(); }}>
+  {#if kind === "new"}
+    <form onsubmit={create}>
+      <div class="card">
+        <label class="fld"><span class="l">{t("calName")}</span><input bind:value={name} maxlength="200" required /></label>
+        <div class="fld"><span class="l">{t("calColor")}</span><Swatches value={color} onpick={(c) => (color = c)} /></div>
+      </div>
+      <p class="gl">{t("calDefaultsNew")}</p>
+      <div class="card">
+        <label class="fld"><span class="l">{t("calAlarm")}</span>
+          <select bind:value={timed}><option value="none">{t("calNone")}</option>{#each TIMED_CHOICES as v (v)}<option value={String(v)}>{alarmText(v, false)}</option>{/each}</select></label>
+        <label class="fld"><span class="l">{t("calAlarmAllDayShort")}</span>
+          <select bind:value={allDay}><option value="none">{t("calNone")}</option>{#each ALLDAY_CHOICES as v (v)}<option value={String(v)}>{alarmText(v, true)}</option>{/each}</select></label>
+      </div>
+      <div class="acts"><button type="button" class="btn" onclick={close}>{t("cancel")}</button><button class="btn primary" disabled={busy || !name.trim()}>{t("create")}</button></div>
+    </form>
 
-    {#if kind === "subscription"}
-      <form onsubmit={subscribe}>
-        <p class="hint">{t("calSubHint")}</p>
-        <label class="fld"><span>{t("calSubUrl")}</span><input bind:this={first} bind:value={url} type="url" inputmode="url" required maxlength="2048" placeholder="https://… / webcal://…" autocomplete="off" /></label>
-        <label class="fld"><span>{t("calName")}</span><input bind:value={name} maxlength="200" placeholder={t("calSubNameAuto")} /></label>
-        {#if error}<p class="err" role="alert">{error}</p>{/if}
-        <div class="acts"><button type="button" class="btn" onclick={close}>{t("cancel")}</button><button class="btn primary" disabled={busy || !url.trim()}>{busy ? t("calSubLoading") : t("calSubscribe")}</button></div>
-      </form>
-
-    {:else if kind === "holidays"}
-      <form onsubmit={holidays}>
-        <p class="hint">{t("calHolidaysHint")}</p>
-        <label class="fld"><span>{t("calCountry")}</span>
-          <select bind:this={first} bind:value={region} disabled={!regions?.length}>
-            {#each regions ?? [] as r (r.code)}<option value={r.code}>{r.name}</option>{/each}
-          </select></label>
-        {#if error}<p class="err" role="alert">{error}</p>{/if}
-        <div class="acts"><button type="button" class="btn" onclick={close}>{t("cancel")}</button><button class="btn primary" disabled={busy || !region}>{t("calAdd")}</button></div>
-      </form>
-
-    {:else if account}
-      <p class="hint">{t("calCaldavChoose", account.host)}</p>
-      <ul class="cals">
-        {#each account.remote as r (r.url)}
-          <li><label class:dim={r.connected}>
-            <input type="checkbox" checked={r.connected || chosen.has(r.url)} disabled={r.connected}
-              onchange={(e) => { const s = new Set(chosen); if (e.currentTarget.checked) s.add(r.url); else s.delete(r.url); chosen = s; }} />
-            <span class="dot" style:background={r.color ?? "var(--muted)"} aria-hidden="true"></span>
-            <span class="nm">{r.name}</span>
-            {#if r.connected}<small>{t("calCaldavConnected")}</small>{:else if r.read_only}<small>{t("roleRead")}</small>{/if}
-          </label></li>
-        {:else}<li class="hint">{t("calCaldavNone")}</li>{/each}
-      </ul>
+  {:else if kind === "subscription"}
+    <form onsubmit={subscribe}>
+      <div class="card">
+        <label class="fld"><span class="l">{t("calSubUrl")}</span><input bind:value={url} type="url" inputmode="url" required maxlength="2048" placeholder="webcal://…" autocomplete="off" /></label>
+        <label class="fld"><span class="l">{t("calName")}</span><input bind:value={name} maxlength="200" placeholder={t("calSubNameAuto")} /></label>
+        <div class="fld"><span class="l">{t("calColor")}</span><Swatches value={subColor || CAL_COLORS[0]!} onpick={(c) => (subColor = c)} /></div>
+      </div>
+      <p class="hint">{t("calSubHint")}</p>
+      <div class="card">
+        <label class="fld"><span class="l">{t("calRefreshShort")}</span>
+          <select bind:value={refresh}>{#each INTERVALS as m (m)}<option value={m}>{t(m < 60 ? "calEveryMin" : m < 1440 ? "calEveryHours" : "calEveryDay", String(m < 60 ? m : m / 60))}</option>{/each}</select></label>
+      </div>
       {#if error}<p class="err" role="alert">{error}</p>{/if}
-      <div class="acts"><button type="button" class="btn" onclick={close}>{t("cancel")}</button><button class="btn primary" disabled={busy || !chosen.size} onclick={() => void connect()}>{busy ? t("calSubLoading") : t("calCaldavConnect", String(chosen.size))}</button></div>
+      <div class="acts"><button type="button" class="btn" onclick={close}>{t("cancel")}</button><button class="btn primary" disabled={busy || !url.trim()}>{busy ? t("calSubLoading") : t("calSubscribe")}</button></div>
+    </form>
 
-    {:else}
-      {#if accounts.length}
-        <ul class="cals">
-          {#each accounts as a (a.id)}
-            <li><button class="acc" disabled={busy} onclick={() => void openAccount(a)}><span class="nm">{a.username}</span><small>{a.host}</small></button></li>
-          {/each}
-        </ul>
-        <p class="or">{t("calCaldavOther")}</p>
-      {/if}
-      <form onsubmit={signIn}>
-        <p class="hint">{t("calCaldavHint")}</p>
-        <label class="fld"><span>{t("calCaldavServer")}</span><input bind:this={first} bind:value={url} required maxlength="2048" placeholder="https://cloud.example.com" autocomplete="url" inputmode="url" /></label>
-        <label class="fld"><span>{t("calCaldavUser")}</span><input bind:value={user} required maxlength="500" autocomplete="username" /></label>
-        <label class="fld"><span>{t("calCaldavPassword")}</span><input bind:value={password} type="password" required maxlength="1000" autocomplete="current-password" /></label>
-        <p class="hint">{t("calCaldavPwHint")}</p>
-        {#if error}<p class="err" role="alert">{error}</p>{/if}
-        <div class="acts"><button type="button" class="btn" onclick={close}>{t("cancel")}</button><button class="btn primary" disabled={busy}>{busy ? t("calSubLoading") : t("calCaldavSignIn")}</button></div>
-      </form>
+  {:else if kind === "holidays"}
+    <form onsubmit={holidays}>
+      <div class="card">
+        <label class="fld"><span class="l">{t("calCountry")}</span>
+          <select bind:value={region} disabled={!regions?.length}>{#each regions ?? [] as r (r.code)}<option value={r.code}>{r.name}</option>{/each}</select></label>
+      </div>
+      <p class="hint">{t("calHolidaysHint")}</p>
+      {#if error}<p class="err" role="alert">{error}</p>{/if}
+      <div class="acts"><button type="button" class="btn" onclick={close}>{t("cancel")}</button><button class="btn primary" disabled={busy || !region}>{t("calAdd")}</button></div>
+    </form>
+
+  {:else if kind === "file"}
+    <div class="card">
+      <label class="fld"><span class="l">{t("calImportInto")}</span>
+        <select value={target?.id ?? ""} onchange={(e) => (into = e.currentTarget.value)}>{#each targets as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select></label>
+    </div>
+    <p class="hint">{t("calFileHint")}</p>
+    <div class="acts"><button type="button" class="btn" onclick={close}>{t("cancel")}</button><button class="btn primary" disabled={!target} onclick={pickFile}>{t("calChooseFile")}</button></div>
+
+  {:else if account}
+    <p class="hint">{t("calCaldavChoose", account.host)}</p>
+    <div class="card">
+      {#each account.remote as r (r.url)}
+        <label class="fld">
+          <input type="checkbox" checked={r.connected || chosen.has(r.url)} disabled={r.connected}
+            onchange={(e) => { const s = new Set(chosen); if (e.currentTarget.checked) s.add(r.url); else s.delete(r.url); chosen = s; }} />
+          <span class="dot" style:background={r.color ?? "var(--muted)"} aria-hidden="true"></span>
+          <span class="grow">{r.name}</span>
+          {#if r.connected}<small>{t("calCaldavConnected")}</small>{:else if r.read_only}<small>{t("roleRead")}</small>{/if}
+        </label>
+      {:else}<p class="fld">{t("calCaldavNone")}</p>{/each}
+    </div>
+    {#if error}<p class="err" role="alert">{error}</p>{/if}
+    <div class="acts"><button type="button" class="btn" onclick={close}>{t("cancel")}</button><button class="btn primary" disabled={busy || !chosen.size} onclick={() => void connect()}>{busy ? t("calSubLoading") : t("calCaldavConnect", String(chosen.size))}</button></div>
+
+  {:else}
+    {#if accounts.length}
+      <div class="card">
+        {#each accounts as a (a.id)}
+          <button class="fld" disabled={busy} onclick={() => void openAccount(a)}><span class="grow">{a.username}</span><small>{a.host}</small></button>
+        {/each}
+      </div>
+      <p class="gl">{t("calCaldavOther")}</p>
     {/if}
-  </div>
-</div>
+    <form onsubmit={signIn}>
+      <div class="card">
+        <label class="fld"><span class="l">{t("calCaldavServer")}</span><input bind:value={url} required maxlength="2048" placeholder="https://cloud.example.com" autocomplete="url" inputmode="url" /></label>
+        <label class="fld"><span class="l">{t("calCaldavUser")}</span><input bind:value={user} required maxlength="500" autocomplete="username" /></label>
+        <label class="fld"><span class="l">{t("calCaldavPassword")}</span><input bind:value={password} type="password" required maxlength="1000" autocomplete="current-password" /></label>
+      </div>
+      <p class="hint">{t("calCaldavHint")}</p>
+      <p class="hint">{t("calCaldavPwHint")}</p>
+      {#if error}<p class="err" role="alert">{error}</p>{/if}
+      <div class="acts"><button type="button" class="btn" onclick={close}>{t("cancel")}</button><button class="btn primary" disabled={busy}>{busy ? t("calSubLoading") : t("calCaldavSignIn")}</button></div>
+    </form>
+  {/if}
+</CalWindow>
 
 <style>
-  .back{position:fixed;inset:0;background:rgba(0,0,0,.32);display:grid;place-items:center;z-index:20;transition:opacity 180ms var(--ease-out)}
-  .dlg{background:var(--bg);border-radius:16px;padding:1.25rem;width:min(30rem,94vw);max-height:86vh;display:grid;gap:0.625rem;overflow:auto;box-shadow:0 20px 48px rgba(0,0,0,.24)}
-  h2{font-size:1.0625rem}
-  form{display:grid;gap:0.625rem}
-  .fld{display:grid;grid-template-columns:7rem 1fr;align-items:center;gap:0.5rem;font-size:0.8125rem}
-  .fld span{color:var(--muted)}
-  .hint{font-size:0.75rem;color:var(--muted);line-height:1.4}
-  .err{font-size:0.8125rem;color:var(--red)}
-  .acts{display:flex;justify-content:flex-end;gap:0.5rem}
-  .cals{list-style:none;margin:0;padding:0;border-radius:10px;background:var(--fill);max-height:16rem;overflow:auto}
-  .cals li+li{border-top:1px solid var(--line)}
-  .cals label,.acc{display:flex;align-items:center;gap:0.5rem;padding:0.5rem 0.625rem;font-size:0.875rem;width:100%;text-align:left}
-  .cals li.hint{padding:0.625rem}
-  .cals input{padding:0;flex:none}
   .dot{width:0.625rem;height:0.625rem;border-radius:3px;flex:none}
-  .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .cals small{color:var(--muted);font-size:0.75rem}
-  .dim{opacity:.6}
-  .or{font-size:0.75rem;color:var(--muted)}
+  small{color:var(--muted);font-size:0.75rem}
 </style>
