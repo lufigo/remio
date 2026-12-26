@@ -59,7 +59,8 @@ and a web app work offline, sync across all your devices, and keep your data on 
 | Android (phones, tablets, foldables) | [Google Play](https://play.google.com/store/apps/details?id=cz.remio.app) or the APK from [Releases](https://github.com/lufigo/remio-android/releases/latest) | [remio-android](https://github.com/lufigo/remio-android) |
 | iPhone and iPad | [App Store](https://apps.apple.com/app/remio-tasks-reminders/id6849639116) | [remio-apple](https://github.com/lufigo/remio-apple) |
 | Mac | notarized DMG with automatic updates from [Releases](https://github.com/lufigo/remio-apple/releases); Mac App Store coming soon | [remio-apple](https://github.com/lufigo/remio-apple) |
-| Windows and Linux | planned | |
+| Windows | in active development | [remio-win](https://github.com/lufigo/remio-win) |
+| Linux | planned | |
 
 The apps from the stores are free. They need a running remio server: there is no hosted service and no default server.
 
