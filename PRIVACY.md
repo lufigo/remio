@@ -2,13 +2,13 @@
 
 [Česká verze níže](#remio--zásady-ochrany-osobních-údajů)
 
-**Effective date:** 11 December 2026
+**Effective date:** 19 December 2026
 
 This policy covers the remio apps for Android, iPhone, iPad and Mac (the "app"), published by Filip Šich (the "developer"). It does not cover a remio server: each server has its own operator, see "Who looks after your data".
 
 ## Summary
 
-- The developer does not collect, receive or store any of your personal data.
+- The developer does not collect, receive or store your account or anything you create. The only exception is a push token of your device when your server sends notifications through the remio push relay (see below).
 - The app talks only to the remio server whose address you enter, and only over encrypted HTTPS.
 - The app has no advertising, no analytics and no tracking, and does not sell or share data with anyone.
 
@@ -31,6 +31,8 @@ The app keeps a copy of your data on the device so that it works offline and rem
 
 To tell your devices about changes, your server sends push messages through Firebase Cloud Messaging (Google, on Android) or the Apple Push Notification service (on Apple devices). These services receive a device token and a message that contains no content of your tasks or notes: either a request to sync, or the general text "A task was assigned to you". Google's and Apple's own privacy policies apply to these services. On Android, the Firebase SDK also handles a Firebase installation ID used to deliver these messages.
 
+A server that has no push keys of its own can send these messages through the remio push relay, run by the developer at push.remio.bitori.cz. The server operator turns the relay on, not the app. The relay then receives your device token, the platform (Apple or Android) and the same content-free message, and stores the token, linked only to the server that registered it, not to your name or account, until the device signs out or the token stops working. It uses the token for nothing but delivering these messages. On Android with UnifiedPush, your server sends messages to your chosen distributor directly, never through the relay.
+
 ## Permissions
 
 - **Notifications, exact alarms and full-screen alerts:** to show reminders on time and to ring urgent tasks like an alarm.
@@ -39,7 +41,7 @@ To tell your devices about changes, your server sends push messages through Fire
 
 ## Deleting your data
 
-You can delete your account yourself, in the app (Settings → Account → Delete account) or in the web app. It deletes your account and your data on that server at once; lists and notes you share with others pass to another member. Details are in [Deleting your remio account](DELETE-ACCOUNT.md). If you can no longer sign in, ask the operator of your server. Uninstalling the app removes all remio data from the device; on Android, signing out does the same. Because the developer holds no data, there is nothing for the developer to delete.
+You can delete your account yourself, in the app (Settings → Account → Delete account) or in the web app. It deletes your account and your data on that server at once; lists and notes you share with others pass to another member. Details are in [Deleting your remio account](DELETE-ACCOUNT.md). If you can no longer sign in, ask the operator of your server. Uninstalling the app removes all remio data from the device; on Android, signing out does the same. The developer holds none of your account data, so there is nothing else for the developer to delete; a token in the push relay is removed when the device signs out or the server unregisters it.
 
 ## Children
 
@@ -57,13 +59,13 @@ Questions about this policy: hello@bitori.cz. Questions about data on a particul
 
 # remio – Zásady ochrany osobních údajů
 
-**Platné od:** 11. prosince 2026
+**Platné od:** 19. prosince 2026
 
 Tyto zásady platí pro aplikace remio pro Android, iPhone, iPad a Mac („aplikace“), které vydává Filip Šich („vývojář“). Netýkají se serveru remio: každý server má vlastního provozovatele, viz „Kdo se stará o vaše data“.
 
 ## Stručně
 
-- Vývojář od vás nesbírá, nedostává ani neukládá žádné osobní údaje.
+- Vývojář nesbírá, nedostává ani neukládá váš účet ani nic, co vytvoříte. Jedinou výjimkou je token zařízení pro push, když váš server posílá oznámení přes push relay remio (viz níže).
 - Aplikace komunikuje jen se serverem remio, jehož adresu zadáte, a jen šifrovaně přes HTTPS.
 - Aplikace nemá reklamu, analytiku ani sledování a data nikomu neprodává ani nepředává.
 
@@ -86,6 +88,8 @@ Kopii dat drží aplikace v zařízení, aby fungovala offline a připomínky za
 
 O změnách dává váš server vědět zařízením přes Firebase Cloud Messaging (Google, na Androidu) nebo Apple Push Notification service (na zařízeních Apple). Tyto služby dostanou token zařízení a zprávu, která neobsahuje nic z vašich úkolů ani poznámek: buď pokyn k synchronizaci, nebo obecný text „Byl ti přiřazen úkol“. Na tyto služby se vztahují zásady Googlu a Applu. Na Androidu pracuje Firebase SDK také s identifikátorem instalace Firebase, který slouží k doručení zpráv.
 
+Server, který nemá vlastní klíče pro push, může zprávy posílat přes push relay remio, který provozuje vývojář na push.remio.bitori.cz. Relay zapíná provozovatel serveru, ne aplikace. Relay pak dostane token vašeho zařízení, platformu (Apple nebo Android) a stejnou zprávu bez obsahu. Token uloží, svázaný jen se serverem, který ho zaregistroval, ne s vaším jménem ani účtem, dokud se zařízení neodhlásí nebo token nepřestane platit. Nepoužije ho k ničemu jinému než k doručení těchto zpráv. Na Androidu s UnifiedPush posílá váš server zprávy přímo zvolenému distributorovi, nikdy přes relay.
+
 ## Oprávnění
 
 - **Oznámení, přesné alarmy a upozornění přes celou obrazovku:** aby připomínky přišly včas a naléhavé úkoly zvonily jako budík.
@@ -94,7 +98,7 @@ O změnách dává váš server vědět zařízením přes Firebase Cloud Messag
 
 ## Smazání dat
 
-Účet můžete smazat sami, v aplikaci (Nastavení → Účet → Smazat účet) nebo ve webové aplikaci. Smaže hned váš účet a vaše data na daném serveru, seznamy a poznámky sdílené s dalšími lidmi přejdou na jiného člena. Podrobnosti jsou v [Smazání účtu v remiu](DELETE-ACCOUNT.md#smazání-účtu-v-remiu). Pokud se už přihlásit nemůžete, požádejte provozovatele svého serveru. Odinstalace aplikace smaže všechna data remia ze zařízení, na Androidu stejně tak odhlášení. Vývojář žádná data nemá, a tak u něj není co mazat.
+Účet můžete smazat sami, v aplikaci (Nastavení → Účet → Smazat účet) nebo ve webové aplikaci. Smaže hned váš účet a vaše data na daném serveru, seznamy a poznámky sdílené s dalšími lidmi přejdou na jiného člena. Podrobnosti jsou v [Smazání účtu v remiu](DELETE-ACCOUNT.md#smazání-účtu-v-remiu). Pokud se už přihlásit nemůžete, požádejte provozovatele svého serveru. Odinstalace aplikace smaže všechna data remia ze zařízení, na Androidu stejně tak odhlášení. Vývojář žádná data vašeho účtu nemá, a tak u něj nic dalšího mazat netřeba; token v push relay zmizí, když se zařízení odhlásí nebo ho server odregistruje.
 
 ## Děti
 
