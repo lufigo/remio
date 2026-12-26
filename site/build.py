@@ -8,7 +8,7 @@ prefixed `android-` (pages.yml does that). Without it the page links to the Andr
 means "coming soon"), GOATCOUNTER is the GoatCounter site code (empty means no analytics).
 
 index.html is a template: %%NAME%% values, and <!--if name-->…<!--else-->…<!--end--> blocks (not nested)."""
-import html, json, os, re, shutil, sys
+import hashlib, html, json, os, re, shutil, sys
 from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -74,6 +74,9 @@ def build(out_dir, releases):
     v, on = values(releases, os.environ)
     with open(os.path.join(HERE, "index.html"), encoding="utf-8") as f:
         page = render(f.read(), v, on)
+    for name in ("style.css", "app.js"):  # Pages caches for 10 minutes: a new page must not meet an old stylesheet
+        with open(os.path.join(HERE, name), "rb") as f:
+            page = page.replace(f'"{name}"', f'"{name}?v={hashlib.sha256(f.read()).hexdigest()[:8]}"')
     shutil.rmtree(out_dir, ignore_errors=True)
     os.makedirs(out_dir)
     with open(os.path.join(out_dir, "index.html"), "w", encoding="utf-8") as f:
