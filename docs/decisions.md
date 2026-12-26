@@ -1050,3 +1050,11 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Rozhodnutí:** Android zrcadlí do Calendar Provideru i kalendáře remia, obousměrně. Kalendáře se zapínají po jednom a ve výchozím stavu jsou vypnuté. Kalendáře jen ke čtení (svátky, odběry, sdílené bez zápisu) jdou zapnout bez úprav. Kdo upozorňuje (jen remio, nebo i systémový kalendář), si uživatel vybere v nastavení. Na Apple se nic nemění.
 - **Alternativy:** jen ke čtení, všechny viditelné kalendáře jedním přepínačem, zrcadlení přes EventKit na Apple.
 - **Důsledky:** Implementováno na větvi `calendar-mirror` v `remio-android` (2026-12-23), ověřeno na emulátoru, ne na zařízení. Účet `remio calendars` je oddělený od zrcadlení úkolů. Pozvání do cizích kalendářů se nezrcadlí. Upozornění změněná v aplikaci kalendáře se do remia nepřenášejí. Smazání víc než 5 událostí jednoho kalendáře najednou se nepřevezme a události se vrátí.
+
+## D-120 – Prezentační web používá ikony Phosphor
+- **Datum:** 2026-12-27
+- **Stav:** Platné, pro `site/` nahrazuje D-046
+- **Kontext:** Majitel nechce na prezentačním webu ikony z Tableru.
+- **Rozhodnutí:** `site/` používá Phosphor Icons 2.1.1 (MIT), v kartách duotone, loga a ovládací prvky plné nebo tučné, jako inline SVG v `index.html`.
+- **Alternativy:** Lucide, web bez ikon, vlastní sada.
+- **Důsledky:** D-046 platí dál pro webového klienta a Android.

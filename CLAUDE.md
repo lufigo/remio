@@ -53,7 +53,7 @@
 - Na weby-de běží image postavený na serveru ze zdrojáků `main` 3e0e352 (nasazeno 2026-12-24, migrace 0032, záloha `backups/db-20261223T234448Z.dump`, předchozí image `remio-rollback:pr32`; klíč kalendáře v `secrets/calendar.key`, D-100) pod jménem `ghcr.io/lufigo/remio:latest`. `docker compose pull` by ho přepsal starším vydáním 0.1.3 bez migrací 0017 až 0032, proto pull až po novém vydání. Zdrojáky se nahrávají přes `git archive HEAD | ssh weby-de 'tar -x --no-same-owner -C /opt/remio'` a submodul `git -C remio-core archive --prefix=remio-core/ HEAD | ssh weby-de 'tar -x --no-same-owner -C /opt/remio'`, pak záloha, `docker compose build server` a `docker compose up -d --force-recreate server` (samotné `up -d --build` kontejner jednou nepřestavělo, ověř čas startu). Staré složky `cal-core`, `yrs-bridge` a klientů v `/opt/remio` jsou nepoužité.
 - Nasazení: ssh `weby-de`, `/opt/remio`, `https://remio.bitori.cz` za NPM (`TRUST_PROXY`, viz výše), OIDC přes PocketID. Tajemství jen v `/opt/remio/.env` a `/opt/remio/secrets`; složka `secrets` musí patřit uid 1000, jinak server padá.
 - `google-services.json` a podpisový keystore nikdy v repu ani v chatu.
-- Ikony jen z Tabler Icons (D-046), žádné emoji. Smazání úkolu a seznamu jde do koše s hláškou Vrátit, bez potvrzení.
+- Ikony jen z Tabler Icons (D-046), prezentační web `site/` z Phosphor (D-120), žádné emoji. Smazání úkolu a seznamu jde do koše s hláškou Vrátit, bez potvrzení.
 - Kalendář: `cal-core` běží na serveru synchronně v hlavním vlákně Node; limity v jádře (viz `docs/CALENDAR.md`, Soukromí a limity) drží jeden .ics kolem 200 ms, worker s časovým limitem zatím chybí.
 - Rizika: spolehlivost připomínek (iOS 64 slotů, tichý push, Android baterie), sync ve třech jazycích (sdílené testovací vektory), auto-založení účtů z PocketID a první přihlášený jako admin.
 - iOS má limit 64 lokálních notifikací, klient plánuje jen okno nejbližších. Apple build pro zařízení potřebuje tým s capability Push Notifications a Time Sensitive Notifications (`apple/Config/Remio.entitlements`). Server na weby-de posílá přes produkční APNs (`APNS_SANDBOX=false`), takže push dojde jen buildům z TestFlightu a App Storu, ne buildu spuštěnému z Xcode.
@@ -146,6 +146,7 @@
 - D-117 – Windows klient má vlastní repo `lufigo/remio-win` (tam i D-115 a D-116)
 - D-118 – Android: tažitelný panel podrobností, bez výběru obsah přes celou šířku; v měsíci klepnutí do dne zakládá událost
 - D-119 – Android: kalendáře remia v kalendáři telefonu, obousměrně, výběr po jednom; Apple zůstává u CalDAV profilu
+- D-120 – Prezentační web (`site/`) používá Phosphor Icons, ne Tabler
 - D-077 – Licence AGPL-3.0 s výjimkou pro Firebase, Google Play services a Apple
 - D-078 – Aplikace zdarma v obou obchodech, bez vlastních podmínek použití, vydavatel BMSL KV, s.r.o.
 - D-079 – Android: ID aplikace `cz.remio.app` (stejné jako Apple), redirect `cz.remio.app:/oauth`
