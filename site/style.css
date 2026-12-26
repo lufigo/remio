@@ -94,7 +94,7 @@ header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 82
 .ico.off{background:var(--fill);color:var(--muted)}
 .features{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
 
-.shots{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.91fr);gap:1.25rem;align-items:start}
+.shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.91fr);gap:1.25rem;align-items:start}
 .shots .web{grid-column:1/-1}
 .shot{margin:0;display:flex;flex-direction:column;gap:.625rem}
 .shot img{display:block;width:100%;height:auto;border-radius:1.25rem;border:1px solid var(--line);background:var(--side)}

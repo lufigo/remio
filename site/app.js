@@ -1,7 +1,7 @@
 // Language: saved choice, else the browser's; both languages are in the page and CSS hides the other one.
 (function () {
   var root = document.documentElement;
-  var titles = { cs: "remio – úkoly, připomínky a poznámky na vlastním serveru", en: "remio – tasks, reminders and notes on your own server" };
+  var titles = { cs: "remio – úkoly, poznámky a kalendář na vlastním serveru", en: "remio – tasks, notes and calendar on your own server" };
   function saved() { try { return localStorage.getItem("remio-lang"); } catch (e) { return null; } }
   function setLang(lang, save) {
     root.lang = lang;

@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="%%CSP%%">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>remio – úkoly, připomínky a poznámky na vlastním serveru</title>
-<meta name="description" content="remio je open source aplikace na úkoly, připomínky a poznámky ve stylu Apple Reminders, kterou si provozuješ na vlastním serveru. Android, web, brzy iPhone, iPad a Mac.">
+<title>remio – úkoly, poznámky a kalendář na vlastním serveru</title>
+<meta name="description" content="remio je open source aplikace na úkoly, připomínky, poznámky a kalendář, kterou si provozuješ na vlastním serveru. Android, iPhone, iPad, web, brzy Mac.">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#111113" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="website">
 <meta property="og:title" content="remio">
-<meta property="og:description" content="Tasks, reminders and notes on your own server. Open source, offline-first, native apps.">
+<meta property="og:description" content="Tasks, reminders, notes and a calendar on your own server. Open source, offline-first, native apps.">
 <meta property="og:image" content="https://lufigo.github.io/remio/shots/en/light/web-note.webp">
 <link rel="canonical" href="https://lufigo.github.io/remio/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -74,7 +74,7 @@ remio
 <div class="wrap hero">
 <div class="stack enter" style="gap:1.5rem">
 <span class="eyebrow">Open source · self-hosted</span>
-<h1 class="h1"><span lang="cs">Úkoly, připomínky a poznámky. Na tvém serveru.</span><span lang="en">Tasks, reminders and notes. On your own server.</span></h1>
+<h1 class="h1"><span lang="cs">Úkoly, poznámky a kalendář. Na tvém serveru.</span><span lang="en">Tasks, notes and a calendar. On your own server.</span></h1>
 <p class="lead"><span lang="cs">remio je aplikace ve stylu Apple Reminders, kterou si provozuješ sám. Funguje offline, synchronizuje se mezi zařízeními a data zůstávají u tebe.</span><span lang="en">remio is an Apple Reminders–style app you run yourself. It works offline, syncs across your devices and your data stays with you.</span></p>
 <div class="row-wrap" style="padding-top:.5rem">
 <a class="btn primary" href="#platforms"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span lang="cs">Stáhnout</span><span lang="en">Download</span></a>
@@ -118,7 +118,7 @@ remio
 
 <section id="features" class="wrap sec">
 <div class="stack" style="gap:.75rem">
-<h2 class="sec-t"><span lang="cs">Všechno, co od úkolů čekáš</span><span lang="en">Everything you expect from a task app</span></h2>
+<h2 class="sec-t"><span lang="cs">Všechno na jednom místě</span><span lang="en">Everything in one place</span></h2>
 <p class="sec-l"><span lang="cs">Bez reklam, bez cizího cloudu. Jen aplikace, která připomene, co je potřeba, a nechá tě pracovat.</span><span lang="en">No ads, no third-party cloud. Just an app that reminds you what matters and lets you get on with it.</span></p>
 </div>
 <div class="features">
@@ -126,21 +126,26 @@ remio
 <div class="card"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-notes"/></svg></span><h3><span lang="cs">Poznámky pro více lidí</span><span lang="en">Notes, together</span></h3><p><span lang="cs">Píšete současně, vidíte kurzory ostatních, komentujete a sdílíte. Z řádku uděláš úkol.</span><span lang="en">Write at the same time, see each other’s cursors, comment and share. Turn any line into a task.</span></p></div>
 <div class="card"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-cloudoff"/></svg></span><h3><span lang="cs">Funguje offline</span><span lang="en">Works offline</span></h3><p><span lang="cs">Všechno je uložené v zařízení. Po připojení se změny sloučí po jednotlivých polích.</span><span lang="en">Everything lives on the device. When you’re back online, changes merge field by field.</span></p></div>
 <div class="card"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg></span><h3><span lang="cs">Sdílené seznamy</span><span lang="en">Shared lists</span></h3><p><span lang="cs">Pozvi rodinu nebo tým, přiřazuj úkoly a sleduj, co je hotové.</span><span lang="en">Invite family or your team, assign tasks and see what’s done.</span></p></div>
-<div class="card"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-listcheck"/></svg></span><h3><span lang="cs">Chytré seznamy</span><span lang="en">Smart lists</span></h3><p><span lang="cs">Dnes, Naplánované, Naléhavé a Vyřízené se poskládají samy.</span><span lang="en">Today, Scheduled, Urgent and Completed build themselves.</span></p></div>
+<div class="card"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-listcheck"/></svg></span><h3><span lang="cs">Chytré seznamy a hledání</span><span lang="en">Smart lists and search</span></h3><p><span lang="cs">Dnes, Naplánované, Naléhavé a Vyřízené se poskládají samy. Jedno hledání projde úkoly, poznámky i události.</span><span lang="en">Today, Scheduled, Urgent and Completed build themselves. One search covers tasks, notes and events.</span></p></div>
 <div class="card"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg></span><h3><span lang="cs">Tvoje data, tvoje pravidla</span><span lang="en">Your data, your rules</span></h3><p><span lang="cs">Vlastní server, jen HTTPS, export, zálohy a koš, ze kterého jde 30 dní obnovovat.</span><span lang="en">Your own server, HTTPS only, export, backups and a trash you can restore from for 30 days.</span></p></div>
+<div class="card"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-cal"/></svg></span><h3><span lang="cs">Kalendář</span><span lang="en">Calendar</span></h3><p><span lang="cs">Den, týden, měsíc, rok a agenda, opakované události, sdílené kalendáře, pozvánky e-mailem a svátky. Úkoly vidíš přímo v něm.</span><span lang="en">Day, week, month, year and agenda, repeating events, shared calendars, email invitations and public holidays. Your tasks show up in it.</span></p></div>
+<div class="card"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-repeat"/></svg></span><h3><span lang="cs">Spolupracuje s jinými kalendáři</span><span lang="en">Plays well with other calendars</span></h3><p><span lang="cs">remio je CalDAV server pro Apple Kalendář, Thunderbird nebo DAVx⁵. Umí se i připojit k cizímu CalDAV a odebírat kalendář z adresy.</span><span lang="en">remio is a CalDAV server for Apple Calendar, Thunderbird or DAVx⁵. It can also connect to other CalDAV servers and subscribe to calendar URLs.</span></p></div>
+<div class="card"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-calevent"/></svg></span><h3><span lang="cs">Rezervační stránky</span><span lang="en">Booking pages</span></h3><p><span lang="cs">Pošli odkaz a lidé si sami vyberou volný termín, i bez účtu v remiu.</span><span lang="en">Send a link and people pick a free time themselves, no remio account needed.</span></p></div>
 </div>
 </section>
 
 <section class="wrap sec">
 <div class="stack" style="gap:.75rem">
 <h2 class="sec-t"><span lang="cs">Jak to vypadá</span><span lang="en">See it</span></h2>
-<p class="sec-l"><span lang="cs">Telefon, skládací telefon i prohlížeč. Stejné úkoly všude.</span><span lang="en">Phone, foldable and browser. The same tasks everywhere.</span></p>
+<p class="sec-l"><span lang="cs">Telefon, skládací telefon i prohlížeč. Stejná data všude.</span><span lang="en">Phone, foldable and browser. The same data everywhere.</span></p>
 </div>
 <div class="shots">
 <figure class="shot" lang="cs"><picture><source media="(prefers-color-scheme: dark)" srcset="shots/cs/dark/android-today.webp"><img src="shots/cs/light/android-today.webp" width="1080" height="2400" alt="Android, seznam Dnes" loading="lazy"></picture><figcaption><b>Android · Dnes</b> · Telefon</figcaption></figure>
 <figure class="shot" lang="en"><picture><source media="(prefers-color-scheme: dark)" srcset="shots/en/dark/android-today.webp"><img src="shots/en/light/android-today.webp" width="1080" height="2400" alt="Android, the Today list" loading="lazy"></picture><figcaption><b>Android · Today</b> · Phone</figcaption></figure>
 <figure class="shot" lang="cs"><picture><source media="(prefers-color-scheme: dark)" srcset="shots/cs/dark/android-detail.webp"><img src="shots/cs/light/android-detail.webp" width="1080" height="2400" alt="Android, detail úkolu" loading="lazy"></picture><figcaption><b>Android · Detail úkolu</b> · Telefon</figcaption></figure>
 <figure class="shot" lang="en"><picture><source media="(prefers-color-scheme: dark)" srcset="shots/en/dark/android-detail.webp"><img src="shots/en/light/android-detail.webp" width="1080" height="2400" alt="Android, task details" loading="lazy"></picture><figcaption><b>Android · Task detail</b> · Phone</figcaption></figure>
+<figure class="shot" lang="cs"><picture><img src="shots/cs/light/iphone-calendar.webp" width="1080" height="2346" alt="iPhone, měsíční kalendář" loading="lazy"></picture><figcaption><b>iPhone · Kalendář</b> · Telefon</figcaption></figure>
+<figure class="shot" lang="en"><picture><img src="shots/en/light/iphone-calendar.webp" width="1080" height="2346" alt="iPhone, month calendar" loading="lazy"></picture><figcaption><b>iPhone · Calendar</b> · Phone</figcaption></figure>
 <figure class="shot fold" lang="cs"><picture><source media="(prefers-color-scheme: dark)" srcset="shots/cs/dark/fold-two-pane.webp"><img src="shots/cs/light/fold-two-pane.webp" width="1856" height="2160" alt="Skládací telefon, seznam a detail vedle sebe" loading="lazy"></picture><figcaption><b>Galaxy Z Fold · Dva panely</b> · Skládací telefon</figcaption></figure>
 <figure class="shot fold" lang="en"><picture><source media="(prefers-color-scheme: dark)" srcset="shots/en/dark/fold-two-pane.webp"><img src="shots/en/light/fold-two-pane.webp" width="1856" height="2160" alt="Foldable, list and details side by side" loading="lazy"></picture><figcaption><b>Galaxy Z Fold · Two panes</b> · Foldable</figcaption></figure>
 <figure class="shot web" lang="cs"><picture><source media="(prefers-color-scheme: dark)" srcset="shots/cs/dark/web-note.webp"><img src="shots/cs/light/web-note.webp" width="2880" height="1800" alt="Web, sdílená poznámka s komentářem a kurzorem druhého člověka" loading="lazy"></picture><figcaption><b>Web · Poznámka</b> · Prohlížeč</figcaption></figure>
@@ -152,12 +157,13 @@ remio
 <div class="stack" style="gap:.75rem">
 <h2 class="sec-t"><span lang="cs">Na všech tvých zařízeních</span><span lang="en">On all your devices</span></h2>
 <p class="sec-l"><span lang="cs">Nativní aplikace pro každou platformu, žádný obal kolem webu.</span><span lang="en">A native app for every platform, not a web wrapper.</span></p>
+<p class="small"><span lang="cs">Kalendář potřebuje server 1.1.0. Nové verze aplikací s kalendářem jsou ve storech připravené ke schválení.</span><span lang="en">The calendar needs server 1.1.0. New app versions with the calendar are submitted to the stores and awaiting approval.</span></p>
 </div>
 <div class="plats">
 <div class="card span2">
 <div class="phead"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-android"/></svg></span><span class="pill ok"><span lang="cs">Dostupné</span><span lang="en">Available</span></span></div>
 <h3>Android</h3>
-<p style="max-width:30rem"><span lang="cs">Telefon, tablet i skládací telefon, s připomínkami, kalendářem zařízení a poznámkami.</span><span lang="en">Phones, tablets and foldables, with reminders, device calendar sync and notes.</span></p>
+<p style="max-width:30rem"><span lang="cs">Telefon, tablet i skládací telefon, s připomínkami, poznámkami a kalendářem.</span><span lang="en">Phones, tablets and foldables, with reminders, notes and a calendar.</span></p>
 <div class="row-wrap bottom" style="padding-top:.25rem">
 <!--if play--><a class="store" href="%%PLAY_URL%%"><svg class="i" aria-hidden="true"><use href="#i-android"/></svg><span><small><span lang="cs">Stáhnout na</span><span lang="en">Get it on</span></small><b>Google Play</b></span></a><!--else--><span class="store"><svg class="i" aria-hidden="true"><use href="#i-android"/></svg><span><small><span lang="cs">Brzy na</span><span lang="en">Coming to</span></small><b>Google Play</b></span></span><!--end-->
 <a class="btn primary" href="%%APK_URL%%"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span lang="cs">Stáhnout APK</span><span lang="en">Download APK</span></a>
