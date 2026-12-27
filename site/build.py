@@ -120,7 +120,7 @@ def test():
     assert values(rel, {"MAC_URL": "https://example.test/x"})[0]["MAC_URL"] == "https://example.test/x"
     assert "gc.zgo.at" not in v["CSP"]
     tpl = "<!--if play-->A %%PLAY_URL%%<!--else-->B<!--end-->|<!--if mac-->M<!--end-->|<!--if mac-->x<!--else-->y<!--end-->"
-    assert render(tpl, v, on) == "A https://play.google.com/store/apps/details?id=cz.remio.android||y"
+    assert render(tpl, v, on) == "A https://play.google.com/store/apps/details?id=cz.remio.android|M|x"
     v0, on0 = values([], {"GOATCOUNTER": "remio"})
     assert not on0["mac"] and not on0["macversion"]
     assert v0["APK_URL"] == LATEST and not on0["app"] and "https://remio.goatcounter.com" in v0["CSP"]
