@@ -3,6 +3,8 @@
 Archiv dokončených milníků a uzavřených plánů. Nejnovější nahoře. Plní ho `/project-docs sync` z `CLAUDE.md`.
 
 <!-- - YYYY-MM-DD – <milník> -->
+- 2026-12-23 – Administrace: karta Upozornění na přehledu (D-114, migrace 0032), testy serveru a webu prochází, nasazeno na weby-de, se skutečným relay a kartu po přihlášení neověřené
+- 2026-12-22 – Nový návrh kalendáře na webu (PR 27) a Apple (`remio-apple` PR 5) sloučený do `main`: pohledy, zobrazení a úprava události, Rezervace, Volný čas, okna kalendářů; web nasazený na weby-de, Apple na zařízeních neověřený
 - 2026-12-21 – Web: tažení a přesun událostí v týdnu i měsíci, výchozí pohled a výchozí kalendář v nastavení (`calendar_view`, `default_calendar_id` v `/me`), cesta zpět z Rezervací, jednotné šipky roletek, hledání podle D-111; ověřeno proti serveru v dockeru, nasazeno na weby-de (PR 23)
 - 2026-12-21 – Apple: poznámky, kalendář a přepínač modulů ve všech buildech (odstraněný příznak `notesEnabled`, v Release dosud chyběly), `mac-feed` bez `xmllint` (beta 2 kvůli tomu neměla feed), tag `mac-v1.1.0-beta.3` v `lufigo/remio-apple`
 - 2026-12-21 – Betaverze tagem `-beta.N` v `release.yml` a `mac-feed.yml` (D-109): předběžné vydání, image bez `latest`, APK a AAB, DMG v kanálu Sparkle `beta` s přepínačem na Macu; neověřené na GitHubu
