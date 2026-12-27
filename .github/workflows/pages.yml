@@ -1,5 +1,5 @@
 # Landing page on GitHub Pages (D-085): https://lufigo.github.io/remio/. Rebuilt when site/ changes on main, when a
-# release is published here and once a day, which picks up Android releases from lufigo/remio-android (D-110). Store links and the
+# release is published here and once a day, which picks up app releases from lufigo/remio-android and lufigo/remio-apple (D-110). Store links and the
 # GoatCounter code are repository variables (Settings > Secrets and variables > Actions > Variables); empty = "coming soon"
 # or no analytics. Pages must be set to "GitHub Actions" as its source.
 name: pages
@@ -45,10 +45,12 @@ jobs:
           GOATCOUNTER: ${{ vars.GOATCOUNTER }}
         run: |
           python3 site/build.py --test
-          # Android releases are tagged vX.Y.Z in their own repository; the prefix keeps them apart from server versions here
+          # App releases live in their own repositories; the prefix keeps their tags apart from the server versions here
           gh api "repos/${{ github.repository }}/releases" > "$RUNNER_TEMP/server.json"
           gh api "repos/${{ github.repository_owner }}/remio-android/releases" > "$RUNNER_TEMP/android.json"
-          jq -s '.[0] + (.[1] | map(.tag_name |= "android-" + .))' "$RUNNER_TEMP/server.json" "$RUNNER_TEMP/android.json" > "$RUNNER_TEMP/releases.json"
+          gh api "repos/${{ github.repository_owner }}/remio-apple/releases" > "$RUNNER_TEMP/apple.json"
+          jq -s '.[0] + (.[1] | map(.tag_name |= "android-" + .)) + (.[2] | map(.tag_name |= "apple-" + .))' \
+            "$RUNNER_TEMP/server.json" "$RUNNER_TEMP/android.json" "$RUNNER_TEMP/apple.json" > "$RUNNER_TEMP/releases.json"
           python3 site/build.py _site "$RUNNER_TEMP/releases.json"
       - name: Build docs
         # User docs (Starlight) under /remio/docs/, built in the same Node image as the rest of the repo
