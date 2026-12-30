@@ -1,5 +1,6 @@
 <script lang="ts">
   import { addDays, dateStr } from "../lib/dates";
+  import { taskExample } from "../lib/examples";
   import { i18n, t } from "../lib/i18n.svelte";
   import { store } from "../lib/store.svelte";
   import { COLORS, SMART_COLOR } from "../lib/model";
@@ -23,6 +24,9 @@
   const canAdd = $derived(!store.searching && store.view.kind !== "tag" && smart !== "done" && (smart !== null || list !== null));
   // a new key remounts the header and rows, which plays the enter animation of .view
   const viewKey = $derived(store.view.kind === "smart" ? `s:${store.view.smart}` : store.view.kind === "list" ? `l:${store.view.id}` : store.view.kind === "tag" ? `t:${store.view.key}` : "x");
+  // another example in every view and after every added task
+  let added = $state(0);
+  const example = $derived.by(() => { void viewKey; void added; return taskExample(i18n.lang); });
   const fmt = (o: Intl.DateTimeFormatOptions, d: Date) => new Intl.DateTimeFormat(i18n.lang, o).format(d);
   const sub = $derived.by(() => {
     if (store.searching) return "";
@@ -49,6 +53,7 @@
     const r = parseSmart(v, store.today);
     store.addParsed(targetId, r.title, { ...extra, ...r.fields }, r.tags);
     title = "";
+    added += 1;
   }
   const month = (iso: string | null) => (iso ? fmt({ month: "long", year: "numeric" }, new Date(iso)) : "");
   const del = () => { if (list) store.deleteList(list); };
@@ -127,7 +132,7 @@
     {:else}
       <form class="quick" onsubmit={add}>
         <Icon name="plus" />
-        <input data-add bind:value={title} placeholder={t("addTaskHint")} aria-label={t("addTask")} maxlength="1000" />
+        <input data-add bind:value={title} placeholder={t("addTaskHint", example)} aria-label={t("addTask")} maxlength="1000" />
         {#if smart}
           <span class="pick">
             <select value={targetId} onchange={(e) => (target = e.currentTarget.value)} aria-label={t("chooseList")}>

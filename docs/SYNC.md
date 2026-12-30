@@ -75,7 +75,7 @@ Formát `wallMs.counter.tag`, porovnává se jako trojice (nejdřív čas, potom
 - Indikace: tečka se stavem (synchronizováno / probíhá / čeká N změn / chyba).
 
 ## Připomínky po syncu
-Po každém pullu klient přepočítá lokální notifikace pro nejbližší okno (iOS 64) a upraví ty, jejichž úkol se změnil nebo byl smazán (D-006).
+Po každém pullu klient přepočítá lokální notifikace pro nejbližší okno (iOS 64) a upraví ty, jejichž úkol se změnil nebo byl smazán (D-006). Přeplánování běží vždy jen jedno a poslední slovo má nejnovější plán, jinak by po splnění a vrácení úkolu starší plán (bez úkolu) mohl smazat právě naplánovanou připomínku. Vrácení naléhavého úkolu do 11 minut po jeho čase znovu spustí opakování alarmu; ostatní úkoly po svém čase už znovu neupozorní.
 
 ## Chyby a omezení
 - 401 → obnovení tokenu, 403 → změna se zahodí a klient si stáhne aktuální stav.
