@@ -17,8 +17,8 @@
 - [ ] Android UnifiedPush (D-086, verze 0.1.20): napsané, `core` testy a debug build prochází, aplikace na emulátoru startuje, v `main` (86a446a). Zbývá ověřit s ntfy na zařízení (registrace, okamžitý sync, přiřazení, přepnutí FCM ↔ UnifiedPush) a přihlášení po upgradu ze 0.1.19 (Tink zvednutý na 1.24.0 kvůli connectoru). Server s D-086 je nasazený. Detaily v `docs/ANDROID.md`.
 - [ ] Android poznámky (D-064): kroky 2 až 5 a bezpečnostní opravy v `main`, offline cache ve verzi 0.1.14. Offline cache hotová (strom a otevřené poznámky v Roomu, viz `docs/ANDROID.md`), ale neověřená na zařízení ani emulátoru (včetně migrace Room 1 na 2). Zbývá zapínání značek, ukotvené komentáře, vzdálené kurzory; neověřeno nahrání obrázku a souboru, import a export, tmavý režim, skládací rozložení, Backspace na softwarové klávesnici.
 - [ ] Poznámky na webu a serveru (etapy 1 až 3) jsou v `main`: zbývá `security-audit` nových ploch etapy 3 a zkouška ve dvou prohlížečích (stav v `docs/NOTES.md`).
-- [ ] Vydání 1.1.1: server nasazený na weby-de, tag `v1.1.1` vystavený, vydání čeká na schválení majitelem v environmentu `release`. Android a Mac 1.1.1 majitel 2026-12-30 zastavil: verze jsou zvednuté v `main`, tagy neexistují a bez nového pokynu nevznikají. iOS 1.1.1 (build 3) nahrává majitel sám.
-- [ ] Nastavení v kategoriích (Android, iPhone, iPad, Mac): návrh v artefaktu na stránce „Nastavení · návrh 12/2026“, čeká na schválení, kód nezačal.
+- [ ] Vydání 1.1.1: server nasazený na weby-de, tag `v1.1.1` vystavený, build doběhl 2026-12-30, GitHub Release je zatím koncept a chybí v něm poznámky k vydání. Android a Mac 1.1.1 majitel 2026-12-30 zastavil: verze jsou zvednuté v `main`, tagy neexistují a bez nového pokynu nevznikají. iOS 1.1.1 (build 3) nahrává majitel sám.
+- [ ] Nastavení v kategoriích (D-121): Android i Apple napsané podle schváleného návrhu a ověřené v emulátoru, simulátoru a na Macu proti serveru v dockeru, v `main` (nevydané). Zbývá zkouška na zařízeních, instalace profilu a s vydáním aplikací upravit `docs-pages` (cesty v `tasks/trash.md`, `tasks/calendar.md`, `notes/properties.md`, `apps/connect.md`, `calendar/other-apps.md`).
 - [ ] Ověření na zařízení: push FCM, připomínky a naléhavý alarm, kalendář, skládací rozložení na Z Fold (tmavý režim, plynulost).
 - [ ] Ověření serveru naostro: push APNs a FCM, zkušební obnova ze zálohy, „Zkušební prohlídka webu“ v `docs/OPERATIONS.md`, SSE přes NPM.
 - [ ] GitHub Pages (jen UI): Settings › Pages › Source GitHub Actions, pak spustit `pages` ručně. Volitelně proměnné `GOATCOUNTER`, `PLAY_URL`, `APPSTORE_URL`, `MAC_URL` (D-085).
@@ -150,6 +150,7 @@
 - D-118 – Android: tažitelný panel podrobností, bez výběru obsah přes celou šířku; v měsíci klepnutí do dne zakládá událost
 - D-119 – Android: kalendáře remia v kalendáři telefonu, obousměrně, výběr po jednom; Apple zůstává u CalDAV profilu
 - D-120 – Prezentační web (`site/`) používá Phosphor Icons, ne Tabler
+- D-121 – Nastavení aplikací v kategoriích, CalDAV a profil v Synchronizaci
 - D-077 – Licence AGPL-3.0 s výjimkou pro Firebase, Google Play services a Apple
 - D-078 – Aplikace zdarma v obou obchodech, bez vlastních podmínek použití, vydavatel BMSL KV, s.r.o.
 - D-079 – Android: ID aplikace `cz.remio.app` (stejné jako Apple), redirect `cz.remio.app:/oauth`

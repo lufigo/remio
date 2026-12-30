@@ -94,6 +94,10 @@ Stav 2026-12-13, iPad: poznámky ověřené na iPadu Air 11" v simulátoru (na �
 - Demo účet pro App Review, před každým odesláním zkontrolovat, že existuje a má ukázková data (recenzent může zkusit smazání účtu).
 - V App Store Connect rezervovat název aplikace, cenu nastavit na zdarma (D-078).
 
+## Nastavení v kategoriích (D-121)
+- `Remio/Account/SettingsView.swift` (iPhone a iPad, ozubené kolo místo Účtu), `Remio/Account/CalendarApps.swift` (CalDAV a profil pro Apple, společné s Macem), Mac v `Remio/Mac/MacSettings.swift` (šest karet).
+- Ověřeno v simulátoru a na Macu proti serveru v dockeru, včetně vytvoření a zrušení hesla. Neověřeno: instalace profilu, import Markdownu z iPhonu a Macu, zkouška na zařízení, tmavý režim na Macu.
+
 ## Nesrovnalosti v návrhu (artefakt, ke srovnání při dokreslování)
 - Domovská obrazovka iPhonu nemá chytrý seznam Naléhavé ani Značky, iPad sidebar je má.
 - Přepínač Úkoly a Poznámky je v návrhu iPadu i iPhonu (iPad i jako otevřený artboard `IpadPrepinac`), poznámky ale přijdou v etapě 2: v první verzi skrytý.

@@ -17,9 +17,15 @@ Klient v `remio-android/` (D-047 až D-049): `core` (sync, síť, Room, logika s
 - Zapnutí je v Nastavení, vypnutí odstraní kalendáře ze zařízení, úkoly zůstanou.
 - Neověřeno na zařízení, jen sestavením, lintem a testy převodu.
 
+## Nastavení v kategoriích (D-121)
+- `ui/Settings.kt`: hlavní seznam (`SettingsScreen`) a stránky `set:reminders`, `set:notes`, `set:calendar`, `set:sync`, `set:caldav`, `set:app`; `account:` a `notepage:trash` nebo `notepage:props` (poznámky otevřené jen na jedné stránce) k nim patří. Na širokém displeji drží seznam vedle stránky `SettingsWide`, co je otevřené, určuje `Nav.settings` (testy v `NavTest`): kategorie se nahrazují, zpět z kategorie zavře nastavení.
+- Čas poslední synchronizace drží `SyncRepo.lastSync` (tabulka `meta`, klíč `last_sync`).
+- Ikony stavového řádku se řídí motivem zvoleným v aplikaci (`MainActivity`).
+- Ověřeno na emulátoru (telefon, Fold na šířku i na výšku, tmavý režim, písmo 180 %, import Markdownu, vytvoření a zrušení hesla pro CalDAV). Neověřeno na zařízení.
+
 ## Kalendáře remia v telefonu (D-119)
 `calendar/CalendarMirror.kt` čte a zapisuje Calendar Provider (účet `remio calendars` typu `LOCAL`, kalendář na každý zapnutý kalendář remia). O tom, co se má stát, rozhoduje `planMirror` v `core/.../calendar/DeviceMirror.kt` s testy v `DeviceMirrorTest`. Řádek nese id události (`_SYNC_ID`), otisk řádku po našem zápisu (`SYNC_DATA1`) a otisk toho, co chtělo remio (`SYNC_DATA2`).
-- Zapíná se v Nastavení › Kalendář › Kalendáře v telefonu, po jednom. „Kdo upozorňuje“ určuje, jestli dostane upozornění i systémový kalendář (jen ta před začátkem).
+- Zapíná se v Nastavení › Synchronizace › Kalendáře v telefonu, po jednom. „Kdo upozorňuje“ určuje, jestli dostane upozornění i systémový kalendář (jen ta před začátkem).
 - Když se událost změnila na obou stranách, platí remio. Kalendář jen ke čtení a obsazený čas se po úpravě vrátí zpět.
 - Úprava jednoho výskytu vytvoří výjimku, zrušení jednoho výskytu přidá vynechaný den, pravidlo, které `cal-core` neumí, se vrátí s hláškou.
 - Víc než 5 smazaných událostí jednoho kalendáře najednou se bere jako vymazání systémem a události se založí znovu.

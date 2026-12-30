@@ -1058,3 +1058,11 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Rozhodnutí:** `site/` používá Phosphor Icons 2.1.1 (MIT), v kartách duotone, loga a ovládací prvky plné nebo tučné, jako inline SVG v `index.html`.
 - **Alternativy:** Lucide, web bez ikon, vlastní sada.
 - **Důsledky:** D-046 platí dál pro webového klienta a Android.
+
+## D-121 – Nastavení aplikací v kategoriích
+- **Datum:** 2026-12-30
+- **Stav:** Platné
+- **Kontext:** Nastavení na Androidu i Apple byl jeden dlouhý seznam a s kalendářem dál rostl.
+- **Rozhodnutí:** Hlavní obrazovka má jen účet a kategorie Připomínky, Poznámky, Kalendář, Synchronizace a Aplikace (na Macu karty Obecné, Účet, Připomínky, Poznámky, Kalendář, Synchronizace). Připojení jiných aplikací (CalDAV, profil pro Apple, kalendáře v telefonu) je v Synchronizaci, ne v Účtu. Koš úkolů a značky jsou na Androidu v Připomínkách, koš poznámek, import a vlastnosti v Poznámkách. Na iPadu, Foldu a tabletu je seznam vedle stránky a přepnutí kategorie nemá animaci. Vychází z návrhu v artefaktu, stránka Nastavení.
+- **Alternativy:** dál jeden seznam s nadpisy, hledání v nastavení.
+- **Důsledky:** Nová volba patří do kategorie, ne na hlavní obrazovku. Na iPhonu a iPadu nahrazuje obrazovku Účet ozubené kolo Nastavení.
