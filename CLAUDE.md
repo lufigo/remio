@@ -6,7 +6,7 @@
 
 ## Stav projektu
 
-**Aktualizováno:** 2026-12-27
+**Aktualizováno:** 2026-12-30
 **Fáze:** Server, web, Android a Apple klient (iPhone, iPad, Mac) hotové; vydané verze 1.1.0 serveru, Androidu a Macu z GitHubu, iOS prošel review v App Store, Mac verze v App Store čeká na nové odeslání
 **Cíl fáze:** Dostat Mac aplikaci do App Store a ověřit verzi 1.1.0 na zařízeních a serveru naostro.
 
@@ -17,7 +17,8 @@
 - [ ] Android UnifiedPush (D-086, verze 0.1.20): napsané, `core` testy a debug build prochází, aplikace na emulátoru startuje, v `main` (86a446a). Zbývá ověřit s ntfy na zařízení (registrace, okamžitý sync, přiřazení, přepnutí FCM ↔ UnifiedPush) a přihlášení po upgradu ze 0.1.19 (Tink zvednutý na 1.24.0 kvůli connectoru). Server s D-086 je nasazený. Detaily v `docs/ANDROID.md`.
 - [ ] Android poznámky (D-064): kroky 2 až 5 a bezpečnostní opravy v `main`, offline cache ve verzi 0.1.14. Offline cache hotová (strom a otevřené poznámky v Roomu, viz `docs/ANDROID.md`), ale neověřená na zařízení ani emulátoru (včetně migrace Room 1 na 2). Zbývá zapínání značek, ukotvené komentáře, vzdálené kurzory; neověřeno nahrání obrázku a souboru, import a export, tmavý režim, skládací rozložení, Backspace na softwarové klávesnici.
 - [ ] Poznámky na webu a serveru (etapy 1 až 3) jsou v `main`: zbývá `security-audit` nových ploch etapy 3 a zkouška ve dvou prohlížečích (stav v `docs/NOTES.md`).
-- [ ] GitHub, jen v UI: ruleset `Release tags` má `refs/tags/v-*` místo `v*`, takže tagy `vX.Y.Z` nejsou chráněné (ověřeno 2026-12-11).
+- [ ] Vydání 1.1.1: server nasazený na weby-de, tag `v1.1.1` vystavený, vydání čeká na schválení majitelem v environmentu `release`. Android a Mac 1.1.1 majitel 2026-12-30 zastavil: verze jsou zvednuté v `main`, tagy neexistují a bez nového pokynu nevznikají. iOS 1.1.1 (build 3) nahrává majitel sám.
+- [ ] Nastavení v kategoriích (Android, iPhone, iPad, Mac): návrh v artefaktu na stránce „Nastavení · návrh 12/2026“, čeká na schválení, kód nezačal.
 - [ ] Ověření na zařízení: push FCM, připomínky a naléhavý alarm, kalendář, skládací rozložení na Z Fold (tmavý režim, plynulost).
 - [ ] Ověření serveru naostro: push APNs a FCM, zkušební obnova ze zálohy, „Zkušební prohlídka webu“ v `docs/OPERATIONS.md`, SSE přes NPM.
 - [ ] GitHub Pages (jen UI): Settings › Pages › Source GitHub Actions, pak spustit `pages` ručně. Volitelně proměnné `GOATCOUNTER`, `PLAY_URL`, `APPSTORE_URL`, `MAC_URL` (D-085).
@@ -27,7 +28,7 @@
 
 ### Další kroky
 1. Kalendář podle `docs/CALENDAR.md`: `cal-core` v Rustu (UniFFI a WASM, D-098), server (entity v syncu, ICS, sdílení), pak web, Android a Apple současně (D-089). Windows je ve fázi návrhu (viz Rozpracováno), Linux později (D-052).
-2. Na weby-de přejít z buildu ze zdrojáků na vydaný image 1.1.0 (`docker compose pull && docker compose up -d`, D-044), napřed záloha.
+2. Na weby-de přejít z buildu ze zdrojáků na vydaný image 1.1.1, až vyjde (`docker compose pull && docker compose up -d`, D-044), napřed záloha.
 3. Dependabot upozornění č. 2 (`minimatch`, nízká závažnost).
 4. Rozhodnout otevřené: výchozí seznam při rychlém zadání, server push pro floating time, rotace podpisového klíče tokenů.
 5. Volitelně web: gesta na mobilu, testy komponent nebo e2e, PNG ikona pro iOS, novější Node (`node:26` nemá corepack).
@@ -52,7 +53,7 @@
 - Repo `lufigo/remio` je veřejné a patří organizaci. Testy a build serveru se lokálně pouští v dockeru, na GitHubu běží jen release workflow. **Tag nikdy nevytvářej bez výslovného souhlasu majitele**, schválení buildu dělá majitel sám.
 - Zabezpečení repa (D-045): Actions jen vybrané akce se SHA pinem, token `read`, rulesety na tagy a `main`, secret scanning, Dependabot. `pnpm-workspace.yaml` obsahuje override `esbuild@<0.25.0`.
 - Na weby-de je od 2026-12-21 `TRUST_PROXY=10.10.10.23` (adresa NPM, ověřeno podvrženou hlavičkou); když se adresa NPM změní, všichni začnou sdílet jednu adresu a je potřeba ji upravit. Číselná hodnota (`1`, `2`) ve Fastify 5.12.8 nevěří žádné proxy, i když ji `.env.example` a `docs-pages` doporučují. Záloha `.env` před změnou je v `/opt/remio/backups/env-before-trust-proxy`.
-- Na weby-de běží image postavený na serveru ze zdrojáků `main` 3e0e352 (nasazeno 2026-12-24, migrace 0032, záloha `backups/db-20261223T234448Z.dump`, předchozí image `remio-rollback:pr32`; klíč kalendáře v `secrets/calendar.key`, D-100) pod jménem `ghcr.io/lufigo/remio:latest`. Vydání 1.1.0 (2026-12-26) ho už obsahuje, takže `docker compose pull` je bezpečný. Zdrojáky se nahrávají přes `git archive HEAD | ssh weby-de 'tar -x --no-same-owner -C /opt/remio'` a submodul `git -C remio-core archive --prefix=remio-core/ HEAD | ssh weby-de 'tar -x --no-same-owner -C /opt/remio'`, pak záloha, `docker compose build server` a `docker compose up -d --force-recreate server` (samotné `up -d --build` kontejner jednou nepřestavělo, ověř čas startu). Staré složky `cal-core`, `yrs-bridge` a klientů v `/opt/remio` jsou nepoužité.
+- Na weby-de běží image postavený na serveru ze zdrojáků `main` 8f20e73 (nasazeno 2026-12-30, migrace 0032, záloha `backups/db-20261230T110600Z.dump`, předchozí image `remio-rollback:pre-1.1.1`; klíč kalendáře v `secrets/calendar.key`, D-100) pod jménem `ghcr.io/lufigo/remio:latest`. Vydaný image 1.1.0 je starší, takže `docker compose pull` spusť až po vydání 1.1.1. Zdrojáky se nahrávají přes `git archive HEAD | ssh weby-de 'tar -x --no-same-owner -C /opt/remio'` a submodul `git -C remio-core archive --prefix=remio-core/ HEAD | ssh weby-de 'tar -x --no-same-owner -C /opt/remio'`, pak záloha, `docker compose build server` a `docker compose up -d --force-recreate server` (samotné `up -d --build` kontejner jednou nepřestavělo, ověř čas startu). Staré složky `cal-core`, `yrs-bridge` a klientů v `/opt/remio` jsou nepoužité.
 - Nasazení: ssh `weby-de`, `/opt/remio`, `https://remio.bitori.cz` za NPM (`TRUST_PROXY`, viz výše), OIDC přes PocketID. Tajemství jen v `/opt/remio/.env` a `/opt/remio/secrets`; složka `secrets` musí patřit uid 1000, jinak server padá.
 - `google-services.json` a podpisový keystore nikdy v repu ani v chatu.
 - Ikony jen z Tabler Icons (D-046), prezentační web `site/` z Phosphor (D-120), žádné emoji. Smazání úkolu a seznamu jde do koše s hláškou Vrátit, bez potvrzení.
