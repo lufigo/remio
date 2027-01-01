@@ -162,6 +162,7 @@ export function noteRoutes(app: FastifyInstance, o: { db: Db; notifier: Notifier
       collections: collections.filter((r) => live.has(r.c.id)).map(collectionOut),
       nodes: visible.map((n) => ({ ...nodeOut(n), ...withPreview(p, n.id, n.kind) })),
       embeds: await embedsEnabled(db),
+      import_undo: true, // imports may replace notes and be taken back (D-122)
       shared: shared.map((r) => ({ id: r.n.id, title: r.n.title, icon: r.n.icon, role: r.role, shared_by: r.by, updated_at: r.n.updatedAt.toISOString(), ...withPreview(p, r.n.id, "note") })),
     };
   });

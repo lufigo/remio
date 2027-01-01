@@ -1283,10 +1283,23 @@ paths:
   /notes/collections/{id}/import:
     post:
       tags: [notes]
-      summary: Import `.md` nebo ZIPu (i z Obsidianu) do kolekce, volitelně pod složku (`parent_id`). Složky se vytvoří, `[[odkazy]]` a soubory se přiřadí, hlavička se stane vlastnostmi. 413 `too_large`, `too_many`; 422 `unsupported`, `bad_archive`, `no_notes`
+      summary: Import `.md` nebo ZIPu (i z Obsidianu) do kolekce, volitelně pod složku (`parent_id`). Složky se vytvoří, `[[odkazy]]` a soubory se přiřadí, hlavička se stane vlastnostmi. ZIP může nést `.remio-import.json` s `{"replace": {"cesta.md": "id poznámky"}}` (D-122): soubor přepíše text poznámky přímo v cílové složce, předchozí stav zůstane v historii; jiné id se ignoruje a vznikne nová poznámka. 413 `too_large`, `too_many`; 422 `unsupported`, `bad_archive`, `no_notes`
       parameters: [{ $ref: "#/components/parameters/Id" }, { name: name, in: query, required: true, schema: { type: string } }, { name: parent_id, in: query, schema: { type: string, format: uuid } }]
       requestBody: { required: true, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
-      responses: { "201": { description: "{notes, folders, files, top}" }, "403": { $ref: "#/components/responses/Error" }, "404": { $ref: "#/components/responses/Error" }, "413": { $ref: "#/components/responses/Error" }, "422": { $ref: "#/components/responses/Error" } }
+      responses: { "201": { description: "{notes, folders, files, top, created, replaced}; `created` a `replaced` bere import/undo" }, "403": { $ref: "#/components/responses/Error" }, "404": { $ref: "#/components/responses/Error" }, "413": { $ref: "#/components/responses/Error" }, "422": { $ref: "#/components/responses/Error" } }
+  /notes/collections/{id}/import/undo:
+    post:
+      tags: [notes]
+      summary: Vrátí import (D-122), nové poznámky a složky přesune do koše a nahrazeným vrátí předchozí text. Umí ho server s `import_undo` v /notes/tree
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [created, replaced], properties: { created: { type: array, items: { type: string, format: uuid } }, replaced: { type: array, items: { type: string, format: uuid } } } } } } }
+      responses: { "204": { description: OK }, "403": { $ref: "#/components/responses/Error" }, "404": { $ref: "#/components/responses/Error" } }
+  /notes/markdown:
+    post:
+      tags: [notes]
+      summary: Převede Markdown na bloky dokumentu poznámky (ProseMirror JSON) bez hlavičky YAML, pro vložení textu do otevřené poznámky. Nic neukládá
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [text], properties: { text: { type: string, maxLength: 2097152 } } } } } }
+      responses: { "200": { description: "{blocks}" } }
 
   /admin/stats:
     get:
@@ -1431,6 +1444,7 @@ components:
       properties:
         collections: { type: array, items: { type: object, required: [id, name, position, role], properties: { id: { type: string, format: uuid }, name: { type: string }, color: { type: [string, "null"] }, icon: { type: [string, "null"] }, position: { type: string }, role: { enum: [owner, editor, viewer] } } } }
         embeds: { type: boolean, description: Smí poznámky zobrazit cizí stránku v rámečku (přepínač administrace) }
+        import_undo: { type: boolean, description: Import umí nahradit poznámku a jde vrátit (D-122) }
         shared: { type: array, description: Poznámky sdílené jednotlivě (mimo kolekce uživatele), items: { type: object, properties: { id: { type: string, format: uuid }, title: { type: string }, icon: { type: [string, "null"] }, role: { enum: [editor, viewer] }, shared_by: { type: string }, updated_at: { type: string, format: date-time }, preview: { type: string }, edited_at: { type: [string, "null"], format: date-time } } } }
         nodes: { type: array, items: { type: object, required: [id, collection_id, kind, title, position], properties: { id: { type: string, format: uuid }, collection_id: { type: string, format: uuid }, parent_id: { type: [string, "null"], format: uuid }, kind: { enum: [folder, note] }, title: { type: string }, icon: { type: [string, "null"] }, color: { type: [string, "null"] }, position: { type: string, description: fractional index }, template: { type: boolean, description: Poznámka je šablona }, updated_at: { type: string, format: date-time }, preview: { type: string, description: "Jen u poznámky: začátek textu na jednom řádku, nejvýš 160 znaků (D-076)" }, edited_at: { type: [string, "null"], format: date-time, description: "Jen u poznámky: poslední změna obsahu, null když dokument ještě nevznikl" } } } }
     NotePerson:

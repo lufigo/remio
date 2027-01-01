@@ -43,6 +43,14 @@ export async function pruneVersions(db: Db, now = new Date()) {
   return drop.length;
 }
 
+/** Puts a note back to a saved state. The state that was replaced stays reachable (and is not dropped as a duplicate of the last snapshot). */
+export async function restoreVersion(db: Db, live: LiveAccess, v: { noteId: string; state: Buffer }, userId: string) {
+  const before = await live.restore(v.noteId, v.state);
+  const old = new Y.Doc();
+  Y.applyUpdate(old, before);
+  await db.insert(noteVersions).values({ id: randomUUID(), noteId: v.noteId, state: before, text: plainText(old), reason: "restore", createdBy: userId });
+}
+
 const uuid = z.string().uuid();
 
 export function noteHistoryRoutes(app: FastifyInstance, o: { db: Db; authenticate: any; live: LiveAccess }) {
@@ -93,12 +101,7 @@ export function noteHistoryRoutes(app: FastifyInstance, o: { db: Db; authenticat
   app.post("/notes/versions/:id/restore", pre, async (req, reply) => {
     const { id } = z.object({ id: uuid }).parse(req.params);
     const v = await versionOf(req.auth.userId, id, true);
-    const before = await o.live.restore(v.noteId, v.state);
-    const old = new Y.Doc();
-    Y.applyUpdate(old, before);
-    const text = plainText(old);
-    // the state that was replaced stays reachable (and is not dropped as a duplicate of the last snapshot)
-    await db.insert(noteVersions).values({ id: randomUUID(), noteId: v.noteId, state: before, text, reason: "restore", createdBy: req.auth.userId });
+    await restoreVersion(db, o.live, v, req.auth.userId);
     return reply.code(204).send();
   });
 }

@@ -1066,3 +1066,11 @@ Všechna rozhodnutí níže padla 2026-11-28 v rozhovoru s uživatelem a jsou ve
 - **Rozhodnutí:** Hlavní obrazovka má jen účet a kategorie Připomínky, Poznámky, Kalendář, Synchronizace a Aplikace (na Macu karty Obecné, Účet, Připomínky, Poznámky, Kalendář, Synchronizace). Připojení jiných aplikací (CalDAV, profil pro Apple, kalendáře v telefonu) je v Synchronizaci, ne v Účtu. Koš úkolů a značky jsou na Androidu v Připomínkách, koš poznámek, import a vlastnosti v Poznámkách. Na iPadu, Foldu a tabletu je seznam vedle stránky a přepnutí kategorie nemá animaci. Vychází z návrhu v artefaktu, stránka Nastavení.
 - **Alternativy:** dál jeden seznam s nadpisy, hledání v nastavení.
 - **Důsledky:** Nová volba patří do kategorie, ne na hlavní obrazovku. Na iPhonu a iPadu nahrazuje obrazovku Účet ozubené kolo Nastavení.
+
+## D-122 – Mac: import Markdownu přetažením a hromadně
+- **Datum:** 2027-01-01
+- **Stav:** Platné
+- **Kontext:** Import na Macu bral jeden `.md` nebo ZIP, cíl šlo zvolit jen místem v nabídce a hlavička YAML se převáděla na vlastnosti vždy.
+- **Rozhodnutí:** Soubory `.md`, složky z Finderu a ZIP jde pustit na kolekci, složku nebo seznam poznámek. Bez metadat se importují rovnou s možností Vrátit, s hlavičkou YAML se otevře list importu (soubory, cílová složka, přepínač metadat s pamatovanou poslední volbou). Metadata znamenají jen hlavičku YAML, vypnuto ji zahodí. Jméno souboru se vloží jako první nadpis, pokud jím text nezačíná. Puštění do textu otevřené poznámky se zeptá: nová poznámka, vložit text, příloha. Stejný název ve složce se také zeptá.
+- **Alternativy:** vždy rovnou nebo vždy list, převzetí dat souboru, duplicity bez dotazu.
+- **Důsledky:** List se otevře i u každého ZIPu. Stejný název nabídne Ponechat obě, Nahradit a Přeskočit, Nahradit uloží předchozí znění do historie. Hlavičku i nadpis ze jména souboru upraví Mac už při balení, takže přepínač funguje i se starším serverem. Server přidal nahrazení (`.remio-import.json` v ZIPu), vrácení importu a převod Markdownu na bloky; starší server Nahradit, Vrátit ani vložení do textu nenabídne (`import_undo` ve stromu). Vrácení neodebere vlastnosti, které import v kolekci založil. Návrh (schválený 2027-01-01) je v artefaktu, stránka Mac · import Markdownu.

@@ -98,6 +98,11 @@ Stav 2026-12-13, iPad: poznámky ověřené na iPadu Air 11" v simulátoru (na �
 - `Remio/Account/SettingsView.swift` (iPhone a iPad, ozubené kolo místo Účtu), `Remio/Account/CalendarApps.swift` (CalDAV a profil pro Apple, společné s Macem), Mac v `Remio/Mac/MacSettings.swift` (šest karet).
 - Ověřeno v simulátoru a na Macu proti serveru v dockeru, včetně vytvoření a zrušení hesla. Neověřeno: instalace profilu, import Markdownu z iPhonu a Macu, zkouška na zařízení, tmavý režim na Macu.
 
+## Import Markdownu na Macu (D-122)
+- List, dotazy, přetažení a průběh jsou v `Remio/Mac/MarkdownImport.swift`, čtení souborů, příprava hlavičky a balení v `RemioCore/Notes/MarkdownImport.swift` a `ZipArchive.swift`. Text poznámky přijímá soubory v `NoteEditorMac.swift`.
+- Ověřeno v aplikaci proti serveru v dockeru: puštění na složku, seznam a text, metadata, shoda názvů, částečný import, vrácení, průběh, zrušení a nedostupný server. Přetažení bylo simulované.
+- Neověřeno: tažení myší z Finderu, založení nové složky z listu, panel Importovat Markdown… v nabídce, import z Nastavení a ze samostatného okna poznámky, plynulost animací.
+
 ## Nesrovnalosti v návrhu (artefakt, ke srovnání při dokreslování)
 - Domovská obrazovka iPhonu nemá chytrý seznam Naléhavé ani Značky, iPad sidebar je má.
 - Přepínač Úkoly a Poznámky je v návrhu iPadu i iPhonu (iPad i jako otevřený artboard `IpadPrepinac`), poznámky ale přijdou v etapě 2: v první verzi skrytý.
