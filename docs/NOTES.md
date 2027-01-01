@@ -271,6 +271,8 @@ Prověřeno: komentáře, historie, zpětné odkazy a zmínky, stav úkolů z ř
 Přijato jako návrh, ne nález:
 - `GET /notes/nodes/:id/tasks` prozradí hotovo/nehotovo jen u úkolů, které poznámka sama odkazuje; editor poznámky, který zná cizí UUID úkolu, se stav dozví (UUID není tajné, ale není ani uhodnutelné).
 - Vložená stránka vidí IP čtenáře (bez referreru, bez cookies, sandbox); admin ji může vypnout. Doménové jméno směřující do místní sítě nejde filtrovat v prohlížeči.
+- Import (D-122): ZIP smí nést `.remio-import.json` s `{"replace": {"cesta.md": "<id poznámky>"}}`, nahradit jde jen živou poznámku přímo v cílovém místě, předchozí znění se uloží do historie. Odpověď vrací `created` a `replaced` pro `POST /notes/collections/:id/import/undo`, strom hlásí `import_undo: true`. `POST /notes/markdown` převede text na bloky pro vložení do otevřené poznámky.
+- Vlastnosti při importu: jména jsou jedinečná na vlastníka, takže vlastnost, kterou má vlastník v jiné kolekci, se do cílové jen připojí. Když importuje editor do cizí kolekce, dostane vlastnost nové jméno („Stav 2“), aby neviděl volby z kolekce, kterou nezná.
 - Import ZIPu čte vše do paměti (limit 200 MB rozbaleno, rate limit exportu/importu).
 
 ## Web podle návrhu (2026-12-09)

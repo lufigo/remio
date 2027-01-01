@@ -19,6 +19,7 @@
 - [ ] Poznámky na webu a serveru (etapy 1 až 3) jsou v `main`: zbývá `security-audit` nových ploch etapy 3 a zkouška ve dvou prohlížečích (stav v `docs/NOTES.md`).
 - [ ] Vydání 1.1.1: server nasazený na weby-de, tag `v1.1.1` vystavený, build doběhl 2026-12-30, GitHub Release je zatím koncept a chybí v něm poznámky k vydání. Android a Mac 1.1.1 majitel 2026-12-30 zastavil: verze jsou zvednuté v `main`, tagy neexistují a bez nového pokynu nevznikají. iOS 1.1.1 (build 3) nahrává majitel sám.
 - [ ] Nastavení v kategoriích (D-121): Android i Apple napsané podle schváleného návrhu a ověřené v emulátoru, simulátoru a na Macu proti serveru v dockeru, v `main` (nevydané). Zbývá zkouška na zařízeních, instalace profilu a s vydáním aplikací upravit `docs-pages` (cesty v `tasks/trash.md`, `tasks/calendar.md`, `notes/properties.md`, `apps/connect.md`, `calendar/other-apps.md`).
+- [ ] Mac: import Markdownu (D-122): v `main` v `remio` (server) a `remio-apple`, vychází ve verzi 1.1.2. Vyzkoušené v aplikaci proti serveru v dockeru se simulovaným přetažením. Zbývá tažení myší z Finderu, nová složka z listu, panel z nabídky, import z Nastavení a ze samostatného okna (seznam v `docs/APPLE.md`). Server musí vyjít a být nasazený dřív než Mac, jinak chybí Nahradit a Vrátit. Artefakt je na limitu 512 souborů, před další deskou je potřeba nějakou smazat.
 - [ ] Ověření na zařízení: push FCM, připomínky a naléhavý alarm, kalendář, skládací rozložení na Z Fold (tmavý režim, plynulost).
 - [ ] Ověření serveru naostro: push APNs a FCM, zkušební obnova ze zálohy, „Zkušební prohlídka webu“ v `docs/OPERATIONS.md`, SSE přes NPM.
 - [ ] GitHub Pages (jen UI): Settings › Pages › Source GitHub Actions, pak spustit `pages` ručně. Volitelně proměnné `GOATCOUNTER`, `PLAY_URL`, `APPSTORE_URL`, `MAC_URL` (D-085).
@@ -151,6 +152,7 @@
 - D-119 – Android: kalendáře remia v kalendáři telefonu, obousměrně, výběr po jednom; Apple zůstává u CalDAV profilu
 - D-120 – Prezentační web (`site/`) používá Phosphor Icons, ne Tabler
 - D-121 – Nastavení aplikací v kategoriích, CalDAV a profil v Synchronizaci
+- D-122 – Mac: import Markdownu přetažením a hromadně, list s cílem a metadaty
 - D-077 – Licence AGPL-3.0 s výjimkou pro Firebase, Google Play services a Apple
 - D-078 – Aplikace zdarma v obou obchodech, bez vlastních podmínek použití, vydavatel BMSL KV, s.r.o.
 - D-079 – Android: ID aplikace `cz.remio.app` (stejné jako Apple), redirect `cz.remio.app:/oauth`

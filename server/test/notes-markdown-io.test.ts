@@ -77,6 +77,74 @@ describe.skipIf(!url)("markdown import and export (D-062)", () => {
     expect((await h.raw("GET", `/notes/collections/${coll}/markdown`, b.access_token)).statusCode).toBe(200);
   });
 
+  it("replaces a note of the target place, keeps its history and takes the import back (D-122)", async () => {
+    const [a, b] = await Promise.all([h.login("alice"), h.login("bob")]), coll = uid(), other = uid(), folder = uid();
+    await api(a, "POST", "/collections", { id: coll, name: "C", position: "a0" });
+    await api(b, "POST", "/collections", { id: other, name: "B", position: "a0" });
+    await api(a, "POST", "/nodes", { id: folder, collection_id: coll, parent_id: null, kind: "folder", title: "F", position: "a0" });
+    const first = (await put(a, coll, "Plán.md", enc("---\nStav: nový\nAutor: Eva\n---\nstarý text\n"), `&parent_id=${folder}`)).json();
+    const plan = first.created[0] as string;
+    const top = (await put(a, coll, "Kořen.md", enc("kořen\n"))).json().created[0] as string;
+    const theirs = (await put(b, other, "Cizí.md", enc("cizí\n"))).json().created[0] as string;
+    const text = async (id: string) => (await h.pool.query("select text, props from note_docs where note_id = $1", [id])).rows[0];
+    const oldProps = (await text(plan)).props;
+
+    const zip = zipSync({
+      ".remio-import.json": enc(JSON.stringify({ replace: { "Plán.md": plan, "Kořen.md": top, "Cizí.md": theirs } })),
+      "Plán.md": enc("---\nStav: hotovo\n---\nnový text [[Nová]]\n"), "Nová.md": enc("viz [[Plán]]\n"), "Kořen.md": enc("x\n"), "Cizí.md": enc("y\n"),
+    });
+    const r = (await put(a, coll, "i.zip", zip, `&parent_id=${folder}`)).json();
+    expect(r).toMatchObject({ notes: 4, folders: 0, top: 3 });
+    expect(r.replaced).toHaveLength(1);
+    // only the note of this folder was replaced: one elsewhere and someone else's stay, their files become new notes
+    expect((await text(plan)).text).toContain("nový text");
+    expect((await text(top)).text).toContain("kořen");
+    expect((await text(theirs)).text).toContain("cizí");
+    const values = Object.values((await text(plan)).props).sort();
+    expect(values).toEqual(["Eva", "hotovo"]);
+    const nova = ((await api(a, "GET", "/tree")).body.nodes as { id: string; title: string }[]).find((n) => n.title === "Nová")!;
+    expect((await api(a, "GET", `/nodes/${plan}/info`)).body.backlinks.map((x: any) => x.id)).toEqual([nova.id]);
+    expect((await api(a, "GET", `/nodes/${nova.id}/info`)).body.backlinks.map((x: any) => x.id)).toEqual([plan]);
+
+    // someone else cannot undo it, and ids outside the collection are left alone
+    const undo = { created: r.created, replaced: r.replaced };
+    expect((await api(b, "POST", `/collections/${coll}/import/undo`, undo)).status).toBe(404);
+    expect((await api(b, "POST", `/collections/${other}/import/undo`, undo)).status).toBe(204);
+    expect((await text(plan)).text).toContain("nový text");
+    expect((await api(a, "POST", `/collections/${coll}/import/undo`, undo)).status).toBe(204);
+    expect((await text(plan)).text).toContain("starý text");
+    expect((await text(plan)).props).toEqual(oldProps);
+    const titles = ((await api(a, "GET", "/tree")).body.nodes as { title: string }[]).map((n) => n.title).sort();
+    expect(titles).toEqual(["F", "Kořen", "Plán"]);
+    expect((await api(a, "GET", "/trash")).body.nodes).toHaveLength(3);
+
+    const bad = zipSync({ ".remio-import.json": enc("{"), "a.md": enc("a") });
+    expect((await put(a, coll, "i.zip", bad)).statusCode).toBe(422);
+  });
+
+  it("links a property the owner has in another collection, an editor gets one of its own", async () => {
+    const a = await h.login("alice"), b = await h.login("bob"), one = uid(), two = uid(), three = uid();
+    for (const [id, name] of [[one, "A"], [two, "B"], [three, "C"]]) await api(a, "POST", "/collections", { id, name, position: "a0" });
+    const note = enc("---\nStav: hotovo\nTagy: [web]\n---\ntext\n");
+    for (const c of [one, two]) expect((await put(a, c, "Plán.md", note)).statusCode).toBe(201);
+    const { rows } = await h.pool.query("select p.name, count(*)::int as n from note_properties p join note_property_collections c on c.property_id = p.id group by p.id, p.name order by p.name");
+    expect(rows).toEqual([{ name: "Stav", n: 2 }, { name: "Tagy", n: 2 }]);
+    const { rows: values } = await h.pool.query("select d.props from note_docs d join note_nodes n on n.id = d.note_id where n.collection_id = $1", [two]);
+    expect(Object.values(values[0].props)).toEqual(expect.arrayContaining(["hotovo", ["web"]]));
+
+    const { rows: [{ id: bob }] } = await h.pool.query("select id from users where id <> (select owner_id from note_collections where id = $1)", [one]);
+    await h.pool.query("insert into note_members (collection_id, user_id, role) values ($1, $2, 'editor')", [three, bob]);
+    for (let i = 0; i < 2; i++) expect((await put(b, three, `Plán ${i}.md`, note)).statusCode).toBe(201);
+    const { rows: own } = await h.pool.query("select p.name from note_properties p join note_property_collections c on c.property_id = p.id where c.collection_id = $1 order by p.name", [three]);
+    expect(own.map((x) => x.name)).toEqual(["Stav 2", "Tagy 2"]);
+  });
+
+  it("turns Markdown into blocks without its header", async () => {
+    const a = await h.login("alice");
+    const r = await api(a, "POST", "/markdown", { text: "---\nStav: x\n---\n# Nadpis\n\n- [x] hotovo\n" });
+    expect(r.body.blocks.map((b: any) => b.type)).toEqual(["heading", "taskList"]);
+  });
+
   it("does not take a file's name for a path and drops files that are not inside the archive", async () => {
     const a = await h.login("alice"), coll = uid();
     await api(a, "POST", "/collections", { id: coll, name: "C", position: "a0" });

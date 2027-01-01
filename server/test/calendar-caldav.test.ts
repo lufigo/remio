@@ -121,6 +121,17 @@ describe.skipIf(!url)("CalDAV client (D-093)", () => {
     expect(dav.log.filter((l) => l.method === "PUT" || l.method === "DELETE")).toEqual([]);
   });
 
+  it("takes a change from the server whose LAST-MODIFIED did not move, when nothing changed here", async () => {
+    const modified = "20260101T000000Z";
+    dav.put(WORK, "a.ics", vevent("a@x", { modified }));
+    const { cal } = await connected();
+    dav.put(WORK, "a.ics", vevent("a@x", { title: "Porada týmu", modified }));
+    await sync(cal);
+    expect((await events(owner, cal))[0].fields.title.v).toBe("Porada týmu");
+    expect(dav.get(WORK, "a.ics")!.data).toContain("SUMMARY:Porada týmu");
+    expect(dav.log.filter((l) => l.method === "PUT")).toEqual([]);
+  });
+
   it("writes a change made here back with If-Match, keeping what remio does not model", async () => {
     dav.put(WORK, "a.ics", vevent("a@x", { extra: ["ORGANIZER;CN=Eva:mailto:eva@example.org", "ATTENDEE;PARTSTAT=ACCEPTED:mailto:jan@example.org", "X-CUSTOM:42"] }));
     const { cal } = await connected();
