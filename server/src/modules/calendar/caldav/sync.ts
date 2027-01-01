@@ -125,7 +125,10 @@ export async function mergeObject(tx: any, c: Ctx, obj: RemoteObject): Promise<{
       const remoteChanged = B ? norm(R[n]) !== norm(B[n]) : norm(R[n]) !== norm(local);
       if (remoteChanged) {
         if (norm(R[n]) === norm(local)) continue; // both sides made the same change
-        if (!hlc[n] || cmpHlc(rh, hlc[n]!) > 0) { set[ICS_FIELDS[n]] = R[n]; hlc[n] = rh; } else dirty = true;
+        // untouched here since the last download: there is no conflict, so the change outside stands even when its
+        // LAST-MODIFIED (or DTSTAMP) did not move; it then counts as made at the download
+        const at = B && norm(local) === norm(B[n]) && hlc[n] && cmpHlc(rh, hlc[n]!) <= 0 ? `${c.now}.0000.caldav` : rh;
+        if (!hlc[n] || cmpHlc(at, hlc[n]!) > 0) { set[ICS_FIELDS[n]] = R[n]; hlc[n] = at; } else dirty = true;
       } else if (norm(local) !== norm(R[n])) dirty = true; // changed here since the last download
     }
     if (ev.raw && ev.raw !== L.rawIcal) { set.rawIcal = ev.raw; hlc.raw_ical = rh; }
